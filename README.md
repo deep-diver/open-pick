@@ -28,7 +28,7 @@ Each run merges with the previous day, so `firstSeen` is stable and the home pag
 
 Model names in free text ("Qwen 3.8 27B", "whisper large v3") are matched against the names of known repos and resolved to a repo id. Repo ids that come from links but are not known yet are checked against the Hub before they are counted.
 
-If an LLM key is configured, the job also asks a model to write a one-sentence "why it matters" for the top releases and to confirm that each use case really is one. Without a key everything still runs on rules.
+If an LLM key is configured, the job also asks a model to write a one-sentence "why it matters" for the top releases, using the start of each model card, and to confirm that each use case really is one. Each use case is reviewed once, and rejections are remembered in `data/rejected.json` so later runs do not judge them again. Without a key everything still runs on rules.
 
 ## Site
 

@@ -423,13 +423,18 @@ const candidates = [
   ...(gh ? await withReadmes(gh.map((c) => ({ ...c, source: 'gh' }))) : []),
   ...(reddit?.posts || []).map((c) => ({ ...c, source: 'reddit' })),
 ];
-const freshUseCases = (await Promise.all(candidates.map(toUseCase))).filter(Boolean);
+const rejectedPath = 'data/rejected.json';
+const rejected = Object.fromEntries(Object.entries((await loadOptionalJSON(rejectedPath)) || {}).filter(([, date]) => date >= daysAgoISO(90).slice(0, 10)));
+const freshUseCases = (await Promise.all(candidates.map(toUseCase))).filter((useCase) => useCase && !rejected[useCase.id]);
+
+const prevReleaseByKey = new Map(prevRadar.releases.map((r) => [`${r.kind}:${r.id}`, r]));
+const reviewedBefore = new Set(prevUseCases.items.filter((u) => u.reviewed).map((u) => u.id));
 
 const llm = llmConfig();
 const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, releases: 0, useCases: 0, error: null };
 if (llm) {
   const releaseTarget = freshReleases.filter((r) => !r.derivative && ageDays(r.createdAt) <= 14).sort((a, b) => rank(b) - rank(a)).slice(0, 40);
-  const useCaseTarget = [...freshUseCases].sort((a, b) => b.score - a.score).slice(0, 100);
+  const useCaseTarget = freshUseCases.filter((u) => !reviewedBefore.has(u.id)).sort((a, b) => b.score - a.score).slice(0, 100);
   try {
     await attachCardIntros(releaseTarget);
     llmStatus.releases = await enrichReleases(llm, releaseTarget, taxonomy);
@@ -438,6 +443,12 @@ if (llm) {
     llmStatus.error = String(err.message || err).slice(0, 200);
   }
   for (const release of releaseTarget) delete release.card;
+  for (const useCase of freshUseCases) if (useCase.rejected) rejected[useCase.id] = TODAY;
+  if (Object.keys(rejected).length) await writeFile(new URL(rejectedPath, ROOT), `${JSON.stringify(rejected)}\n`);
+}
+for (const release of freshReleases) {
+  const prev = prevReleaseByKey.get(`${release.kind}:${release.id}`);
+  if (!release.llmWhy && prev?.llmWhy) Object.assign(release, { why: prev.why, importance: prev.importance, task: prev.task, llmWhy: true });
 }
 
 function merge(previous, fresh, keyOf, keep, cap, sort) {
