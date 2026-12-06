@@ -1,4 +1,4 @@
-import { http, parseJSON, sleep } from './lib.mjs';
+import { http, normalizeText, parseJSON, sleep } from './lib.mjs';
 
 export function llmConfig() {
   const apiKey = process.env.LLM_API_KEY || process.env.HF_TOKEN;
@@ -39,7 +39,7 @@ async function ask(config, system, user, maxTokens) {
     data = await post(config, payload);
   }
   const choice = data.choices?.[0] || {};
-  const raw = choice.message?.content || '';
+  const raw = normalizeText(choice.message?.content || '');
   return { result: parseJSON(raw), note: `${choice.finish_reason || 'no finish reason'}, ${raw.length} chars of content` };
 }
 
@@ -97,7 +97,7 @@ export function enrichReleases(config, releases, taxonomy) {
           likes: r.likes,
           downloads: r.downloads,
           created: r.createdAt?.slice(0, 10),
-          news: (r.news || []).slice(0, 2),
+          news: r.context || [],
           summary: r.card ? String(r.card).slice(0, 600) : null,
         }))
       )}`,

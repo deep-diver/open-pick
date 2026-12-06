@@ -265,6 +265,9 @@ async function attachCardIntros(releases) {
       ).text();
       release.card = readme
         .replace(/^---[\s\S]*?\n---/, ' ')
+        .split('\n')
+        .filter((line) => !/^\s*(>|<!\[|\[!|<!--|---|\|)/.test(line))
+        .join(' ')
         .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
         .replace(/<[^>]+>/g, ' ')
@@ -343,7 +346,7 @@ for (const item of news) {
 for (const story of hn?.stories || []) {
   for (const key of referencedKeys(`${story.title} ${story.link || ''}`)) {
     const release = releases.get(key);
-    if (story.score >= (config.hn.minPoints || 0) && story.score >= (release.hn || 0)) Object.assign(release, { hn: story.score, hnUrl: story.url });
+    if (story.score >= (config.hn.minPoints || 0) && story.score >= (release.hn || 0)) Object.assign(release, { hn: story.score, hnUrl: story.url, hnTitle: story.title });
   }
 }
 
@@ -435,6 +438,10 @@ const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, releases: 
 if (llm) {
   const releaseTarget = freshReleases.filter((r) => !r.derivative && ageDays(r.createdAt) <= 14).sort((a, b) => rank(b) - rank(a)).slice(0, 40);
   const useCaseTarget = freshUseCases.filter((u) => !reviewedBefore.has(u.id)).sort((a, b) => b.score - a.score).slice(0, 100);
+  const newsTitleByUrl = new Map(news.map((item) => [item.url, item.title]));
+  for (const release of releaseTarget) {
+    release.context = [...(release.news || []).map((url) => newsTitleByUrl.get(url)), release.hnTitle].filter(Boolean).slice(0, 3);
+  }
   try {
     await attachCardIntros(releaseTarget);
     llmStatus.releases = await enrichReleases(llm, releaseTarget, taxonomy);
@@ -442,7 +449,10 @@ if (llm) {
   } catch (err) {
     llmStatus.error = String(err.message || err).slice(0, 200);
   }
-  for (const release of releaseTarget) delete release.card;
+  for (const release of releaseTarget) {
+    delete release.card;
+    delete release.context;
+  }
   for (const useCase of freshUseCases) if (useCase.rejected) rejected[useCase.id] = TODAY;
   if (Object.keys(rejected).length) await writeFile(new URL(rejectedPath, ROOT), `${JSON.stringify(rejected)}\n`);
 }

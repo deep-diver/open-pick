@@ -263,6 +263,8 @@ export const fmtParams = (params) => {
 
 export const daysAgo = (days, now = Date.now()) => new Date(now - days * 86_400_000).toISOString().slice(0, 10);
 
+export const normalizeText = (text) => String(text || '').replace(/[‐‑]/g, '-').replace(/[   ]/g, ' ');
+
 export function parseJSON(text) {
   const cleaned = String(text || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/gi, '').trim();
   const start = cleaned.indexOf('{');
