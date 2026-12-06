@@ -1,0 +1,113 @@
+# Orgs whose new Hub repos count as "official releases". One per line; "#" starts a comment.
+# Names are case-sensitive. Check after editing: node scripts/check-orgs.mjs
+
+# Hugging Face
+HuggingFaceTB
+HuggingFaceH4
+HuggingFaceFW
+huggingface
+NousResearch
+argilla
+mlfoundations
+
+# China
+Qwen
+Alibaba-NLP
+alibaba-pai
+inclusionAI
+Wan-AI
+funasr
+deepseek-ai
+baidu
+ByteDance-Seed
+bytedance-research
+tencent
+Tencent-Hunyuan
+TencentARC
+zai-org
+MiniMaxAI
+moonshotai
+stepfun-ai
+openbmb
+OpenGVLab
+internlm
+Skywork
+RWKV
+meituan-longcat
+XiaomiMiMo
+Kwaipilot
+Kwai-Kolors
+
+# Korea
+LGAI-EXAONE
+LG-AI-Research
+skt
+upstage
+naver-clova-ix
+kakaobrain
+# Korean community authors
+beomi
+maywell
+heegyu
+
+# US & Europe
+meta-llama
+facebook
+google
+mistralai
+microsoft
+openai
+apple
+nvidia
+ibm-granite
+CohereLabs
+allenai
+stabilityai
+black-forest-labs
+arcee-ai
+PrimeIntellect
+EleutherAI
+mosaicml
+databricks
+Snowflake
+ServiceNow-AI
+Salesforce
+stanford-crfm
+stanfordnlp
+LumiOpen
+RLHFlow
+GritLM
+common-canvas
+unsloth
+
+# Embeddings
+BAAI
+intfloat
+jinaai
+nomic-ai
+WhereIsAI
+mixedbread-ai
+sentence-transformers
+moka-ai
+
+# Vision
+IDEA-Research
+depth-anything
+timm
+CompVis
+Lightricks
+rhymes-ai
+h94
+lllyasviel
+laion
+
+# Audio
+Systran
+speechbrain
+coqui
+myshell-ai
+fishaudio
+hexgrad
+ResembleAI
+kyutai
+k2-fsa

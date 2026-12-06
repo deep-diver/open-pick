@@ -1,0 +1,114 @@
+import { http, parseJSON, sleep } from './lib.mjs';
+
+export function llmConfig() {
+  const apiKey = process.env.LLM_API_KEY || process.env.HF_TOKEN;
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    baseUrl: (process.env.LLM_BASE_URL || 'https://router.huggingface.co/v1').replace(/\/+$/, ''),
+    model: process.env.LLM_MODEL || 'openai/gpt-oss-20b',
+  };
+}
+
+async function ask(config, system, user, maxTokens) {
+  const res = await http(`${config.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${config.apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: config.model,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      temperature: 0.2,
+      max_tokens: maxTokens,
+    }),
+    timeout: 120_000,
+    retries: 1,
+  });
+  const data = await res.json();
+  return parseJSON(data.choices?.[0]?.message?.content);
+}
+
+const chunk = (items, size) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
+async function runBatches(config, items, size, buildPrompt, apply) {
+  let done = 0;
+  for (const batch of chunk(items, size)) {
+    try {
+      const result = await ask(config, ...buildPrompt(batch));
+      for (const row of result?.items || []) apply(row, batch);
+      done += 1;
+    } catch (err) {
+      console.warn(`[warn] llm batch failed: ${err.message}`);
+    }
+    await sleep(400);
+  }
+  return done;
+}
+
+export function enrichReleases(config, releases, taxonomy) {
+  const validTasks = new Set(taxonomy.tasks.map((t) => t.id));
+  return runBatches(
+    config,
+    releases,
+    8,
+    (batch) => [
+      'You are an editor who tracks releases of open-weight AI models and datasets. Answer with JSON only.',
+      `For every item return {"items":[{"i":<index>,"why":"one sentence, at most 30 words, saying what it is, who it is for, and what is notable","importance":<integer 1-5, 5 = matters to most people>,"task":"<task id or null>"}]}.\nTask ids: ${[...validTasks].join(', ')}\n\nItems:\n${JSON.stringify(
+        batch.map((r, i) => ({
+          i,
+          id: r.id,
+          kind: r.kind,
+          task: r.task,
+          params: r.params || null,
+          license: r.license,
+          likes: r.likes,
+          downloads: r.downloads,
+          created: r.createdAt?.slice(0, 10),
+          news: (r.news || []).slice(0, 2),
+        }))
+      )}`,
+      1_600,
+    ],
+    (row, batch) => {
+      const release = batch[row.i];
+      if (!release || typeof row.why !== 'string') return;
+      release.why = row.why.trim().slice(0, 320);
+      release.importance = Math.min(5, Math.max(1, Number(row.importance) || 3));
+      if (validTasks.has(row.task)) release.task = row.task;
+    }
+  );
+}
+
+export function enrichUseCases(config, items, taxonomy) {
+  const validTasks = new Set(taxonomy.tasks.map((t) => t.id));
+  return runBatches(
+    config,
+    items,
+    10,
+    (batch) => [
+      'You extract real-world use cases of open-weight AI models and datasets from web posts. A use case is a product, project, experiment, or workflow someone actually built or ran, not a release announcement or generic news. Only list Hub repo ids that appear verbatim in the post text. Answer with JSON only.',
+      `For every item return {"items":[{"i":<index>,"use_case":true|false,"situation":"at most 15 words: what the person built or did","task":"<task id or null>","models":["org/name"],"datasets":["org/name"],"outcome":"positive"|"negative"|"neutral"|"unknown"}]}.\nTask ids: ${[...validTasks].join(', ')}\n\nItems:\n${JSON.stringify(
+        batch.map((u, i) => ({ i, source: u.source, title: u.title, text: `${u.title} ${u.text}`.slice(0, 900) }))
+      )}`,
+      2_400,
+    ],
+    (row, batch) => {
+      const item = batch[row.i];
+      if (!item) return;
+      item.reviewed = true;
+      if (row.use_case === false) {
+        item.rejected = true;
+        return;
+      }
+      const text = `${item.title} ${item.text}`.toLowerCase();
+      const mentioned = (ids) => [...new Set((Array.isArray(ids) ? ids : []).map(String))].filter((id) => text.includes(id.toLowerCase()));
+      if (typeof row.situation === 'string' && row.situation.trim()) item.situation = row.situation.trim().slice(0, 200);
+      if (validTasks.has(row.task)) item.task = row.task;
+      item.models = [...new Set([...item.models, ...mentioned(row.models)])].slice(0, 6);
+      item.datasets = [...new Set([...item.datasets, ...mentioned(row.datasets)])].slice(0, 6);
+      if (['positive', 'negative', 'neutral', 'unknown'].includes(row.outcome)) item.outcome = row.outcome;
+    }
+  );
+}

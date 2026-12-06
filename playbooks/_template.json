@@ -1,0 +1,19 @@
+{
+  "id": "short-kebab-case-id",
+  "status": "draft",
+  "title": "Short title of the situation",
+  "situation": "When this applies: who is building what, on which data, under which constraints.",
+  "task": "automatic-speech-recognition",
+  "languages": ["ko"],
+  "hardware": "gpu",
+  "updated": "2026-12-07",
+  "picks": [
+    { "kind": "model", "id": "org/model-name", "role": "primary", "why": "Why this is the right pick for this situation." },
+    { "kind": "model", "id": "org/lighter-model", "role": "lighter", "why": "The trade-off when compute or latency is tight." },
+    { "kind": "dataset", "id": "org/dataset-name", "role": "evaluate", "why": "What to evaluate on, or fine-tune on." }
+  ],
+  "notes": [
+    "Pitfalls, quantization notes, and license caveats go here, one string per point."
+  ],
+  "snippet": "python\nfrom transformers import pipeline\nasr = pipeline('automatic-speech-recognition', model='org/model-name')"
+}
