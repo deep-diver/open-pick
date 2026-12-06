@@ -62,12 +62,15 @@ function releaseItem(release, taxonomy) {
 
 function useCaseItem(useCase, taxonomy) {
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
+  const outcome = { positive: ['worked well', 'good'], negative: ['did not work', 'bad'], neutral: ['mixed results', ''] }[useCase.outcome];
+  const original = (label) => `<a href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
   return `<article class="item">
-    <div class="chips small">${chip(SOURCES[useCase.source] || useCase.source, 'accent')}${useCase.title ? taskChip(useCase.task, taxonomy) : ''}${useCase.score ? chip(`${compact(useCase.score)} ${useCase.source === 'gh' ? 'stars' : 'points'}`) : ''}</div>
-    <a class="title" href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(useCase.title || useCase.text.slice(0, 140))}</a>
+    <div class="chips small">${chip(SOURCES[useCase.source] || useCase.source, 'accent')}${useCase.task ? taskChip(useCase.task, taxonomy) : ''}${outcome ? chip(outcome[0], outcome[1]) : ''}${useCase.score ? chip(`${compact(useCase.score)} ${useCase.source === 'gh' ? 'stars' : 'points'}`) : ''}</div>
+    <div class="title">${esc(useCase.situation || useCase.title || useCase.text.slice(0, 140))}</div>
+    ${useCase.situation ? `<div class="small">${original(useCase.title || 'Read the original')}</div>` : ''}
     ${useCase.text && useCase.text !== useCase.title ? `<p class="why">${esc(useCase.text)}</p>` : ''}
     <div class="chips">${ids.map(([kind, id]) => `<a class="chip mono" href="#/use-cases?model=${encodeURIComponent(id)}">${esc(id)}</a>`).join('')}</div>
-    <div class="meta">${ago(useCase.createdAt)}</div>
+    <div class="meta">${useCase.situation ? '' : `${original('Original post')} · `}${ago(useCase.createdAt)}</div>
   </article>`;
 }
 

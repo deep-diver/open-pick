@@ -55,7 +55,7 @@ export function enrichReleases(config, releases, taxonomy) {
     8,
     (batch) => [
       'You are an editor who tracks releases of open-weight AI models and datasets. Answer with JSON only.',
-      `For every item return {"items":[{"i":<index>,"why":"one sentence, at most 30 words, saying what it is, who it is for, and what is notable","importance":<integer 1-5, 5 = matters to most people>,"task":"<task id or null>"}]}.\nTask ids: ${[...validTasks].join(', ')}\n\nItems:\n${JSON.stringify(
+      `For every item return {"items":[{"i":<index>,"why":"one sentence, at most 30 words, saying what it is, who it is for, and what is notable","importance":<integer 1-5, 5 = matters to most people>,"task":"<task id or null>"}]}.\nBase every claim on the item's fields and its summary. When the summary is missing, describe only the fields. Never guess what a model is for.\nTask ids: ${[...validTasks].join(', ')}\n\nItems:\n${JSON.stringify(
         batch.map((r, i) => ({
           i,
           id: r.id,
@@ -67,6 +67,7 @@ export function enrichReleases(config, releases, taxonomy) {
           downloads: r.downloads,
           created: r.createdAt?.slice(0, 10),
           news: (r.news || []).slice(0, 2),
+          summary: r.card ? String(r.card).slice(0, 600) : null,
         }))
       )}`,
       1_600,

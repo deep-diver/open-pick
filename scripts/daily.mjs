@@ -7,6 +7,7 @@ import {
   extractHubIds,
   fmtParams,
   hub,
+  HUB_URL,
   http,
   licenseLabel,
   loadJSON,
@@ -256,6 +257,27 @@ function modelMentions(text) {
 }
 const FALLBACK_TASK = { 'image-text-to-text': 'text-generation', 'any-to-any': 'text-generation', 'feature-extraction': 'text-generation' };
 
+async function attachCardIntros(releases) {
+  await pool(releases, 4, async (release) => {
+    try {
+      const readme = await (
+        await http(`${HUB_URL}/${release.kind === 'dataset' ? 'datasets/' : ''}${repoPath(release.id)}/raw/main/README.md`)
+      ).text();
+      release.card = readme
+        .replace(/^---[\s\S]*?\n---/, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/[#>*`|]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 700);
+    } catch {
+      release.card = null;
+    }
+  });
+}
+
 const realIds = new Set([
   ...releases.keys(),
   ...[...best.values()].map((info) => `model:${info.id}`),
@@ -409,11 +431,13 @@ if (llm) {
   const releaseTarget = freshReleases.filter((r) => !r.derivative && ageDays(r.createdAt) <= 14).sort((a, b) => rank(b) - rank(a)).slice(0, 40);
   const useCaseTarget = [...freshUseCases].sort((a, b) => b.score - a.score).slice(0, 100);
   try {
+    await attachCardIntros(releaseTarget);
     llmStatus.releases = await enrichReleases(llm, releaseTarget, taxonomy);
     llmStatus.useCases = await enrichUseCases(llm, useCaseTarget, taxonomy);
   } catch (err) {
     llmStatus.error = String(err.message || err).slice(0, 200);
   }
+  for (const release of releaseTarget) delete release.card;
 }
 
 function merge(previous, fresh, keyOf, keep, cap, sort) {
