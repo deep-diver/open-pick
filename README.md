@@ -46,8 +46,8 @@ The site works as soon as Pages is enabled for the `main` branch. The daily job 
 
 | Name | Kind | Purpose |
 |---|---|---|
-| `HF_TOKEN` | Secret | Raises Hub API rate limits. Also used for the LLM step if `LLM_API_KEY` is not set. |
-| `LLM_API_KEY` | Secret | Key for any OpenAI-compatible chat API. |
+| `HF_TOKEN` | Secret | Raises Hub API rate limits. |
+| `LLM_API_KEY` | Secret | Key for any OpenAI-compatible chat API. The model step stays off until this is set. |
 | `LLM_BASE_URL` | Variable | Base URL of that API. Default: `https://router.huggingface.co/v1`. |
 | `LLM_MODEL` | Variable | Model id. Default: `openai/gpt-oss-20b`. |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Secrets | A free Reddit "script" app, for r/LocalLLaMA and friends. |

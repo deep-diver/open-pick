@@ -1,7 +1,7 @@
 import { http, normalizeText, parseJSON, sleep } from './lib.mjs';
 
 export function llmConfig() {
-  const apiKey = process.env.LLM_API_KEY || process.env.HF_TOKEN;
+  const apiKey = process.env.LLM_API_KEY;
   if (!apiKey) return null;
   return {
     apiKey,
