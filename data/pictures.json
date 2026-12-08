@@ -22,7 +22,7 @@
   "50759643": {
    "file": "pictures/50759643.jpg",
    "from": "post",
-   "alt": "image.png",
+   "alt": "",
    "page": "https://huggingface.co/mradermacher/prelude-base-GGUF",
    "origin": "https://www.nethype.de/huggingface_embed/quantpplgraph.png",
    "width": 640,
@@ -40,7 +40,7 @@
   "50781458": {
    "file": "pictures/50781458.jpg",
    "from": "post",
-   "alt": "http://runtimeterror.com/pages/iv/images/c2ab35a3baa41ed6359...",
+   "alt": "",
    "page": "https://news.ycombinator.com/item?id=50781458",
    "origin": "http://runtimeterror.com/pages/iv/images/c2ab35a3baa41ed63592afc40b76121a.png",
    "width": 640,
@@ -67,7 +67,7 @@
   "50786193": {
    "file": "pictures/50786193.jpg",
    "from": "post",
-   "alt": "Qwen: Qwen3.8 27B vs Qwen: Qwen4 35B A3B (local Strata Balanced) · Score 8.7 vs 9.3 | AI BENCHY",
+   "alt": "Qwen: Qwen3.8 27B vs Qwen: Qwen4 35B A3B (local Strata Balanced) \u00b7 Score 8.7 vs 9.3 | AI BENCHY",
    "page": "https://aibenchy.com/compare/qwen-qwen3-8-27b-high/qwen-qwen4-35b-a3b-local-high/",
    "origin": "https://aibenchy.com/og/en/compare/selector.png",
    "width": 640,
@@ -110,7 +110,7 @@
   "mastodon:117739771949045459": {
    "file": "pictures/mastodon-117739771949045459.jpg",
    "from": "post",
-   "alt": "Qwen3.8 vs. Qwen4: Welches KI-Modell korrigiert Podcast-Transkripte besser? – Steiger Legal",
+   "alt": "Qwen3.8 vs. Qwen4: Welches KI-Modell korrigiert Podcast-Transkripte besser? \u2013 Steiger Legal",
    "page": "https://steigerlegal.ch/2026/12/06/vergleich-qwen38-qwen4-podcast-transkript/",
    "origin": "https://assets.chaos.social/cache/preview_cards/images/052/280/170/original/48f79feed2ebaa5d.png",
    "width": 480,

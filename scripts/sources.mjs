@@ -346,7 +346,8 @@ export async function pictureCandidates(useCase) {
   for (const { url, text } of linked) {
     if (/\/tags?\//.test(url) || NOT_A_PAGE.test(url)) continue;
     const picture = raw(url);
-    if (IMAGE_FILE.test(picture)) own.push({ url: picture, alt: text && text !== url ? text : '', page: useCase.url });
+    // The text of a link is no description when it is only the address.
+    if (IMAGE_FILE.test(picture)) own.push({ url: picture, alt: /^https?:\/\//.test(text) ? '' : text, page: useCase.url });
     else links.push(picture);
   }
   for (const url of [...new Set(links)].slice(0, 6)) {
@@ -360,7 +361,8 @@ export async function pictureCandidates(useCase) {
     }
     own.push(...(await pagePictures(url)).map(on(url)));
   }
-  return [...new Map(own.filter((picture) => /^https?:\/\//.test(picture.url) && !DECORATION.test(picture.url)).map((picture) => [picture.url, { ...picture, alt: clip(picture.alt, 200) }])).values()].slice(0, 12);
+  // A file name is no description either.
+  return [...new Map(own.filter((picture) => /^https?:\/\//.test(picture.url) && !DECORATION.test(picture.url)).map((picture) => [picture.url, { ...picture, alt: /^\S+\.(png|jpe?g|gif|webp)$/i.test(picture.alt) ? '' : clip(picture.alt, 200) }])).values()].slice(0, 12);
 }
 
 async function hnComment(useCase) {
