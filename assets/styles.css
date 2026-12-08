@@ -959,20 +959,20 @@ a.m:hover {
   font-size: 15.5px;
   line-height: 1.5;
 }
+/* The words of the post are a quotation at the side of what the model wrote, in a lighter hand than the rest and with a rule for a frame. */
 blockquote {
   margin: 0;
-  padding: 22px 26px;
-  border-radius: 14px;
-  background: var(--surface);
-  font-size: 16.5px;
+  padding: 2px 0 2px 18px;
+  border-left: 3px solid var(--edge);
+  font-size: 15.5px;
   line-height: 1.65;
-  color: var(--ink);
+  color: var(--ink-2);
 }
 blockquote.clamped {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 4;
 }
 .more {
   margin-top: 12px;
@@ -1049,19 +1049,21 @@ blockquote.clamped {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 16px;
   margin: 0 -16px;
-  padding: 14px 16px;
+  padding: 8px 16px;
   border-radius: 12px;
 }
 .related a:hover {
   background: var(--surface);
 }
-/* Why a related use case is listed */
+/* What ties the group under it to this use case, written once */
 .related .tie {
-  grid-column: 1;
-  margin: 0 0 2px;
+  padding: 14px 0 4px;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--accent);
+}
+.related .tie:first-child {
+  padding-top: 2px;
 }
 .related b {
   grid-column: 1;
@@ -1069,7 +1071,7 @@ blockquote.clamped {
 }
 .related .meta {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1;
   align-self: center;
 }
 .related a:hover b {

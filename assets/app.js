@@ -116,15 +116,19 @@ function emphasize(text, pattern, link, short = false) {
     .join('');
 }
 
-// The words of the post without the addresses, and without what an address leaves behind: the bracket it sat in,
-// an empty pair of brackets, a bracket left open, a space before a mark, and the colon or dash that led to it at the end.
-function cleanQuote(text) {
+// The sources where a word after a hash mark is a tag and not part of a sentence.
+const TAGGED = new Set(['mastodon', 'reddit']);
+
+// The words of the post as something to read. The addresses go, and so do the tags of Mastodon and Reddit and the handles a post ends with.
+// Then goes what those leave behind: the bracket an address sat in, an empty pair of brackets, a bracket left open, a space before a mark,
+// and the colon or dash that led to an address at the end.
+function cleanQuote(text, source) {
+  const tagged = TAGGED.has(source);
   let out = String(text || '')
     .replace(/\((?:https?:\/\/|www\.)\S*\)/g, ' ')
-    .replace(/(?:https?:\/\/|www\.)\S+/g, ' ')
-    .replace(/# ([\w-]+)/g, '#$1')
-    .replace(/\(\s*\)/g, ' ')
-    .replace(/\s+/g, ' ');
+    .replace(/(?:https?:\/\/|www\.)\S+/g, ' ');
+  // Where a hash mark makes a tag, the whole tag goes. Elsewhere the mark is kept, as in a number sign.
+  out = (tagged ? out.replace(/#\s?[\p{L}\p{N}_]+/gu, ' ') : out.replace(/(^|\s)# ([\w-]+)/g, '$1#$2')).replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ');
   // A bracket that is never closed goes, and so does one that was never opened. A smiley keeps its bracket.
   const open = [];
   const drop = new Set();
@@ -140,11 +144,23 @@ function cleanQuote(text) {
     .split('')
     .filter((_, at) => !drop.has(at))
     .join('');
-  return out
+  out = out
     .replace(/\s+([,.;:!?)])/g, '$1')
-    .replace(/^[\s,:;]+|[\s,:;\-—–]+$/g, '')
-    .trim();
+    .replace(/^[\s,:;]+|[\s,:;\-—–]+$/g, '');
+  return (tagged ? dropHandles(out) : out).trim();
 }
+
+// A post on Mastodon often ends, after its last sentence, with a handle or a bare address, which says nothing once the tags are gone.
+// A few words there are taken for that only when each is one word with a hyphen, a dot, or an at sign in it.
+function dropHandles(text) {
+  const ends = [...text.matchAll(/[.!?。？！](?=\s|$)/g)];
+  const end = ends.length ? ends[ends.length - 1].index + 1 : 0;
+  const tail = text.slice(end).trim();
+  const words = tail ? tail.split(' ') : [];
+  if (!tail || words.length > 3 || !words.every((word) => /^@?[\w.-]+$/.test(word)) || !words.some((word) => /[-.@]/.test(word))) return text;
+  return text.slice(0, end).trim();
+}
+
 const isExcerpt = (useCase) => (useCase.excerpt === undefined ? /^…|…$/.test(String(useCase.text || '')) : Boolean(useCase.excerpt));
 
 function route() {
@@ -307,7 +323,7 @@ function caseSheet(useCase) {
     store.activities?.labelOf[useCase.activity] ? `<a href="${go({ activity: useCase.activity })}">${esc(store.activities.labelOf[useCase.activity])}</a>` : '',
     store.industries?.labelOf[useCase.industry] ? `<a href="${go({ industry: useCase.industry })}">${esc(store.industries.labelOf[useCase.industry])}</a>` : '',
   ].filter(Boolean);
-  const quote = QUOTED.has(useCase.source) ? cleanQuote(useCase.text) : '';
+  const quote = QUOTED.has(useCase.source) ? cleanQuote(useCase.text, useCase.source) : '';
   const excerpt = quote ? isExcerpt(useCase) : false;
   // What the post names for the setup is a row of tags, one for each.
   const row = (label, values) => (values?.length ? `<div><dt>${label}</dt><dd class="tags">${values.map((value) => `<span class="tag">${esc(value)}</span>`).join('')}</dd></div>` : '');
@@ -316,7 +332,9 @@ function caseSheet(useCase) {
     ['failed', 'Fell short', 'bad'],
     ['limits', 'Limits', 'warn'],
   ].filter(([key]) => detail[key]?.length);
-  const related = relatedTo(useCase);
+  // The related use cases go in groups by what ties them to this one, and the tie is written once over its group.
+  const groups = new Map();
+  for (const { other, why } of relatedTo(useCase)) groups.set(why, [...(groups.get(why) || []), other]);
   const at = store.order.indexOf(useCase.id);
   const neighbour = (step) => store.useCases.items.find((item) => item.id === store.order[at + step] && item.summary !== null) || null;
   const before = at > 0 ? neighbour(-1) : null;
@@ -367,15 +385,15 @@ function caseSheet(useCase) {
           : ''
       }
       ${
-        related.length
-          ? `<section><h3 class="label">Related use cases</h3><ul class="related">${related.map(({ other, why }) => `<li><a href="${go({ open: other.id })}"><span class="tie">${esc(why)}</span><b>${esc(headlineOf(other))}</b><span class="meta">${toneOf(other)}<span>${esc(SOURCES[sourceOf(other)] || other.source)}</span></span></a></li>`).join('')}</ul></section>`
+        groups.size
+          ? `<section><h3 class="label">Related use cases</h3><ul class="related">${[...groups].map(([why, others]) => `<li class="tie">${esc(why)}</li>${others.map((other) => `<li><a href="${go({ open: other.id })}"><b>${esc(headlineOf(other))}</b><span class="meta">${toneOf(other)}<span>${esc(SOURCES[sourceOf(other)] || other.source)}</span></span></a></li>`).join('')}`).join('')}</ul></section>`
           : ''
       }
       <div class="extra">
         ${
           quote
-            ? `<section><h3 class="label">In their own words</h3><blockquote class="${quote.length > 420 ? 'clamped' : ''}">${esc(quote)}</blockquote>${
-                quote.length > 420 ? '<button type="button" class="text-link more" data-more>Read the whole excerpt</button>' : ''
+            ? `<section><h3 class="label">In their own words</h3><blockquote class="${quote.length > 280 ? 'clamped' : ''}">${esc(quote)}</blockquote>${
+                quote.length > 280 ? '<button type="button" class="text-link more" data-more>Read the whole excerpt</button>' : ''
               }${excerpt ? '<p class="note">Only part of the post was collected. The whole of it is at the link to the post.</p>' : ''}</section>`
             : ''
         }
