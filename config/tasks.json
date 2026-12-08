@@ -13,8 +13,8 @@
     { "id": "any", "label": "Runs anywhere", "maxParams": null },
     { "id": "phone", "label": "Phone or browser (under 1B)", "maxParams": 1000000000 },
     { "id": "cpu", "label": "CPU only (under 4B)", "maxParams": 4000000000 },
-    { "id": "gpu", "label": "Consumer GPU, 8-16 GB (under 15B)", "maxParams": 15000000000 },
-    { "id": "workstation", "label": "Workstation GPU, 24-48 GB (under 35B)", "maxParams": 35000000000 },
+    { "id": "gpu", "label": "Consumer GPU, 8-16 GB", "maxParams": 15000000000 },
+    { "id": "workstation", "label": "Workstation GPU, 24-48 GB", "maxParams": 35000000000 },
     { "id": "server", "label": "Server or multi-GPU", "maxParams": null }
   ],
   "languages": [

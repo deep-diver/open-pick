@@ -9,17 +9,29 @@ export const compact = (n) => {
   return String(v);
 };
 
-export const fmtParams = (params) => {
+export const paramsShort = (params) => {
   if (!params) return '';
-  if (params >= 1e9) return `${(params / 1e9).toFixed(params >= 1e10 ? 0 : 1).replace(/\.0$/, '')}B params`;
-  return params >= 1e6 ? `${Math.round(params / 1e6)}M params` : `${Math.round(params / 1e3)}k params`;
+  if (params >= 1e9) return `${(params / 1e9).toFixed(params >= 1e10 ? 0 : 1).replace(/\.0$/, '')}B`;
+  return params >= 1e6 ? `${Math.round(params / 1e6)}M` : `${Math.round(params / 1e3)}k`;
 };
 
-export const humanSize = (size) => {
+export const sizeShort = (size) => {
   if (!size) return '';
   const range = size.match(/^([\d.]+[KMB]?)<n<([\d.]+[KMB]?)$/);
-  if (range) return `${range[1]}-${range[2]} rows`;
-  return size.startsWith('n<') ? `under ${size.slice(2)} rows` : size;
+  if (range) return `${range[1]}-${range[2]}`;
+  return size.startsWith('n<') ? `<${size.slice(2)}` : size;
+};
+
+export const shortAgo = (iso) => {
+  if (!iso) return '';
+  const hours = (Date.now() - Date.parse(iso)) / 3.6e6;
+  if (hours < 1) return 'now';
+  if (hours < 24) return `${Math.floor(hours)}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d`;
+  if (days < 90) return `${Math.floor(days / 7)}w`;
+  if (days < 365) return `${Math.floor(days / 30)}mo`;
+  return `${(days / 365).toFixed(1).replace(/\.0$/, '')}y`;
 };
 
 export function ago(iso) {
@@ -83,29 +95,20 @@ export function licenseClass(license) {
   return 'unknown';
 }
 
-export const licenseLabel = (license) =>
-  !license ? 'license not declared' : { other: 'custom license', unknown: 'license not declared' }[license] || license;
+export const licenseShort = (license) => (!license ? '—' : { other: 'custom', unknown: '—' }[license] || license);
 
-export const licenseChip = (license) => {
-  const kind = licenseClass(license);
-  const cls = kind === 'permissive' || kind === 'commercial' ? 'good' : kind === 'non-commercial' ? 'warn' : '';
-  return `<span class="chip ${cls}" title="${kind === 'permissive' ? 'Permissive license: commercial use is fine' : kind === 'commercial' ? 'Commercial use allowed, check the conditions' : kind === 'non-commercial' ? 'Not licensed for commercial use' : 'Check the license before relying on it'}">${esc(licenseLabel(license))}</span>`;
-};
-
-export const chip = (text, cls = '') => `<span class="chip ${cls}">${esc(text)}</span>`;
-
-export const taskChip = (task, taxonomy) =>
-  task ? `<a class="chip" href="#/finder?task=${encodeURIComponent(task)}">${esc(taxonomy.labelOf[task] || task)}</a>` : '';
-
-export const hubLink = (kind, id) => `<a class="mono" href="${hubUrl(kind, id)}" target="_blank" rel="noopener">${esc(id)}</a>`;
-
-export const byRank = (a, b) => (b.importance || b.score || 0) - (a.importance || a.score || 0);
+export const byRank = (a, b) => (b.score || 0) - (a.score || 0);
 
 export const query = (params) =>
   Object.entries(params)
     .filter(([, v]) => v != null && v !== '' && v !== 'any')
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join('&');
+
+export const trim = (text, max) => {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+};
 
 export async function getJSON(url) {
   const res = await fetch(url);

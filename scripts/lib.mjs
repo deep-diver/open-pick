@@ -111,7 +111,7 @@ export const htmlToText = (html = '') =>
   decode(
     html
       .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_, href, text) =>
-        text.trim() === href.trim() ? href : `${text} (${href})`
+        /\/tags\/|\/@[^/]+$|\/browse\//.test(href) || text.trim() === href.trim() ? text : `${text} (${href})`
       )
       .replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ')
       .replace(/<[^>]+>/g, ' ')

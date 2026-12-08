@@ -34,11 +34,10 @@ If an LLM key is configured, the job also asks a model to write a one-sentence "
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-- **Radar**: releases by period, type, and area, with news, Daily Papers, and what is trending.
-- **Use cases**: filter by area or source, search, or open every use case that mentions one model.
-- **Finder**: picks a task, language, hardware budget, and license, then queries the Hub API from the browser and ranks the results. Use-case mentions and discussion counts appear as signals.
+- **Radar**: a dense, sortable table of releases by period, type, and area. Click a row for linked news, Hacker News threads, Hub discussions, and other builds. News, Daily Papers, and what is trending sit below.
+- **Use cases**: filter by area or source, search, or open every use case that mentions one model. Click a row for the quote.
+- **Finder**: picks a task, language, hardware budget, and license, then queries the Hub API from the browser and ranks the results. Use-case mentions and discussion counts appear as columns.
 - **Playbooks**: situation guides written by hand.
-- **Ask**: turns a plain-language description into finder filters, using an API key the visitor supplies in their own browser.
 
 ## Setup
 

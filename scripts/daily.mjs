@@ -176,7 +176,7 @@ function significance(release) {
   if (!release.derivative && release.kind === 'model' && release.params >= 7e9) score += 0.5;
   return Math.round(Math.max(0, score) * 10) / 10;
 }
-const rank = (release) => release.importance || release.score || 0;
+const rank = (release) => release.score || 0;
 
 const freshReleases = [...releases.values()];
 for (const release of freshReleases) {
@@ -351,7 +351,7 @@ for (const story of hn?.stories || []) {
 }
 
 const QUOTED_SOURCES = new Set(['hn-comment', 'mastodon', 'reddit', 'devto']);
-const PROJECT_SOURCES = new Set(['gh', 'devto', 'mastodon', 'hn', 'reddit']);
+const PROJECT_SOURCES = new Set(['gh', 'devto', 'hn', 'reddit']);
 const DID_SOMETHING = /\b(i|we|our|i've|we've|i'm|using|use|used|built|build|building|running|run|deploy(?:ed|ing)?|shipped|made|creating|created|implemented|integrated|migrated|switched|replaced|wrote|training|trained|testing|tested|tried|recommend|suggest|serve|serving|hosted|hosting)\b/i;
 const isProjectStory = (story) =>
   /^show hn/i.test(story.title || '') ||
@@ -496,6 +496,19 @@ const useCaseList = merge(
   1500,
   (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen) || b.score - a.score
 );
+
+if (!llm) {
+  for (const release of releaseList) {
+    delete release.importance;
+    delete release.llmWhy;
+    release.why = heuristicWhy(release);
+  }
+  for (const useCase of useCaseList) {
+    delete useCase.situation;
+    delete useCase.outcome;
+    delete useCase.reviewed;
+  }
+}
 
 const familyOf = (id) =>
   id

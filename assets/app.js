@@ -1,248 +1,358 @@
-import { ago, byRank, chip, compact, dateOnly, dayCutoff, esc, fmtParams, hubLink, humanSize, licenseChip, query, SOURCES, taskChip } from './core.js';
-import { askView, finderView, playbookView, playbooksView } from './views.js';
+import { ago, byRank, compact, dateOnly, dayCutoff, esc, hubUrl, licenseClass, licenseShort, paramsShort, query, shortAgo, sizeShort, SOURCES, trim } from './core.js';
+import { finderView, playbookView, playbooksView } from './views.js';
 
 const app = document.querySelector('#app');
-const store = { taxonomy: null, radar: null, useCases: null, evidence: null, playbooks: null, meta: null, visit: null };
+const store = { taxonomy: null, radar: null, useCases: null, evidence: null, playbooks: null, meta: null };
 let mounted = [];
+let lastView = null;
 const onMount = (fn) => mounted.push(fn);
 
-function trackVisit() {
-  const now = Date.now();
-  const read = (key) => Number(localStorage.getItem(`open-pick.${key}`)) || 0;
-  let last = 0;
-  let previous = 0;
-  try {
-    last = read('lastVisit');
-    if (last && now - last > 30 * 60_000) localStorage.setItem('open-pick.previousVisit', String(last));
-    if (!last || now - last > 30 * 60_000) localStorage.setItem('open-pick.lastVisit', String(now));
-    previous = read('previousVisit');
-  } catch {
-    previous = 0;
-  }
-  return previous
-    ? { since: new Date(previous).toISOString(), label: 'since your last visit' }
-    : { since: new Date(now - 7 * 86_400_000).toISOString(), label: 'in the last 7 days' };
-}
+const PERIODS = { '24h': 1, '7d': 7, '30d': 30 };
+const LIMIT = 80;
+const SOURCE_SHORT = { hn: 'Hacker News', 'hn-comment': 'HN comment', gh: 'GitHub', devto: 'dev.to', mastodon: 'Mastodon', reddit: 'Reddit' };
+const RELEASE_SORTS = {
+  rank: () => byRank,
+  downloads: () => (a, b) => b.downloads - a.downloads,
+  likes: () => (a, b) => b.likes - a.likes,
+  uses: (uses) => (a, b) => uses(b) - uses(a),
+  new: () => (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+};
+const CASE_SORTS = {
+  score: () => (a, b) => b.score - a.score || Date.parse(b.firstSeen) - Date.parse(a.firstSeen),
+  new: () => (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+};
 
 function decorate(taxonomy) {
   taxonomy.labelOf = Object.fromEntries(taxonomy.tasks.map((t) => [t.id, t.label]));
   taxonomy.taskOf = Object.fromEntries(taxonomy.tasks.map((t) => [t.id, t]));
   taxonomy.groupOf = Object.fromEntries(taxonomy.tasks.map((t) => [t.id, t.group]));
   taxonomy.groupLabel = Object.fromEntries(taxonomy.groups.map((g) => [g.id, g.label]));
+  taxonomy.groupShort = Object.fromEntries(taxonomy.groups.map((g) => [g.id, g.label.split(/[ &/]+/)[0]]));
 }
 
-function releaseItem(release, taxonomy) {
-  const group = taxonomy.groupOf[release.task];
-  const facts = [
-    group ? taxonomy.groupLabel[group] : '',
-    release.kind === 'dataset' ? 'dataset' : '',
-    release.kind === 'model' ? fmtParams(release.params) : humanSize(release.size),
-  ]
-    .filter(Boolean)
-    .map((text) => chip(text, text === 'dataset' ? 'accent' : ''))
-    .join('');
-  const links = [
-    release.news?.length ? `<a href="${esc(release.news[0])}" target="_blank" rel="noopener">${release.news.length} news link${release.news.length > 1 ? 's' : ''}</a>` : '',
-    release.hn ? `<a href="${esc(release.hnUrl)}" target="_blank" rel="noopener">Hacker News, ${release.hn} points</a>` : '',
-  ].filter(Boolean).join(' · ');
-  const variants = release.variants
-    ? `<details><summary>${release.variants} more build${release.variants > 1 ? 's' : ''} (quantized, converted, or fine-tuned)</summary><div class="chips" style="margin-top:8px">${store.radar.releases
-        .filter((v) => v.variantOf === `${release.kind}:${release.id}`)
-        .map((v) => hubLink(v.kind, v.id))
-        .join('')}</div></details>`
-    : '';
-  return `<article class="item">
-    <div class="chips small">${facts}${release.license ? licenseChip(release.license) : ''}${chip(`${compact(release.likes)} likes`)}${chip(`${compact(release.downloads)} downloads / 30d`)}${release.derivative ? chip('derivative build') : ''}${!release.trusted && !release.derivative ? chip('community pick-up', 'accent') : ''}</div>
-    <a class="title" style="font-size:16px" href="https://huggingface.co/${release.kind === 'dataset' ? 'datasets/' : ''}${esc(release.id)}" target="_blank" rel="noopener">${esc(release.id)}</a>
-    <p class="why">${esc(release.why)}</p>
-    <div class="meta">Released ${ago(release.createdAt)} · first seen ${dateOnly(release.firstSeen)}${links ? ` · ${links}` : ''}</div>
-    ${variants}
-  </article>`;
+const areaOf = (task) => store.taxonomy?.groupShort?.[store.taxonomy.groupOf[task]] || '—';
+const evidenceFor = (kind, id) => store.evidence?.items?.[`${kind}:${id}`] || {};
+const keyOf = (item) => `${item.kind}:${item.id}`;
+const hubLink = (kind, id, label = id) => `<a href="${hubUrl(kind, id)}" target="_blank" rel="noopener" title="${esc(id)}">${esc(label)}</a>`;
+const inGroupOf = (group) => (task) =>
+  group === 'all' || store.taxonomy.groupOf[task] === group || Boolean(store.taxonomy.taskOf[task]?.alsoGroups?.includes(group));
+const areaItems = () => [['all', 'All areas'], ...store.taxonomy.groups.filter((g) => g.id !== 'other').map((g) => [g.id, g.groupShort])];
+
+function toolbar(segments, searchValue, placeholder) {
+  return `<div class="toolbar">${segments
+    .map(
+      (segment) =>
+        `<div class="seg"><b>${segment.label}</b>${segment.items
+          .map(([id, text]) => `<a class="${id === segment.active ? 'on' : ''}" href="${segment.url({ [segment.key]: id, open: '' })}">${esc(text)}</a>`)
+          .join('')}</div>`
+    )
+    .join('<span class="sep"></span>')}<span class="grow"></span><label class="search"><span aria-hidden="true">/</span><input id="search" type="search" placeholder="${esc(
+    placeholder
+  )}" value="${esc(searchValue || '')}" aria-label="Search" autocomplete="off" /></label></div>`;
 }
 
-function useCaseItem(useCase, taxonomy) {
+function bindSearch() {
+  const input = document.querySelector('#search');
+  let timer;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    timer = setTimeout(() => {
+      const current = route();
+      location.hash = `#/${current.view}?${query({ ...current.params, q, open: '' })}`;
+    }, 220);
+  });
+}
+
+function bindSort(selector, url) {
+  document.querySelectorAll(`${selector} th[data-sort]`).forEach((th) => th.addEventListener('click', () => (location.hash = url({ sort: th.dataset.sort, open: '' }))));
+}
+
+function toggleRows(selector, attribute, url) {
+  document.querySelector(selector)?.addEventListener('click', (event) => {
+    if (event.target.closest('a, button')) return;
+    const row = event.target.closest(`tr[${attribute}]`);
+    const key = row?.getAttribute(attribute);
+    if (key) location.hash = url({ open: store.open === key ? '' : key });
+  });
+}
+
+function leadLine(release) {
+  return release.hnTitle || (release.news || []).map((url) => store.radar.news.find((n) => n.url === url)?.title).find(Boolean) || '';
+}
+
+function releaseRow(release, lead) {
+  const evidence = evidenceFor(release.kind, release.id);
+  const mark = release.trusted
+    ? '<span class="mark t" title="Tracked lab">●</span>'
+    : release.derivative
+      ? '<span class="mark c" title="Derivative build">○</span>'
+      : '<span class="mark r" title="Community release">▲</span>';
+  const license = licenseClass(release.license);
+  const tone = license === 'permissive' || license === 'commercial' ? 'per' : license === 'non-commercial' ? 'non' : 'unk';
+  const line = lead ? leadLine(release) : '';
+  const [org, name] = release.id.split('/');
+  return `<tr class="clickable${lead ? ' lead' : ''}" data-key="${esc(keyOf(release))}">
+    <td class="idx">${mark}</td>
+    <td class="id"><a href="${hubUrl(release.kind, release.id)}" target="_blank" rel="noopener"><span class="dim">${esc(org)}/</span>${esc(name)}</a>${
+      line ? `<span class="sub">${esc(trim(line, 200))}</span>` : ''
+    }</td>
+    <td class="mute">${esc(areaOf(release.task))}</td>
+    <td class="mono mute">${(release.kind === 'model' ? paramsShort(release.params) : sizeShort(release.size)) || '—'}</td>
+    <td class="mono lic ${tone}">${esc(licenseShort(release.license))}</td>
+    <td class="num">${compact(release.downloads)}</td>
+    <td class="num mute hide-md">${compact(release.likes)}</td>
+    <td class="num mute hide-lg">${evidence.threads || '·'}</td>
+    <td class="num">${evidence.mentions || '·'}</td>
+    <td class="num mute">${shortAgo(release.createdAt)}</td>
+  </tr>`;
+}
+
+function releaseDetail(release) {
+  const evidence = evidenceFor(release.kind, release.id);
+  const news = (release.news || [])
+    .map((url) => ({ url, title: store.radar.news.find((n) => n.url === url)?.title }))
+    .filter((item) => item.title)
+    .slice(0, 6);
+  const variants = store.radar.releases.filter((item) => item.variantOf === keyOf(release));
+  const rows = [
+    ['Task', esc(store.taxonomy.labelOf[release.task] || 'Uncategorized')],
+    ['Released', `${dateOnly(release.createdAt)} · first seen ${dateOnly(release.firstSeen)}`],
+    release.langs?.length ? ['Languages', esc(release.langs.slice(0, 14).join(', '))] : null,
+    news.length ? ['In the news', news.map((item) => `<a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.title)}</a>`).join('<br>')] : null,
+    release.hn
+      ? ['Hacker News', `<a href="${esc(release.hnUrl)}" target="_blank" rel="noopener">${esc(release.hnTitle || 'Discussion')}</a> · ${release.hn} points`]
+      : null,
+    evidence.threadTitles?.length ? ['Hub discussions', evidence.threadTitles.map(esc).join('<br>')] : null,
+    evidence.mentions
+      ? ['Use cases', `<a href="#/use-cases?model=${encodeURIComponent(release.id)}">${evidence.mentions} collected mention${evidence.mentions > 1 ? 's' : ''}</a>`]
+      : null,
+    variants.length ? ['Other builds', `<span class="variants">${variants.map((item) => hubLink(item.kind, item.id, item.id.split('/')[1])).join('')}</span>`] : null,
+  ].filter(Boolean);
+  return `<tr class="detail"><td></td><td colspan="9"><dl>${rows.map(([term, value]) => `<dt>${term}</dt><dd>${value}</dd>`).join(
+    ''
+  )}</dl><a class="act" href="#/finder?${query({ task: release.task })}">Compare every option in the finder →</a></td></tr>`;
+}
+
+function useCaseRow(useCase, textWidth, compactModels, sortable) {
+  const what = useCase.source === 'hn-comment' ? trim(useCase.text, textWidth) : useCase.title || trim(useCase.text, textWidth);
+  const shown = compactModels ? useCase.models.slice(0, 1) : useCase.models.slice(0, 2);
+  const links = shown.map((id) => (compactModels ? hubLink('model', id, id.split('/')[1]) : hubLink('model', id))).join('<br>');
+  const more = useCase.models.length > shown.length ? `<span class="dim"> +${useCase.models.length - shown.length}</span>` : '';
+  return `<tr class="clickable" data-uc="${esc(useCase.id)}">
+    <td class="num mute">${shortAgo(useCase.createdAt)}</td>
+    <td class="mono mute hide-md">${SOURCE_SHORT[useCase.source] || useCase.source}</td>
+    <td class="what">${esc(what)}</td>
+    <td class="mute hide-md">${esc(areaOf(useCase.task))}</td>
+    <td class="mono">${links}${more}</td>
+    ${compactModels ? '' : `<td class="num mute hide-md">${useCase.score ? compact(useCase.score) : '·'}</td>`}
+  </tr>`;
+}
+
+function useCaseDetail(useCase, colspan) {
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
-  const outcome = { positive: ['worked well', 'good'], negative: ['did not work', 'bad'], neutral: ['mixed results', ''] }[useCase.outcome];
-  const original = (label) => `<a href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
-  return `<article class="item">
-    <div class="chips small">${chip(SOURCES[useCase.source] || useCase.source, 'accent')}${useCase.task ? taskChip(useCase.task, taxonomy) : ''}${outcome ? chip(outcome[0], outcome[1]) : ''}${useCase.score ? chip(`${compact(useCase.score)} ${useCase.source === 'gh' ? 'stars' : 'points'}`) : ''}</div>
-    <div class="title">${esc(useCase.situation || useCase.title || useCase.text.slice(0, 140))}</div>
-    ${useCase.situation ? `<div class="small">${original(useCase.title || 'Read the original')}</div>` : ''}
-    ${useCase.text && useCase.text !== useCase.title ? `<p class="why">${esc(useCase.text)}</p>` : ''}
-    <div class="chips">${ids.map(([kind, id]) => `<a class="chip mono" href="#/use-cases?model=${encodeURIComponent(id)}">${esc(id)}</a>`).join('')}</div>
-    <div class="meta">${useCase.situation ? '' : `${original('Original post')} · `}${ago(useCase.createdAt)}</div>
-  </article>`;
+  const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
+  return `<tr class="detail uc"><td></td><td colspan="${colspan}">${
+    quote ? `<blockquote>${esc(quote)}</blockquote>` : ''
+  }<p class="mono" style="margin-top:10px"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a>${
+    quote && useCase.title ? ` <span class="dim">on</span> ${esc(trim(useCase.title, 100))}` : ''
+  }</p>${
+    ids.length ? `<p class="mono mute" style="margin-top:6px">Mentions ${ids.map(([kind, id]) => hubLink(kind, id)).join(' <span class="dim">·</span> ')}</p>` : ''
+  }</td></tr>`;
 }
 
-function playbookItem(playbook) {
-  return `<div>
-    <a class="title" href="#/playbooks/${esc(playbook.id)}">${esc(playbook.title)}</a>
-    ${playbook.status !== 'published' ? '<span class="badge warn">Draft, not reviewed</span>' : ''}
-    <p class="muted small">${esc(playbook.situation)}</p>
-  </div>`;
-}
-
-function homeView() {
-  const { taxonomy, radar, useCases, playbooks, visit } = store;
-  if (!radar || !taxonomy) {
-    return '<section><h1>Which open model or dataset should I use?</h1><p class="lede">The first daily run has not finished yet. Come back shortly.</p></section>';
-  }
-  const since = visit.since.slice(0, 10);
-  const releases = radar.releases.filter((r) => !r.variantOf && r.firstSeen >= since);
-  const cases = (useCases?.items || []).filter((u) => u.firstSeen >= since).sort((a, b) => b.score - a.score);
-  const stories = [...radar.news, ...radar.papers].filter((n) => dateOnly(n.publishedAt || n.firstSeen) >= since);
-  const top = radar.releases.filter((r) => !r.variantOf && !r.derivative).sort(byRank);
-  const picks = top.filter((r) => r.firstSeen >= since).slice(0, 5);
-  return `
-  <section>
-    <h1>Which open model or dataset should I use?</h1>
-    <p class="lede">Live picks from the Hugging Face Hub, a daily release radar, and real use cases collected from around the web.</p>
-    <div class="cta">
-      <a class="btn primary" href="#/finder">Find a pick</a>
-      <a class="btn" href="#/ask">Describe your situation</a>
-    </div>
-  </section>
-  <section class="section">
-    <div class="section-head"><h2>What's new ${esc(visit.label)}</h2><a href="#/radar">Open the radar</a></div>
-    <div class="tiles">
-      <div class="tile"><div class="label">New releases</div><div class="value">${compact(releases.length)}</div></div>
-      <div class="tile"><div class="label">News stories and papers</div><div class="value">${compact(stories.length)}</div></div>
-      <div class="tile"><div class="label">Real use cases</div><div class="value">${compact(cases.length)}</div></div>
-    </div>
-  </section>
-  <section class="section">
-    <div class="section-head"><h2>Releases worth a look</h2><a href="#/radar">All releases</a></div>
-    <div class="card">${(picks.length ? picks : top.slice(0, 5)).map((r) => releaseItem(r, taxonomy)).join('') || '<p class="muted">Nothing yet.</p>'}</div>
-  </section>
-  <div class="cols section">
-    <section>
-      <div class="section-head"><h2>How people are using them</h2><a href="#/use-cases">All use cases</a></div>
-      <div class="card">${cases.slice(0, 6).map((u) => useCaseItem(u, taxonomy)).join('') || '<p class="muted">No new use cases yet.</p>'}</div>
-    </section>
-    <section>
-      <h2>Playbooks</h2>
-      <div class="card stack">${(playbooks?.items || []).map(playbookItem).join('') || '<p class="muted">No playbooks yet.</p>'}<p class="small"><a href="#/playbooks">What playbooks are</a></p></div>
-    </section>
-  </div>`;
-}
+const storyRow = (item) =>
+  `<tr><td class="num mute">${dateOnly(item.publishedAt).slice(5)}</td><td class="what"><a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(trim(item.title, 140))}</a></td><td class="mono mute hide-md">${esc(
+    item.name || item.source
+  )}</td></tr>`;
 
 function radarView(params) {
   const { taxonomy, radar } = store;
-  if (!radar || !taxonomy) return homeView();
-  const period = ['24h', '7d', '30d'].includes(params.period) ? params.period : '7d';
-  const group = taxonomy.groupLabel[params.group] ? params.group : 'all';
+  if (!radar || !taxonomy) return '<p class="empty">The first daily run has not finished yet. Come back shortly.</p>';
+  const period = PERIODS[params.period] ? params.period : '7d';
+  const group = params.group === 'all' || taxonomy.groupLabel[params.group] ? params.group : 'all';
   const kind = ['model', 'dataset'].includes(params.kind) ? params.kind : 'all';
-  const since = dayCutoff({ '24h': 1, '7d': 7, '30d': 30 }[period]);
-  const inGroup = (task) => group === 'all' || taxonomy.groupOf[task] === group || Boolean(taxonomy.taskOf[task]?.alsoGroups?.includes(group));
-  const limit = 60;
-  const releases = radar.releases.filter((r) => r.firstSeen >= since && inGroup(r.task) && (kind === 'all' || kind === r.kind) && !r.variantOf).sort(byRank);
-  const linkedNews = new Set(radar.releases.filter((r) => inGroup(r.task)).flatMap((r) => r.news || []));
-  const stories = radar.news.filter((n) => dateOnly(n.publishedAt) >= since && (group === 'all' || linkedNews.has(n.url)));
-  const papers = group === 'all' ? radar.papers.filter((p) => dateOnly(p.publishedAt) >= since) : [];
-  const trending = radar.trending.models.filter((m) => inGroup(m.task)).slice(0, 12);
-  const href = (extra) => `#/radar?${query({ period, group, kind, ...extra })}`;
-  const pill = (label, url, on) => `<a class="${on ? 'on' : ''}" href="${url}">${label}</a>`;
+  const sort = RELEASE_SORTS[params.sort] ? params.sort : 'rank';
+  const search = (params.q || '').toLowerCase();
+  store.open = params.open || '';
+  const since = dayCutoff(PERIODS[period]);
+  const inGroup = inGroupOf(group);
+  const uses = (release) => evidenceFor(release.kind, release.id).mentions || 0;
+  const url = (extra) => `#/radar?${query({ period, group, kind, sort, q: params.q, ...extra })}`;
+  const scoped = radar.releases.filter((release) => release.firstSeen >= since && inGroup(release.task) && (kind === 'all' || kind === release.kind));
+  const rows = scoped.filter((release) => !release.variantOf && (!search || release.id.toLowerCase().includes(search))).sort(RELEASE_SORTS[sort](uses));
+  const builds = scoped.filter((release) => release.variantOf).length;
+  const head = (key, label, classes) => `<th class="sortable ${sort === key ? `on${key === 'new' ? ' rev' : ''}` : ''} ${classes}" data-sort="${key}">${label}</th>`;
+  const withDetail = (release, lead) => releaseRow(release, lead) + (store.open === keyOf(release) ? releaseDetail(release) : '');
+  const groupRow = (label, count) => `<tr class="group"><td></td><td colspan="9">${label}<span>${count}</span></td></tr>`;
+
+  let body = '';
+  if (sort === 'rank') {
+    const labs = rows.filter((release) => release.trusted && !release.derivative);
+    const rest = rows.filter((release) => !(release.trusted && !release.derivative));
+    const shownLabs = labs.slice(0, LIMIT);
+    const shownRest = rest.slice(0, Math.max(0, LIMIT - shownLabs.length));
+    body =
+      (labs.length ? groupRow('Tracked labs', labs.length) + shownLabs.map((release, index) => withDetail(release, index < 3)).join('') : '') +
+      (rest.length ? groupRow('Community, rising', rest.length) + shownRest.map((release) => withDetail(release, false)).join('') : '');
+  } else {
+    body = rows.slice(0, LIMIT).map((release) => withDetail(release, false)).join('');
+  }
+
+  const allCases = store.useCases?.items || [];
+  const recentCases = allCases.filter((useCase) => useCase.firstSeen >= since);
+  const cases = recentCases.filter((useCase) => group === 'all' || inGroup(useCase.task)).sort(CASE_SORTS.score()).slice(0, 8);
+  const linked = new Set(scoped.flatMap((release) => release.news || []));
+  const stories = radar.news.filter((item) => dateOnly(item.publishedAt) >= since && (group === 'all' || linked.has(item.url))).slice(0, 8);
+  const trending = radar.trending.models.filter((item) => inGroup(item.task)).slice(0, 8);
+  const papers = group === 'all' ? radar.papers.slice(0, 5) : [];
+  const caseRow = (useCase) => useCaseRow(useCase, 110, true) + (store.open === useCase.id ? useCaseDetail(useCase, 4) : '');
+
+  onMount(() => {
+    bindSearch();
+    bindSort('.tbl.radar', url);
+    toggleRows('#radar-rows', 'data-key', url);
+    toggleRows('#radar-cases', 'data-uc', url);
+  });
+
   return `
-  <section>
-    <h1>Release radar</h1>
-    <p class="lede">New models and datasets from trusted labs, plus community releases that are gaining traction, every day.</p>
-    <div class="filters" style="margin-top:16px">
-      ${[['24h', 'Last 24 hours'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']].map(([id, label]) => pill(label, href({ period: id }), period === id)).join('')}
-      <span class="faint">|</span>
-      ${[['all', 'All types'], ['model', 'Models'], ['dataset', 'Datasets']].map(([id, label]) => pill(label, href({ kind: id }), kind === id)).join('')}
-      <span class="faint">|</span>
-      ${[['all', 'Every area'], ...taxonomy.groups.filter((g) => g.id !== 'other').map((g) => [g.id, g.label])].map(([id, label]) => pill(label, href({ group: id }), group === id)).join('')}
-    </div>
+  <section class="page-head">
+    <div><h1>Releases</h1><p>New models and datasets from tracked labs, plus community releases that are picking up. Click a row for context.</p></div>
+    <p class="statline"><b>${rows.length}</b> releases · <b>${rows.filter((r) => r.trusted).length}</b> from labs${builds ? ` · <b>${builds}</b> more builds` : ''}</p>
   </section>
-  <section>
-    <div class="section-head"><h2>Releases (${releases.length})</h2>${releases.length > limit ? `<span class="muted small">Showing the ${limit} most significant. Narrow with the filters above.</span>` : ''}</div>
-    <div class="card">${releases.slice(0, limit).map((r) => releaseItem(r, taxonomy)).join('') || '<p class="muted">No releases match these filters yet.</p>'}</div>
-  </section>
-  <div class="cols section">
-    <section>
-      <h2>In the news (${stories.length})</h2>
-      <div class="card">${stories.map((n) => `<article class="item"><a class="title" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a><div class="meta">${esc(n.name || n.source)} · ${dateOnly(n.publishedAt)}</div></article>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>
+  ${toolbar(
+    [
+      { key: 'period', label: 'Period', active: period, url, items: [['24h', '24 hours'], ['7d', '7 days'], ['30d', '30 days']] },
+      { key: 'group', label: 'Area', active: group, url, items: areaItems() },
+      { key: 'kind', label: 'Type', active: kind, url, items: [['all', 'All'], ['model', 'Models'], ['dataset', 'Datasets']] },
+    ],
+    params.q,
+    'Search releases'
+  )}
+  <table class="tbl fit radar">
+    <thead><tr><th class="w-36"></th><th>Release</th><th class="w-80">Area</th><th class="w-90">Size</th><th class="w-120">License</th>${head(
+      'downloads',
+      'DL / 30d',
+      'num w-90'
+    )}${head('likes', 'Likes', 'num w-80 hide-md')}<th class="num w-90 hide-lg">Hub disc.</th>${head('uses', 'Use cases', 'num w-90')}${head('new', 'Age', 'num w-60')}</tr></thead>
+    <tbody id="radar-rows">${body}</tbody>
+  </table>
+  ${rows.length > LIMIT ? `<p class="note">Showing the ${LIMIT} highest-ranked. Narrow the period, area, or type to see the rest.</p>` : ''}
+  ${rows.length ? '' : '<p class="empty">No releases match. Widen the period or clear the search.</p>'}
+  <div class="cols">
+    <section class="sec">
+      <div class="sec-head"><h2>Use cases <span>${recentCases.length}</span></h2><a href="#/use-cases">All use cases →</a></div>
+      <table class="tbl fit">
+        <thead><tr><th class="num w-56">When</th><th class="w-90 hide-md">Source</th><th>What people did</th><th class="w-80 hide-md">Area</th><th class="w-190">Model</th></tr></thead>
+        <tbody id="radar-cases">${cases.map(caseRow).join('')}</tbody>
+      </table>
     </section>
-    <section class="stack">
-      <div>
-        <h2>Trending on the Hub</h2>
-        <div class="card">${trending.map((m) => `<article class="item"><a class="title mono" style="font-size:14px" href="https://huggingface.co/${esc(m.id)}" target="_blank" rel="noopener">${esc(m.id)}</a><div class="meta">${esc(taxonomy.labelOf[m.task] || 'uncategorized')}${m.delta != null ? ` · ${m.delta >= 0 ? '+' : ''}${compact(m.delta)} downloads in 24h` : ''}</div></article>`).join('') || '<p class="muted">Nothing yet.</p>'}</div>
-      </div>
-      ${papers.length ? `<div><h2>Daily papers</h2><div class="card">${papers.slice(0, 10).map((p) => `<article class="item"><a class="title" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a><div class="meta">${p.upvotes || 0} upvotes · ${dateOnly(p.publishedAt)}</div></article>`).join('')}</div></div>` : ''}
+    <section class="sec">
+      <div class="sec-head"><h2>In the news</h2></div>
+      <table class="tbl fit">
+        <thead><tr><th class="num w-56">Date</th><th>Story</th><th class="w-110 hide-md">Source</th></tr></thead>
+        <tbody>${stories.map(storyRow).join('')}</tbody>
+      </table>
+      ${
+        papers.length
+          ? `<div class="sec-head" style="margin-top:28px"><h2>Daily papers</h2></div><table class="tbl fit"><thead><tr><th class="num w-70">Upvotes</th><th>Paper</th></tr></thead><tbody>${papers
+              .map((paper) => `<tr><td class="num mute">${paper.upvotes || 0}</td><td class="what"><a href="${esc(paper.url)}" target="_blank" rel="noopener">${esc(trim(paper.title, 140))}</a></td></tr>`)
+              .join('')}</tbody></table>`
+          : ''
+      }
+      <div class="sec-head" style="margin-top:28px"><h2>Trending on the Hub</h2></div>
+      <table class="tbl fit">
+        <thead><tr><th class="num w-36">#</th><th>Model</th><th class="w-80">Area</th><th class="num w-90">DL / 30d</th><th class="num w-70">24h</th></tr></thead>
+        <tbody>${trending
+          .map(
+            (item, index) =>
+              `<tr><td class="num mute">${index + 1}</td><td class="id">${hubLink('model', item.id)}</td><td class="mute">${esc(areaOf(item.task))}</td><td class="num">${compact(
+                item.downloads
+              )}</td><td class="num ${item.delta > 0 ? 'up' : item.delta < 0 ? 'down' : 'mute'}">${item.delta == null ? '·' : `${item.delta > 0 ? '+' : ''}${compact(item.delta)}`}</td></tr>`
+          )
+          .join('')}</tbody>
+      </table>
     </section>
   </div>`;
 }
 
 function useCasesView(params) {
   const { taxonomy, useCases } = store;
-  if (!useCases || !taxonomy) return homeView();
-  const group = taxonomy.groupLabel[params.group] ? params.group : 'all';
+  if (!useCases || !taxonomy) return '<p class="empty">The first daily run has not finished yet. Come back shortly.</p>';
+  const group = params.group === 'all' || taxonomy.groupLabel[params.group] ? params.group : 'all';
   const source = SOURCES[params.source] ? params.source : 'all';
   const model = params.model || '';
   const search = (params.q || '').toLowerCase();
+  const sort = CASE_SORTS[params.sort] ? params.sort : 'score';
+  store.open = params.open || '';
+  const inGroup = inGroupOf(group);
+  const url = (extra) => `#/use-cases?${query({ group, source, model, sort, q: params.q, ...extra })}`;
   const all = useCases.items || [];
-  const items = all.filter(
-    (u) =>
-      (group === 'all' || taxonomy.groupOf[u.task] === group || Boolean(taxonomy.taskOf[u.task]?.alsoGroups?.includes(group))) &&
-      (source === 'all' || u.source === source) &&
-      (!model || u.models.includes(model) || u.datasets.includes(model)) &&
-      (!search || `${u.title} ${u.text}`.toLowerCase().includes(search))
+  const present = new Set(all.map((useCase) => useCase.source));
+  const sourceItems = [['all', 'All sources'], ['hn', 'Hacker News'], ['gh', 'GitHub'], ['devto', 'dev.to'], ['mastodon', 'Mastodon'], ['reddit', 'Reddit']].filter(
+    ([id]) => id === 'all' || present.has(id)
   );
-  const href = (extra) => `#/use-cases?${query({ group, source, model, q: params.q, ...extra })}`;
-  const pill = (label, url, on) => `<a class="${on ? 'on' : ''}" href="${url}">${label}</a>`;
+  const items = all
+    .filter(
+      (useCase) =>
+        (group === 'all' || inGroup(useCase.task)) &&
+        (source === 'all' || useCase.source === source || (source === 'hn' && useCase.source === 'hn-comment')) &&
+        (!model || useCase.models.includes(model) || useCase.datasets.includes(model)) &&
+        (!search || `${useCase.title} ${useCase.text} ${[...useCase.models, ...useCase.datasets].join(' ')}`.toLowerCase().includes(search))
+    )
+    .sort(CASE_SORTS[sort]());
+  const head = (key, label, classes) => `<th class="sortable ${sort === key ? `on${key === 'new' ? ' rev' : ''}` : ''} ${classes}" data-sort="${key}">${label}</th>`;
+
   onMount(() => {
-    const input = document.querySelector('#uc-search');
-    let timer;
-    input.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => (location.hash = `#/use-cases?${query({ group, source, model, q: input.value.trim() })}`), 250);
-    });
+    bindSearch();
+    bindSort('.tbl.fit', url);
+    toggleRows('#use-case-rows', 'data-uc', url);
   });
-  const present = new Set(all.map((u) => u.source));
+
   return `
-  <section>
-    <h1>Real use cases</h1>
-    <p class="lede">Posts, projects, and write-ups where people say what they built with an open model or dataset, collected daily from Hacker News, GitHub, dev.to, Mastodon, and Reddit.</p>
-    ${model ? `<p class="note">Showing use cases that mention <span class="mono">${esc(model)}</span>. <a href="#/use-cases">Clear</a></p>` : ''}
-    <div class="filters" style="margin-top:16px">
-      <input id="uc-search" type="search" placeholder="Search use cases" value="${esc(params.q || '')}" aria-label="Search use cases" style="min-width:200px" />
-      ${[['all', 'Every area'], ...taxonomy.groups.filter((g) => g.id !== 'other').map((g) => [g.id, g.label])].map(([id, label]) => pill(label, href({ group: id }), group === id)).join('')}
-    </div>
-    <div class="filters">
-      ${[['all', 'All sources'], ...Object.entries(SOURCES).filter(([id]) => id !== 'hn-comment' && present.has(id)).map(([id, label]) => [id === 'hn' ? 'hn' : id, label])].map(([id, label]) => pill(label, href({ source: id }), source === id)).join('')}
-    </div>
+  <section class="page-head">
+    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Click a row for the quote.</p></div>
+    <p class="statline"><b>${items.length}</b> use cases${model ? ` · mentioning <b>${esc(model)}</b> · <a href="#/use-cases">clear</a>` : ''}</p>
   </section>
-  <section>
-    <div class="section-head"><h2>${items.length} use case${items.length === 1 ? '' : 's'}</h2></div>
-    <div class="card">${items.map((u) => useCaseItem(u, taxonomy)).join('') || '<p class="muted">No use cases match. Try fewer filters.</p>'}</div>
-  </section>`;
+  ${toolbar(
+    [
+      { key: 'group', label: 'Area', active: group, url, items: areaItems() },
+      { key: 'source', label: 'Source', active: source, url, items: sourceItems },
+    ],
+    params.q,
+    'Search use cases'
+  )}
+  <table class="tbl fit">
+    <thead><tr>${head('new', 'When', 'num w-56')}<th class="w-90">Source</th><th>What people did</th><th class="w-80">Area</th><th class="w-250">Models</th>${head('score', 'Points', 'num w-70 hide-md')}</tr></thead>
+    <tbody id="use-case-rows">${items.map((useCase) => useCaseRow(useCase, 170, false) + (store.open === useCase.id ? useCaseDetail(useCase, 5) : '')).join('')}</tbody>
+  </table>
+  ${items.length ? '' : '<p class="empty">No use cases match. Try fewer filters or a different search.</p>'}`;
 }
 
 function route() {
   const hash = location.hash.replace(/^#\/?/, '');
   const [path, search] = hash.split('?');
   const [view, arg] = path.split('/');
-  return { view: view || 'home', arg, params: Object.fromEntries(new URLSearchParams(search || '')) };
+  return { view: view || 'radar', arg, params: Object.fromEntries(new URLSearchParams(search || '')) };
 }
 
 function render() {
   const { view, arg, params } = route();
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === view));
   const views = {
-    home: homeView,
     radar: () => radarView(params),
     'use-cases': () => useCasesView(params),
     finder: () => finderView(params, store, onMount),
     playbooks: () => (arg ? playbookView(arg, store) : playbooksView(store)),
-    ask: () => askView(store, onMount),
   };
-  app.innerHTML = (views[view] || homeView)();
+  app.innerHTML = (views[view] || radarView)(params);
   if (store.meta) {
-    const failed = Object.entries(store.meta.sources || {}).filter(([, s]) => !s.ok).map(([id]) => id);
-    document.querySelector('#foot').innerHTML = `Data refreshed ${ago(store.meta.generatedAt)} by a daily GitHub Action${failed.length ? `. Sources not reached in the last run: ${esc(failed.join(', '))}` : ''}. Hub data comes from the Hugging Face API; use cases link to their original posts. · <a href="https://github.com/deep-diver/open-pick">Source and config on GitHub</a>`;
+    document.querySelector('#status').innerHTML = `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
+    document.querySelector('#foot').innerHTML = `Collected once a day from the Hugging Face Hub, Hacker News, GitHub, dev.to, Mastodon, and news feeds. Rankings use downloads, likes, and collected mentions, not benchmarks. · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
   }
-  window.scrollTo(0, 0);
   for (const fn of mounted.splice(0)) fn();
+  if (view !== lastView) window.scrollTo(0, 0);
+  lastView = view;
 }
 
 async function boot() {
@@ -263,9 +373,14 @@ async function boot() {
     optional('data/meta.json'),
   ]);
   if (taxonomy) decorate(taxonomy);
-  Object.assign(store, { taxonomy, radar: radar?.releases ? radar : null, useCases, evidence, playbooks, meta, visit: trackVisit() });
+  Object.assign(store, { taxonomy, radar: radar?.releases ? radar : null, useCases, evidence, playbooks, meta });
   render();
   window.addEventListener('hashchange', render);
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== '/' || event.target.closest('input, textarea, select')) return;
+    event.preventDefault();
+    document.querySelector('#search')?.focus();
+  });
 }
 
 boot();
