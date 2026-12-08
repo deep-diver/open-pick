@@ -1494,6 +1494,12 @@ footer a:hover {
     padding: 0 20px 40px;
   }
 }
+/* On the narrowest phones the sentence has a third line, so that it is whole there as well. */
+@media (max-width: 350px) {
+  .entry .sum {
+    -webkit-line-clamp: 3;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
