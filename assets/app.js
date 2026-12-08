@@ -16,12 +16,12 @@ const TONES = [
 ];
 const NO_TASK = 'uncategorized';
 const FACET_LIMIT = 8;
-// Color marks the kind of content: pictures and video in violet, sound in aqua. Text carries no mark.
+// The dot marks the area. Color only separates pictures and video, in violet, from sound, in aqua; every other area takes a gray dot.
 const MODALITY = { multimodal: 'vision', image: 'vision', video: 'vision', audio: 'audio' };
-const dot = (group) => (MODALITY[group] ? `<i class="dot ${MODALITY[group]}"></i>` : '');
+const dot = (group) => `<i class="dot ${MODALITY[group] || 'plain'}"></i>`;
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
-const store = { useCases: null, taxonomy: null, meta: null, more: {}, models: null, pictures: null };
+const store = { useCases: null, taxonomy: null, meta: null, more: {}, models: null, pictures: null, industries: null };
 const pictureOf = (useCase) => store.pictures?.[useCase.id];
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -99,6 +99,7 @@ function route() {
   return {
     q: params.q || '',
     area: params.area || params.group || '',
+    industry: params.industry || '',
     task: params.task || '',
     model: params.model || '',
     source: params.source || '',
@@ -136,7 +137,9 @@ function detail(useCase, link) {
   const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
   const drawing = pictureOf(useCase);
   return `<tr class="detail uc"><td colspan="4">${drawing ? picture(drawing) : ''}${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
-    <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a>${useCase.title ? ` <span class="dim">on</span> ${esc(trim(useCase.title, 120))}` : ''}</p>${
+    <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a> <span class="dim">on</span> ${esc(SOURCES[sourceOf(useCase)] || useCase.source)}${
+      useCase.title ? ` <span class="dim">·</span> ${esc(trim(useCase.title, 120))}` : ''
+    }</p>${
       ids.length
         ? `<p class="mono mute links">Mentions ${ids.map(([kind, id]) => `<a href="${link({ model: id })}">${esc(id)}</a> <a href="${hubUrl(kind, id)}" target="_blank" rel="noopener" title="Open on the Hugging Face Hub">Hub ↗</a>`).join(' <span class="dim">·</span> ')}</p>`
         : ''
@@ -168,6 +171,7 @@ function render() {
     Date.parse(useCase.createdAt) >= since &&
     (!search || haystack.get(useCase.id).includes(search)) &&
     (skip === 'area' || !state.area || inArea(useCase.task)) &&
+    (skip === 'industry' || !state.industry || useCase.industry === state.industry) &&
     (skip === 'task' || !state.task || taskOf(useCase) === state.task) &&
     (skip === 'model' || !state.model || idsOf(useCase).includes(state.model)) &&
     (skip === 'source' || !state.source || sourceOf(useCase) === state.source) &&
@@ -193,6 +197,20 @@ function render() {
   const areas = withActive(options('area', (u) => [taxonomy.groupOf[u.task] || 'other'], (id) => taxonomy.groupLabel[id] || 'Other'), state.area, taxonomy.groupLabel[state.area] || state.area).sort(
     (a, b) => (groupRank.get(a[0]) ?? groupRank.size) - (groupRank.get(b[0]) ?? groupRank.size)
   );
+  // The industries come from config/industries.json, where the model that summarizes also picks one for each use case.
+  const { list = [], labelOf: industryLabel = {}, shortOf: industryShort = {}, aboutOf = {} } = store.industries || {};
+  const industryRank = new Map(list.map((industry, index) => [industry.id, index]));
+  const industries = withActive(options('industry', (u) => [u.industry], (id) => industryLabel[id] || id), state.industry, industryLabel[state.industry] || state.industry)
+    .filter(([id]) => industryRank.has(id))
+    .sort((a, b) => industryRank.get(a[0]) - industryRank.get(b[0]));
+  // A strip of tabs for one kind of category: everything first, then each value that has use cases, in a fixed order.
+  const strip = (name, everything, rows) =>
+    `<nav class="tabs ${name}"><a class="${state[name] === '' ? 'on' : ''}" href="${link({ [name]: '' })}">${everything[0]}<b>${everything[1]}</b></a>${rows
+      .map(
+        ([id, label, count, about]) =>
+          `<a class="${state[name] === id ? 'on' : ''}" href="${link({ [name]: id })}"${about ? ` title="${esc(about)}"` : ''}>${name === 'area' ? dot(id) : ''}<span>${esc(label)}</span><b>${count}</b></a>`
+      )
+      .join('')}</nav>`;
   const tasks = withActive(
     options('task', (u) => [taskOf(u)], taskLabel).filter(([id]) => !state.area || taxonomy.groupOf[id] === state.area || Boolean(taxonomy.taskOf[id]?.alsoGroups?.includes(state.area))),
     state.task,
@@ -208,9 +226,9 @@ function render() {
   const filtered = state.q || state.area || state.task || state.model || state.source || state.tone;
   const newest = state.sort === 'new';
 
-  app.innerHTML = `<nav class="areas" aria-label="Area">${[['', 'All areas', all('area')], ...areas]
-    .map(([id, label, count]) => `<a class="${state.area === id ? 'on' : ''}" href="${link({ area: id })}">${dot(id)}<span>${esc(label)}</span><b>${count}</b></a>`)
-    .join('')}</nav>
+  app.innerHTML = `${strip('area', ['All areas', all('area')], areas)}${
+    store.industries ? strip('industry', ['All industries', all('industry')], industries.map(([id, label, count]) => [id, label, count, aboutOf[id]])) : ''
+  }
 <div class="explorer">
   <aside class="rail">
     ${facet('Result', 'tone', [['', 'All results', all('tone')], ...tones], state.tone, link)}
@@ -226,22 +244,27 @@ function render() {
     <p class="statline"><b>${items.length}</b> use case${items.length === 1 ? '' : 's'}${filtered ? ` · <a href="#/">reset filters</a>` : ''}</p>
     ${
       items.length
-        ? `<table class="tbl fit"><thead><tr><th class="sortable w-88 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-124 phone-off">Area</th><th>What people did</th><th class="w-228 phone-off">Models</th></tr></thead><tbody id="rows">${items
+        ? `<table class="tbl fit"><thead><tr><th class="sortable w-88 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-124 phone-off">Category</th><th>What people did</th><th class="w-228 phone-off">Models</th></tr></thead><tbody id="rows">${items
             .map((useCase) => {
               const what = useCase.summary || (useCase.source === 'hn-comment' ? trim(useCase.text, 200) : useCase.title || trim(useCase.text, 200));
               const shown = useCase.models.slice(0, 2);
               const [glyph, label] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
               const group = taxonomy.groupOf[useCase.task];
+              const industry = industryShort[useCase.industry];
               const drawing = pictureOf(useCase);
               return `<tr class="clickable${useCase.summary ? ' sum' : ''}${state.open === useCase.id ? ' open' : ''}" data-uc="${esc(useCase.id)}">
     <td class="when"><span>${Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''}${shortAgo(useCase.createdAt)}</span>${
       glyph ? `<span class="tone ${useCase.tone}"><i class="sign ${useCase.tone}">${glyph}</i>${label}</span>` : ''
     }</td>
-    <td class="where phone-off"><a class="area" href="${link({ area: group })}" title="Only ${esc(taxonomy.groupLabel[group] || group)}">${dot(group)}${esc(taxonomy.groupShort[group] || '—')}</a><span class="dim">${esc(
-      SOURCES[sourceOf(useCase)] || useCase.source
-    )}</span></td>
+    <td class="where phone-off"><a class="area" href="${link({ area: group })}" title="Only ${esc(taxonomy.groupLabel[group] || group)}">${dot(group)}${esc(taxonomy.groupShort[group] || '—')}</a>${
+      industry ? `<a class="industry" href="${link({ industry: useCase.industry })}" title="Only ${esc(industryLabel[useCase.industry] || industry)}">${esc(industry)}</a>` : ''
+    }</td>
     <td class="what"><div class="${drawing ? 'with-pic' : ''}">${drawing ? `<img class="thumb" src="${esc(drawing.src)}" alt="" width="56" height="56" loading="lazy" decoding="async" />` : ''}<div>${useCase.summary ? emphasize(useCase.summary, store.models) : esc(what)}${
-      group ? `<span class="area-phone">${dot(group)}${esc(taxonomy.groupShort[group])}</span>` : ''
+      group || industry
+        ? `<span class="area-phone"><a href="${link({ area: group })}">${dot(group)}${esc(taxonomy.groupShort[group] || '—')}</a>${
+            industry ? `<span class="dim"> · </span><a href="${link({ industry: useCase.industry })}">${esc(industry)}</a>` : ''
+          }</span>`
+        : ''
     }</div></div></td>
     <td class="models phone-off">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}">${esc(id.split('/')[1])}</a>`).join('<br>')}${
       useCase.models.length > shown.length ? `<span class="more"> +${useCase.models.length - shown.length}</span>` : ''
@@ -262,6 +285,12 @@ function render() {
       page.note ||
       'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries and results are written by a model and can be wrong; each row links to the original.'
     } · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
+  }
+
+  // On a phone each strip scrolls sideways, so the chosen tab is brought into view without moving the page.
+  for (const nav of document.querySelectorAll('nav.tabs')) {
+    const chosen = nav.querySelector('a.on');
+    if (chosen && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = chosen.offsetLeft - nav.clientWidth / 2 + chosen.offsetWidth / 2;
   }
 
   let timer;
@@ -298,9 +327,9 @@ async function boot() {
       return null;
     }
   };
-  const [taxonomy, useCases, meta, pictures] = page.load
+  const [taxonomy, useCases, meta, pictures, industryConfig] = page.load
     ? await page.load()
-    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json'), optional('data/pictures.json')]);
+    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json'), optional('data/pictures.json'), optional('config/industries.json')]);
   // The file names the pictures relative to the data folder; the page says where that folder is.
   store.pictures =
     pictures &&
@@ -311,6 +340,15 @@ async function boot() {
     taxonomy.groupOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task.group]));
     taxonomy.groupLabel = Object.fromEntries(taxonomy.groups.map((group) => [group.id, group.label]));
     taxonomy.groupShort = Object.fromEntries(taxonomy.groups.map((group) => [group.id, group.label.split(/[ &/]+/)[0]]));
+  }
+  const industries = industryConfig?.industries || [];
+  if (industries.length) {
+    store.industries = {
+      list: industries,
+      labelOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.label])),
+      shortOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.short])),
+      aboutOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.about])),
+    };
   }
   Object.assign(store, { taxonomy, useCases, meta });
   store.models = useCases ? modelPattern(useCases.items) : null;

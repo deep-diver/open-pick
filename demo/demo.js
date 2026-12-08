@@ -10,6 +10,20 @@ const SOURCES = {
   r: ['reddit', 'https://www.reddit.com/'],
 };
 
+// The industry of each row, in the same order, as the model picks one for each real use case.
+const INDUSTRY = [
+  'software', 'software', 'business', 'manufacturing', 'productivity', 'productivity', 'business', 'software', 'education', 'software', 'it', 'research',
+  'education', 'software', 'business', 'productivity', 'education', 'legal', 'business', 'software', 'business', 'research', 'public', 'productivity',
+  'software', 'business', 'media', 'legal', 'business', 'health', 'business', 'health', 'public', 'business', 'public', 'productivity',
+  'finance', 'business', 'business', 'business', 'media', 'productivity', 'public', 'manufacturing', 'business', 'public', 'public', 'business',
+  'business', 'education', 'business', 'software', 'productivity', 'business', 'software', 'research', 'public', 'finance', 'productivity', 'business',
+  'productivity', 'business', 'business', 'media', 'creative', 'business', 'creative', 'education', 'business', 'business', 'business', 'research',
+  'public', 'productivity', 'education', 'manufacturing', 'productivity', 'business', 'general', 'software', 'productivity', 'health', 'public', 'research',
+  'public', 'education', 'productivity', 'public', 'media', 'productivity', 'public', 'health', 'productivity', 'productivity', 'creative', 'research',
+  'media', 'research', 'media', 'media', 'education', 'productivity', 'media', 'creative', 'business', 'business', 'manufacturing', 'finance',
+  'finance', 'education', 'research', 'creative', 'productivity',
+];
+
 const ROWS = [
   ['text-generation', ['Qwen/Qwen3-30B-A3B-Instruct-2507'], [], 'h',
     `Runs Qwen3-30B-A3B as the coding agent for a home automation repo, and merges most of its patches unedited.`,
@@ -511,7 +525,7 @@ function ageAt(rank, total) {
 }
 
 export async function loadSample() {
-  const [taxonomy, drawn] = await Promise.all(['../config/tasks.json', '../data/pictures.json'].map((path) => fetch(path).then((res) => res.json())));
+  const [taxonomy, drawn, industryConfig] = await Promise.all(['../config/tasks.json', '../data/pictures.json', '../config/industries.json'].map((path) => fetch(path).then((res) => res.json())));
   const now = Date.now();
   // Deal the rows out over the ages in a fixed but mixed order, so every area appears in every period.
   const hash = (n) => (n * 2654435761) >>> 0;
@@ -535,10 +549,11 @@ export async function loadSample() {
       firstSeen: createdAt.slice(0, 10),
       summary,
       tone,
+      industry: INDUSTRY[index],
       brief: 5,
     };
   });
   const generatedAt = new Date(now).toISOString();
   const pictures = { model: drawn.model, items: Object.fromEntries(ROWS.flatMap((row, index) => (row[8] ? [[items[index].id, drawn.items[row[8]]]] : []))) };
-  return [taxonomy, { generatedAt, items }, { generatedAt }, pictures];
+  return [taxonomy, { generatedAt, items }, { generatedAt }, pictures, industryConfig];
 }

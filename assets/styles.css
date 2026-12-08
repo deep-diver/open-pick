@@ -166,13 +166,13 @@ main {
   padding: 0 24px 56px;
 }
 
-/* Areas */
-.areas {
+/* Category tabs: one strip for areas and one for industries */
+.tabs {
   display: flex;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line-2);
 }
-.areas a {
+.tabs a {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -183,23 +183,29 @@ main {
   line-height: 1.4;
   color: var(--ink-2);
 }
-.areas a:first-child {
+.tabs a:first-child {
   padding-left: 0;
 }
-.areas a:hover {
+.tabs a:hover {
   color: var(--ink);
 }
-.areas a.on {
+.tabs a.on {
   color: var(--ink);
   font-weight: 600;
   border-bottom-color: var(--accent);
 }
-.areas a b {
+.tabs a b {
   font: 400 12px var(--mono);
   color: var(--ink-3);
 }
-.areas a.on b {
+.tabs a.on b {
   color: var(--ink-2);
+}
+/* The industries come second, so their strip is a step lighter than the one for areas. */
+.tabs.industry a {
+  padding: 12px 12px 11px;
+  font-size: 14px;
+  color: var(--ink-3);
 }
 /* The dot only carries the kind of content, so it always stands next to the name of the area. */
 .dot {
@@ -214,6 +220,9 @@ main {
 }
 .dot.audio {
   background: var(--audio);
+}
+.dot.plain {
+  background: var(--ink-3);
 }
 .explorer {
   display: grid;
@@ -423,7 +432,12 @@ main {
   font-weight: 600;
   color: var(--ink-2);
 }
-.tbl td.where .dot {
+.tbl td.where .industry {
+  display: block;
+  color: var(--ink-3);
+}
+.tbl td.where .dot,
+.area-phone .dot {
   margin-right: 5px;
   vertical-align: 1px;
 }
@@ -677,13 +691,14 @@ footer a:hover {
   .rail {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* The areas become one scrolling row, so they stay in sight at the top of the page. */
-  .areas {
+  /* Each strip becomes one scrolling row, so it stays in sight at the top of the page. */
+  .tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .areas a {
+  .tabs a,
+  .tabs.industry a {
     flex: none;
     padding: 10px 12px;
     white-space: nowrap;
@@ -717,9 +732,11 @@ footer a:hover {
     line-height: 1.5;
     color: var(--ink-2);
   }
-  .area-phone .dot {
-    margin-right: 5px;
-    vertical-align: 1px;
+  .area-phone a:hover {
+    color: var(--accent);
+  }
+  .area-phone .dim {
+    font-weight: 400;
   }
   .tbl td:first-child {
     padding-top: 11px;

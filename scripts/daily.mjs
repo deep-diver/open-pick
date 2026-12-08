@@ -1,10 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, toDate } from './lib.mjs';
 import * as fetchers from './sources.mjs';
-import { llmConfig, summarizeUseCases } from './llm.mjs';
+import { classifyIndustries, llmConfig, summarizeUseCases } from './llm.mjs';
 
 const taxonomy = await loadJSON('config/tasks.json');
 const config = await loadJSON('config/sources.json');
+const industries = (await loadOptionalJSON('config/industries.json'))?.industries;
 const trustedOrgs = new Set(
   (await loadText('config/orgs.txt'))
     .split('\n')
@@ -225,10 +226,11 @@ function merge(previous, fresh, keyOf, keep, cap, sort) {
 const useCaseList = merge(prevUseCases.items, freshUseCases, (u) => u.id, (u) => u.firstSeen >= daysAgoISO(90), 1500, (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen) || b.score - a.score);
 
 const llm = llmConfig();
-const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
+const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
 if (llm) {
   try {
     await summarizeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
+    if (industries) await classifyIndustries(llm, useCaseList, industries, llmStatus);
   } catch (err) {
     llmStatus.error = String(err.message || err).slice(0, 200);
   }
@@ -258,6 +260,6 @@ const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');
 console.log(
   llm
-    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
+    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
     : 'llm: not configured (use cases show titles only)'
 );
