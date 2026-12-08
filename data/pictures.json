@@ -215,24 +215,6 @@
    "seed": 42,
    "drawnAt": "2026-12-08T13:09:00.604Z"
   },
-  "50807699": {
-   "file": "pictures/50807699.jpg",
-   "prompt": "Flat interface picture, straight-on, edge-to-edge dark code editor. Left two-thirds: nested indented blocks of teal, orange and purple bars standing in for source code. Right third: a narrow panel with two unlabeled tabs at top, one glowing, and two stacked pale-grey suggestion blocks, each half struck through, overlaid by one solid orange block typed over them, a bright caret at its end. Green and red dots in the gutter mark accepted and rejected blocks. No legible text, bold colors on near-black, crisp vector UI, thumbnail-legible. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A flat code editor split in two: colored indented code blocks on the left, and on the right two crossed-out grey model suggestions replaced by a solid orange block a person typed in, with green and red dots in the gutter.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T13:15:17.173Z"
-  },
-  "50807729": {
-   "file": "pictures/50807729.jpg",
-   "prompt": "Flat interface illustration, no monitor or room: two webpage previews side by side on a plain bright background, joined by a thick arrow pointing right. Left preview is a finished page: bold blue header bar, three colorful article cards, narrow sidebar. Right preview is the same layout only half restyled — its top band is blue and modern, while everything below is plain grey unstyled boxes, one empty square with a torn corner, and a red warning triangle. Clean vector shapes, thick outlines, high contrast, readable at thumbnail size, absolutely no words, letters or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A flat illustration of two web page previews joined by an arrow: a polished blue-and-card design on the left and, on the right, the same page only half restyled with grey unstyled boxes, a broken image square and a red warning triangle.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T13:15:14.208Z"
-  },
   "devto:5203021": {
    "file": "pictures/devto-5203021.jpg",
    "from": "post",
