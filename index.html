@@ -27,6 +27,13 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>
         <input id="search" type="search" placeholder="Search" aria-label="Search use cases" autocomplete="off" />
       </label>
+      <div class="anchor">
+        <button class="filter" id="model" type="button" aria-expanded="false" aria-controls="models" title="Use cases of one model">
+          Model
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5" /></svg>
+        </button>
+        <div class="models" id="models"></div>
+      </div>
       <button class="filter" id="filter" type="button" aria-expanded="false" aria-controls="filters">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 11.5h12" /><circle cx="6" cy="4.5" r="1.9" class="knob" /><circle cx="10" cy="11.5" r="1.9" class="knob" /></svg>
         Filter<b></b>

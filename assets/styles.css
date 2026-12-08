@@ -144,6 +144,11 @@ svg {
 .search input::-webkit-search-cancel-button {
   -webkit-appearance: none;
 }
+.anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 .filter {
   display: flex;
   align-items: center;
@@ -155,6 +160,18 @@ svg {
   font-weight: 500;
   color: var(--ink-2);
   transition: background 0.15s, color 0.15s;
+}
+.filter svg {
+  color: var(--ink-3);
+  transition: transform 0.15s;
+}
+.filter.on,
+.filter.on:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.filter.on svg {
+  transform: rotate(180deg);
 }
 .filter:hover {
   background: var(--surface);
@@ -197,6 +214,52 @@ svg {
 .flag {
   color: var(--accent);
   font-weight: 600;
+}
+
+/* Models: a list under a button of their own in the header, for someone who comes for one model */
+.models {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 45;
+  width: min(300px, calc(100vw - 32px));
+  max-height: min(70vh, 600px);
+  overflow-y: auto;
+  padding: 0 16px 14px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line), var(--shadow);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.16s, transform 0.16s, visibility 0.16s;
+}
+.models.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+.models-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  margin: 0 -16px;
+  padding: 0 4px 0 16px;
+  background: var(--bg);
+}
+.models-bar h2 {
+  flex: 1;
+  margin: 0;
+  font: 600 16px/1 var(--sans);
+}
+.models-bar [hidden] {
+  display: none;
+}
+.opts.one {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Filters: one panel that opens under the button, and stays out of the way until then */
@@ -338,7 +401,7 @@ svg {
 
 /* Page */
 main {
-  max-width: 1108px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 14px 24px 72px;
 }
@@ -466,9 +529,10 @@ main {
 }
 
 /* The feed. One list of rows, and the words of every row start in the same place.
-   A row has its headline on its first line, the sentence under it, and the facts at the end of the first line, with the reason when a model gave one.
-   A picture from the post that shows the thing itself is small, in a column of its own at the right, so that a row with one starts no differently
-   and is no taller. One that shows the thing itself comes first. Where the post brings none, one that a model drew is shown, smaller and marked AI. */
+   A row has its headline on the first line and the sentence under it. The facts sit at the end of the line of the sentence, off the line
+   of the headline, so that the headlines can be read one after another. A picture sits in a column of its own at the right, so that a row
+   with one starts no differently and is no taller. One that shows the thing itself comes first, and where the post brings none, one that a
+   model drew is shown, marked AI. Both fill the same box, of the same size, shape, and place. */
 .feed-head {
   display: flex;
   align-items: center;
@@ -495,27 +559,40 @@ main {
 .entry {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 128px;
+  grid-template-columns: minmax(0, 1fr) auto 112px;
   grid-template-areas:
-    "title meta side"
-    "sum sum side";
+    "title title side"
+    "sum facts side";
   align-items: center;
   column-gap: 16px;
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
 }
+/* A use case that a model found worth a look is marked in the margin, so that the first rows read as a group of their own. */
+.entry.pick::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
 .entry h3 {
   grid-area: title;
   min-width: 0;
   margin: 0;
   font: 600 17px/24px var(--sans);
-  letter-spacing: -0.008em;
+  letter-spacing: -0.01em;
 }
 .entry.pick h3 {
+  /* The place of the reason at the end of the line is kept free. */
+  padding-right: 150px;
   font-size: 18px;
   font-weight: 650;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.014em;
 }
 .entry h3 button {
   display: block;
@@ -531,35 +608,50 @@ main {
 }
 .entry .sum {
   grid-area: sum;
-  display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
-  margin: 3px 0 0;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  margin: 2px 0 0;
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ink-2);
 }
 .entry .meta {
-  grid-area: meta;
+  grid-area: facts;
   justify-self: end;
   flex-wrap: nowrap;
   gap: 10px;
   font-size: 12.5px;
   white-space: nowrap;
 }
+/* Why the use case is worth a look is lifted to the end of the line of the headline, in the color of what can be clicked and with no box. */
+.entry .why {
+  position: absolute;
+  top: 10px;
+  right: 128px;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
 /* A use case that was added since the last visit. */
 .new {
   color: var(--accent);
   font-weight: 600;
+}
+.entry .side {
+  grid-area: side;
 }
 /* The picture hangs over the padding of its row, so that it never makes the row taller. */
 .entry .thumb {
   position: absolute;
   top: 50%;
   right: 0;
-  width: 112px;
-  height: 70px;
+  width: 96px;
+  height: 60px;
   border-radius: 8px;
   background: var(--surface);
   transform: translateY(-50%);
@@ -571,20 +663,16 @@ main {
   object-fit: cover;
   border-radius: inherit;
 }
-/* A picture drawn by a model is a smaller square, with that written on it. */
-.entry .thumb.ai {
-  width: 56px;
-  height: 56px;
-}
+/* That a picture was drawn by a model is written on it, small, and nowhere else in the row. */
 .entry .mark {
   position: absolute;
-  right: 3px;
-  bottom: 3px;
-  padding: 1px 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
   border-radius: 4px;
   background: var(--bg);
   background: color-mix(in srgb, var(--bg) 86%, transparent);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.3;
   color: var(--ink-2);
@@ -634,19 +722,16 @@ a.m:hover {
   text-decoration: underline;
 }
 /* Why a use case is worth a look, as a model judged it. It is a tag, so that it does not read as a verdict on whether the work succeeded. */
-.why {
+.case > .why {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  margin: 0;
-  padding: 0 8px;
-  border-radius: 6px;
+  height: 24px;
+  margin: 0 0 12px;
+  padding: 0 9px;
+  border-radius: 7px;
   background: var(--accent-soft);
-  font: 600 12px/1 var(--sans);
+  font: 600 12.5px/1 var(--sans);
   color: var(--accent);
-}
-.case > .why {
-  margin-bottom: 12px;
 }
 
 /* One use case at a time, in a panel that leaves the list in place */
@@ -689,8 +774,8 @@ a.m:hover {
 }
 .case-title {
   margin: 0;
-  font: 700 34px/1.12 var(--sans);
-  letter-spacing: -0.026em;
+  font: 700 30px/1.14 var(--sans);
+  letter-spacing: -0.024em;
   text-wrap: balance;
 }
 .case-meta {
@@ -698,8 +783,8 @@ a.m:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  margin: 18px 0 0;
-  font-size: 14.5px;
+  margin: 12px 0 0;
+  font-size: 14px;
   color: var(--ink-3);
 }
 .case-meta a {
@@ -717,7 +802,7 @@ a.m:hover {
   color: var(--accent);
 }
 .case section {
-  margin-top: 36px;
+  margin-top: 32px;
 }
 .label {
   margin: 0 0 12px;
@@ -730,11 +815,11 @@ a.m:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  margin-top: 24px;
+  margin-top: 20px;
 }
 .overview .lead {
   margin: 0;
-  font-size: 19.5px;
+  font-size: 18.5px;
   line-height: 1.5;
   letter-spacing: -0.005em;
 }
@@ -744,7 +829,7 @@ a.m:hover {
 }
 /* A picture that shows the thing itself comes with what was done, at its own shape and never taller than this. */
 .from-post {
-  margin: 28px 0 0;
+  margin: 24px 0 0;
 }
 .from-post img {
   display: block;
@@ -854,7 +939,7 @@ a.m:hover {
 }
 .outcomes {
   display: grid;
-  gap: 18px;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -871,8 +956,8 @@ a.m:hover {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 15.5px;
+  line-height: 1.5;
 }
 blockquote {
   margin: 0;
@@ -1006,7 +1091,7 @@ blockquote.clamped {
   color: var(--accent);
 }
 footer {
-  max-width: 1108px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0 24px 56px;
   font-size: 13.5px;
@@ -1033,20 +1118,35 @@ footer a:hover {
     display: none;
   }
 }
-/* Below this the facts go under the sentence, so that the headline has the whole width. */
+/* Below this the picture stands beside the headline and the facts, which go under the headline, and the sentence follows at the full width.
+   So a picture as tall as both of them fits without making the row taller. */
+/* Between this and a tablet's width the line of the facts takes too much from the sentence for it to stay whole on one line,
+   so there the sentence may run to two. */
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .entry .sum {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
 @media (max-width: 1023px) {
   .entry {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 76px;
     grid-template-areas:
-      "title"
-      "sum"
-      "meta";
+      "title side"
+      "facts side"
+      "sum sum";
     align-items: start;
-    row-gap: 4px;
+    row-gap: 3px;
+    padding: 10px 0;
   }
-  /* The place of the picture is kept free in every row, so that a headline breaks the same way with one and without one. */
-  .entry h3 {
-    padding-right: 68px;
+  .entry.pick::before {
+    left: -16px;
+  }
+  .entry h3,
+  .entry.pick h3 {
+    padding-right: 0;
   }
   .entry h3 button {
     display: -webkit-box;
@@ -1054,26 +1154,35 @@ footer a:hover {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+  .entry .sum {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  /* The place of the picture is kept in every row, so that a headline breaks the same way with one and without one. */
+  .entry .side {
+    display: flex;
+    justify-content: flex-end;
+    min-height: 64px;
+  }
+  .entry .why {
+    position: static;
+    height: auto;
+    font-size: 12.5px;
+  }
   .entry .meta {
     justify-self: start;
     flex-wrap: wrap;
+    row-gap: 2px;
   }
   .entry .thumb {
-    top: 12px;
-    width: 56px;
-    height: 56px;
-    border-radius: 8px;
+    position: relative;
+    top: auto;
+    right: auto;
+    width: 64px;
+    height: 64px;
     transform: none;
-  }
-  .entry .thumb.ai {
-    width: 40px;
-    height: 40px;
-  }
-  .entry .mark {
-    right: 2px;
-    bottom: 2px;
-    padding: 1px 3px;
-    font-size: 9px;
   }
 }
 /* The row of chips fades out where it runs past the edge of the screen. */
@@ -1093,7 +1202,7 @@ footer a:hover {
     padding: 0 24px 64px;
   }
   .case-title {
-    font-size: 29px;
+    font-size: 27px;
   }
 }
 @media (max-width: 759px) {
@@ -1150,34 +1259,47 @@ footer a:hover {
   .feed.rest {
     margin-top: 8px;
   }
+  .anchor {
+    display: none;
+  }
   .entry {
+    grid-template-columns: minmax(0, 1fr) 74px;
     row-gap: 3px;
     padding: 9px 0;
   }
-  .entry h3 {
-    padding-right: 52px;
-    font-size: 16px;
-    line-height: 1.3;
+  .entry.pick::before {
+    left: -12px;
+    top: 12px;
+    bottom: 12px;
   }
+  .entry h3,
   .entry.pick h3 {
-    font-size: 16.5px;
+    font-size: 16px;
+    line-height: 21.5px;
   }
   .entry .sum {
     font-size: 13.5px;
+    line-height: 19.5px;
   }
   .entry .meta {
-    gap: 4px 9px;
+    gap: 3px 8px;
     font-size: 12.5px;
   }
-  .entry .thumb {
-    top: 9px;
-    width: 42px;
-    height: 42px;
-    border-radius: 7px;
+  /* On a phone the source is left out of a row, to keep the facts on one line beside the picture. It is at the top of the open use case. */
+  .entry .meta .src {
+    display: none;
   }
-  .entry .thumb.ai {
-    width: 34px;
-    height: 34px;
+  .entry .side {
+    min-height: 64px;
+  }
+  .entry .thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+  }
+  .entry .mark {
+    right: 3px;
+    bottom: 3px;
   }
   .filters {
     top: 56px;
@@ -1187,20 +1309,71 @@ footer a:hover {
     grid-template-columns: minmax(0, 1fr);
   }
   .case {
-    padding: 0 18px 56px;
+    padding: 0 16px 48px;
+  }
+  .case > .why {
+    height: 22px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .case-title {
+    font-size: 25px;
+    line-height: 1.18;
+  }
+  .case-meta {
+    gap: 3px 10px;
+    margin-top: 10px;
+    font-size: 13.5px;
+  }
+  .overview {
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .overview .lead {
+    font-size: 17.5px;
+    line-height: 1.45;
+  }
+  .case section {
+    margin-top: 26px;
+  }
+  .label {
+    margin-bottom: 10px;
+    font-size: 17px;
+  }
+  .from-post {
+    margin-top: 20px;
   }
   .from-post img {
-    max-height: 280px;
+    max-height: 240px;
   }
-  .setup > div,
-  .outcomes > li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+  /* The names of the parts stay in a narrow column of their own, so that each part takes one line less. */
+  .setup > div {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 4px 12px;
+    align-items: start;
   }
   .setup dt {
-    margin-top: 6px;
-    font-size: 13.5px;
+    padding-top: 5px;
+    font-size: 13px;
     line-height: 1.5;
+  }
+  .tag {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .outcomes {
+    gap: 12px;
+  }
+  .outcomes > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .outcomes ul {
+    font-size: 15px;
+  }
+  .to-post {
+    margin-top: 2px;
   }
   .to-post .btn {
     height: 38px;

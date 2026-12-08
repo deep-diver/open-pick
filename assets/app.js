@@ -2,6 +2,8 @@ const app = document.querySelector('#app');
 const sheet = document.querySelector('#sheet');
 const filters = document.querySelector('#filters');
 const filterButton = document.querySelector('#filter');
+const modelButton = document.querySelector('#model');
+const modelPanel = document.querySelector('#models');
 const HUB = 'https://huggingface.co';
 const SOURCES = { hn: 'Hacker News', gh: 'GitHub', devto: 'dev.to', mastodon: 'Mastodon', reddit: 'Reddit' };
 // A Hacker News story and a comment under it count as the same source.
@@ -247,9 +249,11 @@ const drawn = (useCase) => {
 };
 
 // A row of the feed. The headline is on its first line and the sentence under it, and both start in the same place in every row.
-// The facts sit at the end of the first line, with the reason when a model gave one.
+// The facts sit at the end of the line of the sentence, off the line of the headline, so that the headlines can be read one after another.
+// The reason a model gave is written only on the first rows, the ones worth a look, and on a wide screen it is lifted to the end of the line of the headline, so that it is not repeated all down the list.
 // A picture sits in a column of its own at the right, so that a row with one starts no differently and is no taller.
-// One that shows the thing itself comes first. Where the post brings none, one that a model drew is shown, smaller and marked AI.
+// One that shows the thing itself comes first. Where the post brings none, one that a model drew is shown, marked AI.
+// Both fill the same box, at the same size and in the same place.
 function entry(useCase, link, pick = false, fresh = false) {
   const real = informative(useCase);
   const ai = real ? null : drawn(useCase);
@@ -257,15 +261,16 @@ function entry(useCase, link, pick = false, fresh = false) {
   return `<article class="entry${pick ? ' pick' : ''}" data-uc="${esc(useCase.id)}">
     <h3><button type="button" data-open="${esc(useCase.id)}">${esc(headlineOf(useCase))}</button></h3>
     ${useCase.summary && useCase.headline ? `<p class="sum">${emphasize(useCase.summary, store.models, link, true)}</p>` : ''}
-    <p class="meta">${REASONS[useCase.reason] ? `<span class="why" title="${WHY}">${REASONS[useCase.reason]}</span>` : ''}${toneOf(useCase)}<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span>${
+    <p class="meta">${pick && REASONS[useCase.reason] ? `<span class="why" title="${WHY}">${REASONS[useCase.reason]}</span>` : ''}${toneOf(useCase)}<span class="src">${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span>${
       fresh ? '<span class="new">New</span>' : ''
-    }</p>${
+    }</p>
+    <span class="side">${
       pic
         ? `<span class="thumb${ai ? ' ai' : ''}"><img src="${esc(pic.src)}" alt="${real ? esc(real.alt || 'Picture from the post') : ''}" title="${ai ? 'Illustration drawn by AI' : 'Picture from the post'}" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" />${
             ai ? '<span class="mark">AI</span>' : ''
           }</span>`
         : ''
-    }
+    }</span>
   </article>`;
 }
 
@@ -417,6 +422,7 @@ let shown = null;
 let shownId = null;
 let opener = null;
 let filterIsOpen = false;
+let modelsIsOpen = false;
 
 function renderList(state, view) {
   if (!store.useCases || !store.taxonomy) {
@@ -473,6 +479,7 @@ function renderList(state, view) {
   ${picks.length && !rest.length ? '<p class="empty">That is all for now.</p>' : ''}`;
 
   fadeRows();
+  if (modelsIsOpen) renderModels(state, view);
   document.querySelector('.random')?.addEventListener('click', () => {
     const list = [...picks, ...rest];
     const picked = list[Math.floor(Math.random() * list.length)];
@@ -522,6 +529,32 @@ function fadeRows() {
   for (const row of document.querySelectorAll('.browse')) row.classList.toggle('scrolls', row.scrollWidth > row.clientWidth + 1);
 }
 
+// The models of the period under a button of their own in the header, for someone who comes for one model.
+// It is one click away there, where the Filter panel is a click and a look away.
+function renderModels(state, view) {
+  const link = (extra) => `#/?${query({ ...route(), open: '', ...extra })}`;
+  const counts = view.count('model', idsOf);
+  const rows = [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 14)
+    .map(([id, n]) => `<a class="opt${state.model === id ? ' on' : ''}" href="${link({ model: id })}">${esc(nameOf(id))}<b>${n}</b></a>`)
+    .join('');
+  modelPanel.innerHTML = `<div class="models-bar"><h2>Model</h2><button type="button" class="text-link" data-unmodel${state.model ? '' : ' hidden'}>Every model</button><button type="button" class="icon-btn" data-shut aria-label="Close the models">${ICON.close}</button></div><div class="opts one">${
+    state.model && !counts.get(state.model) ? `<a class="opt on" href="${link({ model: '' })}">${esc(nameOf(state.model))}<b>0</b></a>` : ''
+  }${rows}</div>${!rows.length ? '<p class="empty">No model is named in this period.</p>' : ''}`;
+}
+
+function setModels(open) {
+  modelsIsOpen = open;
+  modelPanel.classList.toggle('open', open);
+  modelButton.setAttribute('aria-expanded', String(open));
+  modelButton.classList.toggle('on', open);
+  if (open) {
+    if (filterIsOpen) setFilters(false);
+    renderModels(route(), compute(route()));
+  }
+}
+
 function renderChrome(state, view) {
   // The kind of use is not repeated here, since its chip above the list is already on and turns it off.
   const chips = [
@@ -558,13 +591,14 @@ function render() {
 
 function setFilters(open) {
   filterIsOpen = open;
+  if (open && modelsIsOpen) setModels(false);
   filters.classList.toggle('open', open);
   filterButton.setAttribute('aria-expanded', String(open));
   if (open) renderFilters(route(), compute(route()));
 }
 
 document.addEventListener('click', (event) => {
-  const control = event.target.closest('[data-open], [data-close], [data-step], [data-more], [data-flip], [data-reset]');
+  const control = event.target.closest('[data-open], [data-close], [data-step], [data-more], [data-flip], [data-reset], [data-unmodel], [data-shut]');
   if (control) {
     if (control.hasAttribute('data-open')) location.hash = go({ open: control.dataset.open });
     if (control.hasAttribute('data-close')) location.hash = go({ open: '' });
@@ -579,15 +613,21 @@ document.addEventListener('click', (event) => {
     }
     if (control.hasAttribute('data-flip')) setFilters(!filterIsOpen);
     if (control.hasAttribute('data-reset')) location.hash = '#/';
+    if (control.hasAttribute('data-unmodel')) location.hash = go({ model: '' });
+    if (control.hasAttribute('data-shut')) setModels(false);
     return;
   }
-  // A click anywhere else shuts the filters.
+  // A model chosen from its list shuts that list.
+  if (event.target.closest('#models a')) setModels(false);
+  // A click anywhere else shuts the panels.
   if (filterIsOpen && !event.target.closest('#filters, #filter')) setFilters(false);
+  if (modelsIsOpen && !event.target.closest('#models, #model')) setModels(false);
   // A whole entry opens its use case. A link or a button inside it does what it says instead.
   const card = event.target.closest('.entry');
   if (card && !event.target.closest('a, button')) location.hash = go({ open: card.dataset.uc });
 });
 filterButton.addEventListener('click', () => setFilters(!filterIsOpen));
+modelButton?.addEventListener('click', () => setModels(!modelsIsOpen));
 
 let timer;
 document.querySelector('#search').addEventListener('input', (event) => {
@@ -610,6 +650,7 @@ window.addEventListener('keydown', (event) => {
     document.querySelector('#search').focus();
   } else if (event.key === 'Escape') {
     if (filterIsOpen) setFilters(false);
+    else if (modelsIsOpen) setModels(false);
     else if (sheetIsOpen()) location.hash = go({ open: '' });
   } else if (sheetIsOpen() && (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.target.closest?.('a.m, input')) {
     const next = store.order[store.order.indexOf(route().open) + (event.key === 'ArrowRight' ? 1 : -1)];
