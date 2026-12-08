@@ -49,7 +49,7 @@ The picture comes from the post when the post brings one: a picture in a Mastodo
 
 Only when the post brings none is a picture drawn. The same model that writes the summary writes the prompt, from the post and its thread. The brief asks for the most concrete thing in the item, such as what was made, fed in, or used. It has to fill the picture and read as a thumbnail, and it is never a scene that fits any use case, such as someone at a laptop. Sound, pictures, and video are shown as themselves: waveforms, pictures, and frames. The prompt is stored on the use case with its own version number, so a change to the brief rewrites the prompts without touching the summaries.
 
-A picture that fails to draw is tried again on a later run and given up after three failures. What does not fit in eight minutes waits for the next run. krea/Krea-2-Turbo on fal charges $0.008 per megapixel, so one picture costs about one cent.
+A use case listed under `undrawn` in `config/pictures.json` gets no drawn picture, which is for a picture that was drawn and not wanted. A picture that fails to draw is tried again on a later run and given up after three failures. What does not fit in eight minutes waits for the next run. krea/Krea-2-Turbo on fal charges $0.008 per megapixel, so one picture costs about one cent.
 
 ## Sample data
 
@@ -78,7 +78,7 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 - `config/sources.json`: Hacker News queries, Mastodon tags, dev.to tags, GitHub searches, Reddit subreddits.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
-- `config/pictures.json`: the model that draws the pictures that no post brings, and the line added to every prompt.
+- `config/pictures.json`: the model that draws the pictures that no post brings, the line added to every prompt, and the use cases that get no drawn picture.
 - `config/industries.json`: the industries a use case can be sorted into, with the name shown in a row and a line on what belongs there, which the model reads as well.
 
 ## Run locally

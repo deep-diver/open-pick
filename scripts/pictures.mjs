@@ -87,7 +87,7 @@ async function providerOf(model) {
 
 // An item gets `original` here: the address of the picture its post brought, null when the post brings none, and it stays undefined when the work could not be done, so that it is tried again.
 // `data/pictures.json` is written here as it goes, so that what was saved survives a failure later on.
-export async function savePictures(items, { token, model, style, router = ROUTER, log = console.log }) {
+export async function savePictures(items, { token, model, style, undrawn = [], router = ROUTER, log = console.log }) {
   const output = (await loadOptionalJSON('data/pictures.json')) || { model, items: {} };
   const status = { fromPost: 0, none: 0, drawn: 0, failed: 0, later: 0, tool: true };
   // Pillow is checked once, with a few bytes that are no picture.
@@ -114,9 +114,9 @@ export async function savePictures(items, { token, model, style, router = ROUTER
     log(found ? `[picture] ${item.id} from ${found.page}` : `[picture] ${item.id} has none in its post`);
   }
   await persist();
-  // A use case whose post brings no picture gets a drawn one, newest first. One that fails three times is left without.
+  // A use case whose post brings no picture gets a drawn one, newest first. One that is listed as undrawn, or that failed three times, is left without.
   const wanted = items
-    .filter((item) => item.picture?.prompt && item.original === null && !output.items[item.id] && (item.drawTries || 0) < 3)
+    .filter((item) => item.picture?.prompt && item.original === null && !output.items[item.id] && (item.drawTries || 0) < 3 && !undrawn.includes(item.id))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   if (!wanted.length) return { ...status, output };
   if (!token) {

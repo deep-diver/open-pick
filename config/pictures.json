@@ -1,4 +1,9 @@
 {
   "model": "krea/Krea-2-Turbo",
-  "style": "Clean and detailed. No text, letters, numbers, logos, or watermark."
+  "style": "Clean and detailed. No text, letters, numbers, logos, or watermark.",
+  "undrawn": [
+    "50791699",
+    "50800046",
+    "50749807"
+  ]
 }

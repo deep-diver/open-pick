@@ -242,7 +242,7 @@ if (llm) {
 let pictures = null;
 if (pictureConfig) {
   try {
-    pictures = await savePictures(useCaseList, { token: process.env.HF_TOKEN, model: pictureConfig.model, style: pictureConfig.style });
+    pictures = await savePictures(useCaseList, { token: process.env.HF_TOKEN, model: pictureConfig.model, style: pictureConfig.style, undrawn: pictureConfig.undrawn });
   } catch (err) {
     pictures = { tool: false, error: String(err.message || err).slice(0, 200) };
   }
