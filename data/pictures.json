@@ -79,16 +79,6 @@
    "height": 360,
    "via": "link"
   },
-  "50786193": {
-   "file": "pictures/50786193.jpg",
-   "from": "post",
-   "alt": "Qwen: Qwen3.8 27B vs Qwen: Qwen4 35B A3B (local Strata Balanced) · Score 8.7 vs 9.3 | AI BENCHY",
-   "page": "https://aibenchy.com/compare/qwen-qwen3-8-27b-high/qwen-qwen4-35b-a3b-local-high/",
-   "origin": "https://aibenchy.com/og/en/compare/selector.png",
-   "width": 640,
-   "height": 336,
-   "via": "preview"
-  },
   "50787009": {
    "file": "pictures/50787009.jpg",
    "prompt": "Flat interface picture, straight-on, filling the frame: a two-column grid comparing formal-verification proof cards. Each of six identical rows holds a compact branching proof tree of small nested nodes; in the left column every tree runs to completion and ends in a gleaming gold seal badge with a checkmark, while the right column's trees stall halfway, greyed out and struck with bold red cross marks. Deep indigo background, gold and crimson as the only accents, thick clean vector shapes, no words, letters or digits. Clean and detailed. No text, letters, numbers, logos, or watermark.",
@@ -296,15 +286,6 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T13:22:20.752Z"
-  },
-  "50808074": {
-   "file": "pictures/50808074.jpg",
-   "prompt": "Flat interface illustration, straight-on, filling the frame: one dark window split into two stacked panels. Top panel: a wide meter filled completely brim-to-brim in red, a few abstract grey lines dimmed under a hatched overlay, the workspace behind it greyed out and blocked. Bottom panel: a thinner meter filled only halfway in bright green, a spinner, a long streaming column of abstract lines, and an adjacent pane of abstract code lines still active. Bold red versus green, no words or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A flat mock-up of a local model runner: the top half shows a memory meter filled completely red with a dimmed, blocked workspace, while the bottom half shows a meter only half filled green with a streaming background task and an active code pane beside it.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T14:13:46.098Z"
   },
   "50809685": {
    "file": "pictures/50809685.jpg",
