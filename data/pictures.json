@@ -1,0 +1,12 @@
+{
+ "model": "krea/Krea-2-Turbo",
+ "items": {
+  "50802571": {
+   "file": "pictures/50802571.jpg",
+   "alt": "Drawing of four people talking around a meeting table, with a laptop showing an audio waveform in several colors.",
+   "prompt": "Four people around a meeting table talk, and a laptop on the table shows a long audio waveform cut into segments in different colors, one color for each speaker. Flat vector editorial illustration with clean geometric shapes, a muted palette, and an off-white paper background. No text, no letters, no logos, no watermark.",
+   "seed": 42,
+   "drawnAt": "2026-12-08T04:48:29.582Z"
+  }
+ }
+}

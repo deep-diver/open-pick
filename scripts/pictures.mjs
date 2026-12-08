@@ -46,7 +46,7 @@ async function main() {
   if (!token) throw new Error('HF_TOKEN is not set');
   const config = await loadJSON('config/pictures.json');
   const model = process.env.IMAGE_MODEL || config.model;
-  const output = (await loadOptionalJSON('data/pictures.json')) || { model, size: SIZE, items: {} };
+  const output = (await loadOptionalJSON('data/pictures.json')) || { model, items: {} };
   // A use case that already has a picture is skipped, so a second run costs nothing.
   const items = config.items.filter((item) => !output.items[item.id]);
   if (!items.length) return console.log('Every listed use case already has a picture');
