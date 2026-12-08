@@ -315,7 +315,7 @@ function useCasesView(params) {
 
   return `
   <section class="page-head">
-    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Each row shows a model-written summary of the post and its thread. Click a row for the original quote. Items that only announce, ask, opine, or report how fast a model runs are left out.</p></div>
+    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Each row shows a model-written summary of the post and its thread. Click a row for the original quote. Only posts where someone applied a model to get something done are listed; announcements, opinions, benchmarks, and speed or engine reports are left out.</p></div>
     <p class="statline"><b>${items.length}</b> use cases${model ? ` · mentioning <b>${esc(model)}</b> · <a href="#/use-cases">clear</a>` : ''}</p>
   </section>
   ${toolbar(
