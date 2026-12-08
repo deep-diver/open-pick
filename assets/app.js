@@ -429,7 +429,8 @@ function renderList(state, view) {
     app.innerHTML = '<p class="empty">The first daily run has not finished yet. Come back shortly.</p>';
     return;
   }
-  const link = (extra) => `#/?${query({ ...state, ...extra })}`;
+  // No link in the list carries the use case that is open, so that choosing a chip or a model there never opens one.
+  const link = (extra) => `#/?${query({ ...state, open: '', ...extra })}`;
   const { items, picks, rest, arrivals, filtered } = view;
   const when = PERIODS.find(([id]) => id === state.period)?.[2];
   const count = `${items.length} use case${items.length === 1 ? '' : 's'}`;
@@ -598,6 +599,9 @@ function setFilters(open) {
 }
 
 document.addEventListener('click', (event) => {
+  // A click outside the open use case shuts it. A click on another row opens that one instead, and a click in the header
+  // or on a chip does what it says as well, since each of them gives the page an address with no use case in it.
+  if (sheetIsOpen() && !event.target.closest('#sheet') && !event.target.closest('.entry')) location.hash = go({ open: '' });
   const control = event.target.closest('[data-open], [data-close], [data-step], [data-more], [data-flip], [data-reset], [data-unmodel], [data-shut]');
   if (control) {
     if (control.hasAttribute('data-open')) location.hash = go({ open: control.dataset.open });
