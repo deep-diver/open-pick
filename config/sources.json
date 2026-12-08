@@ -1,24 +1,7 @@
 {
-  "feeds": [
-    { "id": "hf-blog", "name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml" },
-    { "id": "qwen", "name": "Qwen Blog", "url": "https://qwenlm.github.io/blog/index.xml" },
-    { "id": "ollama", "name": "Ollama Blog", "url": "https://ollama.com/blog/rss.xml" },
-    { "id": "deepmind", "name": "Google DeepMind", "url": "https://deepmind.google/blog/rss.xml" },
-    { "id": "google-ai", "name": "Google AI Blog", "url": "https://blog.google/technology/ai/rss/" },
-    { "id": "nvidia", "name": "NVIDIA Technical Blog", "url": "https://developer.nvidia.com/blog/feed/", "openModelsOnly": true },
-    { "id": "interconnects", "name": "Interconnects", "url": "https://www.interconnects.ai/feed", "openModelsOnly": true },
-    { "id": "simonw", "name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/", "openModelsOnly": true }
-  ],
-  "news": [
-    { "id": "google-news", "name": "Google News", "url": "https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en",
-      "queries": ["open weights model release", "open source LLM released", "Hugging Face new model"] },
-    { "id": "bing-news", "name": "Bing News", "url": "https://www.bing.com/news/search?q={q}&format=rss",
-      "queries": ["open weights model release", "open source AI model release"] }
-  ],
   "hn": {
     "storyQueries": ["LLM", "open weights", "local LLM", "Qwen", "DeepSeek", "Llama", "Mistral", "Stable Diffusion", "Whisper", "RAG"],
-    "commentQueries": ["huggingface", "open weights", "local LLM", "fine-tuned", "Whisper", "Qwen", "DeepSeek", "Llama", "Flux", "embeddings", "RAG"],
-    "minPoints": 40
+    "commentQueries": ["huggingface", "open weights", "local LLM", "fine-tuned", "Whisper", "Qwen", "DeepSeek", "Llama", "Flux", "embeddings", "RAG"]
   },
   "mastodon": { "tags": ["LocalLLaMA", "llm", "MachineLearning", "StableDiffusion", "huggingface"] },
   "devto": { "tags": ["ai", "llm", "machinelearning", "huggingface", "ollama", "rag", "langchain"] },

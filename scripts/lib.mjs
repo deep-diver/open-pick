@@ -60,21 +60,6 @@ export async function hub(path) {
   return res.json();
 }
 
-export async function hubPaged(path, { maxPages = 1, stopAt = null } = {}) {
-  const out = [];
-  let url = HF + path;
-  for (let page = 0; page < maxPages; page++) {
-    const res = await http(url, { headers: hubHeaders(), timeout: 60_000 });
-    const batch = await res.json();
-    out.push(...batch);
-    const last = batch[batch.length - 1];
-    const next = (res.headers.get('link') || '').match(/<([^>]+)>;\s*rel="next"/);
-    if (!last || !next || (stopAt && last.createdAt < stopAt)) break;
-    url = next[1];
-  }
-  return out;
-}
-
 export const expand = (fields) => fields.map((f) => `expand[]=${encodeURIComponent(f)}`).join('&');
 
 export const repoPath = (id) => String(id).split('/').map(encodeURIComponent).join('/');
@@ -126,30 +111,10 @@ export const toDate = (value) => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
-export function parseFeed(xml) {
-  const items = [];
-  for (const block of xml.match(/<(item|entry)\b[\s\S]*?<\/\1>/g) || []) {
-    const title = decode((block.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1]);
-    const link = (block.match(/<link[^>]*href="([^"]+)"/) || block.match(/<link[^>]*>([\s\S]*?)<\/link>/) || [])[1];
-    const dateRaw = (block.match(/<(?:pubDate|published|updated|dc:date)\b[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated|dc:date)>/) || [])[1];
-    const summary = decode((block.match(/<(?:description|summary|content|content:encoded)\b[^>]*>([\s\S]*?)<\/(?:description|summary|content|content:encoded)>/)?.[1] || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
-    if (!title || !link) continue;
-    items.push({ title, url: decode(link), publishedAt: toDate(dateRaw), summary: summary.slice(0, 400) });
-  }
-  return items;
-}
-
 const DERIVATIVE_TAGS = new Set(['gguf', 'mlx', 'awq', 'gptq', 'onnx', 'coreml', 'openvino', 'compressed-tensors', 'bitsandbytes', 'fp8', 'int8', 'int4', '4-bit', '8-bit', 'ctranslate2', 'transformers.js']);
 const DERIVATIVE_NAME = /(^|[-_])(gguf|awq|gptq|int4|int8|fp8|fp16|bf16|mlx|onnx|bnb|4bit|8bit|w4a16|ct2|coreml)(-|$)|quantiz/i;
 const NOT_A_LANGUAGE = new Set(['tf', 'pt', 'jax', 'ai', 'ml', 'js', 'go', 'rs', 'db', 'ui', 'io', 'nlp', 'cv', 'rl', 'ts', 'cs', 'sh']);
 const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
-const COMMERCIAL_LICENSES = new Set([
-  'mit', 'mit-0', 'apache-2.0', 'apache', 'bsd-3-clause', 'bsd-2-clause', 'cc0-1.0', 'unlicense', 'wtfpl', 'isc', 'zlib', 'artistic-2.0', 'afl-3.0', 'ncsa',
-  'cc-by-4.0', 'cc-by-3.0', 'cc-by-2.0', 'cc-by-sa-4.0', 'cc-by-sa-3.0', 'cc-by-nd-4.0', 'odc-by', 'odbl', 'pddl', 'cdla-permissive-2.0', 'cdla-sharing-1.0',
-  'openrail++', 'bigscience-bloom-rail-1.0', 'bigcode-openrail-m', 'mpl-2.0', 'lgpl-2.1', 'lgpl-3.0', 'gpl-2.0', 'gpl-3.0',
-  'llama3', 'llama3.1', 'llama3.2', 'llama3.3', 'llama4', 'gemma', 'qwen-license', 'nvidia-open-model-license', 'apple-amlr', 'sam-open-license',
-]);
-const NON_COMMERCIAL_LICENSE = /non-?commercial|research[- ]only|^cc-by-nc|^cc-nc|qwen-research|mistral-research|embeddinggemma-remix/i;
 const HUB_SKIP = new Set(['docs', 'blog', 'papers', 'settings', 'join', 'login', 'tasks', 'pricing', 'search', 'collections', 'chat', 'front', 'discuss', 'organizations', 'premium', 'professional', 'enterprise', 'legal', 'privacy', 'terms', 'models', 'datasets', 'spaces', 'api', 'huggingface', 'brands', 'support', 'account', 'notifications', 'activity']);
 const DATASET_ORGS = new Set(['HuggingFaceFW', 'argilla', 'mlfoundations', 'LAION', 'common-canvas', 'allenai', 'ServiceNow-AI', 'Salesforce', 'databricks', 'mosaicml', 'open-thought', 'PrimeIntellect', 'HuggingFaceH4', 'ibm-granite', 'naver-clova-ix']);
 
@@ -179,34 +144,6 @@ export function modelFacts(x) {
     library: x.library_name ?? null,
   };
 }
-
-export function datasetFacts(x) {
-  const tags = x.tags || [];
-  return {
-    id: x.id,
-    org: x.author || x.id.split('/')[0],
-    task: tagsWith(tags, 'task_categories:').find((t) => t !== 'other') || null,
-    tasks: tagsWith(tags, 'task_categories:').filter((t) => t !== 'other'),
-    createdAt: x.createdAt,
-    lastModified: x.lastModified ?? null,
-    likes: x.likes || 0,
-    downloads: x.downloads || 0,
-    trending: x.trendingScore || 0,
-    license: tagsWith(tags, 'license:')[0] || null,
-    langs: tagsWith(tags, 'language:'),
-    size: tagsWith(tags, 'size_categories:')[0] || null,
-    description: (x.description || '').replace(/\s+/g, ' ').trim().slice(0, 240),
-  };
-}
-
-export function licenseClass(license) {
-  if (!license) return 'unknown';
-  if (COMMERCIAL_LICENSES.has(license)) return 'commercial';
-  if (NON_COMMERCIAL_LICENSE.test(license)) return 'non-commercial';
-  return 'unknown';
-}
-
-export const licenseLabel = (license) => (!license ? null : { other: 'custom license', unknown: 'license not declared' }[license] || license);
 
 export function extractHubIds(text, knownOrgs, knownModelIds = null) {
   const found = { model: new Set(), dataset: new Set(), space: new Set() };
@@ -244,8 +181,6 @@ export function classifyTask(text, taxonomy) {
   return null;
 }
 
-export const taskLabel = (id, taxonomy) => taxonomy.tasks.find((t) => t.id === id)?.label || id || 'Uncategorized';
-
 export const compact = (n) => {
   const value = Number(n) || 0;
   if (value >= 1e9) return `${(value / 1e9).toFixed(value >= 1e10 ? 0 : 1)}B`;
@@ -253,15 +188,6 @@ export const compact = (n) => {
   if (value >= 1e3) return `${(value / 1e3).toFixed(value >= 1e4 ? 0 : 1)}k`;
   return String(value);
 };
-
-export const fmtParams = (params) => {
-  if (!params) return null;
-  if (params >= 1e9) return `${(params / 1e9).toFixed(params >= 1e10 ? 0 : 1).replace(/\.0$/, '')}B params`;
-  if (params >= 1e6) return `${Math.round(params / 1e6)}M params`;
-  return `${Math.round(params / 1e3)}k params`;
-};
-
-export const daysAgo = (days, now = Date.now()) => new Date(now - days * 86_400_000).toISOString().slice(0, 10);
 
 export const normalizeText = (text) => String(text || '').replace(/[‐‑]/g, '-').replace(/[   ]/g, ' ');
 

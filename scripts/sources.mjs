@@ -1,64 +1,24 @@
-import { HUB_URL, expand, hub, hubPaged, htmlToText, http, pool, parseFeed, repoPath, sleep } from './lib.mjs';
+import { HUB_URL, expand, hub, htmlToText, http, pool, repoPath, sleep } from './lib.mjs';
 
 const MODEL_FIELDS = expand(['author', 'createdAt', 'likes', 'downloads', 'trendingScore', 'tags', 'pipeline_tag', 'safetensors', 'library_name', 'lastModified']);
-const DATASET_FIELDS = expand(['author', 'createdAt', 'likes', 'downloads', 'trendingScore', 'tags', 'description', 'lastModified']);
 const ALGOLIA = 'https://hn.algolia.com/api/v1/search';
 
-export async function trustedReleases(orgs, since) {
-  const byKind = (kind, fields) =>
-    pool(orgs, 6, async (org) => {
-      const list = await hub(`/${kind}?author=${encodeURIComponent(org)}&sort=createdAt&direction=-1&limit=5&${fields}`);
-      return list.filter((x) => x.createdAt >= since);
-    });
-  const [models, datasets] = await Promise.all([byKind('models', MODEL_FIELDS), byKind('datasets', DATASET_FIELDS)]);
-  return { models: models.flat(), datasets: datasets.flat() };
-}
+// Trending models are not shown; their names help resolve models that a post mentions without a link.
+export const trendingModels = () => hub(`/models?sort=trendingScore&limit=100&${MODEL_FIELDS}`);
 
-export const firehose = (since, maxPages) =>
-  hubPaged(`/models?sort=createdAt&direction=-1&limit=1000&${MODEL_FIELDS}`, { maxPages, stopAt: since });
-
-export async function trendingSnapshot() {
-  const [models, datasets, spaces] = await Promise.all([
-    hub(`/models?sort=trendingScore&limit=100&${MODEL_FIELDS}`),
-    hub(`/datasets?sort=trendingScore&limit=40&${DATASET_FIELDS}`),
-    hub('/spaces?sort=trendingScore&limit=40'),
-  ]);
-  return { models, datasets, spaces };
-}
-
-export const dailyPapers = async () => {
-  const list = await hub('/daily_papers?limit=30');
-  return list.map((x) => ({
-    id: x.paper?.id,
-    title: x.title,
-    summary: x.summary,
-    upvotes: x.paper?.upvotes || 0,
-    publishedAt: x.publishedAt,
-    url: `${HUB_URL}/papers/${x.paper?.id}`,
-  }));
-};
-
-export async function feedItems(feed) {
-  const xml = await (await http(feed.url)).text();
-  return parseFeed(xml).map((item) => ({ ...item, source: feed.id, name: feed.name }));
-}
-
-export async function newsSearch(source) {
-  const out = [];
-  for (const query of source.queries) {
-    const xml = await (await http(source.url.replace('{q}', encodeURIComponent(query)))).text();
-    out.push(...parseFeed(xml).map((item) => ({ ...item, source: source.id, name: source.name })));
-    await sleep(300);
+// A busy query gets hundreds of comments a day, so follow the result pages instead of taking the newest forty.
+async function algolia(query, tags, sinceTs, cap = 600) {
+  const hits = [];
+  for (let page = 0; hits.length < cap; page++) {
+    const result = await (
+      await http(`${ALGOLIA}?query=${encodeURIComponent(query)}&tags=${tags}&numericFilters=created_at_i%3E${sinceTs}&hitsPerPage=200&page=${page}`)
+    ).json();
+    hits.push(...result.hits);
+    if (page + 1 >= result.nbPages) break;
+    await sleep(120);
   }
-  return out;
+  return hits.slice(0, cap);
 }
-
-const algolia = async (query, tags, sinceTs) =>
-  (
-    await (
-      await http(`${ALGOLIA}?query=${encodeURIComponent(query)}&tags=${tags}&numericFilters=created_at_i%3E${sinceTs}&hitsPerPage=40`)
-    ).json()
-  ).hits;
 
 const dedupeBy = (items, key) => [...new Map(items.map((item) => [item[key], item])).values()];
 const BRIDGED_LINK_BOTS = /lemmy|lemmus|sh\.itjust\.works|feddit|reddthat|programming\.dev|beehaw|piefed|slrpnk|midwest\.social/i;
@@ -96,24 +56,34 @@ export async function hackerNews(config, sinceTs) {
   };
 }
 
-export async function mastodon(tags) {
+export async function mastodon(tags, since) {
   const out = [];
   for (const tag of tags) {
-    const list = await (await http(`https://mastodon.social/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40`)).json();
-    out.push(
-      ...list
-        .filter((status) => !BRIDGED_LINK_BOTS.test(`${status.url || ''} ${status.account?.url || ''}`))
-        .map((status) => status.reblog || status)
-        .map((status) => ({
-          id: `mastodon:${status.id}`,
-          url: status.url,
-          title: (status.card?.title || '').slice(0, 140),
-          text: htmlToText(status.content || ''),
-          createdAt: status.created_at,
-          score: status.favourites_count + status.reblogs_count,
-          tags: (status.tags || []).map((t) => t.name),
-        }))
-    );
+    let maxId = '';
+    // Each page holds at most forty posts, so go back until the posts are older than the window.
+    for (let page = 0; page < 6; page++) {
+      const list = await (await http(`https://mastodon.social/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40${maxId ? `&max_id=${maxId}` : ''}`)).json();
+      if (!list.length) break;
+      out.push(
+        ...list
+          .filter((status) => !BRIDGED_LINK_BOTS.test(`${status.url || ''} ${status.account?.url || ''}`))
+          .map((status) => status.reblog || status)
+          .filter((status) => status.created_at >= since)
+          .map((status) => ({
+            id: `mastodon:${status.id}`,
+            url: status.url,
+            title: (status.card?.title || '').slice(0, 140),
+            text: htmlToText(status.content || ''),
+            createdAt: status.created_at,
+            score: status.favourites_count + status.reblogs_count,
+            tags: (status.tags || []).map((t) => t.name),
+          }))
+      );
+      const oldest = list.at(-1);
+      if (oldest.created_at < since) break;
+      maxId = oldest.id;
+      await sleep(200);
+    }
     await sleep(200);
   }
   return dedupeBy(out, 'id');
@@ -199,19 +169,6 @@ export async function reddit(config) {
     await sleep(1_200);
   }
   return { posts };
-}
-
-export async function discussionsFor(models, since) {
-  const rows = await pool(models, 6, async (id) => {
-    try {
-      const data = await hub(`/models/${repoPath(id)}/discussions?p=0`);
-      return { id, items: (data.discussions || []).filter((d) => !d.isPullRequest && d.createdAt >= since) };
-    } catch (err) {
-      console.warn(`[warn] discussions for ${id}: ${err.message}`);
-      return { id, items: [] };
-    }
-  });
-  return rows.filter((r) => r.items.length);
 }
 
 const clip = (text, max) => {

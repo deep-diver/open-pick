@@ -1,4 +1,4 @@
-# Orgs whose new Hub repos count as "official releases". One per line; "#" starts a comment.
+# Well-known Hub orgs. A post may name one of their repos without a link and still have it resolved. One per line; "#" starts a comment.
 # Names are case-sensitive. Check after editing: node scripts/check-orgs.mjs
 
 # Hugging Face

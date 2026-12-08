@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Collect releases, news, and use cases
+      - name: Collect use cases
         run: node scripts/daily.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
