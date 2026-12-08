@@ -18,6 +18,8 @@ const TONES = [
 const NO_TASK = 'uncategorized';
 // Why a use case may be worth a reader's attention, as a model judges it from what the person wrote.
 const REASONS = { unexpected: 'Unexpected use', result: 'Strong result', caution: 'Went wrong' };
+// Among the use cases worth a look, an unexpected one and a strong result come before what went wrong.
+const RANK = { unexpected: 0, result: 1, caution: 2 };
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
 const store = { useCases: null, taxonomy: null, meta: null, models: null, pictures: null, industries: null, activities: null };
@@ -303,7 +305,7 @@ function render() {
     .sort((a, b) => (state.sort === 'old' ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
   const filtered = state.q || state.area || state.industry || state.activity || state.task || state.model || state.source || state.tone;
   // A use case that a model found worth a look leads. The rest follow, newest first.
-  const picks = items.filter((useCase) => REASONS[useCase.reason]);
+  const picks = items.filter((useCase) => REASONS[useCase.reason]).sort((a, b) => RANK[a.reason] - RANK[b.reason]);
   const others = items.filter((useCase) => !REASONS[useCase.reason]);
   const when = PERIODS.find(([id]) => id === state.period)?.[2];
   const count = `${items.length} use case${items.length === 1 ? '' : 's'}`;
