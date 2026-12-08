@@ -462,7 +462,7 @@ export async function headlineUseCases(config, items, contextOf, status) {
       let pair = null;
       let fault = '';
       for (let attempt = 0; attempt < 3 && !pair; attempt++) {
-        const answer = await ask(config, user(fault));
+        const answer = await ask(config, user(fault), system);
         said = answer.text;
         status.tokens.prompt += answer.usage.prompt_tokens || 0;
         status.tokens.completion += answer.usage.completion_tokens || 0;
