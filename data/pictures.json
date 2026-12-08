@@ -1,6 +1,16 @@
 {
  "model": "krea/Krea-2-Turbo",
  "items": {
+  "50740237": {
+   "file": "pictures/50740237.jpg",
+   "from": "post",
+   "via": "readme",
+   "alt": "",
+   "page": "https://github.com/Kiteretsu77/CodecOPSD",
+   "origin": "https://raw.githubusercontent.com/Kiteretsu77/CodecOPSD/HEAD/assets/readme/vis/wolf/out_0.webp",
+   "width": 640,
+   "height": 365
+  },
   "50746237": {
    "file": "pictures/50746237.jpg",
    "from": "post",
@@ -39,6 +49,25 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T06:54:00.239Z"
+  },
+  "50763915": {
+   "file": "pictures/50763915.jpg",
+   "prompt": "Flat diagram illustration, straight-on view, bold colors on a dark background, no words, numbers, or logos. A tall wide slab packed edge to edge with dozens of tiny colored expert tiles, joined by one thick cable to a small square chip that holds only a thin bright strip. From that chip an enormous coil of a document, made of faint grey abstract lines only, unspools downward and runs off the frame, showing very long context. Beside it a slim progress meter barely filled, trailing a long faint streak, showing slow patient generation. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "Flat diagram: a large slab packed with many small tiles linked by a cable to a small chip, with a long coiled sheet of abstract lines and a nearly empty progress meter beside it.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T13:09:09.773Z"
+  },
+  "50774037": {
+   "file": "pictures/50774037.jpg",
+   "from": "post",
+   "via": "preview",
+   "alt": "A CPU Only Inference Engine for Qwen3.8-flash-next - haschka/qe",
+   "page": "https://github.com/haschka/qe",
+   "origin": "https://opengraph.githubassets.com/7ee22d5886113d7b3bb9fd92eb3b93bb1de1cc664df758536222bb23e5bcc597/haschka/qe",
+   "width": 640,
+   "height": 320
   },
   "50781458": {
    "file": "pictures/50781458.jpg",
@@ -177,6 +206,15 @@
    "seed": 44,
    "drawnAt": "2026-12-08T06:07:49.394Z"
   },
+  "50807513": {
+   "file": "pictures/50807513.jpg",
+   "prompt": "Flat interface illustration, edge to edge, no monitor or room. A dark code-editor window fills the frame: a narrow left column of nested folder bars, a wide main pane of code rows drawn as short abstract colored bars, most of them bright green addition rows with a few crossed-out red rows. Overlaid on top, one bold white branch diagram: a single vertical line splitting cleanly into two diverging lines, the new branch highlighted in yellow-orange. Top-down, flat, high contrast, graphic, no glyphs or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A dark code editor screen of green and red code rows with a bold white line splitting into two branches overlaid on top.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T13:09:00.604Z"
+  },
   "devto:5203021": {
    "file": "pictures/devto-5203021.jpg",
    "from": "post",
@@ -270,6 +308,34 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T10:54:56.536Z"
+  },
+  "mastodon:117743918967221531": {
+   "file": "pictures/mastodon-117743918967221531.jpg",
+   "from": "post",
+   "via": "preview",
+   "alt": "GitHub - LucianoCirino/h3-side-by-side-chain: MiniMax H3 character swaps: side by side latent pinning, chained with Geiru Context (ComfyUI workflows)",
+   "page": "https://github.com/LucianoCirino/h3-side-by-side-chain",
+   "origin": "https://media.hachyderm.io/cache/preview_cards/images/057/065/641/original/e86dce19395e5eaf.png",
+   "width": 640,
+   "height": 320
+  },
+  "devto:5214583": {
+   "file": "pictures/devto-5214583.jpg",
+   "prompt": "Flat interface picture, graphic and bold: a dark terminal-style window fills the frame edge to edge, its top rows showing only a few abstract monospace text blocks and one bright green block cursor. The dominant element is a large benchmark gauge, a wide semicircular dial with a thick needle pointing into a neon green zone. Below it, two simple horizontal meter bars, one filled almost entirely in orange and one short in teal. Palette: black, neon green, orange, teal. No letters, numbers, or logos. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat dark terminal interface showing a large speedometer-style benchmark dial with its needle in a green zone and two horizontal meter bars beneath it.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T13:09:03.756Z"
+  },
+  "mastodon:117750678137564381": {
+   "file": "pictures/mastodon-117750678137564381.jpg",
+   "prompt": "Flat interface illustration, bold vector style, no words, letters or numbers. A wide developer app window seen straight on. The right two-thirds is a code editor: stacked colored code lines as abstract blocks, with one single line highlighted by a thick amber warning stripe. The left third is a planning panel holding a diagram of connected rounded boxes and a checklist with tick marks. In the bottom corner, two thick vertical bars side by side, one tall, one only a fifth as tall. Blue, amber and white palette, clean edges. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat illustration of a coding app split into a planning checklist and diagram on the left and a code editor on the right, with one line flagged amber and two cost bars of very different heights below.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T13:09:06.794Z"
   }
  }
 }
