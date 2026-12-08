@@ -449,6 +449,9 @@ if (llm) {
     llmStatus.error = String(err.message || err).slice(0, 200);
   }
 }
+// Items the model found no use for stay in the file so they are not judged again, but the site and the mention counts skip them.
+const shownUseCases = useCaseList.filter((useCase) => useCase.summary !== null);
+const leftOut = useCaseList.length - shownUseCases.length;
 
 const familyOf = (id) =>
   id
@@ -479,7 +482,7 @@ const bump = (kind, id, useCase) => {
   entry.sources[useCase.source] = (entry.sources[useCase.source] || 0) + 1;
   entry.lastSeen = useCase.firstSeen > (entry.lastSeen || '') ? useCase.firstSeen : entry.lastSeen;
 };
-for (const useCase of useCaseList) {
+for (const useCase of shownUseCases) {
   useCase.models.forEach((id) => bump('model', id, useCase));
   useCase.datasets.forEach((id) => bump('dataset', id, useCase));
 }
@@ -549,13 +552,13 @@ await Promise.all([
     generatedAt,
     firstRun,
     llm: llmStatus,
-    counts: { releases: releaseList.length, news: newsList.length, papers: paperList.length, useCases: useCaseList.length, playbooks: playbooks.length, modelNames: best.size },
+    counts: { releases: releaseList.length, news: newsList.length, papers: paperList.length, useCases: shownUseCases.length, leftOut, playbooks: playbooks.length, modelNames: best.size },
     sources: health,
   }),
 ]);
 
 console.log(
-  `releases ${releaseList.length} (${freshReleases.length} refreshed) · news ${newsList.length} · papers ${paperList.length} · use cases ${useCaseList.length} (${freshUseCases.length} new) · playbooks ${playbooks.length}`
+  `releases ${releaseList.length} (${freshReleases.length} refreshed) · news ${newsList.length} · papers ${paperList.length} · use cases ${shownUseCases.length} shown, ${leftOut} left out (${freshUseCases.length} new) · playbooks ${playbooks.length}`
 );
 const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');

@@ -50,7 +50,7 @@ function clean(text) {
 function read(answer) {
   const result = answer.done ? parseJSON(answer.text) : null;
   if (!result || !('summary' in result)) return { ok: false };
-  if (result.summary === null) return { ok: true, summary: '' };
+  if (result.summary === null) return { ok: true, summary: null };
   if (typeof result.summary !== 'string') return { ok: false };
   const summary = clean(result.summary);
   if (!summary) return { ok: false };
@@ -81,6 +81,7 @@ async function ask(config, user) {
   return { text: normalizeText(choice.message?.content || ''), done: choice.finish_reason !== 'length', usage: data.usage || {} };
 }
 
+// A summary is a string once written, null when the model finds no use, and undefined until then or after three failed calls.
 export async function summarizeUseCases(config, items, contextOf, status) {
   for (const item of items) {
     if (item.brief !== BRIEF) {
@@ -127,8 +128,8 @@ export async function summarizeUseCases(config, items, contextOf, status) {
       delete item.summaryTries;
       item.summary = result.summary;
       status.summarized += 1;
-      if (!result.summary) status.empty += 1;
-      else if (samples.length < 8) samples.push(`${item.source} ${item.id}: ${item.summary}`);
+      if (result.summary === null) status.empty += 1;
+      else if (result.summary && samples.length < 8) samples.push(`${item.source} ${item.id}: ${result.summary}`);
     } catch (err) {
       const message = String(err.message || err);
       if (/^HTTP 40[123]$/.test(message)) {

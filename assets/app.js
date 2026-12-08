@@ -204,7 +204,7 @@ function radarView(params) {
   }
 
   const allCases = store.useCases?.items || [];
-  const recentCases = allCases.filter((useCase) => useCase.firstSeen >= since);
+  const recentCases = allCases.filter((useCase) => useCase.firstSeen >= since && useCase.summary !== null);
   const cases = recentCases.filter((useCase) => group === 'all' || inGroup(useCase.task)).sort(CASE_SORTS.score()).slice(0, 8);
   const linked = new Set(scoped.flatMap((release) => release.news || []));
   const stories = radar.news.filter((item) => dateOnly(item.publishedAt) >= since && (group === 'all' || linked.has(item.url))).slice(0, 8);
@@ -291,7 +291,7 @@ function useCasesView(params) {
   store.open = params.open || '';
   const inGroup = inGroupOf(group);
   const url = (extra) => `#/use-cases?${query({ group, source, model, sort, q: params.q, ...extra })}`;
-  const all = useCases.items || [];
+  const all = (useCases.items || []).filter((useCase) => useCase.summary !== null);
   const present = new Set(all.map((useCase) => useCase.source));
   const sourceItems = [['all', 'All sources'], ['hn', 'Hacker News'], ['gh', 'GitHub'], ['devto', 'dev.to'], ['mastodon', 'Mastodon'], ['reddit', 'Reddit']].filter(
     ([id]) => id === 'all' || present.has(id)
@@ -315,7 +315,7 @@ function useCasesView(params) {
 
   return `
   <section class="page-head">
-    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Each row shows a model-written summary of the post and its thread. Click a row for the original quote.</p></div>
+    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Each row shows a model-written summary of the post and its thread. Click a row for the original quote. Items that only announce, ask, or opine are left out.</p></div>
     <p class="statline"><b>${items.length}</b> use cases${model ? ` · mentioning <b>${esc(model)}</b> · <a href="#/use-cases">clear</a>` : ''}</p>
   </section>
   ${toolbar(
