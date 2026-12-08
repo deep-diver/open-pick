@@ -505,15 +505,38 @@ const ROWS = [
     `Runs OpenVLA-7B on a robot arm to sort colored blocks by verbal instruction.`,
     `OpenVLA-7B on our arm sorts colored blocks when told "put the red ones on the left". It is slow at about one action a second and it drops maybe one block in fifteen, but there are no scripts.`,
     `OpenVLA on a real arm: one month in`],
-  // The ninth element names a picture in data/pictures.json, drawn for a real use case that the row resembles.
   ['text-to-image', ['danemarguglio/sprite32'], [], 'h',
     `Trains sprite32 from scratch to turn short prompts into 32×32 transparent game sprites.`,
     `We trained sprite32 on our own sprite sheets over a weekend, with a frozen Qwen3-4B reading the prompt. It turns a line like "red knight with a shield" into a 32-pixel sprite with a transparent background, good enough for our game jam.`,
-    `sprite32: a weekend of training a tiny sprite model`, 'works', '50746237'],
+    `sprite32: a weekend of training a tiny sprite model`],
   ['automatic-speech-recognition', ['nvidia/Nemotron-3-Diarization'], [], 'c',
     `Adds Nemotron 3 Diarization to a note-taking app to mark who spoke in recorded meetings.`,
     `Nemotron 3 Diarization now runs after transcription in our note-taking app and labels each paragraph with the speaker. On our recorded meetings it gets the speakers right most of the time, so the notes are finally readable.`,
-    `Speaker labels in meeting notes, at last`, 'works', '50802571'],
+    `Speaker labels in meeting notes, at last`],
+];
+
+// The picture of each row, from pictures.json beside this file, in the order of the rows. They are the pictures drawn for or taken from real use cases
+// that a row resembles, and some are used by more than one row. The last two rows have the picture of the use case they are modelled on.
+const PICTURE_OF = [
+  'mastodon:117740235889788076', '50795976', 'mastodon:117739759907133551', '50791622', 'gh:iamcheyan/ollama', '50797031',
+  'mastodon:117739759907133551', '50781458', '50763033', '50796556', 'mastodon:117739022051245580', 'mastodon:117740132440205083',
+  '50787009', '50795976', 'mastodon:117739022051245580', 'mastodon:117739759907133551', 'devto:5203021', '50795976',
+  '50794455', '50791622', '50794455', 'mastodon:117739022051245580', '50763033', 'mastodon:117740132440205083',
+  '50795976', '50787925', 'mastodon:117744578259517637', '50763033', '50787925', '50792341',
+  '50797031', 'mastodon:117739759907133551', '50802571', 'mastodon:117739759907133551', '50802571', 'gh:iamcheyan/ollama',
+  '50787009', '50797031', 'mastodon:117739022051245580', '50787009', '50787925', '50796556',
+  '50763033', '50791622', '50763033', 'mastodon:117739759907133551', '50787009', '50792341',
+  '50759643', '50801279', 'gh:iamcheyan/ollama', '50794455', '50794455', '50763033',
+  '50801279', '50791622', '50795976', '50763033', '50787925', '50790919',
+  '50762448', '50794455', '50791490', '50746237', '50801279', 'mastodon:117744578259517637',
+  '50787925', '50763033', 'mastodon:117744578259517637', 'mastodon:117744578259517637', '50794455', '50762448',
+  '50794455', '50794455', 'mastodon:117739022051245580', '50762448', '50791490', '50790919',
+  '50791490', 'mastodon:117744578259517637', '50801279', '50801279', '50791622', '50746237',
+  '50802571', '50797031', 'mastodon:117740636535792303', 'mastodon:117740132440205083', 'mastodon:117739759907133551', 'devto:5203021',
+  '50801588', '50801588', '50792341', '50802571', '50797031', '50801279',
+  '50802571', '50797031', '50790919', '50790919', '50794455', '50791490',
+  '50790919', '50746237', '50790919', '50787925', '50759643', '50787925',
+  'mastodon:117740636535792303', '50762448', '50795976', 'mastodon:117744578259517637', '50801588',
 ];
 
 // What the person did, in a visitor's words, and why it is worth a look. On the real site a model judges both; here a row takes the activity of its task.
@@ -549,7 +572,7 @@ function ageAt(rank, total) {
 }
 
 export async function loadSample() {
-  const [taxonomy, drawn, industryConfig, activityConfig] = await Promise.all(['../config/tasks.json', '../data/pictures.json', '../config/industries.json', '../config/activities.json'].map((path) => fetch(path).then((res) => res.json())));
+  const [taxonomy, pictures, industryConfig, activityConfig] = await Promise.all(['../config/tasks.json', './pictures.json', '../config/industries.json', '../config/activities.json'].map((path) => fetch(path).then((res) => res.json())));
   const now = Date.now();
   // Deal the rows out over the ages in a fixed but mixed order, so every area appears in every period.
   const hash = (n) => (n * 2654435761) >>> 0;
@@ -581,6 +604,6 @@ export async function loadSample() {
     };
   });
   const generatedAt = new Date(now).toISOString();
-  const pictures = { model: drawn.model, items: Object.fromEntries(ROWS.flatMap((row, index) => (row[8] ? [[items[index].id, drawn.items[row[8]]]] : []))) };
-  return [taxonomy, { generatedAt, items }, { generatedAt }, pictures, industryConfig, activityConfig];
+  const shown = { model: pictures.model, items: Object.fromEntries(items.flatMap((item, index) => (pictures.items[PICTURE_OF[index]] ? [[item.id, pictures.items[PICTURE_OF[index]]]] : []))) };
+  return [taxonomy, { generatedAt, items }, { generatedAt }, shown, industryConfig, activityConfig];
 }

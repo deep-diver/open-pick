@@ -1,0 +1,246 @@
+{
+  "model": "krea/Krea-2-Turbo",
+  "items": {
+    "50746237": {
+      "file": "pictures/50746237.jpg",
+      "from": "post",
+      "alt": "48 sprites drawn by sprite32 1.1",
+      "page": "https://github.com/danemarguglio/sprite32",
+      "width": 640,
+      "height": 481,
+      "via": "readme",
+      "label": "From a real post"
+    },
+    "50759643": {
+      "file": "pictures/50759643.jpg",
+      "from": "post",
+      "alt": "",
+      "page": "https://huggingface.co/mradermacher/prelude-base-GGUF",
+      "width": 640,
+      "height": 495,
+      "via": "body",
+      "label": "From a real post"
+    },
+    "50762448": {
+      "file": "pictures/50762448.jpg",
+      "from": "post",
+      "alt": "",
+      "page": "https://goambient.ai/blog/tempora-1/",
+      "width": 640,
+      "height": 360,
+      "via": "preview",
+      "label": "From a real post"
+    },
+    "50763033": {
+      "file": "pictures/50763033.jpg",
+      "prompt": "Flat interface illustration, straight-on view, filling the frame: a thick stack of overlapping business letters and email threads, each page covered in rows of soft gray placeholder text lines. Several passages are highlighted bright yellow; from those highlights thin lines fan out to a right-hand column of round badges, some green with a checkmark, some red with an X or a warning triangle, plus two amber badges. A shield-with-stars motif sits small in the top corner of the leading page. Dark navy backdrop, crisp vector shapes, high contrast, no lettering. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "Illustration of stacked documents with highlighted passages linked to columns of green check and red warning badges.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:54:00.239Z"
+    },
+    "50781458": {
+      "file": "pictures/50781458.jpg",
+      "from": "post",
+      "alt": "",
+      "page": "https://news.ycombinator.com/item?id=50781458",
+      "width": 640,
+      "height": 360,
+      "via": "link",
+      "label": "From a real post"
+    },
+    "50787009": {
+      "file": "pictures/50787009.jpg",
+      "prompt": "Flat interface picture, straight-on, filling the frame: a two-column grid comparing formal-verification proof cards. Each of six identical rows holds a compact branching proof tree of small nested nodes; in the left column every tree runs to completion and ends in a gleaming gold seal badge with a checkmark, while the right column's trees stall halfway, greyed out and struck with bold red cross marks. Deep indigo background, gold and crimson as the only accents, thick clean vector shapes, no words, letters or digits. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat two-column comparison grid of branching proof trees: the left column's trees each finish in a gold checkmark seal, the right column's stop partway with red crosses.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:31.410Z"
+    },
+    "50787925": {
+      "file": "pictures/50787925.jpg",
+      "prompt": "Flat interface illustration, viewed straight on and filling the frame: a single company-analysis checklist page of twenty-seven rows, most ticked with bold green checkmarks, a few crossed out in red. A slim vertical score bar glows bright green beside it. In the lower corner a small dark calculation panel of abstract rows, one struck through in red. No words, letters or digits anywhere \u2014 only checkmarks, crosses, bars and placeholder lines. Bold, high-contrast, clean vector style. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat illustration of a stock-analysis checklist with twenty-seven rows, mostly green checkmarks and a few red crosses, next to a bright green score bar and a small calculation panel.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:25.596Z"
+    },
+    "50790919": {
+      "file": "pictures/50790919.jpg",
+      "from": "post",
+      "alt": "The Pixel Dioramas catalogue, open on Mossflower: cloaked animals going about a rainy afternoon under a great oak, shown in a framed case with a typewritten label.",
+      "page": "https://pixel-dioramas.specr.net",
+      "width": 640,
+      "height": 336,
+      "via": "preview",
+      "label": "From a real post"
+    },
+    "50791490": {
+      "file": "pictures/50791490.jpg",
+      "prompt": "Flat interface illustration, straight-on view, no people or hardware: a game engine performance capture fills most of the frame, a dark profiler panel with a tall cyan frame-time graph of evenly spaced small bars and three sharp red spikes. Beside it, one narrow chat panel from a locally run model, filled with blocks of grey placeholder text lines, and two of its findings flagged with bold red X marks over the wrong spikes while the true cause stays unmarked. Bold flat colors, high contrast, no readable text, no letters, numbers or logos. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat profiler interface showing a game's frame-time graph with red spikes, next to a local model's verbose response panel with two of its findings crossed out in red.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:22.390Z"
+    },
+    "50791622": {
+      "file": "pictures/50791622.jpg",
+      "prompt": "Flat diagram illustration, straight-on eye-level view: a large slate-grey rectangular model block on the right with a small bright-orange adapter patch clipped onto its side like a cartridge. On the left, a fanned stack of code file pages, each filled with thin colored lines of source code and folder tabs, feeding into the adapter through one bold arrow. Above the stack, a second pale-blue block hands over a short checklist of abstract checked boxes. Clean white background, saturated colors, geometric shapes, no text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat diagram where a fanned stack of source-code files feeds a small orange adapter patch clipped onto a large grey model block, with a second block passing over a short checklist of checked boxes.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:19.685Z"
+    },
+    "50792341": {
+      "file": "pictures/50792341.jpg",
+      "prompt": "Flat interface illustration, edge to edge, no text: a vertical chat transcript on white. Four stacked conversation rounds, each with a soft grey thought-cloud panel sitting above a reply bubble. The oldest three thought clouds are dimmed, faded, and sealed with a tiny padlock. The newest thought cloud at the bottom is wide open and glowing bright yellow, a large pencil rewriting one scribbled line inside it into a bold red scribble; directly below it, a fresh agent reply bubble. Straight-on view, flat vector, bold colors, one clear subject. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat chat transcript where only the newest, glowing yellow thought cloud is unlocked and being edited with a pencil, while three older grey thought clouds are padlocked and faded.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:13.701Z"
+    },
+    "50794455": {
+      "file": "pictures/50794455.jpg",
+      "prompt": "Flat interface picture, straight-on, filling the frame edge to edge: an enormous dense grid of hundreds of small photo thumbnails \u2014 a parcel left at a front door, a cat on a sofa, a receipt, a beach sunset, a document scan, a plate of food, a street scene \u2014 arranged in tight rows and clustered into five category groups, each group ringed and separated by a thick colored band: teal, amber, magenta, lime, slate. The tiles are crisp and varied, the color groups unmistakable, with no cursor, panels, or figures anywhere. Bold, high-contrast, screenshot-clean. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A dense grid of small photo thumbnails sorted into five color-banded category groups, showing thousands of personal photos being categorized automatically.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:07.618Z"
+    },
+    "50795976": {
+      "file": "pictures/50795976.jpg",
+      "prompt": "Flat interface illustration, dark editor theme, one full-bleed reverse-engineering window edge to end: left third a hex byte grid of tiny teal and grey blocks, middle a monospaced listing of abstract colored line-bars with one line boxed in bright red and pointed to by an amber arrow, right side two narrow stacked reply panes, each holding abstract colored code bars under its own teal, magenta and amber header stripe. A thin bottom strip shows seven identical green pulse bars for seven parallel local model sessions. No text, numbers or logos. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A dark reverse-engineering editor filled edge to edge with a hex byte grid, abstract code lines, one red-boxed line with an amber arrow, and two side-by-side model reply panes, with seven green pulse bars along the bottom.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:04.235Z"
+    },
+    "50796556": {
+      "file": "pictures/50796556.jpg",
+      "prompt": "Flat interface illustration, straight-on, dark background, crisp vector shapes. Top: one enormous rounded horizontal bar filled almost edge to edge with solid teal, a single glowing caret at its right end, a thin amber sliver where the fill nearly overflows, and a small collapse notch mid-bar. Wide empty gap below. Bottom: one small teal block, and beside it a row of four small orange blocks, each with its own short thin progress line. Only these blocks; strong teal and orange, nothing else. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat interface graphic showing one huge nearly full teal bar representing a single large model occupying almost all memory, and beneath it a small teal block beside four small orange blocks running in parallel.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:00.643Z"
+    },
+    "50797031": {
+      "file": "pictures/50797031.jpg",
+      "prompt": "Flat interface illustration, edge to edge: a speech-to-text app on off-white. Across the upper two-thirds, one bold teal waveform of a spoken recording with tall spikes and quiet gaps; beneath it, transcript lines as soft grey rounded bars, grouped into segments aligned under each wave cluster. A second thinner waveform in warm orange sits below with its own aligned grey bars, stacked for side-by-side comparison. Along the left edge, a narrow column of small audio-file chips. Straight-on view, no people, no text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat interface picture showing a large teal audio waveform with grey transcript bars aligned beneath it, plus a second orange waveform with its own transcript bars for comparison.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:51:56.798Z"
+    },
+    "50801279": {
+      "file": "pictures/50801279.jpg",
+      "prompt": "Flat interface illustration, straight-on view, filling the frame: a dark chat panel from a language model running offline, shown edge to edge. Near the top, one short highlighted amber user bubble made of a single abstract text line. Below it, a wide pale response block occupying most of the image, built of four dense stacked rows of abstract grey line bars, with one long row outlined by a thin red bracket to mark the false claim. Crisp geometric style, high contrast, no readable text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A dark chat interface where a short amber question bubble is followed by a large confident multi-paragraph answer, one long line of which is marked with a thin red bracket.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T07:00:14.451Z"
+    },
+    "50801588": {
+      "file": "pictures/50801588.jpg",
+      "from": "post",
+      "alt": "Nemotron-Diarization with Streaming ASR Demo",
+      "page": "https://huggingface.co/nvidia/Nemotron-3-Diarization",
+      "width": 552,
+      "height": 640,
+      "via": "body",
+      "label": "From a real post"
+    },
+    "50802571": {
+      "file": "pictures/50802571.jpg",
+      "prompt": "Flat interface diagram, viewed straight on, filling the frame: a tidy grid of sixteen thin horizontal meeting-audio strips, four per row. Each strip shows a dark grey waveform whose speech chunks are filled with bold blocks in one of only four saturated colors, one color per speaker, separated by narrow black gaps of silence. Block counts and lengths vary from strip to strip, with three or four colors per strip. Colors are assigned purely by voice shape, and no transcript appears. No text, icons, or logos anywhere. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A grid of audio timelines in which the speech of a meeting is painted in three or four bright colors that mark different speakers.",
+      "seed": 44,
+      "drawnAt": "2026-12-08T06:07:49.394Z"
+    },
+    "mastodon:117740235889788076": {
+      "file": "pictures/mastodon-117740235889788076.jpg",
+      "prompt": "Flat vector interface illustration: a single small square black touch-display module dominates the frame, its screen glowing with four chunked color tiles in teal, amber, magenta and green over a dark bezel, drawn face-on like a product render cropped edge to edge. Behind and below it, one tall narrow column of indented abstract code rows\u2014short grey and blue bars stepping left and right, no readable characters\u2014suggests a generated configuration block. Sparse palette, deep navy background, crisp edges, high contrast for thumbnail legibility. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "Flat illustration of a small square smart-home touch display showing four bright control tiles, set against a single column of indented abstract configuration lines.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:53:20.697Z"
+    },
+    "mastodon:117739759907133551": {
+      "file": "pictures/mastodon-117739759907133551.jpg",
+      "prompt": "Flat interface illustration: edge to edge, a local chat application window filling most of the frame, dark theme, one tall user message block on the left as abstract gray bars, and on the right the reply still streaming: only two short abstract text fragments rendered, then a lone blinking cursor and a hairline progress bar filled barely past its start, with a thick spinning loader ring above it. Beside the window, oversized clean stopwatch and hourglass icons whose sand has hardly shifted. A small blank matte-gray mini desktop box sits beneath. Bold colors, no words or digits. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat illustration of a local chat app window mid-response, where only a few characters have appeared, the progress bar is nearly empty, a loader spins, and a stopwatch and hourglass show how slowly it is generating.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:53:53.728Z"
+    },
+    "gh:iamcheyan/ollama": {
+      "file": "pictures/gh-iamcheyan-ollama.jpg",
+      "prompt": "Flat interface picture, front-on, filling the frame edge to edge: a benchmark panel from a local model lab, dominated by one bold column chart of four chunky vertical bars in saturated teal, orange, magenta and yellow, the third bar visibly shorter than the second, each standing on a pale card. Under it a slim amber warning strip with a single amber triangle marker, and a small row of three tiny photo thumbnails hinting at a vision test. A few abstract grey lines above. Clean vector style, high contrast, no words, letters, numbers or logos. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A clean flat interface illustration of a local-model benchmark panel with four bold colored bars of unequal height, an amber warning strip, and a small row of photo thumbnails.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:53:56.831Z"
+    },
+    "mastodon:117739022051245580": {
+      "file": "pictures/mastodon-117739022051245580.jpg",
+      "prompt": "Flat interface picture, straight-on view: a dense grid of hundreds of small uniform repository cards filling almost the whole frame in cool teal-grey, each with a few abstract text lines and a small green check shape. Two cards near the center glow hot red with bold red flags and red outlines, obviously flagged. One card shows a snippet panel of monochrome abstract code lines with a highlighted shell command line. Bold, minimal, high contrast, no readable text, flat colors, pixel-crisp vector style. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "A flat scan-results grid of hundreds of repository cards in teal-grey, with exactly two cards highlighted in red as flagged and one showing abstract code lines.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T08:53:46.391Z"
+    },
+    "mastodon:117740132440205083": {
+      "file": "pictures/mastodon-117740132440205083.jpg",
+      "from": "post",
+      "alt": "Welcome Qwen 4: Cutting-edge intelligence on-device",
+      "page": "https://huggingface.co/blog/qwen4",
+      "width": 640,
+      "height": 346,
+      "via": "preview",
+      "label": "From a real post"
+    },
+    "devto:5203021": {
+      "file": "pictures/devto-5203021.jpg",
+      "from": "post",
+      "alt": "Haru-4B deploy test: 57 ms per 133 ms frame on a 70 W RTX 2000 Ada, a 10.7 GiB peak with 9.92 GiB of weights, and an 11 GiB cap that keeps the same words while 9 GiB runs out of memory",
+      "page": "https://dev.to/inferencekey/haru-4b-on-a-16-gb-gpu-budget-the-133-ms-frame-not-the-average-48e",
+      "width": 640,
+      "height": 360,
+      "via": "readme",
+      "label": "From a real post"
+    },
+    "mastodon:117744578259517637": {
+      "file": "pictures/mastodon-117744578259517637.jpg",
+      "prompt": "Flat vector diagram, straight-on view, filling the frame: a stack of six pastel chat-bubble cards on the left feeds an arrow into one compact dark slate block, from which a broad teal line drops steeply then flattens across a clean grid. Above it, a single thin horizontal capacity bar sits brimming in bright red with a bold diagonal slash through a second, larger dark block that fades to grey behind it. Bold saturated colors, no people, no lettering, only abstract shape hints. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+      "alt": "Diagram showing chat example cards feeding a small model block while a teal loss curve falls and a red full-capacity bar crosses out a larger model.",
+      "width": 640,
+      "height": 640,
+      "seed": 42,
+      "drawnAt": "2026-12-08T06:52:10.608Z"
+    },
+    "mastodon:117740636535792303": {
+      "file": "pictures/mastodon-117740636535792303.jpg",
+      "from": "post",
+      "alt": "\u041a\u043e\u0434\u0438\u043d\u0433-\u0431\u0435\u043d\u0447\u043c\u0430\u0440\u043a \u043d\u0430 RTX 3080: \u0441\u0440\u0430\u0432\u043d\u0438\u0432\u0430\u0435\u043c Qwen 4 35B A3B, Inkling 2 Mini \u0438 Qwen3.8 Flash Next",
+      "page": "https://habr.com/ru/articles/1116628/",
+      "width": 639,
+      "height": 360,
+      "via": "preview",
+      "label": "From a real post"
+    }
+  }
+}
