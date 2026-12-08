@@ -484,7 +484,9 @@ main {
   color: var(--ink);
 }
 
-/* Cards. Every use case has the same shape: the picture, the reason when a model gave one, the headline, the sentence, and the facts. */
+/* Cards. A card takes one of three shapes by its picture.
+   A picture from the post is the thing itself, so it is large. One that a model drew only stands for the use case, so it is small.
+   A use case with no picture stands on its words, which are set larger in its place. */
 .picks,
 .grid {
   display: grid;
@@ -500,12 +502,14 @@ main {
 }
 .thumb {
   position: relative;
-  aspect-ratio: 16 / 10;
   overflow: hidden;
   border-radius: 14px;
   background: var(--surface);
 }
-.picks .thumb {
+.entry.real .thumb {
+  aspect-ratio: 16 / 10;
+}
+.picks .entry.real .thumb {
   aspect-ratio: 16 / 9;
   border-radius: 16px;
 }
@@ -515,18 +519,7 @@ main {
   height: 100%;
   object-fit: cover;
 }
-/* A use case without any picture shows the first letter of its headline. */
-.tile {
-  display: flex;
-  align-items: flex-end;
-  height: 100%;
-  padding: 14px 16px;
-  font: 700 52px/1 var(--sans);
-  letter-spacing: -0.04em;
-  color: var(--ink-3);
-  user-select: none;
-}
-/* Where the picture comes from, written on it. */
+/* Where a large picture comes from is written on it. */
 .origin {
   position: absolute;
   right: 8px;
@@ -540,17 +533,45 @@ main {
   line-height: 1.3;
   color: var(--ink-2);
 }
+/* A picture drawn by a model is a small square, as in the open use case, with where it comes from written beside it. */
+.entry.ai .thumb {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+.entry.ai .thumb img {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  border-radius: 12px;
+}
+.entry.ai .thumb .origin {
+  position: static;
+  padding: 0 0 4px;
+  background: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.entry .body {
+  margin-top: 12px;
+}
+.entry.none .body {
+  margin-top: 0;
+}
 .entry .why {
-  margin: 12px 0 0;
-  font-size: 13px;
+  margin-bottom: 8px;
 }
 .entry h3 {
-  margin: 12px 0 0;
+  margin: 0;
   font: 600 17px/1.3 var(--sans);
   letter-spacing: -0.008em;
 }
 .entry .why + h3 {
-  margin-top: 4px;
+  margin-top: 0;
 }
 .entry h3 button {
   display: -webkit-box;
@@ -594,6 +615,31 @@ main {
 .picks .meta {
   margin-top: 12px;
   font-size: 13.5px;
+}
+/* A use case with no picture is set larger still, since its words are all it has. */
+.entry.none h3 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+.entry.none h3 button {
+  -webkit-line-clamp: 3;
+}
+.entry.none .sum {
+  margin-top: 10px;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.picks .entry.none h3 {
+  margin-top: 0;
+  font-size: 27px;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+.picks .entry.none .sum {
+  margin-top: 14px;
+  font-size: 17px;
+  line-height: 1.5;
 }
 
 /* The line of facts under a headline */
@@ -640,9 +686,46 @@ a.m:hover {
   text-decoration: underline;
 }
 .why {
-  margin: 0 0 10px;
-  font: 600 13.5px/1.4 var(--sans);
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin: 0 0 12px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  font: 600 12.5px/1 var(--sans);
   color: var(--accent);
+}
+/* Under the heading of the picks there is one dot for each card, when the row scrolls sideways. */
+.dots {
+  display: none;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.dots.shown {
+  display: flex;
+}
+.dots button {
+  width: 24px;
+  height: 24px;
+}
+.dots button::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: 9px auto;
+  border-radius: 3px;
+  background: var(--ink-3);
+  opacity: 0.45;
+  transition: width 0.2s, background 0.2s;
+}
+.dots button.on::before {
+  width: 18px;
+  background: var(--accent);
+  opacity: 1;
 }
 .empty {
   padding: 32px 0;
@@ -710,7 +793,7 @@ a.m:hover {
   color: var(--accent);
 }
 .case section {
-  margin-top: 40px;
+  margin-top: 36px;
 }
 .label {
   margin: 0 0 12px;
@@ -718,23 +801,39 @@ a.m:hover {
   letter-spacing: -0.012em;
   color: var(--ink);
 }
+/* The sentence, the post one click under it, and a drawn illustration at the side. On a phone the illustration follows the button. */
 .overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  margin-top: 36px;
+  grid-template-areas:
+    "lead"
+    "to-post"
+    "illustration";
+  gap: 14px;
+  margin-top: 24px;
 }
 .overview.with-illustration {
   grid-template-columns: minmax(0, 1fr) 124px;
+  grid-template-areas:
+    "lead illustration"
+    "to-post illustration";
+  column-gap: 24px;
   align-items: start;
 }
 .overview .lead {
+  grid-area: lead;
   margin: 0;
   font-size: 19.5px;
   line-height: 1.5;
   letter-spacing: -0.005em;
 }
+/* The post is one click away right under the sentence, and again at the end. */
+.to-post {
+  grid-area: to-post;
+  margin: 6px 0 0;
+}
 .illustration {
+  grid-area: illustration;
   margin: 0;
 }
 .illustration img {
@@ -761,7 +860,7 @@ a.m:hover {
   color: var(--ink-2);
 }
 .from-post {
-  margin: 40px 0 0;
+  margin: 28px 0 0;
 }
 .from-post img {
   display: block;
@@ -786,21 +885,42 @@ a.m:hover {
 }
 .setup {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
 }
 .setup > div {
   display: grid;
   grid-template-columns: 124px minmax(0, 1fr);
   gap: 16px;
-  font-size: 16px;
-  line-height: 1.55;
+  align-items: start;
 }
 .setup dt {
   color: var(--ink-3);
+  font-size: 15px;
+  line-height: 28px;
 }
 .setup dd {
   margin: 0;
+}
+/* What the post names for the setup is a row of tags, one for each model, tool, and kind of hardware. */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 1;
+  color: var(--ink);
+}
+.tag .text-link {
+  margin-left: 7px;
 }
 .setup a[href^="#/"] {
   font-weight: 500;
@@ -907,10 +1027,13 @@ blockquote.clamped {
 .related a:hover {
   background: var(--surface);
 }
-.related .why {
+/* Why a related use case is listed */
+.related .tie {
   grid-column: 1;
   margin: 0 0 2px;
   font-size: 12.5px;
+  font-weight: 500;
+  color: var(--accent);
 }
 .related b {
   grid-column: 1;
@@ -976,8 +1099,15 @@ footer a:hover {
   .picks > * {
     scroll-snap-align: start;
   }
+  .section-head h2 {
+    flex: none;
+    white-space: nowrap;
+  }
   .picks h3 {
     font-size: 19px;
+  }
+  .picks .entry.none h3 {
+    font-size: 24px;
   }
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1021,6 +1151,12 @@ footer a:hover {
   }
   .picks .sum {
     font-size: 15px;
+  }
+  .picks .entry.none h3 {
+    font-size: 21px;
+  }
+  .picks .entry.none .sum {
+    font-size: 16px;
   }
 }
 @media (max-width: 600px) {
@@ -1078,45 +1214,61 @@ footer a:hover {
   .picks {
     grid-auto-columns: min(80%, 300px);
   }
-  .picks .thumb {
+  .picks .entry.real .thumb {
     border-radius: 14px;
   }
-  /* The list is a line of small items: the picture on the left, and the headline, the sentence, and the facts on the right. */
+  /* The list is a line of small items: the picture on the left, and the headline, the sentence, and the facts on the right.
+     A drawn picture is smaller than one from the post, with where it comes from written under it. */
   .grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
-  .grid .entry {
+  .grid .entry.real,
+  .grid .entry.ai {
     display: grid;
-    grid-template-columns: 104px minmax(0, 1fr);
     gap: 12px;
     align-items: start;
   }
-  .grid .thumb {
+  .grid .entry.real {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+  .grid .entry.ai {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .grid .entry.real .thumb {
     aspect-ratio: 4 / 5;
     border-radius: 12px;
   }
-  .grid .tile {
-    padding: 8px 10px;
-    font-size: 36px;
-  }
-  .grid .origin {
+  .grid .entry.real .origin {
     right: 4px;
     bottom: 4px;
     padding: 2px 5px;
     border-radius: 5px;
     font-size: 10px;
   }
-  .grid .why {
-    margin: 0;
-    font-size: 12.5px;
+  .grid .entry.ai .thumb {
+    display: block;
+  }
+  .grid .entry.ai .thumb img {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+  }
+  .grid .entry.ai .thumb .origin {
+    margin-top: 4px;
+    padding: 0;
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+  .grid .entry .body {
+    margin-top: 0;
   }
   .grid h3 {
-    margin-top: 0;
     font-size: 15px;
   }
-  .grid .why + h3 {
-    margin-top: 2px;
+  .grid .why {
+    height: 22px;
+    margin-bottom: 6px;
   }
   .grid .sum {
     font-size: 13px;
@@ -1125,6 +1277,17 @@ footer a:hover {
   .grid .meta {
     margin-top: 6px;
     font-size: 12.5px;
+  }
+  .grid .entry.none {
+    padding: 4px 0;
+  }
+  .grid .entry.none h3 {
+    font-size: 17px;
+  }
+  .grid .entry.none .sum {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.45;
   }
   .filters {
     top: 56px;
@@ -1141,8 +1304,23 @@ footer a:hover {
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
+  .setup dt {
+    margin-top: 6px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .to-post .btn {
+    height: 38px;
+  }
   .overview.with-illustration {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "lead"
+      "to-post"
+      "illustration";
+  }
+  .overview .illustration {
+    margin-top: 10px;
   }
   .related .meta {
     display: none;
