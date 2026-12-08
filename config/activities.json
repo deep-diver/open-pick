@@ -8,7 +8,7 @@
     { "id": "speak", "label": "Speech and sound", "about": "Transcription, voice calls, speech, and music." },
     { "id": "visual", "label": "Images and video", "about": "Generating, understanding, and editing pictures and video." },
     { "id": "train", "label": "Training a model", "about": "Fine-tuning, distilling, and training from scratch." },
-    { "id": "run", "label": "Running it at home", "about": "Setting a model up on own hardware, and daily use of a local model." },
+    { "id": "run", "label": "Running it at home", "about": "Having a local model as a daily assistant on a Mac or PC, setting it up and serving it, when no other activity fits." },
     { "id": "compare", "label": "Testing and comparing", "about": "Trying models out to see which is better, with no job of its own." }
   ]
 }
