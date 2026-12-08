@@ -645,26 +645,39 @@ main {
 .entry .side {
   grid-area: side;
 }
-/* The picture hangs over the padding of its row, so that it never makes the row taller. */
+/* The picture of a use case is a button that shows it large, and it fills one box wherever it is.
+   In a row it hangs over the padding, so that it never makes the row taller. */
+.thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: zoom-in;
+  transition: box-shadow 0.15s;
+}
 .entry .thumb {
   position: absolute;
   top: 50%;
   right: 0;
   width: 96px;
   height: 60px;
-  border-radius: 8px;
-  background: var(--surface);
   transform: translateY(-50%);
 }
-.entry .thumb img {
+.thumb:hover,
+.zoom:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.thumb img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: inherit;
 }
 /* That a picture was drawn by a model is written on it, small, and nowhere else in the row. */
-.entry .mark {
+.mark {
   position: absolute;
   right: 4px;
   bottom: 4px;
@@ -772,6 +785,18 @@ a.m:hover {
 .case {
   padding: 4px 56px 80px;
 }
+/* The headline and its facts, with the picture of the use case beside them. */
+.case-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: start;
+}
+.case-head .thumb {
+  width: 144px;
+  height: 90px;
+  border-radius: 12px;
+}
 .case-title {
   margin: 0;
   font: 700 30px/1.14 var(--sans);
@@ -827,27 +852,14 @@ a.m:hover {
 .to-post {
   margin: 4px 0 0;
 }
-/* A picture that shows the thing itself comes with what was done, at its own shape and never taller than this. */
-.from-post {
-  margin: 24px 0 0;
-}
-.from-post img {
+/* The preview card of a linked page is kept small at the end, and is a button that shows it large. */
+.zoom {
   display: block;
-  width: auto;
-  max-width: 100%;
-  max-height: 360px;
-  border-radius: 16px;
-  background: var(--surface);
+  overflow: hidden;
+  border-radius: 12px;
+  cursor: zoom-in;
+  transition: box-shadow 0.15s;
 }
-.from-post figcaption {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 10px;
-  font-size: 13px;
-  color: var(--ink-3);
-}
-/* Pictures that only stand for the use case, or for a page it links to, are kept small at the end. */
 .aside-pictures {
   display: flex;
   flex-wrap: wrap;
@@ -874,15 +886,103 @@ a.m:hover {
 .illustration figcaption a:hover {
   color: var(--accent);
 }
-.illustration summary {
-  color: var(--ink-2);
+/* A picture shown large, over everything: where it comes from above it, and under it its use case, where it sits, and the prompt it was drawn from. */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: 56px 24px 32px;
+  background: rgba(8, 8, 12, 0.94);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.16s, visibility 0.16s;
+}
+.lightbox.open {
+  visibility: visible;
+  opacity: 1;
+}
+.lightbox-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 24px;
+  color: #c9c9d2;
+  font-size: 13.5px;
+}
+.lightbox-bar .icon-btn {
+  color: #ffffff;
+}
+.lightbox-bar .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+/* Its own margins keep it in the middle when it fits, and let it scroll from the top when it does not, as with a long prompt opened. */
+.lightbox-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  max-width: 100%;
+  margin: auto;
+}
+.lightbox figure {
+  margin: 0;
+}
+.lightbox figure img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(92vw, 640px);
+  max-height: calc(100vh - 230px);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+.lightbox-caption {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 640px;
+  color: #ffffff;
+  text-align: center;
+}
+.lightbox-caption b {
+  font: 600 16px/1.35 var(--sans);
+}
+.lightbox-caption p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin: 0;
+  font-size: 14px;
+}
+.lightbox .text-link {
+  color: #b9b3ff;
+}
+.lightbox .text-link:hover {
+  color: #ddd9ff;
+}
+.lightbox details {
+  font-size: 13.5px;
+  color: #c9c9d2;
+}
+.lightbox details summary {
   cursor: pointer;
 }
-.illustration details p {
-  margin-top: 8px;
-  font-size: 12.5px;
+.lightbox details span {
+  display: block;
+  max-width: 560px;
+  margin-top: 6px;
   line-height: 1.5;
-  color: var(--ink-2);
+  text-align: left;
 }
 .setup {
   display: grid;
@@ -1342,11 +1442,23 @@ footer a:hover {
     margin-bottom: 10px;
     font-size: 17px;
   }
-  .from-post {
-    margin-top: 20px;
+  .case-head {
+    gap: 4px 14px;
   }
-  .from-post img {
-    max-height: 240px;
+  .case-head .thumb {
+    width: 96px;
+    height: 60px;
+    border-radius: 10px;
+  }
+  .lightbox {
+    padding: 52px 12px 24px;
+  }
+  .lightbox-bar {
+    padding-left: 16px;
+  }
+  .lightbox figure img {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 280px);
   }
   /* The names of the parts stay in a narrow column of their own, so that each part takes one line less. */
   .setup > div {

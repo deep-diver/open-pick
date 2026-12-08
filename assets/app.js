@@ -258,35 +258,43 @@ const informative = (useCase) => {
   return pic?.from === 'post' && pic.via !== 'preview' ? pic : null;
 };
 
-// A picture that a model drew only stands for the use case, so in the list it is smaller than one from the post and is marked as drawn.
+// A picture that a model drew only stands for the use case, and is marked as drawn.
 const drawn = (useCase) => {
   const pic = pictureOf(useCase);
   return pic && pic.from !== 'post' ? pic : null;
 };
 
-// A row of the feed. The headline is on its first line and the sentence under it, and both start in the same place in every row.
-// The facts sit at the end of the line of the sentence, off the line of the headline, so that the headlines can be read one after another.
-// The reason a model gave is written only on the first rows, the ones worth a look, and on a wide screen it is lifted to the end of the line of the headline, so that it is not repeated all down the list.
-// A picture sits in a column of its own at the right, so that a row with one starts no differently and is no taller.
-// One that shows the thing itself comes first. Where the post brings none, one that a model drew is shown, marked AI.
-// Both fill the same box, at the same size and in the same place.
-function entry(useCase, link, pick = false, fresh = false) {
+// The picture of a use case, for a row of the list and for the top of its open view: one that shows the thing itself when the post brings it,
+// and otherwise one that a model drew. Both fill one box, of the same size, shape, and place. Both are a button that shows the picture large.
+// The button carries what the large view says: where the picture comes from, the prompt when one was drawn, where it sits, and its use case.
+function thumb(useCase, titled = true) {
   const real = informative(useCase);
   const ai = real ? null : drawn(useCase);
   const pic = real || ai;
+  if (!pic) return '';
+  const facts = [
+    `data-caption="${ai ? 'Illustration drawn by AI' : 'Picture from the post'}"`,
+    real?.page ? `data-href="${esc(real.page)}" data-href-label="Where it sits"` : '',
+    ai?.prompt ? `data-prompt="${esc(ai.prompt)}"` : '',
+    titled ? `data-title="${esc(headlineOf(useCase))}" data-box-open="${esc(useCase.id)}"` : '',
+  ].filter(Boolean).join(' ');
+  return `<button type="button" class="thumb${ai ? ' ai' : ''}" data-zoom ${facts} title="Show large" aria-label="Show the picture large"><img src="${esc(pic.src)}" alt="${real ? esc(real.alt || 'Picture from the post') : ''}" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" />${
+    ai ? '<span class="mark">AI</span>' : ''
+  }</button>`;
+}
+
+// Any other picture in the open use case is a button as well, with what the large view says.
+const zoomable = (pic, caption, extra = '') =>
+  `<button type="button" class="zoom" data-zoom data-caption="${esc(caption)}" ${extra} title="Show large" aria-label="Show the picture large"><img src="${esc(pic.src)}" alt="" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" /></button>`;
+
+function entry(useCase, link, pick = false, fresh = false) {
   return `<article class="entry${pick ? ' pick' : ''}" data-uc="${esc(useCase.id)}">
     <h3><button type="button" data-open="${esc(useCase.id)}">${esc(headlineOf(useCase))}</button></h3>
     ${useCase.summary && useCase.headline ? `<p class="sum">${emphasize(useCase.summary, store.models, link, true)}</p>` : ''}
     <p class="meta">${pick && REASONS[useCase.reason] ? `<span class="why" title="${WHY}">${REASONS[useCase.reason]}</span>` : ''}${toneOf(useCase)}<span class="src">${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span>${
       fresh ? '<span class="new">New</span>' : ''
     }</p>
-    <span class="side">${
-      pic
-        ? `<span class="thumb${ai ? ' ai' : ''}"><img src="${esc(pic.src)}" alt="${real ? esc(real.alt || 'Picture from the post') : ''}" title="${ai ? 'Illustration drawn by AI' : 'Picture from the post'}" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" />${
-            ai ? '<span class="mark">AI</span>' : ''
-          }</span>`
-        : ''
-    }</span>
+    <span class="side">${thumb(useCase)}</span>
   </article>`;
 }
 
@@ -306,17 +314,15 @@ function relatedTo(useCase) {
     .slice(0, 6);
 }
 
-// One use case at a time, as something to read, in the order a reader asks for it: what was done, what came of it, how it was done,
-// where to read it, and what to read next. The rest is kept for the end: the words of the post, a picture drawn by a model, the preview card
+// One use case at a time, as something to read, in the order a reader asks for it: what was done, with its picture beside the headline,
+// what came of it, how it was done, where to read it, and what to read next. The rest is kept for the end: the words of the post, the preview card
 // of a linked page, and the groups the use case was filed under. A part is left out when the post says nothing for it. Nothing is filled in.
 function caseSheet(useCase) {
   const detail = useCase.detail || {};
   const picture = pictureOf(useCase);
   const fromPost = picture?.from === 'post' ? picture : null;
-  // A picture that shows the thing itself comes with what was done. The preview card of a linked page is kept for the end.
-  const shown = fromPost && fromPost.via !== 'preview' ? fromPost : null;
+  // The preview card of a linked page is not the picture of the use case, so it is kept for the end.
   const preview = fromPost && fromPost.via === 'preview' ? fromPost : null;
-  const drawn = picture && !fromPost ? picture : null;
   const source = SOURCES[sourceOf(useCase)] || useCase.source;
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
   const filed = [
@@ -348,8 +354,13 @@ function caseSheet(useCase) {
     </div>
     <article class="case">
       ${REASONS[useCase.reason] ? `<p class="why" title="${WHY}">${REASONS[useCase.reason]}</p>` : ''}
-      <h2 class="case-title">${esc(headlineOf(useCase))}</h2>
-      <p class="case-meta">${toneOf(useCase)}<a href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(source)} ${ICON.out}</a><span>${shortAgo(useCase.createdAt)}</span></p>
+      <div class="case-head">
+        <div>
+          <h2 class="case-title">${esc(headlineOf(useCase))}</h2>
+          <p class="case-meta">${toneOf(useCase)}<a href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(source)} ${ICON.out}</a><span>${shortAgo(useCase.createdAt)}</span></p>
+        </div>
+        ${thumb(useCase, false)}
+      </div>
 
       <section class="overview">
         ${useCase.summary && useCase.headline ? `<p class="lead">${emphasize(useCase.summary, store.models, go)}</p>` : ''}
@@ -358,11 +369,6 @@ function caseSheet(useCase) {
       ${
         outcomes.length
           ? `<section><h3 class="label">Outcome</h3><ul class="outcomes">${outcomes.map(([key, label, color]) => `<li><span class="tone ${color}"><i></i>${label}</span><ul>${detail[key].map((value) => `<li>${esc(value)}</li>`).join('')}</ul></li>`).join('')}</ul></section>`
-          : ''
-      }
-      ${
-        shown
-          ? `<figure class="from-post"><img src="${esc(shown.src)}" alt="${esc(shown.alt || 'Picture from the post')}" width="${shown.width || 640}" height="${shown.height || 640}" loading="lazy" /><figcaption><span>Picture from the post</span><a class="text-link" href="${esc(shown.page)}" target="_blank" rel="noopener">Where it sits ${ICON.out}</a></figcaption></figure>`
           : ''
       }
       ${
@@ -398,12 +404,8 @@ function caseSheet(useCase) {
             : ''
         }
         ${
-          drawn || preview
-            ? `<div class="aside-pictures">${
-                drawn ? `<figure class="illustration"><img src="${esc(drawn.src)}" alt="" width="112" height="112" loading="lazy" /><figcaption>Illustration drawn by AI${drawn.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawn.prompt)}</p></details>` : ''}</figcaption></figure>` : ''
-              }${
-                preview ? `<figure class="illustration"><img src="${esc(preview.src)}" alt="" width="112" height="112" loading="lazy" /><figcaption><a href="${esc(preview.page)}" target="_blank" rel="noopener">Preview image of a page the post links to</a></figcaption></figure>` : ''
-              }</div>`
+          preview
+            ? `<div class="aside-pictures"><figure class="illustration">${zoomable(preview, 'Preview image of a page the post links to', `data-href="${esc(preview.page)}" data-href-label="The page"`)}<figcaption><a href="${esc(preview.page)}" target="_blank" rel="noopener">Preview image of a page the post links to</a></figcaption></figure></div>`
             : ''
         }
         ${filed.length ? `<p class="filed">Filed under ${filed.join(' ')}</p>` : ''}
@@ -412,6 +414,40 @@ function caseSheet(useCase) {
 }
 
 const sheetIsOpen = () => sheet.classList.contains('open');
+const box = document.querySelector('#lightbox');
+const pictureIsOpen = () => box.classList.contains('open');
+let pictureOpener = null;
+
+// A picture shown large over everything, with where it comes from, the prompt when a model drew it, where it sits, and a way on to its use case.
+function showPicture(button) {
+  const img = button.querySelector('img');
+  pictureOpener = document.activeElement;
+  box.innerHTML = `<div class="lightbox-bar"><span>${esc(button.dataset.caption)}</span><button type="button" class="icon-btn" data-shut-box aria-label="Close">${ICON.close}</button></div>
+    <div class="lightbox-stage"><figure><img src="${esc(img.currentSrc || img.src)}" alt="${esc(img.alt)}" /></figure>
+    <div class="lightbox-caption">${
+      button.dataset.title ? `<b>${esc(button.dataset.title)}</b>` : ''
+    }<p>${
+      button.dataset.boxOpen ? `<button type="button" class="text-link" data-box-open="${esc(button.dataset.boxOpen)}">Open this use case</button>` : ''
+    }${
+      button.dataset.href ? `<a class="text-link" href="${esc(button.dataset.href)}" target="_blank" rel="noopener">${esc(button.dataset.hrefLabel || 'Where it sits')} ${ICON.out}</a>` : ''
+    }${
+      button.dataset.prompt ? `<details><summary>The prompt it was drawn from</summary><span>${esc(button.dataset.prompt)}</span></details>` : ''
+    }</p></div></div>`;
+  box.classList.add('open');
+  box.removeAttribute('aria-hidden');
+  document.body.classList.add('locked');
+  box.querySelector('[data-shut-box]').focus({ preventScroll: true });
+}
+
+function shutPicture() {
+  if (!pictureIsOpen()) return;
+  box.classList.remove('open');
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '';
+  // On a phone the page stays locked under an open use case.
+  document.body.classList.toggle('locked', sheetIsOpen() && window.matchMedia('(max-width: 900px)').matches);
+  if (pictureOpener && document.contains(pictureOpener)) pictureOpener.focus({ preventScroll: true });
+}
 
 function showDetail(id, moveFocus) {
   if (!id) {
@@ -617,9 +653,26 @@ function setFilters(open) {
 }
 
 document.addEventListener('click', (event) => {
+  // Over a picture shown large, the page under it takes no click. A click on the dark around the picture or on its close button shuts it,
+  // and its way on opens the use case.
+  if (pictureIsOpen()) {
+    if (event.target === box || event.target.closest('[data-shut-box]')) shutPicture();
+    else if (event.target.closest('[data-box-open]')) {
+      const id = event.target.closest('[data-box-open]').dataset.boxOpen;
+      shutPicture();
+      location.hash = go({ open: id });
+    }
+    return;
+  }
   // A click outside the open use case shuts it. A click on another row opens that one instead, and a click in the header
   // or on a chip does what it says as well, since each of them gives the page an address with no use case in it.
   if (sheetIsOpen() && !event.target.closest('#sheet') && !event.target.closest('.entry')) location.hash = go({ open: '' });
+  // A picture is shown large, and the click goes no further, so that the row it sits in stays shut.
+  const zoom = event.target.closest('[data-zoom]');
+  if (zoom) {
+    showPicture(zoom);
+    return;
+  }
   const control = event.target.closest('[data-open], [data-close], [data-step], [data-more], [data-flip], [data-reset], [data-unmodel], [data-shut]');
   if (control) {
     if (control.hasAttribute('data-open')) location.hash = go({ open: control.dataset.open });
@@ -667,14 +720,15 @@ document.querySelector('#search').addEventListener('keydown', (event) => {
 window.addEventListener('keydown', (event) => {
   // A key is for whatever has the focus, so typing in a field never moves around the page.
   if (event.target.closest?.('input, textarea, select')) return;
-  if (event.key === '/') {
+  if (event.key === '/' && !pictureIsOpen()) {
     event.preventDefault();
     document.querySelector('#search').focus();
   } else if (event.key === 'Escape') {
-    if (filterIsOpen) setFilters(false);
+    if (pictureIsOpen()) shutPicture();
+    else if (filterIsOpen) setFilters(false);
     else if (modelsIsOpen) setModels(false);
     else if (sheetIsOpen()) location.hash = go({ open: '' });
-  } else if (sheetIsOpen() && (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.target.closest?.('a.m, input')) {
+  } else if (sheetIsOpen() && !pictureIsOpen() && (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.target.closest?.('a.m, input')) {
     const next = store.order[store.order.indexOf(route().open) + (event.key === 'ArrowRight' ? 1 : -1)];
     if (next) location.hash = go({ open: next });
   }
