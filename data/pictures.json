@@ -3,10 +3,93 @@
  "items": {
   "50746237": {
    "file": "pictures/50746237.jpg",
-   "prompt": "Flat interface picture, straight-on, edge to edge: a bold 4-by-4 grid of chunky pixel-art sprites, each square filled with a pale checkerboard transparency pattern so the little images float on nothing. Each cell holds one large 32x32-pixel icon with hard blocky pixels and crisp dark outlines: a red mushroom, a silver sword, a blue potion bottle, a green slime, a gold key, a heart, a torch, a shield. Saturated colors, few elements, no bezel or room, no lettering, a single empty rounded input bar below the grid. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A flat grid of chunky pixel-art sprites—mushroom, sword, potion, slime, key, heart, torch, shield—each floating on a checkerboard transparent square, with one empty input bar beneath.",
-   "seed": 44,
-   "drawnAt": "2026-12-08T06:07:49.394Z"
+   "from": "post",
+   "alt": "48 sprites drawn by sprite32 1.1",
+   "page": "https://github.com/danemarguglio/sprite32",
+   "origin": "https://raw.githubusercontent.com/danemarguglio/sprite32/HEAD/release/samples-1.1.png",
+   "width": 640,
+   "height": 481
+  },
+  "50756539": {
+   "file": "pictures/50756539.jpg",
+   "from": "post",
+   "alt": "Qwen4-35B-A3B running in Unsloth Desktop",
+   "page": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+   "origin": "https://unsloth.ai/docs/~gitbook/image?url=https%3A%2F%2F3215535692-files.gitbook.io%2F%7E%2Ffiles%2Fv0%2Fb%2Fgitbook-x-prod.appspot.com%2Fo%2Fspaces%252FxhOjnexMCB3dmuQFQ2Zq%252Fuploads%252F1BsX4t32qLOQKC736Vcu%252FAllFour_grid.gif%3Falt%3Dmedia%26token%3Df4000742-8d4e-4d9b-9cc0-e66e8334b8da&width=768&dpr=3&quality=100&sign=1e844b9172e35de6a8e8231260c5732b&sv=3",
+   "width": 640,
+   "height": 419
+  },
+  "50759643": {
+   "file": "pictures/50759643.jpg",
+   "from": "post",
+   "alt": "image.png",
+   "page": "https://huggingface.co/mradermacher/prelude-base-GGUF",
+   "origin": "https://www.nethype.de/huggingface_embed/quantpplgraph.png",
+   "width": 640,
+   "height": 495
+  },
+  "50762448": {
+   "file": "pictures/50762448.jpg",
+   "from": "post",
+   "alt": "",
+   "page": "https://goambient.ai/blog/tempora-1/",
+   "origin": "https://goambient.ai/_astro/cover.C1czA-Qt_ZLUgCL.jpg",
+   "width": 640,
+   "height": 360
+  },
+  "50781458": {
+   "file": "pictures/50781458.jpg",
+   "from": "post",
+   "alt": "http://runtimeterror.com/pages/iv/images/c2ab35a3baa41ed6359...",
+   "page": "https://news.ycombinator.com/item?id=50781458",
+   "origin": "http://runtimeterror.com/pages/iv/images/c2ab35a3baa41ed63592afc40b76121a.png",
+   "width": 640,
+   "height": 360
+  },
+  "50784394": {
+   "file": "pictures/50784394.jpg",
+   "from": "post",
+   "alt": "",
+   "page": "https://p.migdal.pl/advent-of-slop-05-pelican-on-a-bike/",
+   "origin": "http://p.migdal.pl/advent-of-slop-05-pelican-on-a-bike/preview.png",
+   "width": 640,
+   "height": 336
+  },
+  "50785864": {
+   "file": "pictures/50785864.jpg",
+   "from": "post",
+   "alt": "",
+   "page": "https://forum.level1techs.com/t/ultimate-2x-r9700-guide-for-qwen-3-8-27b-mxfp4-200t-s-c-1-500t-s-at-c-8/257789",
+   "origin": "https://level1techs.us-east-1.linodeobjects.com/optimized/4X/8/9/7/8977ce4c45ddb5456ded8dc687ef931fd95093b8_2_1024x768.jpeg",
+   "width": 640,
+   "height": 480
+  },
+  "50786193": {
+   "file": "pictures/50786193.jpg",
+   "from": "post",
+   "alt": "Qwen: Qwen3.8 27B vs Qwen: Qwen4 35B A3B (local Strata Balanced) · Score 8.7 vs 9.3 | AI BENCHY",
+   "page": "https://aibenchy.com/compare/qwen-qwen3-8-27b-high/qwen-qwen4-35b-a3b-local-high/",
+   "origin": "https://aibenchy.com/og/en/compare/selector.png",
+   "width": 640,
+   "height": 336
+  },
+  "50790919": {
+   "file": "pictures/50790919.jpg",
+   "from": "post",
+   "alt": "The Pixel Dioramas catalogue, open on Mossflower: cloaked animals going about a rainy afternoon under a great oak, shown in a framed case with a typewritten label.",
+   "page": "https://pixel-dioramas.specr.net",
+   "origin": "https://pixel-dioramas.specr.net/og-image.png",
+   "width": 640,
+   "height": 336
+  },
+  "50801588": {
+   "file": "pictures/50801588.jpg",
+   "from": "post",
+   "alt": "Nemotron-Diarization with Streaming ASR Demo",
+   "page": "https://huggingface.co/nvidia/Nemotron-3-Diarization",
+   "origin": "https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/main/streaming_diarization_demo.gif",
+   "width": 552,
+   "height": 640
   },
   "50802571": {
    "file": "pictures/50802571.jpg",
@@ -14,6 +97,24 @@
    "alt": "A grid of audio timelines in which the speech of a meeting is painted in three or four bright colors that mark different speakers.",
    "seed": 44,
    "drawnAt": "2026-12-08T06:07:49.394Z"
+  },
+  "devto:5203021": {
+   "file": "pictures/devto-5203021.jpg",
+   "from": "post",
+   "alt": "Haru-4B deploy test: 57 ms per 133 ms frame on a 70 W RTX 2000 Ada, a 10.7 GiB peak with 9.92 GiB of weights, and an 11 GiB cap that keeps the same words while 9 GiB runs out of memory",
+   "page": "https://dev.to/inferencekey/haru-4b-on-a-16-gb-gpu-budget-the-133-ms-frame-not-the-average-48e",
+   "origin": "https://inferencekey.com/assets/research/haru-4b-full-duplex-voice-spanish/summary.jpg",
+   "width": 640,
+   "height": 360
+  },
+  "mastodon:117739771949045459": {
+   "file": "pictures/mastodon-117739771949045459.jpg",
+   "from": "post",
+   "alt": "Qwen3.8 vs. Qwen4: Welches KI-Modell korrigiert Podcast-Transkripte besser? – Steiger Legal",
+   "page": "https://steigerlegal.ch/2026/12/06/vergleich-qwen38-qwen4-podcast-transkript/",
+   "origin": "https://assets.chaos.social/cache/preview_cards/images/052/280/170/original/48f79feed2ebaa5d.png",
+   "width": 480,
+   "height": 480
   }
  }
 }
