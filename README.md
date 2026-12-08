@@ -25,7 +25,7 @@ Left out: announcements and releases, questions, opinions, comparisons of benchm
 
 Each run merges with the previous day, so `firstSeen` is stable. Use cases are kept for 90 days.
 
-With `HF_TOKEN` or `LLM_API_KEY` set, the job asks a model to summarize each use case. It first fetches the discussion behind the item: the parent comments and replies for a Hacker News comment, the README or model card and the top comments for a Hacker News story, the full article for dev.to, the README for a GitHub repository, and the thread for a Mastodon post. The model then writes one sentence on what the person did with the model, or marks the item as not a use when nobody applies a model to get something done. Marked items stay in the data file so they are not judged again, but the site leaves them out. Each item is summarized once. A failed call is retried on later runs, up to three times. When the brief in `scripts/llm.mjs` changes, bump the version number next to it and every item is summarized again. Without a key, use cases show their title.
+With `HF_TOKEN` or `LLM_API_KEY` set, the job asks a model to summarize each use case. It first fetches the discussion behind the item: the parent comments and replies for a Hacker News comment, the README or model card and the top comments for a Hacker News story, the full article for dev.to, the README for a GitHub repository, and the thread for a Mastodon post. The model then writes one sentence on what the person did with the model, or marks the item as not a use when nobody applies a model to get something done. For a use case it also judges how it went: works, mixed, or problems. Marked items stay in the data file so they are not judged again, but the site leaves them out. Each item is summarized once. A failed call is retried on later runs, up to three times. When the brief in `scripts/llm.mjs` changes, bump the version number next to it and every item is summarized again. Without a key, use cases show their title.
 
 The search behind a busy topic returns hundreds of comments a day, so the job follows the result pages instead of taking only the newest ones.
 
@@ -33,7 +33,9 @@ The search behind a busy topic returns hundreds of comments a day, so the job fo
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-A left rail lists areas, tasks, models, and sources with counts, and each count reflects the other filters that are on. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
+A left rail lists results, areas, tasks, models, and sources with counts, and each count reflects the other filters that are on. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
+
+Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
 
 ## Sample data
 

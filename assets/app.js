@@ -8,13 +8,20 @@ const PERIODS = [
   ['7d', 7],
   ['30d', 30],
 ];
+// How the use case went, in a fixed order. The sign shape carries the meaning without the color.
+const TONES = [
+  ['works', '✓', 'Works'],
+  ['mixed', '~', 'Mixed'],
+  ['problems', '✕', 'Problems'],
+];
 const NO_TASK = 'uncategorized';
 const FACET_LIMIT = 8;
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
-const store = { useCases: null, taxonomy: null, meta: null, more: {} };
+const store = { useCases: null, taxonomy: null, meta: null, more: {}, models: null };
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const trim = (text, max) => {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
@@ -36,6 +43,49 @@ const query = (params) =>
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
 const hubUrl = (kind, id) => `${HUB}/${kind === 'dataset' ? 'datasets/' : ''}${id.split('/').map(encodeURIComponent).join('/')}`;
+const idsOf = (useCase) => [...useCase.models, ...useCase.datasets];
+
+// One pattern for every model name in the data, longest first, so a long mention wins over a shorter one that starts the same way.
+function modelPattern(items) {
+  const names = new Set(items.flatMap(idsOf).map((id) => id.split('/')[1] || id));
+  const sources = new Map();
+  const generic = new Set(['all', 'and', 'any', 'are', 'base', 'can', 'chat', 'code', 'data', 'dev', 'fast', 'flash', 'for', 'from', 'gpt', 'hub', 'image', 'instruct', 'large', 'medium', 'mini', 'model', 'nano', 'next', 'open', 'pro', 'small', 'text', 'the', 'tiny', 'this', 'video', 'vision']);
+  for (const name of names) {
+    const tokens = (name.match(/[a-z]+|\d+/gi) || []).map(escapeRe);
+    // A summary often names only the start of a long model name, so keep every shorter start of it as well.
+    for (let take = tokens.length; take >= 1; take--) {
+      const source = tokens.slice(0, take).join('[\\s\\-_.]*');
+      // A lone word has to stand on its own, so it needs three letters and must not be an everyday one.
+      if ((take === 1 ? tokens[0].length < 3 || generic.has(tokens[0].toLowerCase()) : source.length < 4) || sources.has(source)) continue;
+      sources.set(source, take);
+    }
+  }
+  const ordered = [...sources].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([source]) => source);
+  return ordered.length ? new RegExp(`(?<![\\w])(${ordered.join('|')})(?![\\w])`, 'gi') : null;
+}
+
+// Numbers worth a glance: a share, a size, a unit, or a thousands separator. Bare small digits are usually versions.
+const NUMBER = /\d[\d,]*(?:\.\d+)?((?:\s?(?:%|ms|GB|MB|TB|kB|tok\/s|tokens?|frames?|pages?|rows?|steps?|languages?|hours?|minutes?|seconds?|photos?|images?|videos?|calls?|tickets?|words?|lines?))|[BMK]\b|\+)?/g;
+
+function emphasize(text, model) {
+  const MODEL = '\u0001';
+  const FIGURE = '\u0002';
+  // A lone word only counts as a model when it is written like a name, so "clip" the verb stays plain.
+  const lone = (name) => (name.match(/[a-z]+|\d+/gi) || []).length === 1 && !/^[A-Z]/.test(name);
+  let marked = model ? text.replace(model, (name) => (lone(name) ? name : `${MODEL}${name}${MODEL}`)) : text;
+  marked = marked.replace(NUMBER, (figure, suffix, at) => {
+    if (marked.slice(0, at).split(MODEL).length % 2 === 0) return figure;
+    return suffix || figure.includes(',') ? `${FIGURE}${figure}${FIGURE}` : figure;
+  });
+  return marked
+    .split(new RegExp(`(${MODEL}[^${MODEL}]*${MODEL}|${FIGURE}[^${FIGURE}]*${FIGURE})`))
+    .map((piece) => {
+      if (piece[0] === MODEL) return `<mark>${esc(piece.slice(1, -1))}</mark>`;
+      if (piece[0] === FIGURE) return `<b class="n">${esc(piece.slice(1, -1))}</b>`;
+      return esc(piece);
+    })
+    .join('');
+}
 
 function route() {
   const [, search] = location.hash.replace(/^#\/?/, '').split('?');
@@ -46,27 +96,31 @@ function route() {
     task: params.task || '',
     model: params.model || '',
     source: params.source || '',
+    tone: TONES.some(([id]) => id === params.tone) ? params.tone : '',
     period: params.period === 'all' ? '' : PERIODS.some(([id]) => id === params.period) ? params.period : '7d',
     sort: params.sort === 'old' ? 'old' : 'new',
     open: params.open || '',
   };
 }
 
+// A row is [id, label, count], with an optional sign that goes in front of the label.
 function facet(title, name, rows, active, link) {
   const shown = store.more[name] || rows.length <= FACET_LIMIT ? rows : rows.slice(0, FACET_LIMIT);
   const hidden = rows.length - shown.length;
   return `<nav class="facet"><h2>${title}</h2><ul>${shown
     .map(
-      ([id, label, count]) =>
-        `<li><a class="${id === active ? 'on' : ''}" href="${link({ [name]: id })}"${label.length > 30 ? ` title="${esc(label)}"` : ''}><span>${esc(label)}</span><b>${count}</b></a></li>`
+      ([id, label, count, sign]) =>
+        `<li><a class="${id === active ? 'on' : ''}" href="${link({ [name]: id })}"${label.length > 30 ? ` title="${esc(label)}"` : ''}><span>${sign || ''}${esc(label)}</span><b>${count}</b></a></li>`
     )
     .join('')}${hidden > 0 || (store.more[name] && rows.length > FACET_LIMIT) ? `<li><button class="more" type="button" data-more="${name}">${hidden > 0 ? `Show ${hidden} more` : 'Show fewer'}</button></li>` : ''}</ul></nav>`;
 }
 
+const sign = (tone) => `<i class="sign ${tone}">${TONES.find(([id]) => id === tone)?.[1] || ''}</i>`;
+
 function detail(useCase, link) {
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
   const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
-  return `<tr class="detail uc"><td colspan="5">${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
+  return `<tr class="detail uc"><td colspan="4">${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
     <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a>${useCase.title ? ` <span class="dim">on</span> ${esc(trim(useCase.title, 120))}` : ''}</p>${
       ids.length
         ? `<p class="mono mute links">Mentions ${ids.map(([kind, id]) => `<a href="${link({ model: id })}">${esc(id)}</a> <a href="${hubUrl(kind, id)}" target="_blank" rel="noopener" title="Open on the Hugging Face Hub">Hub ↗</a>`).join(' <span class="dim">·</span> ')}</p>`
@@ -89,10 +143,10 @@ function render() {
   const visible = store.useCases.items.filter((useCase) => useCase.summary !== null);
   const days = PERIODS.find(([id]) => id === state.period)?.[1] || 0;
   const since = days ? Date.now() - days * 86_400_000 : 0;
+  const fresh = Date.now() - 86_400_000;
   const search = state.q.toLowerCase();
-  const ids = (useCase) => [...useCase.models, ...useCase.datasets];
   const taskOf = (useCase) => useCase.task || NO_TASK;
-  const haystack = new Map(visible.map((useCase) => [useCase.id, `${useCase.title} ${useCase.text} ${useCase.summary || ''} ${ids(useCase).join(' ')}`.toLowerCase()]));
+  const haystack = new Map(visible.map((useCase) => [useCase.id, `${useCase.title} ${useCase.text} ${useCase.summary || ''} ${idsOf(useCase).join(' ')}`.toLowerCase()]));
   const inArea = (item) => taxonomy.groupOf[item] === state.area || Boolean(taxonomy.taskOf[item]?.alsoGroups?.includes(state.area));
   // Each facet counts what its options would yield with every other filter kept.
   const test = (useCase, skip) =>
@@ -100,19 +154,22 @@ function render() {
     (!search || haystack.get(useCase.id).includes(search)) &&
     (skip === 'area' || !state.area || inArea(useCase.task)) &&
     (skip === 'task' || !state.task || taskOf(useCase) === state.task) &&
-    (skip === 'model' || !state.model || ids(useCase).includes(state.model)) &&
-    (skip === 'source' || !state.source || sourceOf(useCase) === state.source);
-  const options = (skip, keyOf, labelOf) => {
-    const counts = new Map();
+    (skip === 'model' || !state.model || idsOf(useCase).includes(state.model)) &&
+    (skip === 'source' || !state.source || sourceOf(useCase) === state.source) &&
+    (skip === 'tone' || !state.tone || useCase.tone === state.tone);
+  const counts = (skip, keyOf) => {
+    const tally = new Map();
     for (const useCase of visible) {
       if (!test(useCase, skip)) continue;
-      for (const key of keyOf(useCase)) counts.set(key, (counts.get(key) || 0) + 1);
+      for (const key of keyOf(useCase)) tally.set(key, (tally.get(key) || 0) + 1);
     }
-    return [...counts]
+    return tally;
+  };
+  const options = (skip, keyOf, labelOf) =>
+    [...counts(skip, keyOf)]
       .filter(([, count]) => count > 0)
       .sort((a, b) => b[1] - a[1] || labelOf(a[0]).localeCompare(labelOf(b[0])))
       .map(([id, count]) => [id, labelOf(id), count]);
-  };
   const taskLabel = (id) => (id === NO_TASK ? 'Uncategorized' : taxonomy.labelOf[id] || id);
   const withActive = (rows, id, label) => (id && !rows.some(([key]) => key === id) ? [[id, label, 0], ...rows] : rows);
   const all = (skip) => visible.filter((useCase) => test(useCase, skip)).length;
@@ -122,16 +179,19 @@ function render() {
     state.task,
     taskLabel(state.task)
   );
-  const models = withActive(options('model', ids, (id) => id), state.model, state.model);
+  const models = withActive(options('model', idsOf, (id) => id), state.model, state.model);
   const sources = withActive(options('source', (u) => [sourceOf(u)], (id) => SOURCES[id] || id), state.source, SOURCES[state.source] || state.source);
+  const tally = counts('tone', (u) => (u.tone ? [u.tone] : []));
+  const tones = TONES.filter(([id]) => tally.get(id) || id === state.tone).map(([id, glyph, label]) => [id, label, tally.get(id) || 0, sign(id)]);
   const items = visible
     .filter((useCase) => test(useCase))
     .sort((a, b) => (state.sort === 'old' ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
-  const filtered = state.q || state.area || state.task || state.model || state.source;
+  const filtered = state.q || state.area || state.task || state.model || state.source || state.tone;
   const newest = state.sort === 'new';
 
   app.innerHTML = `<div class="explorer">
   <aside class="rail">
+    ${facet('Result', 'tone', [['', 'All results', all('tone')], ...tones], state.tone, link)}
     ${facet('Area', 'area', [['', 'All areas', all('area')], ...areas], state.area, link)}
     ${facet('Task', 'task', [['', 'All tasks', all('task')], ...tasks], state.task, link)}
     ${facet('Model', 'model', [['', 'All models', all('model')], ...models], state.model, link)}
@@ -145,18 +205,20 @@ function render() {
     <p class="statline"><b>${items.length}</b> use case${items.length === 1 ? '' : 's'}${filtered ? ` · <a href="#/">reset filters</a>` : ''}</p>
     ${
       items.length
-        ? `<table class="tbl fit"><thead><tr><th class="sortable w-56 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-104 hide-md">Source</th><th>What people did</th><th class="w-96 hide-md">Area</th><th class="w-228">Models</th></tr></thead><tbody id="rows">${items
+        ? `<table class="tbl fit"><thead><tr><th class="sortable w-88 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-104 hide-md">Source</th><th>What people did</th><th class="w-228">Models</th></tr></thead><tbody id="rows">${items
             .map((useCase) => {
               const what = useCase.summary || (useCase.source === 'hn-comment' ? trim(useCase.text, 200) : useCase.title || trim(useCase.text, 200));
               const shown = useCase.models.slice(0, 2);
-              return `<tr class="clickable${useCase.summary ? ' sum' : ''}" data-uc="${esc(useCase.id)}">
-    <td class="num">${shortAgo(useCase.createdAt)}</td>
-    <td class="source hide-md">${SOURCES[sourceOf(useCase)] || useCase.source}</td>
-    <td class="what">${esc(what)}</td>
-    <td class="area hide-md">${esc(taxonomy.groupShort[taxonomy.groupOf[useCase.task]] || '—')}</td>
+              const [glyph, label] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
+              return `<tr class="clickable${useCase.summary ? ' sum' : ''}${state.open === useCase.id ? ' open' : ''}" data-uc="${esc(useCase.id)}">
+    <td class="when"><span>${Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''}${shortAgo(useCase.createdAt)}</span>${
+      glyph ? `<span class="tone ${useCase.tone}"><i class="sign ${useCase.tone}">${glyph}</i>${label}</span>` : ''
+    }</td>
+    <td class="where hide-md"><span>${SOURCES[sourceOf(useCase)] || useCase.source}</span><span class="dim">${esc(taxonomy.groupShort[taxonomy.groupOf[useCase.task]] || '—')}</span></td>
+    <td class="what">${useCase.summary ? emphasize(useCase.summary, store.models) : esc(what)}</td>
     <td class="models">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}">${esc(id.split('/')[1])}</a>`).join('<br>')}${
-                useCase.models.length > shown.length ? `<span class="more"> +${useCase.models.length - shown.length}</span>` : ''
-              }</td>
+      useCase.models.length > shown.length ? `<span class="more"> +${useCase.models.length - shown.length}</span>` : ''
+    }</td>
   </tr>${state.open === useCase.id ? detail(useCase, link) : ''}`;
             })
             .join('')}</tbody></table>`
@@ -171,7 +233,7 @@ function render() {
       : `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
     document.querySelector('#foot').innerHTML = `${
       page.note ||
-      'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries are written by a model and can be wrong; each row links to the original.'
+      'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries and results are written by a model and can be wrong; each row links to the original.'
     } · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
   }
 
@@ -220,6 +282,7 @@ async function boot() {
     taxonomy.groupShort = Object.fromEntries(taxonomy.groups.map((group) => [group.id, group.label.split(/[ &/]+/)[0]]));
   }
   Object.assign(store, { taxonomy, useCases, meta });
+  store.models = useCases ? modelPattern(useCases.items) : null;
   render();
   window.addEventListener('hashchange', render);
   window.addEventListener('keydown', (event) => {
