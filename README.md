@@ -2,7 +2,7 @@
 
 What do people actually do with open models and datasets?
 
-open-pick is a site for browsing real use cases of open AI models and datasets, collected once a day. Each card is a one-sentence summary of what the person did, written by a model from the post and its thread, with the area of the model and the industry where it was applied. Click a card for the original quote.
+open-pick is a site for browsing real use cases of open AI models and datasets, collected once a day. Each card is a one-sentence summary of what the person did, written by a model from the post and its thread, with what the person did with the model, in plain words, and the industry it was applied in. Click a card for the original quote.
 
 Site: https://deep-diver.github.io/open-pick/
 
@@ -22,6 +22,7 @@ Left out: announcements and releases, questions, opinions, comparisons of benchm
 | Resolve | Turns model names in free text ("Qwen 3.8 27B") into Hub repo ids | Links to the Hub, Hub search for known model families, trending models, models named by earlier use cases |
 | Summarize | Fetches the discussion behind each item and asks a model for one sentence | Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
 | Sort | Asks the model for the industry where the model was applied | Any OpenAI-compatible chat API |
+| Judge | Asks the model what the person did with the model, in a visitor's words, and why the use case may be worth a look | Any OpenAI-compatible chat API |
 | Illustrate | Takes the picture the post brings, or asks the model for a prompt and draws from it | The post, the pages it links to, Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
 | Write | Merges with the previous day and writes `data/use-cases.json` | Derived |
 
@@ -29,7 +30,7 @@ Each run merges with the previous day, so `firstSeen` is stable. Use cases are k
 
 With `HF_TOKEN` or `LLM_API_KEY` set, the job asks a model to summarize each use case. It first fetches the discussion behind the item: the parent comments and replies for a Hacker News comment, the README or model card and the top comments for a Hacker News story, the full article for dev.to, the README for a GitHub repository, and the thread for a Mastodon post. The model then writes one sentence on what the person did with the model, or marks the item as not a use when nobody applies a model to get something done. For a use case it also judges how it went: works, mixed, or problems. Marked items stay in the data file so they are not judged again, but the site leaves them out. Each item is summarized once. A failed call is retried on later runs, up to three times. When the brief in `scripts/llm.mjs` changes, bump the version number next to it and every item is summarized again. Without a key, use cases show their title.
 
-The same model then sorts each use case by industry, in a second, short call that sees the summary and an excerpt of the post. It picks one of the industries in `config/industries.json`, or `general` when the use is not tied to any field. This call has its own version number, so a change to the list classifies again without rewriting any summary. The model then writes the prompt for the picture of each use case, from the thread it read for the summary, in a call with a version number of its own. A use case that is left out is never sorted or drawn.
+The same model then judges each use case in short calls that see the summary and an excerpt of the post, each call with a version number of its own, so that a change sorts again without rewriting any summary. It sorts each use case by industry, one of those in `config/industries.json`, or `general`. It names the activity, what the person did with the model in a visitor's words, one of those in `config/activities.json`, such as coding, building something, or speech and sound. And it gives a reason why the use case may be worth a look: an unexpected use, a concrete result, a failure that teaches something, or none. It is told to be strict, about one in ten. A use case that is left out is never sorted or drawn.
 
 The search behind a busy topic returns hundreds of comments a day, so the job follows the result pages instead of taking only the newest ones.
 
@@ -37,15 +38,15 @@ The search behind a busy topic returns hundreds of comments a day, so the job fo
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-The page is made for browsing rather than for searching. It opens with what it is, then the use cases whose posts bring a picture, as large cards, and then everything else as a list of cards. Each card shows the picture, how it went for the person, the area, the industry, where the picture comes from, the source, and when it was added, with the one-sentence summary as the headline. A click opens the use case: the quote, a link to the original post, the models it names, and its area, industry, task, and source, each as a filter.
+The page is made for browsing rather than for searching, and it follows what a visitor wants to know: what people did with the models, whether it is worth reading, and whether it could work for them. It opens with what it is. Then comes "Worth a look", the use cases that a model gave a reason to, each with that reason on the card and newest first. Then "More use cases", newest first. Each card shows the one-sentence summary first, then what the person did, the industry, the source, and when it was added. A click opens the use case: the quote, a link to the original post, the models it names, and its activity, area, industry, task, and source, each as a filter. A line under the summary and an arrow say that there is more behind the click.
 
-One row holds the controls: a search over the summaries, menus for the area, the industry, and the result, and the period, which is the last 7 days unless changed. Each count in a menu reflects the other filters that are on. Task, model, and source are set from inside a use case, and then show in that row as chips, each with its way out. On a phone the search takes one row, the menus and the period the next, and the large cards pass in a row that swipes sideways.
+One row holds the controls: a search over the summaries, menus for the model, the activity, the industry, and the result, and the period, which is the last 7 days unless changed. Each count in a menu reflects the other filters that are on. Area, task, and source are set from inside a use case, and then show in that row as chips, each with its way out. On a phone the search takes one row, the menus and the period the next, and the cards of "Worth a look" pass in a row that swipes sideways.
 
-Color carries meaning and nothing else. How it went is marked by a sign, green for worked, amber for mixed, and red for fell short, always with its label. A model judges it from what the person wrote, and the Result menu says so. Every area has a dot: violet for Multimodal, Image, and Video & 3D, aqua for Audio & speech, and gray for the rest. Labels always stay in the text color next to their dot. Model names are set off inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
+Color carries meaning and nothing else. How it went is marked by a sign, green for worked, amber for mixed, and red for fell short, always with its label. A model judges it from what the person wrote, and the Result menu says so. The reason from "Worth a look" is written in the brand color above the summary. Model names are set off inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
 
 ## Pictures
 
-A use case can carry a picture. One that comes from a post puts its use case among the large cards at the top of the page. One that is drawn is a small thumbnail in the list. Every card says which of the two it is, and the open use case shows the picture in full with a line on where it comes from.
+A use case can carry a picture. One that comes from a post is shown on its card in the lists, and the card says so. One that is drawn is not shown in a list, since forty of them side by side are noise: it waits inside the open use case, with a line that says a model drew it, and the prompt stays one click away.
 
 The picture comes from the post when the post brings one: a picture in a Mastodon post or a dev.to article, a screenshot linked in a comment, or a picture on a page that the post links to, such as the samples in the README of a GitHub repository or a figure on a model card. The daily job looks in that order and saves a copy at most 640 pixels wide under `data/pictures/`. `data/pictures.json` lists each one with the page it sits on and its address. Logos, badges, buttons, and banners are passed over, and so is anything under 320 pixels wide.
 
@@ -81,7 +82,8 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
 - `config/pictures.json`: the model that draws the pictures that no post brings, the line added to every prompt, and the use cases that get no drawn picture.
-- `config/industries.json`: the industries a use case can be sorted into, with the name shown in a row and a line on what belongs there, which the model reads as well.
+- `config/industries.json`: the industries a use case can be sorted into, with the name shown on a card and a line on what belongs there, which the model reads as well.
+- `config/activities.json`: what a person can have done with a model, in a visitor's words, with a line on what belongs there, which the model reads as well.
 
 ## Run locally
 
@@ -97,6 +99,7 @@ python3 -m http.server 8000
 - A task is assigned by keywords in the post, so most coding and agent use cases land under "Text generation".
 - An industry is picked by a model from the summary and an excerpt, so it can be wrong, and a use case can belong to more than one.
 - Summaries are written by a model from the post and its thread, so they can be wrong. The original quote is one click away.
+- What a person did with a model, and whether a use case is worth a look, are judged by a model from the summary and the start of the post, so the lead of the page can be wrong and can miss something.
 - A picture from a post is chosen by where it sits, not by what it shows, so a page that offers only a generic preview card gives a generic picture.
 - A drawn picture comes from a prompt that a model wrote, so it can show details that are not in the post or miss the point.
 - Use-case text is quoted from its source under fair use, and each item links back to the original. A picture from a post is a reduced copy of someone else's image, shown with a link to the page it came from.

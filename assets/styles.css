@@ -16,8 +16,6 @@
   --crit: #d03b3b;
   --mark: #fdeee4;
   --mark-ink: #a33a0b;
-  --vision: #6250d6;
-  --audio: #1baf7a;
   --well: #ebebe7;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -38,8 +36,6 @@
     --up: #5fc06d;
     --mark: #2a1c15;
     --mark-ink: #ffa77a;
-    --vision: #9085e9;
-    --audio: #199e70;
     --well: #0c0c0b;
   }
 }
@@ -390,9 +386,9 @@ main {
   border-color: var(--ink-3);
   color: var(--ink);
 }
-.shelf {
+.picks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 .feed {
@@ -401,12 +397,13 @@ main {
   gap: 12px 20px;
 }
 
-/* A use case: the picture, the line under it, and the summary as the way in */
+/* A use case: the summary first, as the way in, then what it is and where it came from */
 .card {
   position: relative;
   background: var(--surface);
   border: 1px solid var(--line-2);
   border-radius: 10px;
+  cursor: pointer;
 }
 .card:hover {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
@@ -414,56 +411,98 @@ main {
 .card:focus-within {
   border-color: var(--accent);
 }
-.card.big {
-  overflow: hidden;
+/* The arrow and the line under the summary say that there is more behind a click. */
+.chevron {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  font: 400 22px/1 var(--sans);
+  color: var(--ink-3);
+}
+.card:hover .chevron {
+  color: var(--accent);
+}
+.card.lead {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 44px 16px 16px;
+}
+.card.lead .chevron {
+  right: 14px;
+}
+.card.lead .why {
+  margin: 0 0 6px;
+  font: 600 12px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.card.lead h3 {
+  font-size: 18px;
 }
 /* The picture shows whole inside this box, since one from a post has any shape. */
-.card.big .art {
-  aspect-ratio: 4 / 3;
+.card.lead .art {
+  aspect-ratio: 3 / 2;
+  margin-top: 14px;
+  overflow: hidden;
   background: var(--well);
+  border-radius: 6px;
 }
-.card.big .art img {
+.card.lead .art img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.card.big .body {
-  padding: 12px 14px 14px;
+/* In a narrow card the two lines of facts each keep to themselves, so no separator is left hanging at the end of a line. */
+.card.lead .meta {
+  flex-direction: column;
+  gap: 0;
+  margin-top: 12px;
 }
-.card.big h3 {
-  font-size: 17px;
+.card.row .body {
+  position: relative;
+  padding: 14px 28px 14px 16px;
 }
-.card.row {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-  padding: 12px;
+.card.row h3 {
+  padding-right: 6px;
 }
-.card.row.plain {
-  grid-template-columns: minmax(0, 1fr);
+.card.row .meta {
+  margin-top: 8px;
 }
 .card.row > img {
-  width: 104px;
-  height: 104px;
+  justify-self: end;
+  align-self: center;
+  width: 96px;
+  height: 96px;
+  margin-right: 14px;
   border-radius: 6px;
   object-fit: cover;
   background: var(--line);
 }
+.card.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.card.row.pic {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .card h3 {
-  margin: 6px 0 0;
+  margin: 0;
   font: 400 16px/1.45 var(--sans);
   color: var(--ink);
 }
 .card h3 button {
   text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 .card h3 button:hover {
-  text-decoration: underline;
   text-decoration-color: var(--accent);
   text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
 }
 .meta {
   display: flex;
@@ -486,18 +525,15 @@ main {
   margin-left: 9px;
   color: var(--ink-3);
 }
+.tone,
+.activity {
+  font-weight: 600;
+  color: var(--ink-2);
+}
 .tone {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.area {
-  display: inline-flex;
-  align-items: center;
-  font-weight: 600;
-  color: var(--ink-2);
 }
 .sign {
   display: inline-block;
@@ -520,24 +556,6 @@ main {
 }
 .sign.problems {
   background: var(--crit);
-}
-/* The dot only carries the kind of content, so it always stands next to the name of the area. */
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  border-radius: 50%;
-  vertical-align: 1px;
-}
-.dot.vision {
-  background: var(--vision);
-}
-.dot.audio {
-  background: var(--audio);
-}
-.dot.plain {
-  background: var(--ink-3);
 }
 .new {
   display: inline-block;
@@ -673,14 +691,11 @@ footer a:hover {
 }
 
 @media (max-width: 1100px) {
-  .shelf {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 900px) {
-  .shelf {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .feed {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -713,8 +728,8 @@ footer a:hover {
   .seg {
     margin-left: auto;
   }
-  /* On a phone the pictures pass in one row, each card nearly as wide as the screen. */
-  .shelf {
+  /* On a phone the picks pass in one row, each card nearly as wide as the screen. */
+  .picks {
     display: flex;
     gap: 10px;
     margin: 0 -14px;
@@ -723,24 +738,23 @@ footer a:hover {
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  .shelf .card.big {
-    flex: 0 0 78%;
+  .picks {
+    align-items: flex-start;
+  }
+  .picks .card.lead {
+    flex: 0 0 82%;
     scroll-snap-align: start;
   }
-  .card.big .body {
-    padding: 10px 12px 12px;
+  .card.lead h3 {
+    font-size: 17px;
   }
-  .card.big h3 {
-    font-size: 16px;
-  }
-  .card.row {
-    grid-template-columns: 88px minmax(0, 1fr);
-    gap: 12px;
-    padding: 10px;
+  .card.row .body {
+    padding: 12px 24px 12px 12px;
   }
   .card.row > img {
-    width: 88px;
-    height: 88px;
+    width: 76px;
+    height: 76px;
+    margin-right: 12px;
   }
   .detail .inner {
     grid-template-columns: minmax(0, 1fr);

@@ -16,12 +16,11 @@ const TONES = [
   ['problems', '✕', 'Fell short'],
 ];
 const NO_TASK = 'uncategorized';
-// The dot marks the area. Color only separates pictures and video, in violet, from sound, in aqua; every other area takes a gray dot.
-const MODALITY = { multimodal: 'vision', image: 'vision', video: 'vision', audio: 'audio' };
-const dot = (group) => `<i class="dot ${MODALITY[group] || 'plain'}"></i>`;
+// Why a use case may be worth a reader's attention, as a model judges it from what the person wrote.
+const REASONS = { unexpected: 'Unexpected use', result: 'Strong result', caution: 'Went wrong' };
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
-const store = { useCases: null, taxonomy: null, meta: null, models: null, pictures: null, industries: null };
+const store = { useCases: null, taxonomy: null, meta: null, models: null, pictures: null, industries: null, activities: null };
 const pictureOf = (useCase) => store.pictures?.[useCase.id];
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -100,6 +99,7 @@ function route() {
     q: params.q || '',
     area: params.area || params.group || '',
     industry: params.industry || '',
+    activity: params.activity || '',
     task: params.task || '',
     model: params.model || '',
     source: params.source || '',
@@ -117,31 +117,32 @@ const go = (extra) => `#/?${query({ ...route(), open: '', ...extra })}`;
 const sign = (tone) => `<i class="sign ${tone}">${TONES.find(([id]) => id === tone)?.[1] || ''}</i>`;
 const taskLabel = (id) => (id === NO_TASK ? 'Uncategorized' : store.taxonomy.labelOf[id] || id);
 
-// The line under every summary: how it went, the area, the industry, where the picture comes from, the source, and when.
+// The line under every summary: how it went, what the person did, the industry, and the source with the time.
 function metaOf(useCase) {
   const [glyph, label] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
-  const group = store.taxonomy.groupOf[useCase.task];
+  const activity = store.activities?.labelOf[useCase.activity];
   const industry = store.industries?.shortOf[useCase.industry];
-  const drawing = pictureOf(useCase);
   const fresh = Date.now() - 86_400_000;
   return `<p class="meta"><span class="facts">${glyph ? `<span class="tone ${useCase.tone}"><i class="sign ${useCase.tone}">${glyph}</i>${label}</span>` : ''}${
-    group ? `<span class="area">${dot(group)}${esc(store.taxonomy.groupShort[group])}</span>` : ''
-  }${industry ? `<span>${esc(industry)}</span>` : ''}</span><span class="facts">${
-    // The source and the time are one item, so the time never stands alone on a line.
-    drawing ? `<span>${drawing.from ? 'from the post' : 'AI-drawn picture'}</span>` : ''
-  }<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}${
-    Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''
-  }<span class="when">${shortAgo(useCase.createdAt)}</span></span></span></p>`;
+    activity ? `<span class="activity">${esc(activity)}</span>` : ''
+  }${industry ? `<span>${esc(industry)}</span>` : ''}${pictureOf(useCase)?.from === 'post' ? '<span>picture from the post</span>' : ''}<span>${esc(
+    SOURCES[sourceOf(useCase)] || useCase.source
+  )}${Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''}<span class="when">${shortAgo(useCase.createdAt)}</span></span></span></p>`;
 }
 
-// What a card shows: the picture when there is one, the line under it, and the summary as the way in.
-function card(useCase, big) {
-  const drawing = pictureOf(useCase);
+// What a card shows, with the summary first as the way in.
+// Only a picture from the post is shown in a list. A drawn one is an illustration, and forty of them side by side are noise, so it waits inside the use case.
+function card(useCase, lead) {
+  const fromPost = pictureOf(useCase)?.from === 'post' ? pictureOf(useCase) : null;
   const text = useCase.summary ? emphasize(useCase.summary, store.models) : esc(trim(useCase.title || useCase.text, 200));
-  const image = drawing ? `<img src="${esc(drawing.src)}" alt="" width="${drawing.width || 640}" height="${drawing.height || 640}" loading="lazy" decoding="async" />` : '';
-  return `<article class="card ${big ? 'big' : 'row'}${drawing ? '' : ' plain'}" data-uc="${esc(useCase.id)}">${big ? `<div class="art">${image}</div>` : image}<div class="body">${metaOf(
-    useCase
-  )}<h3><button type="button" data-open="${esc(useCase.id)}">${text}</button></h3></div></article>`;
+  const image = fromPost ? `<img src="${esc(fromPost.src)}" alt="" width="${fromPost.width || 640}" height="${fromPost.height || 640}" loading="lazy" decoding="async" />` : '';
+  const heading = `<h3><button type="button" data-open="${esc(useCase.id)}">${text}</button></h3>`;
+  const chevron = '<span class="chevron" aria-hidden="true">›</span>';
+  return lead
+    ? `<article class="card lead" data-uc="${esc(useCase.id)}">${chevron}${REASONS[useCase.reason] ? `<p class="why">${REASONS[useCase.reason]}</p>` : ''}${heading}${
+        image ? `<div class="art">${image}</div>` : ''
+      }${metaOf(useCase)}</article>`
+    : `<article class="card row${image ? ' pic' : ''}" data-uc="${esc(useCase.id)}"><div class="body">${chevron}${heading}${metaOf(useCase)}</div>${image}</article>`;
 }
 
 function detailOf(useCase) {
@@ -151,6 +152,7 @@ function detailOf(useCase) {
   const drawing = pictureOf(useCase);
   const group = taxonomy.groupOf[useCase.task];
   const industry = store.industries?.labelOf[useCase.industry];
+  const activity = store.activities?.labelOf[useCase.activity];
   // A picture either comes from the post, or a model drew it from a prompt about the use case. The line says which, and the prompt stays one click away.
   const origin = drawing?.from
     ? `<a href="${esc(drawing.page)}" target="_blank" rel="noopener">${drawing.page === useCase.url ? 'From the post' : 'From a page the post links to'} ↗</a>`
@@ -178,6 +180,7 @@ function detailOf(useCase) {
             : ''
         }
         <p class="mono mute links">${[
+          fact('What they did', activity, go({ activity: useCase.activity })),
           fact('Area', taxonomy.groupLabel[group], go({ area: group })),
           fact('Industry', industry, go({ industry: useCase.industry })),
           useCase.task ? fact('Task', taskLabel(useCase.task), go({ task: useCase.task })) : '',
@@ -255,6 +258,7 @@ function render() {
     (!search || haystack.get(useCase.id).includes(search)) &&
     (skip === 'area' || !state.area || inArea(useCase.task)) &&
     (skip === 'industry' || !state.industry || useCase.industry === state.industry) &&
+    (skip === 'activity' || !state.activity || useCase.activity === state.activity) &&
     (skip === 'task' || !state.task || (useCase.task || NO_TASK) === state.task) &&
     (skip === 'model' || !state.model || idsOf(useCase).includes(state.model)) &&
     (skip === 'source' || !state.source || sourceOf(useCase) === state.source) &&
@@ -274,13 +278,9 @@ function render() {
       .map(([id, count]) => [id, labelOf(id), count]);
   // A chosen value stays in its menu even when nothing matches it any more.
   const withActive = (rows, id, label) => (id && !rows.some(([key]) => key === id) ? [[id, label, 0], ...rows] : rows);
-  // The areas and the industries keep the order of their lists, so each one stays where it was last time.
+  // The industries and the activities keep the order of their lists, so each one stays where it was last time.
   const inOrder = (rows, ids) => [...rows].sort((a, b) => ids.indexOf(a[0]) - ids.indexOf(b[0]));
   const any = (skip) => visible.filter((useCase) => test(useCase, skip)).length;
-  const areas = inOrder(
-    withActive(options('area', (u) => [taxonomy.groupOf[u.task] || 'other'], (id) => taxonomy.groupLabel[id] || 'Other'), state.area, taxonomy.groupLabel[state.area] || state.area),
-    taxonomy.groups.map((group) => group.id)
-  );
   const { list: industryList = [], labelOf: industryLabel = {}, shortOf: industryShort = {}, aboutOf = {} } = store.industries || {};
   const industries = inOrder(
     withActive(options('industry', (u) => [u.industry], (id) => industryLabel[id] || id), state.industry, industryLabel[state.industry] || state.industry).filter(([id]) =>
@@ -288,15 +288,23 @@ function render() {
     ),
     industryList.map((industry) => industry.id)
   );
+  const activityList = store.activities?.list || [];
+  const activities = inOrder(
+    withActive(options('activity', (u) => [u.activity], (id) => store.activities.labelOf[id] || id), state.activity, store.activities?.labelOf[state.activity] || state.activity).filter(([id]) =>
+      activityList.some((activity) => activity.id === id)
+    ),
+    activityList.map((activity) => activity.id)
+  );
+  const models = withActive(options('model', idsOf, (id) => id), state.model, state.model);
   const tally = counts('tone', (u) => (u.tone ? [u.tone] : []));
   const tones = TONES.filter(([id]) => tally.get(id) || id === state.tone).map(([id, glyph, label]) => [id, label, tally.get(id) || 0, sign(id)]);
   const items = visible
     .filter((useCase) => test(useCase))
     .sort((a, b) => (state.sort === 'old' ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
-  const filtered = state.q || state.area || state.industry || state.task || state.model || state.source || state.tone;
-  // A picture that the post brings is worth more than a drawn one, so those use cases lead.
-  const originals = items.filter((useCase) => pictureOf(useCase)?.from === 'post');
-  const others = items.filter((useCase) => pictureOf(useCase)?.from !== 'post');
+  const filtered = state.q || state.area || state.industry || state.activity || state.task || state.model || state.source || state.tone;
+  // A use case that a model found worth a look leads. The rest follow, newest first.
+  const picks = items.filter((useCase) => REASONS[useCase.reason]);
+  const others = items.filter((useCase) => !REASONS[useCase.reason]);
   const when = PERIODS.find(([id]) => id === state.period)?.[2];
   const count = `${items.length} use case${items.length === 1 ? '' : 's'}`;
   const intro = filtered
@@ -311,7 +319,7 @@ function render() {
       .join('')}${note ? `<p class="note">${note}</p>` : ''}</div></details>`;
   };
   const chips = [
-    state.model && ['model', state.model],
+    state.area && ['area', taxonomy.groupLabel[state.area] || state.area],
     state.task && ['task', taskLabel(state.task)],
     state.source && ['source', SOURCES[state.source] || state.source],
   ]
@@ -326,7 +334,8 @@ function render() {
   </header>
   <div class="toolbar">
     <label class="search"><span aria-hidden="true">/</span><input id="search" type="search" placeholder="Search use cases" value="${esc(state.q)}" aria-label="Search use cases" autocomplete="off" /></label>
-    ${menu('area', 'Area', [['', 'All areas', any('area')], ...areas.map(([id, label, count]) => [id, label, count, dot(id)])])}
+    ${menu('model', 'Model', [['', 'All models', any('model')], ...models])}
+    ${menu('activity', 'What they did', [['', 'Everything', any('activity')], ...activities.map(([id, label, count]) => [id, label, count, '', store.activities.aboutOf[id]])])}
     ${menu('industry', 'Industry', [['', 'All industries', any('industry')], ...industries.map(([id, label, count]) => [id, label, count, '', aboutOf[id]])])}
     ${menu('tone', 'Result', [['', 'Any result', any('tone')], ...tones], 'How it went for the person who posted, as a model judges it from what they wrote.')}
     ${chips ? `<div class="chips">${chips}</div>` : ''}
@@ -335,11 +344,11 @@ function render() {
       .join('')}</div>
   </div>
   ${
-    originals.length
+    picks.length
       ? block(
-          'Pictures from the posts',
-          'These pictures come with the posts themselves, or with a page that a post links to.',
-          `<div class="shelf">${originals.map((useCase) => card(useCase, true)).join('')}</div>`
+          'Worth a look',
+          'Chosen by a model from what the person wrote: unexpected uses, concrete results, and failures that teach something.',
+          `<div class="picks">${picks.map((useCase) => card(useCase, true)).join('')}</div>`
         )
       : ''
   }
@@ -347,7 +356,7 @@ function render() {
     others.length
       ? block(
           'More use cases',
-          'The pictures here are drawn by a model from a prompt about the use case.',
+          '',
           `<div class="feed">${others.map((useCase) => card(useCase, false)).join('')}</div>`,
           `<button class="random" type="button" title="Open a use case from this list at random">Pick one at random</button>`
         )
@@ -393,9 +402,9 @@ async function boot() {
       return null;
     }
   };
-  const [taxonomy, useCases, meta, pictures, industryConfig] = page.load
+  const [taxonomy, useCases, meta, pictures, industryConfig, activityConfig] = page.load
     ? await page.load()
-    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json'), optional('data/pictures.json'), optional('config/industries.json')]);
+    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json'), optional('data/pictures.json'), optional('config/industries.json'), optional('config/activities.json')]);
   if (taxonomy) {
     taxonomy.labelOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task.label]));
     taxonomy.taskOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task]));
@@ -410,6 +419,14 @@ async function boot() {
       labelOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.label])),
       shortOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.short])),
       aboutOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.about])),
+    };
+  }
+  const activities = activityConfig?.activities || [];
+  if (activities.length) {
+    store.activities = {
+      list: activities,
+      labelOf: Object.fromEntries(activities.map((activity) => [activity.id, activity.label])),
+      aboutOf: Object.fromEntries(activities.map((activity) => [activity.id, activity.about])),
     };
   }
   Object.assign(store, { taxonomy, useCases, meta });

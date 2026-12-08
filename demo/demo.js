@@ -516,6 +516,22 @@ const ROWS = [
     `Speaker labels in meeting notes, at last`, 'works', '50802571'],
 ];
 
+// What the person did, in a visitor's words, and why it is worth a look. On the real site a model judges both; here a row takes the activity of its task.
+const TASK_ACTIVITY = {
+  'text-classification': 'automate', 'token-classification': 'automate', 'zero-shot-classification': 'automate',
+  translation: 'write', summarization: 'write', 'fill-mask': 'write',
+  'sentence-similarity': 'analyze', 'text-ranking': 'analyze', 'question-answering': 'analyze', 'table-question-answering': 'analyze', 'feature-extraction': 'analyze', 'document-question-answering': 'analyze',
+  'automatic-speech-recognition': 'speak', 'text-to-speech': 'speak', 'audio-text-to-text': 'speak', 'text-to-audio': 'speak', 'audio-classification': 'speak', 'audio-to-audio': 'speak', 'voice-activity-detection': 'speak',
+  'time-series-forecasting': 'analyze', 'tabular-classification': 'analyze', 'tabular-regression': 'analyze',
+  'reinforcement-learning': 'train', robotics: 'automate',
+};
+// Every other task is about pictures or video. A general language model can be put to any use, so those rows say which.
+const activityOf = (task) => (/^image|video|visual|object-|mask-|depth-|keypoint|text-to-3d/.test(task) ? 'visual' : TASK_ACTIVITY[task] || 'analyze');
+const LLM_ACTIVITY = ['code', 'code', 'automate', 'train', 'write', 'write', 'analyze', 'code', 'write', 'automate', 'train', 'write', 'analyze', 'code', 'automate', 'write', 'analyze'];
+// A few rows that show a use most people would not think of.
+const UNEXPECTED = new Set([45, 53, 55, 71, 91, 95, 103, 110]);
+const STRONG = /%|replaces?|halv|beats|a fifth|\d+ times|from \d+ [a-z]+ to \d+|under (a|one) (second|minute)/;
+
 // Age in hours by rank, newest first, so the 24-hour, 7-day, and 30-day views all have something to show.
 function ageAt(rank, total) {
   if (rank < 7) return 1 + rank * 3;
@@ -525,7 +541,7 @@ function ageAt(rank, total) {
 }
 
 export async function loadSample() {
-  const [taxonomy, drawn, industryConfig] = await Promise.all(['../config/tasks.json', '../data/pictures.json', '../config/industries.json'].map((path) => fetch(path).then((res) => res.json())));
+  const [taxonomy, drawn, industryConfig, activityConfig] = await Promise.all(['../config/tasks.json', '../data/pictures.json', '../config/industries.json', '../config/activities.json'].map((path) => fetch(path).then((res) => res.json())));
   const now = Date.now();
   // Deal the rows out over the ages in a fixed but mixed order, so every area appears in every period.
   const hash = (n) => (n * 2654435761) >>> 0;
@@ -550,10 +566,12 @@ export async function loadSample() {
       summary,
       tone,
       industry: INDUSTRY[index],
+      activity: task === 'text-generation' ? LLM_ACTIVITY[index] : activityOf(task),
+      reason: UNEXPECTED.has(index) ? 'unexpected' : tone === 'problems' ? 'caution' : STRONG.test(summary) ? 'result' : 'none',
       brief: 5,
     };
   });
   const generatedAt = new Date(now).toISOString();
   const pictures = { model: drawn.model, items: Object.fromEntries(ROWS.flatMap((row, index) => (row[8] ? [[items[index].id, drawn.items[row[8]]]] : []))) };
-  return [taxonomy, { generatedAt, items }, { generatedAt }, pictures, industryConfig];
+  return [taxonomy, { generatedAt, items }, { generatedAt }, pictures, industryConfig, activityConfig];
 }
