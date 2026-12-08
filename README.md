@@ -2,7 +2,7 @@
 
 What do people actually do with open models and datasets?
 
-open-pick is a site for browsing real use cases of open AI models and datasets, collected once a day. Each row is a one-sentence summary of what the person did, written by a model from the post and its thread. Click a row for the original quote.
+open-pick is a site for browsing real use cases of open AI models and datasets, collected once a day. Each row is a one-sentence summary of what the person did, written by a model from the post and its thread, with the area of the model and the industry where it was applied. Click a row for the original quote.
 
 Site: https://deep-diver.github.io/open-pick/
 
@@ -21,11 +21,14 @@ Left out: announcements and releases, questions, opinions, comparisons of benchm
 | Collect | Finds posts that name a specific model | Hacker News stories and comments, Mastodon tags, dev.to tags, GitHub search, Reddit (optional) |
 | Resolve | Turns model names in free text ("Qwen 3.8 27B") into Hub repo ids | Links to the Hub, Hub search for known model families, trending models, models named by earlier use cases |
 | Summarize | Fetches the discussion behind each item and asks a model for one sentence | Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
+| Sort | Asks the model for the industry where the model was applied | Any OpenAI-compatible chat API |
 | Write | Merges with the previous day and writes `data/use-cases.json` | Derived |
 
 Each run merges with the previous day, so `firstSeen` is stable. Use cases are kept for 90 days.
 
 With `HF_TOKEN` or `LLM_API_KEY` set, the job asks a model to summarize each use case. It first fetches the discussion behind the item: the parent comments and replies for a Hacker News comment, the README or model card and the top comments for a Hacker News story, the full article for dev.to, the README for a GitHub repository, and the thread for a Mastodon post. The model then writes one sentence on what the person did with the model, or marks the item as not a use when nobody applies a model to get something done. For a use case it also judges how it went: works, mixed, or problems. Marked items stay in the data file so they are not judged again, but the site leaves them out. Each item is summarized once. A failed call is retried on later runs, up to three times. When the brief in `scripts/llm.mjs` changes, bump the version number next to it and every item is summarized again. Without a key, use cases show their title.
+
+The same model then sorts each use case by industry, in a second, short call that sees the summary and an excerpt of the post. It picks one of the industries in `config/industries.json`, or `general` when the use is not tied to any field. This call has its own version number, so a change to the list classifies again without rewriting any summary. A use case that is left out is never sorted.
 
 The search behind a busy topic returns hundreds of comments a day, so the job follows the result pages instead of taking only the newest ones.
 
@@ -33,9 +36,9 @@ The search behind a busy topic returns hundreds of comments a day, so the job fo
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-A row of tabs along the top narrows the list to one area, such as Image or Audio & speech, and a left rail lists results, tasks, models, and sources. Each count reflects the other filters that are on. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
+Two rows of tabs along the top narrow the list to one area, such as Image or Audio & speech, and to one industry, such as Healthcare or Finance. A left rail lists results, tasks, models, and sources. Each count reflects the other filters that are on, and each row shows its area and its industry, both as links. The source is named in the open row. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
 
-Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. A violet dot marks an area about pictures or video, which is Multimodal, Image, and Video & 3D, and an aqua dot marks Audio & speech. The other areas carry no dot, and labels always stay in the text color next to their dot. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
+Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. Every area has a dot. A violet one marks an area about pictures or video, which is Multimodal, Image, and Video & 3D, an aqua one marks Audio & speech, and the rest are gray. Labels always stay in the text color next to their dot. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
 
 ## Pictures
 
@@ -76,6 +79,7 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
 - `config/pictures.json`: the prompts for the pictures, and the model that draws them.
+- `config/industries.json`: the industries a use case can be sorted into, with the name shown in a row and a line on what belongs there, which the model reads as well.
 
 ## Run locally
 
@@ -88,6 +92,7 @@ python3 -m http.server 8000
 
 - Use cases are found by keyword search on each source, so a post that never names a model is missed.
 - A task is assigned by keywords in the post, so most coding and agent use cases land under "Text generation".
+- An industry is picked by a model from the summary and an excerpt, so it can be wrong, and a use case can belong to more than one.
 - Summaries are written by a model from the post and its thread, so they can be wrong. The original quote is one click away.
 - A picture is drawn by a model from a short prompt, so it illustrates the use case and can show details that are not in the post.
 - Use-case text is quoted from its source under fair use. Each item links back to the original.
