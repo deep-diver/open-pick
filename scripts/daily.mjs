@@ -1,8 +1,8 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, spreadStories, toDate } from './lib.mjs';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, dropDuplicates, spreadStories, toDate } from './lib.mjs';
 import * as fetchers from './sources.mjs';
 import { savePictures } from './pictures.mjs';
-import { classifyIndustries, judgeUseCases, llmConfig, summarizeUseCases, titleUseCases, writePicturePrompts } from './llm.mjs';
+import { classifyIndustries, describeUseCases, judgeUseCases, llmConfig, summarizeUseCases, titleUseCases, writePicturePrompts } from './llm.mjs';
 
 const taxonomy = await loadJSON('config/tasks.json');
 const config = await loadJSON('config/sources.json');
@@ -25,6 +25,7 @@ const daysAgoISO = (days) => new Date(NOW - days * DAY).toISOString();
 const since = { social: daysAgoISO(firstRun ? 4 : 2) };
 const sinceTs = (iso) => Math.floor(Date.parse(iso) / 1000);
 let storiesLeftOut = 0;
+let duplicates = 0;
 
 const health = {};
 async function source(id, fn) {
@@ -149,13 +150,15 @@ const isProjectStory = (story) =>
   /github\.com\//.test(story.link || '') ||
   /\b(i|we)\s+(built|made|wrote|released|open[- ]sourced|launched|ported|trained)\b/i.test(story.title || '');
 
+// The words of the post are kept as a window around the first model it names, so that the page can quote them.
+const EXCERPT = 700;
 function snippet(text, needle) {
   const clean = text.replace(/\s+/g, ' ').trim();
-  if (clean.length <= 360) return clean;
+  if (clean.length <= EXCERPT) return { text: clean, excerpt: false };
   let at = needle ? clean.toLowerCase().indexOf(needle.toLowerCase()) : -1;
   if (at < 0) at = 0;
-  const start = Math.max(0, Math.min(at - 120, clean.length - 360));
-  return `${start > 0 ? '…' : ''}${clean.slice(start, start + 360)}${start + 360 < clean.length ? '…' : ''}`;
+  const start = Math.max(0, Math.min(at - 140, clean.length - EXCERPT));
+  return { text: `${start > 0 ? '…' : ''}${clean.slice(start, start + EXCERPT)}${start + EXCERPT < clean.length ? '…' : ''}`, excerpt: true };
 }
 
 async function toUseCase(candidate) {
@@ -179,6 +182,7 @@ async function toUseCase(candidate) {
   const firstName = (ids.models[0] || ids.datasets[0] || ids.spaces[0]).split('/')[1];
   const modelTask = best.get(firstName.toLowerCase())?.task;
   const task = classifyTask(` ${(candidate.tags || []).join(' ')} `, taxonomy) || classifyTask(`${title} ${quote}`, taxonomy) || FALLBACK_TASK[modelTask] || modelTask || null;
+  const passage = snippet(quote || title, firstName);
   return {
     id: candidate.id,
     url: candidate.url,
@@ -187,7 +191,8 @@ async function toUseCase(candidate) {
     api: candidate.api || null,
     source: candidate.source,
     title,
-    text: snippet(quote || title, firstName),
+    text: passage.text,
+    excerpt: passage.excerpt,
     createdAt,
     score: candidate.score || 0,
     task,
@@ -232,12 +237,14 @@ function merge(previous, fresh, keyOf, keep, cap, sort) {
 let useCaseList = merge(prevUseCases.items, freshUseCases, (u) => u.id, (u) => u.firstSeen >= daysAgoISO(90), 1500, (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen) || b.score - a.score);
 
 [useCaseList, storiesLeftOut] = spreadStories(useCaseList, config.hn.perStory ?? 10);
+[useCaseList, duplicates] = dropDuplicates(useCaseList);
 
 const llm = llmConfig();
-const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, headlined: 0, headlineFailed: 0, judged: 0, judgeFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
+const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, described: 0, describeFailed: 0, headlined: 0, headlineFailed: 0, judged: 0, judgeFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
 if (llm) {
   try {
     await summarizeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
+    await describeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
     await titleUseCases(llm, useCaseList, llmStatus);
     if (industries) await classifyIndustries(llm, useCaseList, industries, llmStatus);
     if (activities) await judgeUseCases(llm, useCaseList, activities, llmStatus);
@@ -257,6 +264,19 @@ if (pictureConfig) {
   if (!pictures.tool) console.warn(`[warn] no picture was saved: ${pictures.error || 'Pillow is not installed (pip install pillow)'}`);
 }
 // The tally goes into the status file; the pictures themselves were written as they were saved.
+// A use case that dropped out of the list takes its picture with it.
+if (pictures?.tool) {
+  const known = new Set(useCaseList.map((useCase) => useCase.id));
+  const gone = Object.entries(pictures.output.items).filter(([id]) => !known.has(id));
+  for (const [id, entry] of gone) {
+    delete pictures.output.items[id];
+    await unlink(new URL(`data/${entry.file}`, ROOT)).catch(() => {});
+  }
+  if (gone.length) {
+    await writeFile(new URL('data/pictures.json', ROOT), `${JSON.stringify({ model: pictures.output.model, items: pictures.output.items }, null, 1)}\n`);
+    console.log(`pictures: ${gone.length} forgotten with the use cases that left`);
+  }
+}
 const pictureTally = pictures && Object.fromEntries(Object.entries(pictures).filter(([key]) => key !== 'output'));
 // Items the model found no use for stay in the file so they are not judged again, but the site skips them.
 const shownUseCases = useCaseList.filter((useCase) => useCase.summary !== null);
@@ -281,6 +301,7 @@ await Promise.all([
 
 console.log(`use cases ${shownUseCases.length} shown, ${leftOut} left out (${freshUseCases.length} new)`);
 if (storiesLeftOut) console.log(`stories: ${storiesLeftOut} use cases left out beyond ${config.hn.perStory ?? 10} per story`);
+if (duplicates) console.log(`duplicates: ${duplicates} copies of a post already in the list were dropped`);
 if (pictures) console.log(
   `pictures: ${pictures.fromPost} from the post, ${pictures.none} with none, ${pictures.drawn} drawn${pictures.failed ? `, ${pictures.failed} failed` : ''}${pictures.later ? `, ${pictures.later} left for the next run` : ''}${pictures.tool ? '' : ` (none saved: ${pictures.error || 'Pillow is not installed'})`}`
 );
@@ -288,6 +309,6 @@ const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');
 console.log(
   llm
-    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${llmStatus.headlined} headlines, ${llmStatus.judged} judged, ${llmStatus.picturePrompts} picture prompts, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
+    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${llmStatus.described} described, ${llmStatus.headlined} headlines, ${llmStatus.judged} judged, ${llmStatus.picturePrompts} picture prompts, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
     : 'llm: not configured (use cases show titles only)'
 );

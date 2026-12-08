@@ -201,6 +201,20 @@ export function spreadStories(list, perStory) {
   return [list.filter((item) => !dropped.has(item)), dropped.size];
 }
 
+// The same post can come in under two ids, for instance when two Mastodon instances list it. It is kept once:
+// the copy that already has a summary wins, then the one already judged as no use, then the one seen first.
+// Returns what is left and how many copies were dropped.
+export function dropDuplicates(list) {
+  const rank = (item) => (typeof item.summary === 'string' && item.summary ? 0 : item.summary === null ? 1 : 2);
+  const best = new Map();
+  for (const item of list) {
+    const held = best.get(item.url);
+    if (!held || rank(item) < rank(held) || (rank(item) === rank(held) && String(item.firstSeen) < String(held.firstSeen))) best.set(item.url, item);
+  }
+  const kept = new Set(best.values());
+  return [list.filter((item) => kept.has(item)), list.length - kept.size];
+}
+
 export const normalizeText = (text) => String(text || '').replace(/[‐‑]/g, '-').replace(/[   ]/g, ' ');
 
 export function parseJSON(text) {
