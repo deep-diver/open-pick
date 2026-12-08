@@ -124,19 +124,22 @@ function facet(title, name, rows, active, link) {
 
 const sign = (tone) => `<i class="sign ${tone}">${TONES.find(([id]) => id === tone)?.[1] || ''}</i>`;
 
-// A picture is drawn by a model from a prompt about the use case, so the prompt stays one click away.
-function picture(drawing) {
-  return `<figure class="picture"><img src="${esc(drawing.src)}" alt="${esc(drawing.alt || '')}" loading="lazy" />
-    <figcaption>Drawn by <a href="${hubUrl('model', drawing.model)}" target="_blank" rel="noopener">${esc(drawing.model.split('/')[1])}</a>${
-      drawing.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawing.prompt)}</p></details>` : ''
-    }</figcaption></figure>`;
+// A picture either comes from the post, or a model drew it from a prompt about the use case. The caption says which, and the prompt stays one click away.
+function picture(drawing, useCase) {
+  const caption = drawing.from
+    ? `<a href="${esc(drawing.page)}" target="_blank" rel="noopener">${drawing.page === useCase.url ? 'From the post' : 'From a page the post links to'}</a>`
+    : `Drawn by <a href="${hubUrl('model', drawing.model)}" target="_blank" rel="noopener">${esc(drawing.model.split('/')[1])}</a>${
+        drawing.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawing.prompt)}</p></details>` : ''
+      }`;
+  return `<figure class="picture"><img src="${esc(drawing.src)}" alt="${esc(drawing.alt || (drawing.from ? 'Picture from the post' : ''))}" width="${drawing.width || 640}" height="${drawing.height || 640}" loading="lazy" />
+    <figcaption>${caption}</figcaption></figure>`;
 }
 
 function detail(useCase, link) {
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
   const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
   const drawing = pictureOf(useCase);
-  return `<tr class="detail uc"><td colspan="4">${drawing ? picture(drawing) : ''}${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
+  return `<tr class="detail uc"><td colspan="4">${drawing ? picture(drawing, useCase) : ''}${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
     <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a> <span class="dim">on</span> ${esc(SOURCES[sourceOf(useCase)] || useCase.source)}${
       useCase.title ? ` <span class="dim">·</span> ${esc(trim(useCase.title, 120))}` : ''
     }</p>${

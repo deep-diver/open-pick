@@ -208,31 +208,31 @@ const HN_API = 'https://hacker-news.firebaseio.com/v0';
 const hnItem = (id) => grab(`${HN_API}/item/${id}.json`);
 const hnLine = (item, max) => clip(htmlToText(item.text), max);
 
+// The README of a GitHub repository as written, or '' when it cannot be read.
 async function githubReadme(repo) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   try {
-    const readme = await (
+    return await (
       await http(`https://api.github.com/repos/${repo}/readme`, { ...loose, headers: { accept: 'application/vnd.github.raw', ...(token ? { authorization: `Bearer ${token}` } : {}) } })
     ).text();
-    return prose(readme, 7000);
   } catch {
     return '';
   }
 }
 
-async function linkedPage(url) {
-  const { protocol, host, pathname } = new URL(url);
-  if (protocol !== 'https:' || /^(localhost|127\.|0\.|\[|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return '';
-  const repo = pathname.match(/^\/([\w.-]+\/[\w.-]+)/);
-  if (host === 'github.com' && repo) return githubReadme(repo[1].replace(/\.git$/, ''));
-  const card = pathname.match(/^\/((?:datasets\/|spaces\/)?[\w.-]+\/[\w.-]+)/);
-  if (host === 'huggingface.co' && card) {
-    try {
-      return prose(await (await http(`${HUB_URL}/${card[1]}/raw/main/README.md`, loose)).text(), 7000);
-    } catch {
-      return '';
-    }
+// The model or dataset card of a repository on the Hub as written, or '' when it cannot be read.
+async function hubReadme(repo) {
+  try {
+    return await (await http(`${HUB_URL}/${repo}/raw/main/README.md`, loose)).text();
+  } catch {
+    return '';
   }
+}
+
+// Up to two megabytes of a page as it came, or '' when it is not a page or not on the public web.
+async function pageHtml(url) {
+  const { protocol, host } = new URL(url);
+  if (protocol !== 'https:' || /^(localhost|127\.|0\.|\[|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return '';
   try {
     const res = await http(url, { ...loose, retries: 0, headers: { accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,text/markdown;q=0.8' } });
     if (!/^text\/(html|plain|markdown)/.test(res.headers.get('content-type') || '')) {
@@ -248,11 +248,119 @@ async function linkedPage(url) {
       size += value.length;
     }
     await reader.cancel().catch(() => {});
-    const html = Buffer.concat(chunks).toString('utf8').replace(/<(script|style|nav|header|footer|aside|noscript|svg|form)[\s\S]*?<\/\1>/gi, ' ');
-    return clip(htmlToText(html), 7000);
+    return Buffer.concat(chunks).toString('utf8');
   } catch {
     return '';
   }
+}
+
+async function linkedPage(url) {
+  const { host, pathname } = new URL(url);
+  const repo = pathname.match(/^\/([\w.-]+\/[\w.-]+)/);
+  if (host === 'github.com' && repo) return prose(await githubReadme(repo[1].replace(/\.git$/, '')), 7000);
+  const card = pathname.match(/^\/((?:datasets\/|spaces\/)?[\w.-]+\/[\w.-]+)/);
+  if (host === 'huggingface.co' && card) return prose(await hubReadme(card[1]), 7000);
+  return clip(htmlToText((await pageHtml(url)).replace(/<(script|style|nav|header|footer|aside|noscript|svg|form)[\s\S]*?<\/\1>/gi, ' ')), 7000);
+}
+
+// Pictures that a use case can bring: in its own post, and on the pages that the post links to.
+const DECORATION = /\.(svg|ico)([?#]|$)|badge|shield|button|logo|icon|avatar|emoji|favicon|gravatar|spinner|spacer|banner|hero|header|wallpaper|unsplash|\/buttons?\/|cdn-thumbnails|social-thumbnails/i;
+const NOT_A_PAGE = /\/\/(?:news\.ycombinator\.com|x\.com|twitter\.com|reddit\.com|linkedin\.com|youtube\.com|youtu\.be)\//;
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp)([?#]|$)/i;
+const attribute = (tag, name) => String(tag || '').match(new RegExp(`\\b${name}="([^"]*)"`, 'i'))?.[1]?.replace(/&amp;/g, '&') || '';
+const resolve = (base, url) => {
+  try {
+    return new URL(url, base).href;
+  } catch {
+    return '';
+  }
+};
+// A picture that a page on GitHub or on the Hub shows from inside a repository is fetched from the repository itself.
+const raw = (url) =>
+  url
+    .replace(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:blob|raw)\/([^/]+)\/(.+)$/, 'https://raw.githubusercontent.com/$1/$2/$3')
+    .replace(/^https?:\/\/huggingface\.co\/((?:datasets\/|spaces\/)?[\w.-]+\/[\w.-]+)\/blob\/([^/]+)\/(.+)$/, `${HUB_URL}/$1/resolve/$2/$3`);
+
+// The pictures that a README names, in order, each with the text that describes it.
+const readmePictures = (markdown, base) =>
+  [...markdown.matchAll(/<img\b[^>]*>|!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gi)]
+    .map((match) => (match[0].startsWith('<') ? { url: attribute(match[0], 'src'), alt: attribute(match[0], 'alt') } : { url: match[2], alt: match[1] }))
+    .map((picture) => ({ url: picture.url ? raw(resolve(base, picture.url)) : '', alt: picture.alt }));
+
+// The pictures that a page puts forward: the one it announces for previews first, then the ones it shows, from the top.
+async function pagePictures(url) {
+  const html = await pageHtml(url);
+  const announced = (names) => {
+    for (const name of names) {
+      const content = attribute(html.match(new RegExp(`<meta\\b[^>]*(?:property|name)=["']${name}["'][^>]*>`, 'i'))?.[0], 'content');
+      if (content) return content;
+    }
+    return '';
+  };
+  const shown = [...html.matchAll(/<img\b[^>]*>/gi)].map((tag) => ({ url: attribute(tag, 'src') || attribute(tag, 'data-src'), alt: attribute(tag, 'alt') }));
+  return [{ url: announced(['og:image', 'twitter:image']), alt: announced(['og:image:alt', 'twitter:image:alt']) }, ...shown].map((picture) => ({ url: picture.url ? raw(resolve(url, picture.url)) : '', alt: picture.alt }));
+}
+
+// The links in a Hacker News comment, each with its text. The stored text cuts a long address short, so the comment is read again.
+async function commentLinks(id) {
+  const unescape = (text) =>
+    text.replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCharCode(Number.parseInt(code, 16))).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const self = await hnItem(id);
+  return self
+    ? [...String(self.text || '').matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((match) => ({ url: unescape(match[1]), text: unescape(match[2].replace(/<[^>]+>/g, '')) }))
+    : [];
+}
+
+// Where a use case can get its picture, best first: the post itself, then each page the post links to, in the order of the links.
+export async function pictureCandidates(useCase) {
+  const own = [];
+  const links = [];
+  const on = (page) => (picture) => ({ ...picture, page });
+  if (useCase.source === 'mastodon') {
+    const { origin, pathname } = new URL(useCase.url);
+    const status = await grab(`${origin}/api/v1/statuses/${pathname.split('/').at(-1)}`);
+    for (const media of status?.media_attachments || []) {
+      if (media.type === 'image') own.push({ url: media.url || media.preview_url, alt: media.description || '', page: useCase.url });
+    }
+    if (status?.card?.image) own.push({ url: status.card.image, alt: status.card.title || '', page: status.card.url || useCase.url });
+  }
+  if (useCase.source === 'devto') {
+    const article = await grab(`https://dev.to/api/articles/${useCase.id.slice(6)}`);
+    if (article?.body_markdown) own.push(...readmePictures(article.body_markdown, useCase.url).map(on(useCase.url)));
+    if (article?.cover_image) own.push({ url: article.cover_image, alt: article.title || '', page: useCase.url });
+  }
+  if (useCase.source === 'gh') {
+    const repo = useCase.id.slice(3);
+    own.push(...readmePictures(await githubReadme(repo), `https://github.com/${repo}/blob/HEAD/README.md`).map(on(useCase.url)));
+  }
+  if (useCase.source === 'hn') {
+    const story = await hnItem(useCase.id);
+    if (story?.url) own.push(...(await pagePictures(story.url)).map(on(story.url)));
+  }
+  // A comment or a short post can carry a picture as a link, and it can link to pages that carry one.
+  // The stored text of a comment is only its start, so its links are read from the comment itself.
+  const linked = useCase.source === 'hn-comment' ? await commentLinks(useCase.id) : [];
+  if (!['hn', 'gh', 'devto', 'hn-comment'].includes(useCase.source)) {
+    for (const found of String(useCase.text || '').match(/https?:\/\/[^\s<>"')\]]+/g) || []) linked.push({ url: found.replace(/[.,;:]+$/, ''), text: '' });
+  }
+  for (const { url, text } of linked) {
+    if (/\/tags?\//.test(url) || NOT_A_PAGE.test(url)) continue;
+    const picture = raw(url);
+    if (IMAGE_FILE.test(picture)) own.push({ url: picture, alt: text && text !== url ? text : '', page: useCase.url });
+    else links.push(picture);
+  }
+  for (const url of [...new Set(links)].slice(0, 6)) {
+    const github = url.match(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)/);
+    const card = url.match(/^https?:\/\/huggingface\.co\/((?:datasets\/|spaces\/)?[\w.-]+\/[\w.-]+)/);
+    if (github) {
+      const page = `https://github.com/${github[1]}`;
+      own.push(...readmePictures(await githubReadme(github[1]), `${page}/blob/HEAD/README.md`).map(on(page)));
+    } else if (card) {
+      own.push(...readmePictures(await hubReadme(card[1]), `${HUB_URL}/${card[1]}/raw/main/README.md`).map(on(`https://huggingface.co/${card[1]}`)));
+    }
+    own.push(...(await pagePictures(url)).map(on(url)));
+  }
+  return [...new Map(own.filter((picture) => /^https?:\/\//.test(picture.url) && !DECORATION.test(picture.url)).map((picture) => [picture.url, { ...picture, alt: clip(picture.alt, 200) }])).values()].slice(0, 12);
 }
 
 async function hnComment(useCase) {
@@ -306,8 +414,7 @@ async function devtoArticle(useCase) {
 }
 
 async function githubRepo(useCase) {
-  const readme = await githubReadme(useCase.id.slice(3));
-  return [`GitHub repository: ${useCase.title}`, readme].filter(Boolean).join('\n\n');
+  return [`GitHub repository: ${useCase.title}`, prose(await githubReadme(useCase.id.slice(3)), 7000)].filter(Boolean).join('\n\n');
 }
 
 async function mastodonThread(useCase) {

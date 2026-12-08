@@ -21,9 +21,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Install Pillow
+        run: |
+          python3 -m venv /tmp/pictures
+          /tmp/pictures/bin/pip install --quiet pillow==13.0.0
       - name: Collect use cases
         run: node scripts/daily.mjs
         env:
+          PYTHON: /tmp/pictures/bin/python
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}

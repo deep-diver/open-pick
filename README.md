@@ -22,7 +22,7 @@ Left out: announcements and releases, questions, opinions, comparisons of benchm
 | Resolve | Turns model names in free text ("Qwen 3.8 27B") into Hub repo ids | Links to the Hub, Hub search for known model families, trending models, models named by earlier use cases |
 | Summarize | Fetches the discussion behind each item and asks a model for one sentence | Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
 | Sort | Asks the model for the industry where the model was applied | Any OpenAI-compatible chat API |
-| Illustrate | Asks the model what to draw to show the use case | Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
+| Illustrate | Takes the picture the post brings, or asks the model for a prompt and draws from it | The post, the pages it links to, Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
 | Write | Merges with the previous day and writes `data/use-cases.json` | Derived |
 
 Each run merges with the previous day, so `firstSeen` is stable. Use cases are kept for 90 days.
@@ -37,26 +37,19 @@ The search behind a busy topic returns hundreds of comments a day, so the job fo
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-Two rows of tabs along the top narrow the list to one area, such as Image or Audio & speech, and to one industry, such as Healthcare or Finance. A left rail lists results, tasks, models, and sources. Each count reflects the other filters that are on, and each row shows its area and its industry, both as links. The source is named in the open row. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
+Two rows of tabs along the top narrow the list to one area, such as Image or Audio & speech, and to one industry, such as Healthcare or Finance. A left rail lists results, tasks, models, and sources. Each count reflects the other filters that are on, and each row shows its area and its industry, both as links. The source is named in the open row, and so is the origin of a picture: the post, a page the post links to, or the model that drew it. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
 
 Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. Every area has a dot. A violet one marks an area about pictures or video, which is Multimodal, Image, and Video & 3D, an aqua one marks Audio & speech, and the rest are gray. Labels always stay in the text color next to their dot. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
 
 ## Pictures
 
-A use case can carry a picture that shows what the person did. In the list it is a small thumbnail to the left of the summary, and an open row shows it in full next to the quote, with the prompt it was drawn from.
+A use case can carry a picture. In the list it is a small thumbnail to the left of the summary, and an open row shows it in full next to the quote, with a line on where it comes from.
 
-The same model that writes the summary also writes the prompt, from the post and its thread. The brief asks for the most concrete thing in the item, such as what was made, fed in, or used. It has to fill the picture and read as a thumbnail, and it is never a scene that fits any use case, such as someone at a laptop. Sound, pictures, and video are shown as themselves: waveforms, pictures, and frames. The prompt is stored on the use case with its own version number, so a change to the brief rewrites the prompts without touching the summaries.
+The picture comes from the post when the post brings one: a picture in a Mastodon post or a dev.to article, a screenshot linked in a comment, or a picture on a page that the post links to, such as the samples in the README of a GitHub repository or a figure on a model card. The daily job looks in that order and saves a copy at most 640 pixels wide under `data/pictures/`. `data/pictures.json` lists each one with the page it sits on and its address. Logos, badges, buttons, and banners are passed over, and so is anything under 320 pixels wide.
 
-`scripts/pictures.mjs` draws the pictures through Hugging Face Inference Providers with `krea/Krea-2-Turbo` on fal. It draws the use cases listed under `draw` in `config/pictures.json`, saves each one under `data/pictures/`, and lists it in `data/pictures.json`, which the site reads. A use case that already has a picture is skipped, so a second run costs nothing.
+Only when the post brings none is a picture drawn, and only for the use cases listed under `draw` in `config/pictures.json`. The same model that writes the summary writes the prompt, from the post and its thread. The brief asks for the most concrete thing in the item, such as what was made, fed in, or used. It has to fill the picture and read as a thumbnail, and it is never a scene that fits any use case, such as someone at a laptop. Sound, pictures, and video are shown as themselves: waveforms, pictures, and frames. The prompt is stored on the use case with its own version number, so a change to the brief rewrites the prompts without touching the summaries.
 
-For now two are drawn, as a sample: a 32-pixel sprite model and meeting speaker diarization. Every other use case already has its prompt, so drawing all of them is a change to the list. The workflow has to be started by hand and only uploads the pictures as an artifact, so they can be looked at, resized, and committed on their own:
-
-```
-gh workflow run pictures.yml                  # one picture per use case
-gh workflow run pictures.yml -f variants=3    # three per use case, to choose from
-```
-
-Variants are saved as `<id>-<n>` and not listed. fal charges $0.008 per megapixel for this model, so one picture costs about one cent.
+For now one is drawn, as a sample: meeting speaker diarization, whose comment has no link. Every other use case already has its prompt, so drawing all of them is a change to the list. krea/Krea-2-Turbo on fal charges $0.008 per megapixel, so one picture costs about one cent.
 
 ## Sample data
 
@@ -74,6 +67,9 @@ The site works as soon as Pages is enabled for the `main` branch. The daily job 
 | `LLM_MODEL` | Variable | Model id. Default: `Qwen/Qwen4-35B-A3B`. |
 | `IMAGE_MODEL` | Variable | Model for pictures, a text-to-image model that fal serves on Inference Providers. Default: `krea/Krea-2-Turbo`. |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Secrets | A free Reddit "script" app, for r/LocalLLaMA and friends. |
+| `PYTHON` | Variable | Python that has Pillow, which the job needs to save pictures. Default: `python3`. |
+
+Without Pillow (`pip install pillow`) no picture is saved and nothing else changes.
 
 Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 
@@ -82,12 +78,13 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 - `config/sources.json`: Hacker News queries, Mastodon tags, dev.to tags, GitHub searches, Reddit subreddits.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
-- `config/pictures.json`: the model that draws the pictures, the line added to every prompt, and the use cases to draw.
+- `config/pictures.json`: the model that draws the pictures that no post brings, the line added to every prompt, and the use cases that may get one.
 - `config/industries.json`: the industries a use case can be sorted into, with the name shown in a row and a line on what belongs there, which the model reads as well.
 
 ## Run locally
 
 ```
+pip install pillow
 node scripts/daily.mjs
 python3 -m http.server 8000
 ```
@@ -98,6 +95,7 @@ python3 -m http.server 8000
 - A task is assigned by keywords in the post, so most coding and agent use cases land under "Text generation".
 - An industry is picked by a model from the summary and an excerpt, so it can be wrong, and a use case can belong to more than one.
 - Summaries are written by a model from the post and its thread, so they can be wrong. The original quote is one click away.
-- A picture is drawn by a model from a prompt that another model wrote, so it can show details that are not in the post or miss the point.
-- Use-case text is quoted from its source under fair use. Each item links back to the original.
+- A picture from a post is chosen by where it sits, not by what it shows, so a page that offers only a generic preview card gives a generic picture.
+- A drawn picture comes from a prompt that a model wrote, so it can show details that are not in the post or miss the point.
+- Use-case text is quoted from its source under fair use, and each item links back to the original. A picture from a post is a reduced copy of someone else's image, shown with a link to the page it came from.
 - GitHub disables scheduled workflows in a repository after 60 days without activity. Re-enable the workflow or push a commit if that happens.

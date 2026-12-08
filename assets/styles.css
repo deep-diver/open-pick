@@ -561,11 +561,14 @@ tr.detail .picture {
   width: 280px;
   margin: 4px 0 8px 28px;
 }
+/* A picture keeps its own shape inside this box, since one from a post is rarely square. */
 tr.detail .picture img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  aspect-ratio: 1;
+  max-height: 400px;
+  margin: 0 auto;
   border: 1px solid var(--line-2);
   border-radius: 8px;
 }
