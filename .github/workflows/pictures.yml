@@ -1,9 +1,14 @@
 name: Sample pictures
 
-# Draws a picture for each use case that has a prompt in config/pictures.json.
+# Draws a picture for each use case listed in config/pictures.json, from the prompt that the model wrote for it.
 # The pictures are uploaded as an artifact, so they can be looked at before anything is committed.
 on:
   workflow_dispatch:
+    inputs:
+      variants:
+        description: How many pictures to draw for each use case, to choose from. They are saved as <id>-<n> and not listed in data/pictures.json.
+        type: number
+        default: 1
 
 permissions:
   contents: read
@@ -22,6 +27,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           IMAGE_MODEL: ${{ vars.IMAGE_MODEL }}
+          PICTURE_VARIANTS: ${{ inputs.variants }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
