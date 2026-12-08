@@ -51,7 +51,10 @@ async function main() {
   const items = config.items.filter((item) => !output.items[item.id]);
   if (!items.length) return console.log('Every listed use case already has a picture');
   const info = await hub(`/models/${repoPath(model)}?${expand(['inferenceProviderMapping'])}`);
-  const mapping = Object.values(info.inferenceProviderMapping || {}).find((entry) => entry.status === 'live' && entry.task === 'text-to-image');
+  // The Hub keys the providers by name; an entry does not repeat its own name.
+  const mapping = Object.entries(info.inferenceProviderMapping || {})
+    .map(([provider, entry]) => ({ provider, ...entry }))
+    .find((entry) => entry.status === 'live' && entry.task === 'text-to-image');
   if (!mapping) throw new Error(`${model} has no live provider for text-to-image`);
   for (const item of items) {
     output.items[item.id] = await draw({ token, router: ROUTER, mapping, id: item.id, prompt: item.prompt, style: config.style });
