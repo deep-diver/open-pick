@@ -261,6 +261,15 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T08:53:46.391Z"
+  },
+  "gh:botopy-dev/vampyre": {
+   "file": "pictures/gh-botopy-dev-vampyre.jpg",
+   "prompt": "Flat diagram, bold red, black and teal on white. A giant neural weight file shown as a dense grid of tiny cells in three tones, with a thin bright red line slicing across its middle layers. Thick arrows funnel it through a stack of tiny three-bit blocks into one much smaller packed brick. Beside the brick, a tall chat column of alternating message bubbles; one bubble holds a small wrench-and-gear icon. Clean, high contrast, readable at thumbnail size, no text or logos. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat diagram showing a huge grid of model weight cells sliced by a red line and funneled through three-bit blocks into a small packed file, next to a chat column of message bubbles, one containing a wrench-and-gear tool icon.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T10:54:56.536Z"
   }
  }
 }
