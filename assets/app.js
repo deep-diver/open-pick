@@ -235,17 +235,25 @@ const shortActivity = (id) => store.activities?.shortOf?.[id] || store.activitie
 
 // A picture that shows the thing itself: one that sits in the post, in a README, or behind a link in it.
 // The preview card of a linked page is left out of the list, since it is often made to sell the page rather than to show the use.
-// A picture that a model drew only stands for the use case, so it is never in the list.
 const informative = (useCase) => {
   const pic = pictureOf(useCase);
   return pic?.from === 'post' && pic.via !== 'preview' ? pic : null;
 };
 
+// A picture that a model drew only stands for the use case, so in the list it is smaller than one from the post and is marked as drawn.
+const drawn = (useCase) => {
+  const pic = pictureOf(useCase);
+  return pic && pic.from !== 'post' ? pic : null;
+};
+
 // A row of the feed. The headline is on its first line and the sentence under it, and both start in the same place in every row.
 // The facts sit at the end of the first line, with the reason when a model gave one.
-// A picture that shows the thing itself is small, in a column of its own at the right, so that a row with one starts no differently and is no taller.
+// A picture sits in a column of its own at the right, so that a row with one starts no differently and is no taller.
+// One that shows the thing itself comes first. Where the post brings none, one that a model drew is shown, smaller and marked AI.
 function entry(useCase, link, pick = false, fresh = false) {
-  const pic = informative(useCase);
+  const real = informative(useCase);
+  const ai = real ? null : drawn(useCase);
+  const pic = real || ai;
   return `<article class="entry${pick ? ' pick' : ''}" data-uc="${esc(useCase.id)}">
     <h3><button type="button" data-open="${esc(useCase.id)}">${esc(headlineOf(useCase))}</button></h3>
     ${useCase.summary && useCase.headline ? `<p class="sum">${emphasize(useCase.summary, store.models, link, true)}</p>` : ''}
@@ -253,7 +261,9 @@ function entry(useCase, link, pick = false, fresh = false) {
       fresh ? '<span class="new">New</span>' : ''
     }</p>${
       pic
-        ? `<img class="thumb" src="${esc(pic.src)}" alt="${esc(pic.alt || 'Picture from the post')}" title="Picture from the post" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" />`
+        ? `<span class="thumb${ai ? ' ai' : ''}"><img src="${esc(pic.src)}" alt="${real ? esc(real.alt || 'Picture from the post') : ''}" title="${ai ? 'Illustration drawn by AI' : 'Picture from the post'}" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" />${
+            ai ? '<span class="mark">AI</span>' : ''
+          }</span>`
         : ''
     }
   </article>`;
