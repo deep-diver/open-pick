@@ -170,33 +170,37 @@ export function extractHubIds(text, knownOrgs, knownModelIds = null) {
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // A way to tell which models a text names, from the models that are known, each given as { id, quality }.
-// A model is named by the letters and numbers of its name on the Hub, whichever punctuation stands between them,
-// or by a lead that points at it alone: "Qwen4 35b" or "Kimi k3.1", where one model has that start. A lead that several
-// models share, as "Qwen3" does, names none of them. The mention may still go on, as a quantization of the model does, but not with another number: "Qwen4.5" is not "Qwen4".
-// Of two models with the same name, the one of higher quality is named.
+// A model is named by the letters and numbers of its name on the Hub, whichever punctuation stands between them, or by the start of its name
+// up to its size: "Llama 3.3 70B" or "Qwen4 35b". Several models of one size count as one, and the one of higher quality is named.
+// The start has to be one that no other size shares, so "Llama 3.3" and "Qwen3" name none, and a family alone, as "Whisper", names none.
+// The mention may still go on, as a quantization of the model does, but not with another number: "Qwen4.5" is not "Qwen4".
 export function modelNames(known) {
-  const whole = new Map();
+  // What can be named, by the letters and numbers it is made of, and the model of higher quality among those that share it.
+  const names = new Set();
+  const lines = new Map();
   for (const { id, quality } of known) {
     const key = String(id).split('/')[1]?.toLowerCase().match(/[a-z]+|\d+/g)?.join(' ');
     if (!key) continue;
-    if (!whole.has(key) || quality > whole.get(key).quality) whole.set(key, { id, quality });
+    names.add(key);
+    if (!lines.has(key) || quality > lines.get(key).quality) lines.set(key, { id, quality });
   }
-  const keys = [...whole.keys()];
-  const leads = new Map([...whole].map(([key, { id }]) => [key, id]));
-  for (const key of keys) {
+  // The start of a name up to its size, as "llama 3 3 70 b" for Llama-3.3-70B-Instruct. A name without a size, such as whisper-large-v3, has none.
+  const upToSize = (key) => {
     const tokens = key.split(' ');
-    for (let take = tokens.length - 1; take >= 2; take--) {
-      const lead = tokens.slice(0, take).join(' ');
-      if (whole.has(lead) || leads.has(lead)) continue;
-      const starts = keys.filter((other) => other.startsWith(lead));
-      const shortest = starts.reduce((a, b) => (a.length <= b.length ? a : b));
-      if (starts.every((other) => other.startsWith(shortest))) leads.set(lead, whole.get(shortest).id);
-      else leads.set(lead, null);
-    }
+    const at = tokens.findIndex((token, i) => /^\d+$/.test(token) && tokens[i + 1] === 'b');
+    return at < 1 ? '' : tokens.slice(0, at + 2).join(' ');
+  };
+  const starts = new Set();
+  for (const [key, model] of [...lines]) {
+    const start = upToSize(key);
+    if (!start || start === key) continue;
+    starts.add(start);
+    if (!lines.has(start) || model.quality > lines.get(start).quality) lines.set(start, { ...model });
   }
-  const patterns = [...leads]
-    .filter(([, id]) => id)
-    .map(([lead, id]) => ({ id, re: new RegExp(`(?<![\\w])${lead.split(' ').map(escapeRe).join('[\\s\\-_.]*')}(?![\\w]|\\.\\d)`, 'i') }))
+  // A start that another start holds or is held in, as "llama 3 3" would be by "llama 3 3 8 b", is the start of more than one size and names none.
+  for (const start of starts) if (!names.has(start) && [...starts].some((other) => other !== start && (other.startsWith(start) || start.startsWith(other)))) lines.delete(start);
+  const patterns = [...lines]
+    .map(([key, { id }]) => ({ id, re: new RegExp(`(?<![\\w])${key.split(' ').map(escapeRe).join('[\\s\\-_.]*')}(?![\\w]|\\.\\d)`, 'i') }))
     .sort((a, b) => b.re.source.length - a.re.source.length);
   return (text) => {
     let rest = String(text || '');
