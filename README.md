@@ -18,9 +18,10 @@ Left out: announcements and releases, questions, opinions, comparisons of benchm
 
 | Step | What it does | Sources |
 |---|---|---|
-| Collect | Finds posts that name a specific model | Hacker News stories and comments, Mastodon tags, dev.to tags, GitHub search, Reddit (optional) |
+| Collect | Finds posts that name a specific model | Hacker News stories and comments, tags on several Mastodon instances, dev.to tags, GitHub search, Reddit (optional) |
 | Resolve | Turns model names in free text ("Qwen 3.8 27B") into Hub repo ids | Links to the Hub, Hub search for known model families, trending models, models named by earlier use cases |
 | Summarize | Fetches the discussion behind each item and asks a model for one sentence | Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
+| Headline | Asks the model for a headline of a few words for each use case | Any OpenAI-compatible chat API |
 | Sort | Asks the model for the industry where the model was applied | Any OpenAI-compatible chat API |
 | Judge | Asks the model what the person did with the model, in a visitor's words, and why the use case may be worth a look | Any OpenAI-compatible chat API |
 | Illustrate | Takes the picture the post brings, or asks the model for a prompt and draws from it | The post, the pages it links to, Hub API, Hacker News, dev.to, Mastodon, GitHub, any OpenAI-compatible chat API |
@@ -30,15 +31,17 @@ Each run merges with the previous day, so `firstSeen` is stable. Use cases are k
 
 With `HF_TOKEN` or `LLM_API_KEY` set, the job asks a model to summarize each use case. It first fetches the discussion behind the item: the parent comments and replies for a Hacker News comment, the README or model card and the top comments for a Hacker News story, the full article for dev.to, the README for a GitHub repository, and the thread for a Mastodon post. The model then writes one sentence on what the person did with the model, or marks the item as not a use when nobody applies a model to get something done. For a use case it also judges how it went: works, mixed, or problems. Marked items stay in the data file so they are not judged again, but the site leaves them out. Each item is summarized once. A failed call is retried on later runs, up to three times. When the brief in `scripts/llm.mjs` changes, bump the version number next to it and every item is summarized again. Without a key, use cases show their title.
 
-The same model then judges each use case in short calls that see the summary and an excerpt of the post, each call with a version number of its own, so that a change sorts again without rewriting any summary. It sorts each use case by industry, one of those in `config/industries.json`, or `general`. It names the activity, what the person did with the model in a visitor's words, one of those in `config/activities.json`, such as coding, building something, or speech and sound. And it gives a reason why the use case may be worth a look: an unexpected use, a concrete result, a failure that teaches something, or none. It is told to be strict, about one in ten. A use case that is left out is never sorted or drawn.
+After the summary, the same model writes a headline of at most seven words for each use case, in a call with a version number of its own. It then judges each use case in short calls that see the summary and an excerpt of the post, each call with a version number of its own, so that a change sorts again without rewriting any summary. It sorts each use case by industry, one of those in `config/industries.json`, or `general`. It names the activity, what the person did with the model in a visitor's words, one of those in `config/activities.json`, such as coding, building something, or speech and sound. And it gives a reason why the use case may be worth a look: an unexpected use, a concrete result, a failure that teaches something, or none. It is told to be strict, about one in ten. A use case that is left out is never sorted or drawn.
 
-The search behind a busy topic returns hundreds of comments a day, so the job follows the result pages instead of taking only the newest ones.
+The search behind a busy topic returns hundreds of comments a day, so the job follows the result pages instead of taking only the newest ones. One busy discussion can give thirty use cases, and then the page is that discussion, so each Hacker News story keeps at most `perStory` of them, the newest. A post on Mastodon is read on every instance that lists its tag, and kept once.
 
 ## Site
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-The page is made for browsing rather than for searching, and it follows what a visitor wants to know: what people did with the models, whether it is worth reading, and whether it could work for them. It opens with what it is. Then comes "Worth a look", the use cases that a model gave a reason to, each with that reason on the card and newest first. Then "More use cases", newest first. Each card shows the one-sentence summary first, then what the person did, the industry, the source, and when it was added. A click opens the use case: the quote, a link to the original post, the models it names, and its activity, area, industry, task, and source, each as a filter. A line under the summary and an arrow say that there is more behind the click.
+The page is made for browsing rather than for searching, and it follows what a visitor wants to know: what people did with the models, whether it is worth reading, and whether it could work for them. It opens with what it is. Then comes "Worth a look", up to six use cases that a model gave a reason to, each with that reason on the card: an unexpected use and a strong result come first, then what went wrong, each newest first. Then "More use cases", everything else, newest first. Each card shows a headline of a few words first, then the one-sentence summary under it, then what the person did, the industry, the source, and when it was added. The lead is boxed and large, and the rest is a plain list in two columns. A click opens the use case: the quote, a link to the original post, the models it names, and its activity, area, industry, task, and source, each as a filter. A line under the headline and an arrow say that there is more behind the click.
+
+On a second visit the page says how many use cases were added since the last one, and offers to show only those. The time of the last visit is kept in the browser and nowhere else.
 
 One row holds the controls: a search over the summaries, menus for the model, the activity, the industry, and the result, and the period, which is the last 7 days unless changed. Each count in a menu reflects the other filters that are on. Area, task, and source are set from inside a use case, and then show in that row as chips, each with its way out. On a phone the search takes one row, the menus and the period the next, and the cards of "Worth a look" pass in a row that swipes sideways.
 
@@ -78,7 +81,7 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 
 ## Configure
 
-- `config/sources.json`: Hacker News queries, Mastodon tags, dev.to tags, GitHub searches, Reddit subreddits.
+- `config/sources.json`: Hacker News queries and the use cases kept per story, Mastodon instances and tags, dev.to tags, GitHub searches, Reddit subreddits.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
 - `config/pictures.json`: the model that draws the pictures that no post brings, the line added to every prompt, and the use cases that get no drawn picture.
