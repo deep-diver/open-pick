@@ -524,7 +524,11 @@ for (const members of variantFamilies.values()) {
   members.sort((a, b) => Number(Boolean(a.derivative)) - Number(Boolean(b.derivative)) || rank(b) - rank(a));
   const [primary, ...variants] = members;
   primary.variants = variants.length;
-  for (const variant of variants) variant.variantOf = `${primary.kind}:${primary.id}`;
+  delete primary.variantOf;
+  for (const variant of variants) {
+    variant.variantOf = `${primary.kind}:${primary.id}`;
+    delete variant.variants;
+  }
 }
 
 const evidence = {};

@@ -33,6 +33,7 @@ function decorate(taxonomy) {
 const areaOf = (task) => store.taxonomy?.groupShort?.[store.taxonomy.groupOf[task]] || '—';
 const evidenceFor = (kind, id) => store.evidence?.items?.[`${kind}:${id}`] || {};
 const keyOf = (item) => `${item.kind}:${item.id}`;
+const isVariant = (item) => Boolean(item.variantOf) && item.variants == null;
 const hubLink = (kind, id, label = id) => `<a href="${hubUrl(kind, id)}" target="_blank" rel="noopener" title="${esc(id)}">${esc(label)}</a>`;
 const inGroupOf = (group) => (task) =>
   group === 'all' || store.taxonomy.groupOf[task] === group || Boolean(store.taxonomy.taskOf[task]?.alsoGroups?.includes(group));
@@ -114,7 +115,7 @@ function releaseDetail(release) {
     .map((url) => ({ url, title: store.radar.news.find((n) => n.url === url)?.title }))
     .filter((item) => item.title)
     .slice(0, 6);
-  const variants = store.radar.releases.filter((item) => item.variantOf === keyOf(release));
+  const variants = store.radar.releases.filter((item) => item.variantOf === keyOf(release) && item !== release);
   const rows = [
     ['Task', esc(store.taxonomy.labelOf[release.task] || 'Uncategorized')],
     ['Released', `${dateOnly(release.createdAt)} · first seen ${dateOnly(release.firstSeen)}`],
@@ -180,8 +181,8 @@ function radarView(params) {
   const uses = (release) => evidenceFor(release.kind, release.id).mentions || 0;
   const url = (extra) => `#/radar?${query({ period, group, kind, sort, q: params.q, ...extra })}`;
   const scoped = radar.releases.filter((release) => release.firstSeen >= since && inGroup(release.task) && (kind === 'all' || kind === release.kind));
-  const rows = scoped.filter((release) => !release.variantOf && (!search || release.id.toLowerCase().includes(search))).sort(RELEASE_SORTS[sort](uses));
-  const builds = scoped.filter((release) => release.variantOf).length;
+  const rows = scoped.filter((release) => !isVariant(release) && (!search || release.id.toLowerCase().includes(search))).sort(RELEASE_SORTS[sort](uses));
+  const builds = scoped.filter((release) => isVariant(release)).length;
   const head = (key, label, classes) => `<th class="sortable ${sort === key ? `on${key === 'new' ? ' rev' : ''}` : ''} ${classes}" data-sort="${key}">${label}</th>`;
   const withDetail = (release, lead) => releaseRow(release, lead) + (store.open === keyOf(release) ? releaseDetail(release) : '');
   const groupRow = (label, count) => `<tr class="group"><td></td><td colspan="9">${label}<span>${count}</span></td></tr>`;
