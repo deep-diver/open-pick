@@ -2,7 +2,7 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, dropDuplicates, spreadStories, toDate } from './lib.mjs';
 import * as fetchers from './sources.mjs';
 import { savePictures } from './pictures.mjs';
-import { classifyIndustries, describeUseCases, judgeUseCases, llmConfig, summarizeUseCases, titleUseCases, writePicturePrompts } from './llm.mjs';
+import { classifyIndustries, describeUseCases, judgeUseCases, llmConfig, secondLook, summarizeUseCases, titleUseCases, writePicturePrompts } from './llm.mjs';
 
 const taxonomy = await loadJSON('config/tasks.json');
 const config = await loadJSON('config/sources.json');
@@ -240,10 +240,11 @@ let useCaseList = merge(prevUseCases.items, freshUseCases, (u) => u.id, (u) => u
 [useCaseList, duplicates] = dropDuplicates(useCaseList);
 
 const llm = llmConfig();
-const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, described: 0, describeFailed: 0, headlined: 0, headlineFailed: 0, judged: 0, judgeFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
+const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, described: 0, describeFailed: 0, headlined: 0, headlineFailed: 0, judged: 0, judgeFailed: 0, looked: 0, lookFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
 if (llm) {
   try {
     await summarizeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
+    await secondLook(llm, useCaseList, fetchers.useCaseContext, llmStatus);
     await describeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
     await titleUseCases(llm, useCaseList, llmStatus);
     if (industries) await classifyIndustries(llm, useCaseList, industries, llmStatus);
@@ -309,6 +310,6 @@ const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');
 console.log(
   llm
-    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${llmStatus.described} described, ${llmStatus.headlined} headlines, ${llmStatus.judged} judged, ${llmStatus.picturePrompts} picture prompts, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
+    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${llmStatus.described} described, ${llmStatus.headlined} headlines, ${llmStatus.judged} judged, ${llmStatus.looked} left out by a second look, ${llmStatus.picturePrompts} picture prompts, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
     : 'llm: not configured (use cases show titles only)'
 );
