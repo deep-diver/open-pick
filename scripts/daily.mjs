@@ -183,6 +183,8 @@ async function toUseCase(candidate) {
     id: candidate.id,
     url: candidate.url,
     link: candidate.link || null,
+    // Where a Mastodon post was read, since each instance knows it by a different number.
+    api: candidate.api || null,
     source: candidate.source,
     title,
     text: snippet(quote || title, firstName),

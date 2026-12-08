@@ -358,7 +358,7 @@ function render() {
     state.source && ['source', SOURCES[state.source] || state.source],
   ]
     .filter(Boolean)
-    .map(([name, label]) => `<a class="chip" href="${link({ [name]: name === 'new' ? '0' : '' })}" title="Clear this filter">${esc(label)} <span aria-hidden="true">×</span></a>`)
+    .map(([name, label]) => `<a class="chip" href="${link({ [name]: '' })}" title="Clear this filter">${esc(label)} <span aria-hidden="true">×</span></a>`)
     .join('');
   const block = (title, note, body, aside = '') => `<section class="block"><div class="block-head"><div><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}</div>${aside}</div>${body}</section>`;
 
