@@ -97,7 +97,8 @@ const idsByName = (items) => {
 };
 
 // A model name in a sentence is a way to every use case that names it, so it is a link. It gets a color and no background.
-function emphasize(text, pattern, link) {
+// In a list the name is written short, without the organization in front of it. The whole id is one hover away and is written in the open use case.
+function emphasize(text, pattern, link, short = false) {
   const MODEL = '\u0001';
   const marked = pattern ? text.replace(pattern, (name) => `${MODEL}${name}${MODEL}`) : text;
   return marked
@@ -106,7 +107,9 @@ function emphasize(text, pattern, link) {
       if (piece[0] !== MODEL) return esc(piece);
       const name = piece.slice(1, -1);
       const id = store.modelOf?.(name);
-      return id ? `<a class="m" href="${link({ model: id })}" title="Every use case that names ${esc(id)}">${esc(name)}</a>` : `<span class="m">${esc(name)}</span>`;
+      const shown = short && name.includes('/') ? name.slice(name.indexOf('/') + 1) : name;
+      if (!id) return `<span class="m">${esc(shown)}</span>`;
+      return `<a class="m" href="${link({ model: id })}" title="Every use case that names ${esc(id)}">${esc(shown)}</a>`;
     })
     .join('');
 }
@@ -230,38 +233,29 @@ function compute(state) {
 
 const shortActivity = (id) => store.activities?.shortOf?.[id] || store.activities?.labelOf?.[id] || '';
 
-// The kind of picture a card has: a large one that the post brings, a small one that a model drew, or none.
-const pictureKind = (useCase) => {
+// A picture that shows the thing itself: one that sits in the post, in a README, or behind a link in it.
+// The preview card of a linked page is left out of the list, since it is often made to sell the page rather than to show the use.
+// A picture that a model drew only stands for the use case, so it is never in the list.
+const informative = (useCase) => {
   const pic = pictureOf(useCase);
-  return pic ? (pic.from === 'post' ? 'real' : 'ai') : 'none';
+  return pic?.from === 'post' && pic.via !== 'preview' ? pic : null;
 };
 
-// The picture of a card, with where it comes from written on it. A picture from the post is the thing itself, so it is large.
-// One that a model drew only stands for the use case, so it is small. The sample page says where its pictures really come from, since its posts are made up.
-function picture(useCase, eager) {
-  const pic = pictureOf(useCase);
-  if (!pic) return '';
-  const fromPost = pic.from === 'post';
-  const label = pic.label || (fromPost ? 'From the post' : 'AI illustration');
-  return `<div class="thumb"><img src="${esc(pic.src)}" alt="${fromPost ? esc(pic.alt || 'Picture from the post') : ''}" width="${pic.width || 640}" height="${pic.height || 640}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" /><span class="origin">${esc(label)}</span></div>`;
-}
-
-const facts = (useCase) =>
-  `<p class="meta">${toneOf(useCase)}${
-    shortActivity(useCase.activity) ? `<span class="act">${esc(shortActivity(useCase.activity))}</span>` : ''
-  }<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span></p>`;
-
-// A card: the picture when there is one, the reason when a model gave one, the headline, the sentence under it, and four facts.
-// A use case with no picture stands on its words, which are set larger in its place.
-function entry(useCase, link, lead = false) {
-  return `<article class="entry ${pictureKind(useCase)}" data-uc="${esc(useCase.id)}">
-    ${picture(useCase, lead)}
-    <div class="body">
-      ${REASONS[useCase.reason] ? `<p class="why" title="${WHY}">${REASONS[useCase.reason]}</p>` : ''}
-      <h3><button type="button" data-open="${esc(useCase.id)}">${esc(headlineOf(useCase))}</button></h3>
-      ${useCase.summary && useCase.headline ? `<p class="sum">${emphasize(useCase.summary, store.models, link)}</p>` : ''}
-      ${facts(useCase)}
-    </div>
+// A row of the feed. The headline is on its first line and the sentence under it, and both start in the same place in every row.
+// The facts sit at the end of the first line, with the reason when a model gave one.
+// A picture that shows the thing itself is small, in a column of its own at the right, so that a row with one starts no differently and is no taller.
+function entry(useCase, link, pick = false, fresh = false) {
+  const pic = informative(useCase);
+  return `<article class="entry${pick ? ' pick' : ''}" data-uc="${esc(useCase.id)}">
+    <h3><button type="button" data-open="${esc(useCase.id)}">${esc(headlineOf(useCase))}</button></h3>
+    ${useCase.summary && useCase.headline ? `<p class="sum">${emphasize(useCase.summary, store.models, link, true)}</p>` : ''}
+    <p class="meta">${REASONS[useCase.reason] ? `<span class="why" title="${WHY}">${REASONS[useCase.reason]}</span>` : ''}${toneOf(useCase)}<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span>${
+      fresh ? '<span class="new">New</span>' : ''
+    }</p>${
+      pic
+        ? `<img class="thumb" src="${esc(pic.src)}" alt="${esc(pic.alt || 'Picture from the post')}" title="Picture from the post" width="${pic.width || 640}" height="${pic.height || 640}" loading="lazy" decoding="async" />`
+        : ''
+    }
   </article>`;
 }
 
@@ -281,20 +275,22 @@ function relatedTo(useCase) {
     .slice(0, 6);
 }
 
-// One use case at a time, as something to read: what it is, how it was run, how it went, the words of the post, and where to go next.
-// A part is left out when the post says nothing for it. Nothing is filled in.
+// One use case at a time, as something to read, in the order a reader asks for it: what was done, what came of it, how it was done,
+// where to read it, and what to read next. The rest is kept for the end: the words of the post, a picture drawn by a model, the preview card
+// of a linked page, and the groups the use case was filed under. A part is left out when the post says nothing for it. Nothing is filled in.
 function caseSheet(useCase) {
   const detail = useCase.detail || {};
-  const drawing = pictureOf(useCase);
-  const fromPost = drawing?.from === 'post' ? drawing : null;
-  const drawn = drawing && !fromPost ? drawing : null;
+  const picture = pictureOf(useCase);
+  const fromPost = picture?.from === 'post' ? picture : null;
+  // A picture that shows the thing itself comes with what was done. The preview card of a linked page is kept for the end.
+  const shown = fromPost && fromPost.via !== 'preview' ? fromPost : null;
+  const preview = fromPost && fromPost.via === 'preview' ? fromPost : null;
+  const drawn = picture && !fromPost ? picture : null;
+  const source = SOURCES[sourceOf(useCase)] || useCase.source;
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
-  const links = [
-    toneOf(useCase),
+  const filed = [
     store.activities?.labelOf[useCase.activity] ? `<a href="${go({ activity: useCase.activity })}">${esc(store.activities.labelOf[useCase.activity])}</a>` : '',
     store.industries?.labelOf[useCase.industry] ? `<a href="${go({ industry: useCase.industry })}">${esc(store.industries.labelOf[useCase.industry])}</a>` : '',
-    esc(SOURCES[sourceOf(useCase)] || useCase.source),
-    shortAgo(useCase.createdAt),
   ].filter(Boolean);
   const quote = QUOTED.has(useCase.source) ? cleanQuote(useCase.text) : '';
   const excerpt = quote ? isExcerpt(useCase) : false;
@@ -307,29 +303,35 @@ function caseSheet(useCase) {
   ].filter(([key]) => detail[key]?.length);
   const related = relatedTo(useCase);
   const at = store.order.indexOf(useCase.id);
+  const neighbour = (step) => store.useCases.items.find((item) => item.id === store.order[at + step] && item.summary !== null) || null;
+  const before = at > 0 ? neighbour(-1) : null;
+  const after = at >= 0 && at < store.order.length - 1 ? neighbour(1) : null;
   return `<div class="sheet-bar">
       <div class="pager">
-        <button type="button" class="icon-btn" data-step="-1" aria-label="Previous use case" ${at <= 0 ? 'disabled' : ''}>${ICON.left}</button>
-        <button type="button" class="icon-btn" data-step="1" aria-label="Next use case" ${at < 0 || at >= store.order.length - 1 ? 'disabled' : ''}>${ICON.right}</button>
+        <button type="button" class="icon-btn" data-step="-1" aria-label="Previous use case" ${before ? '' : 'disabled'}>${ICON.left}</button>
+        <button type="button" class="icon-btn" data-step="1" aria-label="Next use case" ${after ? '' : 'disabled'}>${ICON.right}</button>
       </div>
       <button type="button" class="icon-btn" data-close aria-label="Close">${ICON.close}</button>
     </div>
     <article class="case">
       ${REASONS[useCase.reason] ? `<p class="why" title="${WHY}">${REASONS[useCase.reason]}</p>` : ''}
       <h2 class="case-title">${esc(headlineOf(useCase))}</h2>
-      <p class="case-meta">${links.join('<span class="gap"></span>')}</p>
+      <p class="case-meta">${toneOf(useCase)}<a href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(source)} ${ICON.out}</a><span>${shortAgo(useCase.createdAt)}</span></p>
 
-      <section class="overview${drawn ? ' with-illustration' : ''}">
+      <section class="overview">
         ${useCase.summary && useCase.headline ? `<p class="lead">${emphasize(useCase.summary, store.models, go)}</p>` : ''}
-        ${drawn ? `<figure class="illustration"><img src="${esc(drawn.src)}" alt="" width="112" height="112" loading="lazy" /><figcaption>Illustration drawn by AI${drawn.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawn.prompt)}</p></details>` : ''}</figcaption></figure>` : ''}
-        <p class="to-post"><a class="btn primary" href="${esc(useCase.url)}" target="_blank" rel="noopener">Read the post on ${esc(SOURCES[sourceOf(useCase)] || useCase.source)} ${ICON.out}</a></p>
+        <p class="to-post"><a class="btn primary" href="${esc(useCase.url)}" target="_blank" rel="noopener">Read the post on ${esc(source)} ${ICON.out}</a></p>
       </section>
       ${
-        fromPost
-          ? `<figure class="from-post${fromPost.via === 'preview' ? ' preview' : ''}"><img src="${esc(fromPost.src)}" alt="${esc(fromPost.alt || 'Picture from the post')}" width="${fromPost.width || 640}" height="${fromPost.height || 640}" loading="lazy" /><figcaption><span>${fromPost.via === 'preview' ? 'Preview image of a page the post links to' : 'Picture from the post'}</span><a class="text-link" href="${esc(fromPost.page)}" target="_blank" rel="noopener">Where it sits ${ICON.out}</a></figcaption></figure>`
+        outcomes.length
+          ? `<section><h3 class="label">Outcome</h3><ul class="outcomes">${outcomes.map(([key, label, color]) => `<li><span class="tone ${color}"><i></i>${label}</span><ul>${detail[key].map((value) => `<li>${esc(value)}</li>`).join('')}</ul></li>`).join('')}</ul></section>`
           : ''
       }
-
+      ${
+        shown
+          ? `<figure class="from-post"><img src="${esc(shown.src)}" alt="${esc(shown.alt || 'Picture from the post')}" width="${shown.width || 640}" height="${shown.height || 640}" loading="lazy" /><figcaption><span>Picture from the post</span><a class="text-link" href="${esc(shown.page)}" target="_blank" rel="noopener">Where it sits ${ICON.out}</a></figcaption></figure>`
+          : ''
+      }
       ${
         ['models', 'tools', 'hardware', 'quantization'].some((key) => detail[key]?.length)
           ? `<section><h3 class="label">Setup</h3><dl class="setup">
@@ -338,27 +340,41 @@ function caseSheet(useCase) {
             </dl></section>`
           : ''
       }
-      ${
-        outcomes.length
-          ? `<section><h3 class="label">Outcome</h3><ul class="outcomes">${outcomes.map(([key, label, color]) => `<li><span class="tone ${color}"><i></i>${label}</span><ul>${detail[key].map((value) => `<li>${esc(value)}</li>`).join('')}</ul></li>`).join('')}</ul></section>`
-          : ''
-      }
-      ${
-        quote
-          ? `<section><h3 class="label">In their own words</h3><blockquote class="${quote.length > 420 ? 'clamped' : ''}">${esc(quote)}</blockquote>${
-              quote.length > 420 ? '<button type="button" class="text-link more" data-more>Read the whole excerpt</button>' : ''
-            }${excerpt ? '<p class="note">Only part of the post was collected. The whole of it is at the link below.</p>' : ''}</section>`
-          : ''
-      }
       <section class="sources">
-        <a class="btn primary" href="${esc(useCase.url)}" target="_blank" rel="noopener">Read the post on ${esc(SOURCES[sourceOf(useCase)] || useCase.source)} ${ICON.out}</a>
+        <a class="btn" href="${esc(useCase.url)}" target="_blank" rel="noopener">Read the post on ${esc(source)} ${ICON.out}</a>
         ${ids.map(([kind, id]) => `<a class="btn" href="${hubUrl(kind, id)}" target="_blank" rel="noopener">${esc(nameOf(id))} on the Hub ${ICON.out}</a>`).join('')}
       </section>
+      ${
+        before || after
+          ? `<nav class="step" aria-label="The use cases before and after this one">${
+              before ? `<a href="${go({ open: before.id })}"><span>Previous</span><b>${esc(headlineOf(before))}</b></a>` : '<i></i>'
+            }${after ? `<a class="next" href="${go({ open: after.id })}"><span>Next</span><b>${esc(headlineOf(after))}</b></a>` : '<i></i>'}</nav>`
+          : ''
+      }
       ${
         related.length
           ? `<section><h3 class="label">Related use cases</h3><ul class="related">${related.map(({ other, why }) => `<li><a href="${go({ open: other.id })}"><span class="tie">${esc(why)}</span><b>${esc(headlineOf(other))}</b><span class="meta">${toneOf(other)}<span>${esc(SOURCES[sourceOf(other)] || other.source)}</span></span></a></li>`).join('')}</ul></section>`
           : ''
       }
+      <div class="extra">
+        ${
+          quote
+            ? `<section><h3 class="label">In their own words</h3><blockquote class="${quote.length > 420 ? 'clamped' : ''}">${esc(quote)}</blockquote>${
+                quote.length > 420 ? '<button type="button" class="text-link more" data-more>Read the whole excerpt</button>' : ''
+              }${excerpt ? '<p class="note">Only part of the post was collected. The whole of it is at the link to the post.</p>' : ''}</section>`
+            : ''
+        }
+        ${
+          drawn || preview
+            ? `<div class="aside-pictures">${
+                drawn ? `<figure class="illustration"><img src="${esc(drawn.src)}" alt="" width="112" height="112" loading="lazy" /><figcaption>Illustration drawn by AI${drawn.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawn.prompt)}</p></details>` : ''}</figcaption></figure>` : ''
+              }${
+                preview ? `<figure class="illustration"><img src="${esc(preview.src)}" alt="" width="112" height="112" loading="lazy" /><figcaption><a href="${esc(preview.page)}" target="_blank" rel="noopener">Preview image of a page the post links to</a></figcaption></figure>` : ''
+              }</div>`
+            : ''
+        }
+        ${filed.length ? `<p class="filed">Filed under ${filed.join(' ')}</p>` : ''}
+      </div>
     </article>`;
 }
 
@@ -421,12 +437,16 @@ function renderList(state, view) {
       return `<a href="${link({ activity: on ? '' : id })}"${on ? ' class="on" aria-pressed="true"' : ''}>${esc(shortActivity(id))} <b>${n}</b></a>`;
     })
     .join('');
-  // Under a filter the heading names what was chosen.
-  const heading = filtered
-    ? [state.activity && store.activities?.labelOf[state.activity], state.industry && store.industries?.labelOf[state.industry], state.model && nameOf(state.model), state.tone && TONES.find(([id]) => id === state.tone)?.[1]]
-        .filter(Boolean)
-        .join(' and ') || 'Results'
-    : 'More use cases';
+  // The heading over the feed names what was chosen under a filter, and the period otherwise.
+  const names = [
+    state.activity && store.activities?.labelOf[state.activity],
+    state.industry && store.industries?.labelOf[state.industry],
+    state.model && nameOf(state.model),
+    state.tone && TONES.find(([id]) => id === state.tone)?.[1],
+  ].filter(Boolean);
+  const heading = filtered ? names.join(' and ') || 'Results' : when ? when[0].toUpperCase() + when.slice(1) : 'All time';
+  // A use case added since the last visit is marked as new, unless the list shows only those.
+  const fresh = store.sinceDate && !state.since ? new Set(items.filter((useCase) => useCase.firstSeen > store.sinceDate).map((useCase) => useCase.id)) : new Set();
   store.order = [...picks, ...rest].map((useCase) => useCase.id);
 
   app.innerHTML = `<header class="hero">
@@ -436,14 +456,16 @@ function renderList(state, view) {
   </header>
   <div class="chips"></div>
   ${browse ? `<nav class="browse" aria-label="What they did">${browse}</nav>` : ''}
-  ${picks.length ? `<section class="section"><div class="section-head"><h2>Worth a look</h2><p>Chosen by a model. The tag on a card says why.</p><div class="dots"></div></div><div class="picks">${picks.map((useCase) => entry(useCase, link, true)).join('')}</div></section>` : ''}
-  ${rest.length ? `<section class="section"><div class="section-head"><h2>${heading}</h2>${filtered ? '' : '<p>Newest first, one of each kind in turn.</p>'}<button class="random" type="button" title="Open a use case from this list at random">Surprise me</button></div><div class="grid">${rest.map((useCase) => entry(useCase, link)).join('')}</div></section>` : ''}
+  <div class="feed-head"><h2>${picks.length ? 'Worth a look' : heading}</h2>${picks.length ? '<p>Chosen by a model. The tag says why.</p>' : ''}<button class="random" type="button" title="Open a use case at random">Surprise me</button></div>
+  <div class="feed">${picks.map((useCase) => entry(useCase, link, true, fresh.has(useCase.id))).join('')}</div>
+  ${rest.length ? `<div class="feed rest">${rest.map((useCase) => entry(useCase, link, false, fresh.has(useCase.id))).join('')}</div>` : ''}
   ${!items.length ? '<p class="empty">No use cases match. Try fewer filters or a longer period.</p>' : ''}
   ${picks.length && !rest.length ? '<p class="empty">That is all for now.</p>' : ''}`;
 
   fadeRows();
   document.querySelector('.random')?.addEventListener('click', () => {
-    const picked = rest[Math.floor(Math.random() * rest.length)];
+    const list = [...picks, ...rest];
+    const picked = list[Math.floor(Math.random() * list.length)];
     if (picked) location.hash = link({ open: picked.id });
   });
   if (store.meta) {
@@ -485,45 +507,9 @@ function renderFilters(state, view) {
     ${store.sinceDate ? `<section class="fgroup"><h3>Added</h3><div class="opts">${opt('since', '1', `Since your last visit on ${dayLabel(store.sinceDate)}`, view.arrivals)}</div></section>` : ''}`;
 }
 
-// A row that runs past the edge of the screen fades out there, so that the card cut off by it reads as the next one.
-// The dots of the picks show only while that row scrolls.
+// The row of chips runs past the edge of the screen on a narrow one, and fades out there.
 function fadeRows() {
-  for (const row of document.querySelectorAll('.picks, .browse')) row.classList.toggle('scrolls', row.scrollWidth > row.clientWidth + 1);
-  document.querySelector('.dots')?.classList.toggle('shown', document.querySelector('.picks')?.classList.contains('scrolls'));
-  drawDots();
-}
-
-// Under the heading of the picks there is a dot for each place the row can stop: the start of each card, and the end of the row.
-// A card that starts beyond the end has no stop of its own, so on a wide screen there are fewer dots than cards.
-// The stop in view is marked, and a dot brings its stop into view.
-const stopsOf = (row) => {
-  const [first, second] = row.children;
-  const stride = second ? second.offsetLeft - first.offsetLeft : 1;
-  const end = Math.max(0, row.scrollWidth - row.clientWidth);
-  return [...new Set([...row.children].map((_, at) => Math.min(at * stride, end)))];
-};
-
-function markDot() {
-  const row = document.querySelector('.picks');
-  const dots = document.querySelector('.dots');
-  if (!row || !dots?.classList.contains('shown')) return;
-  const places = stopsOf(row);
-  const nearest = places.findIndex((stop) => Math.abs(stop - row.scrollLeft) === Math.min(...places.map((other) => Math.abs(other - row.scrollLeft))));
-  [...dots.children].forEach((dot, at) => {
-    dot.classList.toggle('on', at === nearest);
-    dot.setAttribute('aria-current', at === nearest ? 'true' : 'false');
-  });
-}
-
-function drawDots() {
-  const row = document.querySelector('.picks');
-  const dots = document.querySelector('.dots');
-  if (!row || !dots?.classList.contains('shown')) return;
-  const total = row.children.length;
-  dots.innerHTML = stopsOf(row)
-    .map((_, at) => `<button type="button" aria-label="Show use case ${Math.min(at + 1, total)} of ${total}"></button>`)
-    .join('');
-  markDot();
+  for (const row of document.querySelectorAll('.browse')) row.classList.toggle('scrolls', row.scrollWidth > row.clientWidth + 1);
 }
 
 function renderChrome(state, view) {
@@ -622,14 +608,6 @@ window.addEventListener('keydown', (event) => {
 });
 
 window.addEventListener('resize', fadeRows);
-// A scroll does not bubble, so it is caught on the way down.
-document.addEventListener('scroll', (event) => event.target.classList?.contains('picks') && markDot(), { passive: true, capture: true });
-document.addEventListener('click', (event) => {
-  const dot = event.target.closest('.dots button');
-  if (!dot) return;
-  const row = document.querySelector('.picks');
-  row.scrollTo({ left: stopsOf(row)[[...dot.parentElement.children].indexOf(dot)], behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-});
 
 async function boot() {
   const optional = async (path) => {

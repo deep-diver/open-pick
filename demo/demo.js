@@ -559,7 +559,11 @@ const STRONG = /%|replaces?|halv|beats|a fifth|\d+ times|from \d+ [a-z]+ to \d+|
 const headlineOf = (title) => {
   const text = String(title || '').replace(/^Show HN: /, '');
   const cut = text.match(/^[\w.-]+\/[\w.-]+: (.+)$/);
-  const headline = (cut ? cut[1] : text).trim();
+  const whole = (cut ? cut[1] : text).trim();
+  // A title too long for a headline keeps its first clauses, as many as fit, which is where a headline written for scanning would end.
+  const clauses = whole.split(/, | — /);
+  const kept = clauses.find((_, at) => clauses.slice(0, at + 1).join(', ').split(' ').length > 8);
+  const headline = kept === undefined ? whole : clauses.slice(0, Math.max(1, clauses.indexOf(kept))).join(', ');
   return headline && headline.split(' ').length <= 8 ? headline : undefined;
 };
 
