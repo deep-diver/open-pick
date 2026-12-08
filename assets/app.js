@@ -140,8 +140,9 @@ function route() {
 // An address for the page with some filters changed. Opening a use case is never carried along.
 const go = (extra) => `#/?${query({ ...route(), open: '', ...extra })}`;
 const pictureOf = (useCase) => store.pictures?.[useCase.id];
-// A picture is shown in a list only when it sits in the post itself. The preview card of a linked page says little about the use case.
-const listPicture = (useCase) => (pictureOf(useCase)?.from === 'post' && pictureOf(useCase).via !== 'preview' ? pictureOf(useCase) : null);
+// A picture from the post is shown in the lists. One that is only the preview card of a linked page gets a thumbnail like the others,
+// since a use case that shows a picture when it is opened should show it in the list too, but it is never the large picture of the lead.
+const listPicture = (useCase) => (pictureOf(useCase)?.from === 'post' ? pictureOf(useCase) : null);
 const headlineOf = (useCase) => useCase.headline || useCase.summary || useCase.title || useCase.text || '';
 const toneOf = (useCase) => {
   const [label, color] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
@@ -224,15 +225,21 @@ function entry(useCase, link) {
 function lead(picks, link) {
   const [first, ...rest] = picks;
   const fromPost = listPicture(first);
+  // A picture that sits in the post itself goes above the lead in full. The preview card of a linked page stays small beside it.
+  const banner = fromPost && fromPost.via !== 'preview' ? fromPost : null;
+  const small = fromPost && !banner ? fromPost : null;
   const facts = (useCase) => `<span class="meta">${toneOf(useCase)}<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span></span>`;
   return `<div class="feature">
-    <article class="feature-main${fromPost ? ' with-image' : ''}" data-uc="${esc(first.id)}">${
-      fromPost ? `<img src="${esc(fromPost.src)}" alt="${esc(fromPost.alt || 'Picture from the post')}" width="${fromPost.width || 640}" height="${fromPost.height || 640}" fetchpriority="high" decoding="async" />` : ''
-    }<p class="why">${REASONS[first.reason]}</p>
-      <h3><button type="button" data-open="${esc(first.id)}">${esc(headlineOf(first))}</button></h3>
-      <p class="sum">${first.summary && first.headline ? emphasize(first.summary, store.models, link) : ''}</p>
-      ${facts(first)}
-    </article>
+    <article class="feature-main${banner ? ' with-image' : small ? ' with-preview' : ''}" data-uc="${esc(first.id)}">${
+      banner ? `<img class="banner" src="${esc(banner.src)}" alt="${esc(banner.alt || 'Picture from the post')}" width="${banner.width || 640}" height="${banner.height || 640}" fetchpriority="high" decoding="async" />` : ''
+    }<div class="feature-text">
+        <p class="why">${REASONS[first.reason]}</p>
+        <h3><button type="button" data-open="${esc(first.id)}">${esc(headlineOf(first))}</button></h3>
+        <p class="sum">${first.summary && first.headline ? emphasize(first.summary, store.models, link) : ''}</p>
+        ${facts(first)}
+      </div>${
+      small ? `<img class="small" src="${esc(small.src)}" alt="${esc(small.alt || 'Preview image of a page the post links to')}" width="${small.width || 640}" height="${small.height || 640}" loading="eager" decoding="async" />` : ''
+    }</article>
     <div class="feature-side">${rest
       .map(
         (useCase) => `<a class="feature-item" href="${link({ open: useCase.id })}"><span class="why">${REASONS[useCase.reason]}</span><b>${esc(headlineOf(useCase))}</b><span class="sum">${esc(trim(useCase.summary || '', 150))}</span>${facts(useCase)}</a>`

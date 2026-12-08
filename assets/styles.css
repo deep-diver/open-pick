@@ -495,7 +495,7 @@ main {
 .feature-main {
   cursor: pointer;
 }
-.feature-main img {
+.feature-main img.banner {
   display: block;
   width: 100%;
   height: auto;
@@ -506,6 +506,21 @@ main {
   border-radius: 16px;
   background: var(--surface);
 }
+/* The preview card of a linked page sits small beside the lead instead of above it. */
+.feature-main.with-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 28px;
+  align-items: center;
+}
+.feature-main img.small {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: 12px;
+}
 .feature-main h3 {
   margin: 0;
   font: 650 30px/1.15 var(--sans);
@@ -515,6 +530,10 @@ main {
 .feature-main:not(.with-image) {
   align-self: center;
   padding: 24px 0;
+}
+.feature-main.with-preview {
+  align-self: start;
+  padding-top: 0;
 }
 .feature-main:not(.with-image) h3 {
   max-width: 15ch;
@@ -1042,6 +1061,14 @@ footer a:hover {
   }
   .feature-main h3 {
     font-size: 26px;
+  }
+  .feature-main.with-preview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .feature-main.with-preview img.small {
+    order: -1;
+    max-width: 300px;
   }
   .feature-side {
     grid-template-columns: minmax(0, 1fr);
