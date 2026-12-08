@@ -1,7 +1,7 @@
 {
   "industries": [
-    { "id": "software", "label": "Software development", "short": "Software", "about": "Writing, reviewing, and debugging code, coding agents, building apps, developer tools." },
-    { "id": "it", "label": "IT & security", "short": "IT & security", "about": "Servers, networks, self-hosting, logs, threat detection, backups, system configuration." },
+    { "id": "software", "label": "Software development", "short": "Software", "about": "Writing, reviewing, and debugging code, coding agents, building apps and software, including a game written with generated code, developer tools." },
+    { "id": "it", "label": "IT & security", "short": "IT & security", "about": "Company IT, servers, networks, logs, threat detection, backups, and system configuration." },
     { "id": "manufacturing", "label": "Manufacturing & engineering", "short": "Manufacturing", "about": "Machines, maintenance, quality inspection, spare parts, factories, workshops, construction." },
     { "id": "productivity", "label": "Personal productivity", "short": "Productivity", "about": "Writing, notes, email, meetings, files and photos, desktop assistants, and smart home use for oneself." },
     { "id": "business", "label": "Business & customer service", "short": "Business", "about": "Customer support, sales, marketing, human resources, and documents or knowledge bases inside a company." },
@@ -9,10 +9,10 @@
     { "id": "health", "label": "Healthcare", "short": "Healthcare", "about": "Clinical notes, medical transcription, patient communication, health data, medicine." },
     { "id": "legal", "label": "Legal & compliance", "short": "Legal", "about": "Contracts, case law, regulation, privacy and data protection." },
     { "id": "education", "label": "Education", "short": "Education", "about": "Teaching, tutoring, lesson prep, grading, lecture captions, studying, school administration." },
-    { "id": "research", "label": "Science & research", "short": "Research", "about": "Literature review, data analysis, experiments, studying models, academic writing." },
+    { "id": "research", "label": "Science & research", "short": "Research", "about": "Science and academic work: literature review, data analysis, lab experiments, papers." },
     { "id": "media", "label": "Media & publishing", "short": "Media", "about": "Journalism, newsletters, podcasts, video, and translation or transcription made for an audience." },
     { "id": "creative", "label": "Creative & entertainment", "short": "Creative", "about": "Games, art, music, film, fiction, design." },
     { "id": "public", "label": "Public sector & non-profit", "short": "Public sector", "about": "Government, civic technology, town halls, charities, museums, libraries, and archives." },
-    { "id": "general", "label": "General use", "short": "General", "about": "Testing a model, plain chat, and everyday questions that are not tied to one field." }
+    { "id": "general", "label": "General use", "short": "General", "about": "Running, quantizing, serving, or testing a model, comparing models, plain chat, and everyday use that is not tied to one field." }
   ]
 }
