@@ -47,9 +47,9 @@ A use case can carry a picture. In the list it is a small thumbnail to the left 
 
 The picture comes from the post when the post brings one: a picture in a Mastodon post or a dev.to article, a screenshot linked in a comment, or a picture on a page that the post links to, such as the samples in the README of a GitHub repository or a figure on a model card. The daily job looks in that order and saves a copy at most 640 pixels wide under `data/pictures/`. `data/pictures.json` lists each one with the page it sits on and its address. Logos, badges, buttons, and banners are passed over, and so is anything under 320 pixels wide.
 
-Only when the post brings none is a picture drawn, and only for the use cases listed under `draw` in `config/pictures.json`. The same model that writes the summary writes the prompt, from the post and its thread. The brief asks for the most concrete thing in the item, such as what was made, fed in, or used. It has to fill the picture and read as a thumbnail, and it is never a scene that fits any use case, such as someone at a laptop. Sound, pictures, and video are shown as themselves: waveforms, pictures, and frames. The prompt is stored on the use case with its own version number, so a change to the brief rewrites the prompts without touching the summaries.
+Only when the post brings none is a picture drawn. The same model that writes the summary writes the prompt, from the post and its thread. The brief asks for the most concrete thing in the item, such as what was made, fed in, or used. It has to fill the picture and read as a thumbnail, and it is never a scene that fits any use case, such as someone at a laptop. Sound, pictures, and video are shown as themselves: waveforms, pictures, and frames. The prompt is stored on the use case with its own version number, so a change to the brief rewrites the prompts without touching the summaries.
 
-For now one is drawn, as a sample: meeting speaker diarization, whose comment has no link. Every other use case already has its prompt, so drawing all of them is a change to the list. krea/Krea-2-Turbo on fal charges $0.008 per megapixel, so one picture costs about one cent.
+A picture that fails to draw is tried again on a later run and given up after three failures. What does not fit in eight minutes waits for the next run. krea/Krea-2-Turbo on fal charges $0.008 per megapixel, so one picture costs about one cent.
 
 ## Sample data
 
@@ -78,7 +78,7 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 - `config/sources.json`: Hacker News queries, Mastodon tags, dev.to tags, GitHub searches, Reddit subreddits.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
-- `config/pictures.json`: the model that draws the pictures that no post brings, the line added to every prompt, and the use cases that may get one.
+- `config/pictures.json`: the model that draws the pictures that no post brings, and the line added to every prompt.
 - `config/industries.json`: the industries a use case can be sorted into, with the name shown in a row and a line on what belongs there, which the model reads as well.
 
 ## Run locally

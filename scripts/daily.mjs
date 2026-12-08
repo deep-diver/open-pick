@@ -238,17 +238,18 @@ if (llm) {
     llmStatus.error = String(err.message || err).slice(0, 200);
   }
 }
-// Each use case gets the picture its post brings, and one is drawn only for those listed for that.
+// Each use case gets the picture its post brings, or a drawn one when it brings none.
 let pictures = null;
 if (pictureConfig) {
   try {
-    pictures = await savePictures(useCaseList, { token: process.env.HF_TOKEN, model: pictureConfig.model, style: pictureConfig.style, draw: pictureConfig.draw });
+    pictures = await savePictures(useCaseList, { token: process.env.HF_TOKEN, model: pictureConfig.model, style: pictureConfig.style });
   } catch (err) {
     pictures = { tool: false, error: String(err.message || err).slice(0, 200) };
   }
   if (!pictures.tool) console.warn(`[warn] no picture was saved: ${pictures.error || 'Pillow is not installed (pip install pillow)'}`);
 }
-const { output: pictureFiles, ...pictureTally } = pictures || {};
+// The tally goes into the status file; the pictures themselves were written as they were saved.
+const pictureTally = pictures && Object.fromEntries(Object.entries(pictures).filter(([key]) => key !== 'output'));
 // Items the model found no use for stay in the file so they are not judged again, but the site skips them.
 const shownUseCases = useCaseList.filter((useCase) => useCase.summary !== null);
 const leftOut = useCaseList.length - shownUseCases.length;
@@ -268,12 +269,12 @@ await Promise.all([
       sources: health,
     })}\n`
   ),
-  // Nothing is written when Pillow is missing, so the pictures that exist stay as they are.
-  pictureFiles ? writeFile(new URL('data/pictures.json', ROOT), `${JSON.stringify({ model: pictureConfig.model, items: pictureFiles.items }, null, 1)}\n`) : null,
 ]);
 
 console.log(`use cases ${shownUseCases.length} shown, ${leftOut} left out (${freshUseCases.length} new)`);
-if (pictures) console.log(`pictures: ${pictures.fromPost} from the post, ${pictures.none} with none, ${pictures.drawn} drawn${pictures.tool ? '' : ` (none saved: ${pictures.error || 'Pillow is not installed'})`}`);
+if (pictures) console.log(
+  `pictures: ${pictures.fromPost} from the post, ${pictures.none} with none, ${pictures.drawn} drawn${pictures.failed ? `, ${pictures.failed} failed` : ''}${pictures.later ? `, ${pictures.later} left for the next run` : ''}${pictures.tool ? '' : ` (none saved: ${pictures.error || 'Pillow is not installed'})`}`
+);
 const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');
 console.log(

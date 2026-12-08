@@ -85,11 +85,15 @@ async function providerOf(model) {
     .find((entry) => entry.status === 'live' && entry.task === 'text-to-image');
 }
 
-// An item gets `original` here: the address of the picture its post brought, null when the post brings none, and it stays undefined when the work could not be done, so it is tried again.
-export async function savePictures(items, { token, model, style, draw = [], router = ROUTER, log = console.log }) {
+// An item gets `original` here: the address of the picture its post brought, null when the post brings none, and it stays undefined when the work could not be done, so that it is tried again.
+// `data/pictures.json` is written here as it goes, so that what was saved survives a failure later on.
+export async function savePictures(items, { token, model, style, router = ROUTER, log = console.log }) {
   const output = (await loadOptionalJSON('data/pictures.json')) || { model, items: {} };
+  const status = { fromPost: 0, none: 0, drawn: 0, failed: 0, later: 0, tool: true };
+  // Pillow is checked once, with a few bytes that are no picture.
+  if ((await shrink(Buffer.from('open-pick'), '.check')) === 'missing') return { ...status, tool: false, output };
   await mkdir(new URL('data/pictures/', ROOT), { recursive: true });
-  const status = { fromPost: 0, none: 0, drawn: 0, tool: true };
+  const persist = () => writeFile(new URL('data/pictures.json', ROOT), `${JSON.stringify({ model: output.model, items: output.items }, null, 1)}\n`);
   for (const item of items) {
     if (item.summary === null || item.original !== undefined) continue;
     const name = item.id.replace(/[^\w.-]/g, '-');
@@ -109,31 +113,44 @@ export async function savePictures(items, { token, model, style, draw = [], rout
     status[found ? 'fromPost' : 'none'] += 1;
     log(found ? `[picture] ${item.id} from ${found.page}` : `[picture] ${item.id} has none in its post`);
   }
-  // A use case without a picture from its post gets a drawn one, when it is listed for that.
-  const wanted = draw.flatMap((id) => {
-    const item = items.find((entry) => entry.id === id);
-    return item?.picture?.prompt && item.original === null && !output.items[id] ? [item] : [];
-  });
+  await persist();
+  // A use case whose post brings no picture gets a drawn one, newest first. One that fails three times is left without.
+  const wanted = items
+    .filter((item) => item.picture?.prompt && item.original === null && !output.items[item.id] && (item.drawTries || 0) < 3)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   if (!wanted.length) return { ...status, output };
   if (!token) {
-    log('[warn] pictures to draw, but HF_TOKEN is not set');
+    log(`[warn] ${wanted.length} pictures to draw, but HF_TOKEN is not set`);
     return { ...status, output };
   }
   const mapping = await providerOf(model);
   if (!mapping) throw new Error(`${model} has no live provider for text-to-image`);
-  for (const item of wanted) {
-    const prompt = `${item.picture.prompt} ${style}`;
-    const name = item.id.replace(/[^\w.-]/g, '-');
-    const bytes = await drawBytes({ token, mapping, prompt, seed: SEED, router });
-    const shrunk = bytes && (await shrink(bytes, name));
-    if (!shrunk || shrunk === 'missing') {
-      log(`[warn] picture for ${item.id} could not be drawn`);
-      continue;
+  const deadline = Date.now() + 8 * 60_000;
+  for (const [index, item] of wanted.entries()) {
+    // What does not fit in the time left waits for the next run.
+    if (Date.now() > deadline) {
+      status.later = wanted.length - index;
+      log(`[warn] ${status.later} pictures left for the next run`);
+      break;
     }
-    await writeFile(new URL(`data/pictures/${name}.jpg`, ROOT), shrunk.bytes);
-    output.items[item.id] = { file: `pictures/${name}.jpg`, prompt, alt: item.picture.alt, width: shrunk.width, height: shrunk.height, seed: SEED, drawnAt: new Date().toISOString() };
-    status.drawn += 1;
-    log(`[picture] ${item.id} drawn with ${model}`);
+    try {
+      const prompt = `${item.picture.prompt} ${style}`;
+      const bytes = await drawBytes({ token, mapping, prompt, seed: SEED, router });
+      const shrunk = bytes && (await shrink(bytes, item.id.replace(/[^\w.-]/g, '-')));
+      if (!shrunk) throw new Error('no usable picture came back');
+      if (shrunk === 'missing') return { ...status, tool: false, output };
+      const file = `pictures/${item.id.replace(/[^\w.-]/g, '-')}.jpg`;
+      await writeFile(new URL(`data/${file}`, ROOT), shrunk.bytes);
+      output.items[item.id] = { file, prompt, alt: item.picture.alt, width: shrunk.width, height: shrunk.height, seed: SEED, drawnAt: new Date().toISOString() };
+      delete item.drawTries;
+      status.drawn += 1;
+      log(`[picture] ${item.id} drawn with ${model}`);
+      await persist();
+    } catch (error) {
+      item.drawTries = (item.drawTries || 0) + 1;
+      status.failed += 1;
+      log(`[warn] picture for ${item.id} failed: ${String(error.message || error).slice(0, 160)}`);
+    }
   }
   return { ...status, output };
 }
