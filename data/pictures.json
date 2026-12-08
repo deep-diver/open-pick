@@ -502,6 +502,51 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T06:53:56.831Z"
+  },
+  "mastodon:117740132440205083": {
+   "file": "pictures/mastodon-117740132440205083.jpg",
+   "from": "post",
+   "alt": "Welcome Qwen 4: Cutting-edge intelligence on-device",
+   "page": "https://huggingface.co/blog/qwen4",
+   "origin": "https://files.mastodon.social/cache/preview_cards/images/217/314/553/original/8fc052335ea259c2.png",
+   "width": 640,
+   "height": 346
+  },
+  "mastodon:117740636535792303": {
+   "file": "pictures/mastodon-117740636535792303.jpg",
+   "from": "post",
+   "alt": "Кодинг-бенчмарк на RTX 3080: сравниваем Qwen 4 35B A3B, Inkling 2 Mini и Qwen3.8 Flash Next",
+   "page": "https://habr.com/ru/articles/1116628/",
+   "origin": "https://zhub.link/system/cache/preview_cards/images/003/111/711/original/43fe93f2de089121.jpg",
+   "width": 639,
+   "height": 360
+  },
+  "mastodon:117744578019243923": {
+   "file": "pictures/mastodon-117744578019243923.jpg",
+   "prompt": "Flat vector diagram, bold high-contrast colors, straight-on viewpoint, no text or numbers. Left half: a bulky dark hexagonal chip icon jammed into a narrow vertical memory gauge filled to the brim, glowing hot red, hairline cracks around it, a thick X over it. A single wide white arrow points right. Right half: the same shape shrunk down, fitting loosely inside the gauge, cool teal fill, calm green margin above. Beneath it a steeply falling bright green step-curve on a dark panel and three short speed chevrons pointing forward. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "Diagram comparing an oversized model straining a red-filled memory gauge, marked out, with an arrow to a smaller version fitting easily inside, beside a steeply falling green training curve.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T08:53:41.016Z"
+  },
+  "mastodon:117740235883262029": {
+   "file": "pictures/mastodon-117740235883262029.jpg",
+   "prompt": "Flat interface illustration, one bold subject: a small square touch display module, tiny rectangular screen glowing warm orange, framed by a thin dark bezel, with a row of gold contact pins along one edge and a slim flex ribbon curling off it. On the screen, a simple bright grid of four tiles and one horizontal slider, no text. Beside it, a tall narrow column of abstract code bars in pale grey, most of it plain, the bottom third tinted green with a single green check mark. Clean white background, no room, no people. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "Illustration of a small square touch display module with gold pins and a flex ribbon, its screen showing a grid of tiles and a slider, beside a column of code bars with a green-tinted section and check mark.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T08:53:43.772Z"
+  },
+  "mastodon:117739022051245580": {
+   "file": "pictures/mastodon-117739022051245580.jpg",
+   "prompt": "Flat interface picture, straight-on view: a dense grid of hundreds of small uniform repository cards filling almost the whole frame in cool teal-grey, each with a few abstract text lines and a small green check shape. Two cards near the center glow hot red with bold red flags and red outlines, obviously flagged. One card shows a snippet panel of monochrome abstract code lines with a highlighted shell command line. Bold, minimal, high contrast, no readable text, flat colors, pixel-crisp vector style. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat scan-results grid of hundreds of repository cards in teal-grey, with exactly two cards highlighted in red as flagged and one showing abstract code lines.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T08:53:46.391Z"
   }
  }
 }
