@@ -2,7 +2,7 @@
 
 What do people actually do with open models and datasets?
 
-open-pick is a site for browsing real use cases of open AI models and datasets, collected once a day. Each row is a one-sentence summary of what the person did, written by a model from the post and its thread, with the area of the model and the industry where it was applied. Click a row for the original quote.
+open-pick is a site for browsing real use cases of open AI models and datasets, collected once a day. Each card is a one-sentence summary of what the person did, written by a model from the post and its thread, with the area of the model and the industry where it was applied. Click a card for the original quote.
 
 Site: https://deep-diver.github.io/open-pick/
 
@@ -37,13 +37,15 @@ The search behind a busy topic returns hundreds of comments a day, so the job fo
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-Two rows of tabs along the top narrow the list to one area, such as Image or Audio & speech, and to one industry, such as Healthcare or Finance. A left rail lists results, tasks, models, and sources. Each count reflects the other filters that are on, and each row shows its area and its industry, both as links. The source is named in the open row, and so is the origin of a picture: the post, a page the post links to, or the model that drew it. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
+The page is made for browsing rather than for searching. It opens with what it is, then the use cases whose posts bring a picture, as large cards, and then everything else as a list of cards. Each card shows the picture, how it went for the person, the area, the industry, where the picture comes from, the source, and when it was added, with the one-sentence summary as the headline. A click opens the use case: the quote, a link to the original post, the models it names, and its area, industry, task, and source, each as a filter.
 
-Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. Every area has a dot. A violet one marks an area about pictures or video, which is Multimodal, Image, and Video & 3D, an aqua one marks Audio & speech, and the rest are gray. Labels always stay in the text color next to their dot. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
+One row holds the controls: a search over the summaries, menus for the area, the industry, and the result, and the period, which is the last 7 days unless changed. Each count in a menu reflects the other filters that are on. Task, model, and source are set from inside a use case, and then show in that row as chips, each with its way out. On a phone the search takes one row, the menus and the period the next, and the large cards pass in a row that swipes sideways.
+
+Color carries meaning and nothing else. How it went is marked by a sign, green for worked, amber for mixed, and red for fell short, always with its label. A model judges it from what the person wrote, and the Result menu says so. Every area has a dot: violet for Multimodal, Image, and Video & 3D, aqua for Audio & speech, and gray for the rest. Labels always stay in the text color next to their dot. Model names are set off inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
 
 ## Pictures
 
-A use case can carry a picture. In the list it is a small thumbnail to the left of the summary, and an open row shows it in full next to the quote, with a line on where it comes from.
+A use case can carry a picture. One that comes from a post puts its use case among the large cards at the top of the page. One that is drawn is a small thumbnail in the list. Every card says which of the two it is, and the open use case shows the picture in full with a line on where it comes from.
 
 The picture comes from the post when the post brings one: a picture in a Mastodon post or a dev.to article, a screenshot linked in a comment, or a picture on a page that the post links to, such as the samples in the README of a GitHub repository or a figure on a model card. The daily job looks in that order and saves a copy at most 640 pixels wide under `data/pictures/`. `data/pictures.json` lists each one with the page it sits on and its address. Logos, badges, buttons, and banners are passed over, and so is anything under 320 pixels wide.
 

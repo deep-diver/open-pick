@@ -18,6 +18,7 @@
   --mark-ink: #a33a0b;
   --vision: #6250d6;
   --audio: #1baf7a;
+  --well: #ebebe7;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -39,6 +40,7 @@
     --mark-ink: #ffa77a;
     --vision: #9085e9;
     --audio: #199e70;
+    --well: #0c0c0b;
   }
 }
 
@@ -161,161 +163,60 @@ button {
 
 /* Frame */
 main {
-  max-width: 1360px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 0 24px 56px;
+  padding: 28px 24px 56px;
 }
 
-/* Category tabs: one strip for areas and one for industries */
-.tabs {
+/* What the page is, in two lines, before anything else */
+.intro h1 {
+  margin: 0;
+  font: 600 28px/1.2 var(--sans);
+  letter-spacing: -0.015em;
+}
+.intro p {
+  max-width: 76ch;
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.intro b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.intro a {
+  color: var(--accent);
+}
+.intro a:hover {
+  color: var(--ink);
+}
+
+/* The one row of controls: search, three menus, the period */
+.toolbar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--line-2);
-}
-.tabs a {
-  display: flex;
   align-items: center;
-  gap: 7px;
-  margin-bottom: -1px;
-  padding: 16px 12px 12px;
-  border-bottom: 2px solid transparent;
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-.tabs a:first-child {
-  padding-left: 0;
-}
-.tabs a:hover {
-  color: var(--ink);
-}
-.tabs a.on {
-  color: var(--ink);
-  font-weight: 600;
-  border-bottom-color: var(--accent);
-}
-.tabs a b {
-  font: 400 12px var(--mono);
-  color: var(--ink-3);
-}
-.tabs a.on b {
-  color: var(--ink-2);
-}
-/* The industries come second, so their strip is a step lighter than the one for areas. */
-.tabs.industry a {
-  padding: 12px 12px 11px;
-  font-size: 14px;
-  color: var(--ink-3);
-}
-/* The dot only carries the kind of content, so it always stands next to the name of the area. */
-.dot {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.dot.vision {
-  background: var(--vision);
-}
-.dot.audio {
-  background: var(--audio);
-}
-.dot.plain {
-  background: var(--ink-3);
-}
-.explorer {
-  display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
-}
-
-/* Facets */
-.rail {
-  position: sticky;
-  top: 48px;
-  align-self: start;
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  padding: 20px 20px 24px 0;
-  border-right: 1px solid var(--line-2);
-}
-.facet + .facet {
-  margin-top: 22px;
-}
-.facet h2 {
-  margin: 0 0 4px;
-  padding-left: 10px;
-  font: 600 13px/24px var(--sans);
-  color: var(--ink-2);
-}
-.facet ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.facet a {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  padding: 5px 8px 5px 8px;
-  border-left: 2px solid transparent;
-  border-radius: 0 4px 4px 0;
-  color: var(--ink-2);
-  font-size: 14px;
-  line-height: 1.4;
-}
-.facet a span {
-  overflow-wrap: anywhere;
-}
-.facet a b {
-  flex: none;
-  font: 400 12px var(--mono);
-  font-weight: 400;
-  color: var(--ink-3);
-}
-.facet a:hover {
-  color: var(--ink);
-  background: var(--hover);
-}
-.facet a.on {
-  color: var(--ink);
-  font-weight: 600;
-  border-left-color: var(--accent);
-}
-.facet a.on b {
-  color: var(--ink);
-}
-.facet .more {
-  margin: 2px 0 0 6px;
-  padding: 4px 8px;
-  font: 400 12px var(--mono);
-  color: var(--ink-3);
-}
-.facet .more:hover {
-  color: var(--ink);
-}
-
-/* List */
-.content {
-  min-width: 0;
-  padding-left: 28px;
-}
-.bar {
-  display: flex;
-  align-items: center;
-  height: 56px;
+  gap: 8px;
+  margin: 20px 0 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-2);
   border-bottom: 1px solid var(--line-2);
 }
 .search {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1 1 220px;
+  max-width: 380px;
+  min-width: 0;
   font-family: var(--mono);
   color: var(--ink-3);
 }
 .search input {
-  width: 280px;
+  width: 100%;
+  min-width: 0;
   font: 400 14px var(--mono);
   color: var(--ink);
   background: transparent;
@@ -325,169 +226,279 @@ main {
 .search input::placeholder {
   color: var(--ink-3);
 }
+.menu {
+  position: relative;
+}
+.menu summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  white-space: nowrap;
+  list-style: none;
+  cursor: pointer;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary::after {
+  content: "▾";
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.menu summary:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+.menu.on summary {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.menu.on summary b {
+  font-weight: 600;
+}
+.menu .panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 280px;
+  max-width: 380px;
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+}
+.menu .panel a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.menu .panel a:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.menu .panel a.on {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.menu .panel a span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.menu .panel a b {
+  font: 400 12px var(--mono);
+  color: var(--ink-3);
+}
+.menu .panel .note {
+  margin: 6px 4px 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+/* A filter that was set from inside a use case, with its way out */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  font: 400 13px var(--mono);
+  color: var(--mark-ink);
+}
+.chip span {
+  margin-left: 4px;
+  color: var(--ink-3);
+}
+.chip:hover {
+  background: var(--mark);
+  color: var(--ink);
+}
 .seg {
   display: flex;
   margin-left: auto;
 }
 .seg a {
-  padding: 0 12px;
+  padding: 0 10px;
+  border-radius: 4px;
   font: 400 13px var(--mono);
   line-height: 30px;
   color: var(--ink-2);
 }
 .seg a:hover {
-  color: var(--ink);
   background: var(--hover);
+  color: var(--ink);
 }
 .seg a.on {
   color: var(--ink);
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--accent);
 }
-.statline {
+
+/* The two parts of the page: what the posts brought, then everything else */
+.block {
+  margin-top: 28px;
+}
+.block-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.block-head h2 {
   margin: 0;
-  padding: 16px 12px 8px;
+  font: 600 18px/1.3 var(--sans);
+}
+.block-head p {
+  margin: 2px 0 0;
   font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.random {
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 13px;
   color: var(--ink-2);
+  white-space: nowrap;
 }
-.statline b {
-  font-weight: 600;
-  font-size: 18px;
+.random:hover {
+  border-color: var(--ink-3);
   color: var(--ink);
 }
-.statline a {
-  color: var(--accent);
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
-.statline a:hover {
-  color: var(--ink);
+.feed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
 }
 
-/* Tables */
-.tbl {
+/* A use case: the picture, the line under it, and the summary as the way in */
+.card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+.card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+.card:focus-within {
+  border-color: var(--accent);
+}
+.card.big {
+  overflow: hidden;
+}
+/* The picture shows whole inside this box, since one from a post has any shape. */
+.card.big .art {
+  aspect-ratio: 4 / 3;
+  background: var(--well);
+}
+.card.big .art img {
+  display: block;
   width: 100%;
-  border-collapse: collapse;
+  height: 100%;
+  object-fit: contain;
 }
-.tbl.fit {
-  table-layout: fixed;
+.card.big .body {
+  padding: 12px 14px 14px;
 }
-.tbl th {
-  padding: 10px 12px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line-2);
-  font: 600 13px var(--sans);
-  color: var(--ink-2);
+.card.big h3 {
+  font-size: 17px;
+}
+.card.row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 12px;
+}
+.card.row.plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+.card.row > img {
+  width: 104px;
+  height: 104px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--line);
+}
+.card h3 {
+  margin: 6px 0 0;
+  font: 400 16px/1.45 var(--sans);
+  color: var(--ink);
+}
+.card h3 button {
   text-align: left;
-  white-space: nowrap;
 }
-.tbl th.sortable {
-  cursor: pointer;
+.card h3 button:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
-.tbl th.sortable:hover {
-  color: var(--ink);
-}
-.tbl th.on {
-  color: var(--ink);
-}
-.tbl th.on::after {
-  content: " ↓";
-  color: var(--accent);
-}
-.tbl th.rev.on::after {
-  content: " ↑";
-}
-.tbl td {
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--line);
-  white-space: nowrap;
-  vertical-align: top;
-  line-height: 1.5;
-}
-.tbl td:first-child {
-  padding-top: 14px;
-}
-.tbl td.when {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-.tbl td.when .new {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 5px 1px 0;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.tbl td.where {
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
   font-size: 13px;
   line-height: 1.6;
   color: var(--ink-3);
 }
-.tbl td.where span {
-  display: block;
+.facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
 }
-.tbl td.where .area {
-  display: block;
+/* The separator stays with the item in front of it, so a line never starts with one. */
+.facts > *:not(:last-child)::after {
+  content: "·";
+  margin-left: 9px;
+  color: var(--ink-3);
+}
+.tone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 600;
   color: var(--ink-2);
 }
-.tbl td.where .industry {
-  display: block;
-  color: var(--ink-3);
+.area {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--ink-2);
 }
-.tbl td.where .dot,
-.area-phone .dot {
-  margin-right: 5px;
-  vertical-align: 1px;
-}
-.tbl.fit td.what,
-.tbl.fit td.where,
-.tbl.fit td.models {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tbl td.what {
-  font-size: 15px;
-  color: var(--ink);
-}
-tr.sum td.what {
-  white-space: normal;
-  line-height: 1.5;
-}
-.tbl td.models {
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.7;
-}
-.tbl td.models .more {
-  font-family: var(--sans);
-  font-size: 13px;
-  color: var(--ink-3);
-}
-.tbl tbody tr.clickable {
-  cursor: pointer;
-}
-.tbl tbody tr.clickable:hover td {
-  background: var(--hover);
-}
-tr.clickable.open td {
-  background: var(--surface);
-}
-tr.clickable.open td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-.w-88 {
-  width: 88px;
-}
-.w-124 {
-  width: 124px;
-}
-.w-228 {
-  width: 228px;
-}
-
-/* Emphasis inside a row */
 .sign {
   display: inline-block;
   flex: none;
@@ -510,17 +521,35 @@ tr.clickable.open td:first-child {
 .sign.problems {
   background: var(--crit);
 }
-.tone {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  font: 400 12px/16px var(--sans);
-  color: var(--ink-2);
+/* The dot only carries the kind of content, so it always stands next to the name of the area. */
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
 }
-.facet .sign {
-  margin-right: 2px;
-  transform: translateY(2px);
+.dot.vision {
+  background: var(--vision);
+}
+.dot.audio {
+  background: var(--audio);
+}
+.dot.plain {
+  background: var(--ink-3);
+}
+.new {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 5px 1px 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.when {
+  margin-left: 7px;
+  white-space: nowrap;
 }
 mark {
   padding: 0 3px;
@@ -531,92 +560,107 @@ mark {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.tbl td.what .n {
+.n {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* Pictures */
-.tbl td.what .with-pic {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.tbl td.what .with-pic > div {
-  min-width: 0;
-}
-.tbl td.what .thumb {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 6px;
-  object-fit: cover;
-  background: var(--line);
-}
-.area-phone {
-  display: none;
-}
-tr.detail .picture {
-  float: right;
-  width: 280px;
-  margin: 4px 0 8px 28px;
-}
-/* A picture keeps its own shape inside this box, since one from a post is rarely square. */
-tr.detail .picture img {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 400px;
-  margin: 0 auto;
+/* One use case at a time: the quote, the original, and the way into a filter */
+.detail {
+  width: min(780px, calc(100% - 24px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: auto;
   border: 1px solid var(--line-2);
-  border-radius: 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
 }
-tr.detail .picture figcaption {
-  margin-top: 8px;
-  font: 400 13px/1.5 var(--sans);
+.detail::backdrop {
+  background: rgba(17, 17, 16, 0.55);
+}
+.detail .close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg);
+  font-size: 15px;
+  line-height: 1;
   color: var(--ink-2);
 }
-tr.detail .picture summary {
+.detail .close:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.detail .inner {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 24px;
+  padding: 24px;
+}
+.detail .side img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 380px;
+  object-fit: contain;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--line);
+}
+.detail .origin {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.detail .origin a:hover {
+  color: var(--accent);
+}
+.detail .origin summary {
   color: var(--ink-3);
-  cursor: pointer;
   text-decoration: underline;
   text-decoration-color: var(--line-2);
   text-underline-offset: 3px;
+  cursor: pointer;
 }
-tr.detail .picture details p {
+.detail .origin p {
   margin: 6px 0 0;
-  font: 400 13px/1.5 var(--sans);
   color: var(--ink-2);
 }
-tr.detail td {
-  padding: 16px 12px 20px 36px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line-2);
-  white-space: normal;
-}
-tr.detail.uc blockquote {
-  max-width: 72ch;
+.detail h2 {
   margin: 0;
-  font: 400 15px/1.65 var(--sans);
-  color: var(--ink);
+  padding-right: 28px;
+  font: 400 21px/1.35 var(--sans);
 }
-tr.detail .links {
-  margin: 12px 0 0;
+.detail blockquote {
+  max-width: 64ch;
+  margin: 16px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--line-2);
+  font: 400 16px/1.6 var(--sans);
+  color: var(--ink-2);
 }
-tr.detail .links + .links {
-  margin-top: 8px;
+.detail .links {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.9;
 }
-tr.detail .links a:hover {
+.detail .links a:hover {
   color: var(--accent);
 }
 .empty {
-  padding: 28px 12px;
+  padding: 28px 0;
   color: var(--ink-2);
 }
 
 footer {
-  max-width: 1360px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 18px 24px 40px;
   border-top: 1px solid var(--line-2);
@@ -629,60 +673,27 @@ footer a:hover {
 }
 
 @media (max-width: 1100px) {
-  /* The models column gives up width, so the summary keeps its room next to the rail. */
-  th.w-228 {
-    width: 180px;
+  .shelf {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (max-width: 960px) {
-  .explorer {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .rail {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    display: grid;
+@media (max-width: 900px) {
+  .shelf {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 24px;
-    padding: 12px 0 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--line-2);
   }
-  .facet + .facet {
-    margin-top: 12px;
-  }
-  /* Narrow screens lay each facet out as one scrolling row, so the list stays near the top. */
-  .facet ul {
-    display: flex;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .facet li {
-    flex: none;
-  }
-  .facet a {
-    border-left: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-  }
-  .facet a span {
-    white-space: nowrap;
-  }
-  .facet a.on {
-    border-left-color: transparent;
-    border-bottom-color: var(--accent);
-  }
-  .facet .more {
-    margin: 4px 0 0 8px;
-  }
-  .content {
-    padding-left: 0;
+  .feed {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 720px) {
   main {
-    padding: 0 14px 40px;
+    padding: 18px 14px 40px;
+  }
+  .intro h1 {
+    font-size: 24px;
+  }
+  .intro p {
+    font-size: 15px;
   }
   .brand {
     padding: 0 12px;
@@ -691,60 +702,52 @@ footer a:hover {
   .status {
     display: none;
   }
-  .rail {
-    grid-template-columns: minmax(0, 1fr);
+  /* The search takes the whole first row; the menus and the period share the next. */
+  .toolbar {
+    gap: 8px 6px;
   }
-  /* Each strip becomes one scrolling row, so it stays in sight at the top of the page. */
-  .tabs {
-    flex-wrap: nowrap;
+  .search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .seg {
+    margin-left: auto;
+  }
+  /* On a phone the pictures pass in one row, each card nearly as wide as the screen. */
+  .shelf {
+    display: flex;
+    gap: 10px;
+    margin: 0 -14px;
+    padding: 0 14px 6px;
     overflow-x: auto;
+    scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  .tabs a,
-  .tabs.industry a {
-    flex: none;
-    padding: 10px 12px;
-    white-space: nowrap;
+  .shelf .card.big {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
   }
-  tr.detail .picture {
-    float: none;
-    width: min(320px, 100%);
-    margin: 0 0 12px;
+  .card.big .body {
+    padding: 10px 12px 12px;
   }
-  .bar {
-    height: auto;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    padding: 8px 0;
+  .card.big h3 {
+    font-size: 16px;
   }
-  .search input {
-    width: 160px;
+  .card.row {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px;
   }
-  /* On a phone the area and models columns collapse instead of being removed. A table whose first row has fewer columns would share its spare width with the empty ones an open row needs. The area moves under the summary; the model names are highlighted there anyway. */
-  .tbl .phone-off {
-    width: 0;
-    padding: 0;
-    overflow: hidden;
-    visibility: hidden;
+  .card.row > img {
+    width: 88px;
+    height: 88px;
   }
-  .area-phone {
-    display: block;
-    margin-top: 2px;
-    font-weight: 600;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--ink-2);
+  .detail .inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
   }
-  .area-phone a:hover {
-    color: var(--accent);
-  }
-  .area-phone .dim {
-    font-weight: 400;
-  }
-  .tbl td:first-child {
-    padding-top: 11px;
-  }
-  tr.detail td {
-    padding-left: 14px;
+  .detail .side img {
+    max-height: 260px;
   }
 }
