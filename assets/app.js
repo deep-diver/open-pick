@@ -16,9 +16,13 @@ const TONES = [
 ];
 const NO_TASK = 'uncategorized';
 const FACET_LIMIT = 8;
+// Color marks the kind of content: pictures and video in violet, sound in aqua. Text carries no mark.
+const MODALITY = { multimodal: 'vision', image: 'vision', video: 'vision', audio: 'audio' };
+const dot = (group) => (MODALITY[group] ? `<i class="dot ${MODALITY[group]}"></i>` : '');
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
-const store = { useCases: null, taxonomy: null, meta: null, more: {}, models: null };
+const store = { useCases: null, taxonomy: null, meta: null, more: {}, models: null, pictures: null };
+const pictureOf = (useCase) => store.pictures?.[useCase.id];
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -119,10 +123,19 @@ function facet(title, name, rows, active, link) {
 
 const sign = (tone) => `<i class="sign ${tone}">${TONES.find(([id]) => id === tone)?.[1] || ''}</i>`;
 
+// A picture is drawn by a model from a prompt about the use case, so the prompt stays one click away.
+function picture(drawing) {
+  return `<figure class="picture"><img src="${esc(drawing.src)}" alt="${esc(drawing.alt || '')}" loading="lazy" />
+    <figcaption>Drawn by <a href="${hubUrl('model', drawing.model)}" target="_blank" rel="noopener">${esc(drawing.model.split('/')[1])}</a>${
+      drawing.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawing.prompt)}</p></details>` : ''
+    }</figcaption></figure>`;
+}
+
 function detail(useCase, link) {
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
   const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
-  return `<tr class="detail uc"><td colspan="4">${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
+  const drawing = pictureOf(useCase);
+  return `<tr class="detail uc"><td colspan="4">${drawing ? picture(drawing) : ''}${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
     <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a>${useCase.title ? ` <span class="dim">on</span> ${esc(trim(useCase.title, 120))}` : ''}</p>${
       ids.length
         ? `<p class="mono mute links">Mentions ${ids.map(([kind, id]) => `<a href="${link({ model: id })}">${esc(id)}</a> <a href="${hubUrl(kind, id)}" target="_blank" rel="noopener" title="Open on the Hugging Face Hub">Hub ↗</a>`).join(' <span class="dim">·</span> ')}</p>`
@@ -175,7 +188,11 @@ function render() {
   const taskLabel = (id) => (id === NO_TASK ? 'Uncategorized' : taxonomy.labelOf[id] || id);
   const withActive = (rows, id, label) => (id && !rows.some(([key]) => key === id) ? [[id, label, 0], ...rows] : rows);
   const all = (skip) => visible.filter((useCase) => test(useCase, skip)).length;
-  const areas = withActive(options('area', (u) => [taxonomy.groupOf[u.task] || 'other'], (id) => taxonomy.groupLabel[id] || 'Other'), state.area, taxonomy.groupLabel[state.area] || state.area);
+  // The area tabs keep the order of the taxonomy, so each one stays where it was last time.
+  const groupRank = new Map(taxonomy.groups.map((group, index) => [group.id, index]));
+  const areas = withActive(options('area', (u) => [taxonomy.groupOf[u.task] || 'other'], (id) => taxonomy.groupLabel[id] || 'Other'), state.area, taxonomy.groupLabel[state.area] || state.area).sort(
+    (a, b) => (groupRank.get(a[0]) ?? groupRank.size) - (groupRank.get(b[0]) ?? groupRank.size)
+  );
   const tasks = withActive(
     options('task', (u) => [taskOf(u)], taskLabel).filter(([id]) => !state.area || taxonomy.groupOf[id] === state.area || Boolean(taxonomy.taskOf[id]?.alsoGroups?.includes(state.area))),
     state.task,
@@ -191,10 +208,12 @@ function render() {
   const filtered = state.q || state.area || state.task || state.model || state.source || state.tone;
   const newest = state.sort === 'new';
 
-  app.innerHTML = `<div class="explorer">
+  app.innerHTML = `<nav class="areas" aria-label="Area">${[['', 'All areas', all('area')], ...areas]
+    .map(([id, label, count]) => `<a class="${state.area === id ? 'on' : ''}" href="${link({ area: id })}">${dot(id)}<span>${esc(label)}</span><b>${count}</b></a>`)
+    .join('')}</nav>
+<div class="explorer">
   <aside class="rail">
     ${facet('Result', 'tone', [['', 'All results', all('tone')], ...tones], state.tone, link)}
-    ${facet('Area', 'area', [['', 'All areas', all('area')], ...areas], state.area, link)}
     ${facet('Task', 'task', [['', 'All tasks', all('task')], ...tasks], state.task, link)}
     ${facet('Model', 'model', [['', 'All models', all('model')], ...models], state.model, link)}
     ${facet('Source', 'source', [['', 'All sources', all('source')], ...sources], state.source, link)}
@@ -207,18 +226,24 @@ function render() {
     <p class="statline"><b>${items.length}</b> use case${items.length === 1 ? '' : 's'}${filtered ? ` · <a href="#/">reset filters</a>` : ''}</p>
     ${
       items.length
-        ? `<table class="tbl fit"><thead><tr><th class="sortable w-88 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-104 hide-md">Source</th><th>What people did</th><th class="w-228">Models</th></tr></thead><tbody id="rows">${items
+        ? `<table class="tbl fit"><thead><tr><th class="sortable w-88 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-124 phone-off">Area</th><th>What people did</th><th class="w-228 phone-off">Models</th></tr></thead><tbody id="rows">${items
             .map((useCase) => {
               const what = useCase.summary || (useCase.source === 'hn-comment' ? trim(useCase.text, 200) : useCase.title || trim(useCase.text, 200));
               const shown = useCase.models.slice(0, 2);
               const [glyph, label] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
+              const group = taxonomy.groupOf[useCase.task];
+              const drawing = pictureOf(useCase);
               return `<tr class="clickable${useCase.summary ? ' sum' : ''}${state.open === useCase.id ? ' open' : ''}" data-uc="${esc(useCase.id)}">
     <td class="when"><span>${Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''}${shortAgo(useCase.createdAt)}</span>${
       glyph ? `<span class="tone ${useCase.tone}"><i class="sign ${useCase.tone}">${glyph}</i>${label}</span>` : ''
     }</td>
-    <td class="where hide-md"><span>${SOURCES[sourceOf(useCase)] || useCase.source}</span><span class="dim">${esc(taxonomy.groupShort[taxonomy.groupOf[useCase.task]] || '—')}</span></td>
-    <td class="what">${useCase.summary ? emphasize(useCase.summary, store.models) : esc(what)}</td>
-    <td class="models">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}">${esc(id.split('/')[1])}</a>`).join('<br>')}${
+    <td class="where phone-off"><a class="area" href="${link({ area: group })}" title="Only ${esc(taxonomy.groupLabel[group] || group)}">${dot(group)}${esc(taxonomy.groupShort[group] || '—')}</a><span class="dim">${esc(
+      SOURCES[sourceOf(useCase)] || useCase.source
+    )}</span></td>
+    <td class="what"><div class="${drawing ? 'with-pic' : ''}">${drawing ? `<img class="thumb" src="${esc(drawing.src)}" alt="" width="56" height="56" loading="lazy" decoding="async" />` : ''}<div>${useCase.summary ? emphasize(useCase.summary, store.models) : esc(what)}${
+      group ? `<span class="area-phone">${dot(group)}${esc(taxonomy.groupShort[group])}</span>` : ''
+    }</div></div></td>
+    <td class="models phone-off">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}">${esc(id.split('/')[1])}</a>`).join('<br>')}${
       useCase.models.length > shown.length ? `<span class="more"> +${useCase.models.length - shown.length}</span>` : ''
     }</td>
   </tr>${state.open === useCase.id ? detail(useCase, link) : ''}`;
@@ -273,9 +298,13 @@ async function boot() {
       return null;
     }
   };
-  const [taxonomy, useCases, meta] = page.load
+  const [taxonomy, useCases, meta, pictures] = page.load
     ? await page.load()
-    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json')]);
+    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json'), optional('data/pictures.json')]);
+  // The file names the pictures relative to the data folder; the page says where that folder is.
+  store.pictures =
+    pictures &&
+    Object.fromEntries(Object.entries(pictures.items).map(([id, item]) => [id, { ...item, src: `${page.pictureBase || 'data/'}${item.file}`, model: pictures.model }]));
   if (taxonomy) {
     taxonomy.labelOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task.label]));
     taxonomy.taskOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task]));

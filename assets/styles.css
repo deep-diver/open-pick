@@ -16,6 +16,8 @@
   --crit: #d03b3b;
   --mark: #fdeee4;
   --mark-ink: #a33a0b;
+  --vision: #6250d6;
+  --audio: #1baf7a;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -35,6 +37,8 @@
     --up: #5fc06d;
     --mark: #2a1c15;
     --mark-ink: #ffa77a;
+    --vision: #9085e9;
+    --audio: #199e70;
   }
 }
 
@@ -160,6 +164,56 @@ main {
   max-width: 1360px;
   margin: 0 auto;
   padding: 0 24px 56px;
+}
+
+/* Areas */
+.areas {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line-2);
+}
+.areas a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: -1px;
+  padding: 16px 12px 12px;
+  border-bottom: 2px solid transparent;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.areas a:first-child {
+  padding-left: 0;
+}
+.areas a:hover {
+  color: var(--ink);
+}
+.areas a.on {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.areas a b {
+  font: 400 12px var(--mono);
+  color: var(--ink-3);
+}
+.areas a.on b {
+  color: var(--ink-2);
+}
+/* The dot only carries the kind of content, so it always stands next to the name of the area. */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.dot.vision {
+  background: var(--vision);
+}
+.dot.audio {
+  background: var(--audio);
 }
 .explorer {
   display: grid;
@@ -359,13 +413,19 @@ main {
 .tbl td.where {
   font-size: 13px;
   line-height: 1.6;
-  color: var(--ink-2);
+  color: var(--ink-3);
 }
 .tbl td.where span {
   display: block;
 }
-.tbl td.where .dim {
-  color: var(--ink-3);
+.tbl td.where .area {
+  display: block;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.tbl td.where .dot {
+  margin-right: 5px;
+  vertical-align: 1px;
 }
 .tbl.fit td.what,
 .tbl.fit td.where,
@@ -406,8 +466,8 @@ tr.clickable.open td:first-child {
 .w-88 {
   width: 88px;
 }
-.w-104 {
-  width: 104px;
+.w-124 {
+  width: 124px;
 }
 .w-228 {
   width: 228px;
@@ -461,6 +521,57 @@ mark {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Pictures */
+.tbl td.what .with-pic {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.tbl td.what .with-pic > div {
+  min-width: 0;
+}
+.tbl td.what .thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--line);
+}
+.area-phone {
+  display: none;
+}
+tr.detail .picture {
+  float: right;
+  width: 280px;
+  margin: 4px 0 8px 28px;
+}
+tr.detail .picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+}
+tr.detail .picture figcaption {
+  margin-top: 8px;
+  font: 400 13px/1.5 var(--sans);
+  color: var(--ink-2);
+}
+tr.detail .picture summary {
+  color: var(--ink-3);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+tr.detail .picture details p {
+  margin: 6px 0 0;
+  font: 400 13px/1.5 var(--sans);
+  color: var(--ink-2);
+}
 tr.detail td {
   padding: 16px 12px 20px 36px;
   background: var(--surface);
@@ -500,6 +611,12 @@ footer a:hover {
   color: var(--ink);
 }
 
+@media (max-width: 1100px) {
+  /* The models column gives up width, so the summary keeps its room next to the rail. */
+  th.w-228 {
+    width: 180px;
+  }
+}
 @media (max-width: 960px) {
   .explorer {
     grid-template-columns: minmax(0, 1fr);
@@ -547,9 +664,6 @@ footer a:hover {
   }
 }
 @media (max-width: 720px) {
-  .hide-md {
-    display: none;
-  }
   main {
     padding: 0 14px 40px;
   }
@@ -563,6 +677,22 @@ footer a:hover {
   .rail {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The areas become one scrolling row, so they stay in sight at the top of the page. */
+  .areas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .areas a {
+    flex: none;
+    padding: 10px 12px;
+    white-space: nowrap;
+  }
+  tr.detail .picture {
+    float: none;
+    width: min(320px, 100%);
+    margin: 0 0 12px;
+  }
   .bar {
     height: auto;
     flex-wrap: wrap;
@@ -572,10 +702,24 @@ footer a:hover {
   .search input {
     width: 160px;
   }
-  /* On a phone the models column goes; the model names in the summary are highlighted anyway. */
-  th.w-228,
-  td.models {
-    display: none;
+  /* On a phone the area and models columns collapse instead of being removed. A table whose first row has fewer columns would share its spare width with the empty ones an open row needs. The area moves under the summary; the model names are highlighted there anyway. */
+  .tbl .phone-off {
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  .area-phone {
+    display: block;
+    margin-top: 2px;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .area-phone .dot {
+    margin-right: 5px;
+    vertical-align: 1px;
   }
   .tbl td:first-child {
     padding-top: 11px;

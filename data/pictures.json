@@ -1,6 +1,13 @@
 {
  "model": "krea/Krea-2-Turbo",
  "items": {
+  "50746237": {
+   "file": "pictures/50746237.jpg",
+   "alt": "Drawing of a person at a laptop, with a monitor showing a grid of small pixel-art game sprites.",
+   "prompt": "A person at a desk types on a laptop with a blank screen, and the large monitor in front of them shows a neat grid of tiny, crisp pixel-art game sprites: a knight, a dragon, a mushroom, a spaceship, a potion bottle and a sword, each on a checkered transparency background. Flat vector editorial illustration with clean geometric shapes, a muted palette, and an off-white paper background. No text, no letters, no logos, no watermark.",
+   "seed": 42,
+   "drawnAt": "2026-12-08T04:50:50.093Z"
+  },
   "50802571": {
    "file": "pictures/50802571.jpg",
    "alt": "Drawing of four people talking around a meeting table, with a laptop showing an audio waveform in several colors.",

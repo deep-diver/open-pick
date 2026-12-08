@@ -27,7 +27,7 @@
     <script type="module">
       import { loadSample } from './demo.js';
       // The app reads this before it starts, and shows the label in the status bar.
-      window.OPEN_PICK = { load: loadSample, label: 'Sample data', home: '../', note: 'This page is filled with sample data. None of it is a real use case.' };
+      window.OPEN_PICK = { load: loadSample, pictureBase: '../data/', label: 'Sample data', home: '../', note: 'This page is filled with sample data. None of it is a real use case.' };
       await import('../assets/app.js');
     </script>
   </body>

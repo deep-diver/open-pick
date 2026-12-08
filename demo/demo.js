@@ -1,5 +1,5 @@
 // Sample data for the page at /demo/. None of this is a real use case.
-// Each row: task, models, datasets, source, summary, quote, title, and for the rows that did not go well a tone of "mixed" or "problems".
+// Each row: task, models, datasets, source, summary, quote, title, then for the rows that did not go well a tone of "mixed" or "problems", and for two rows the id of a picture.
 
 const SOURCES = {
   c: ['hn-comment', 'https://news.ycombinator.com/'],
@@ -491,6 +491,15 @@ const ROWS = [
     `Runs OpenVLA-7B on a robot arm to sort colored blocks by verbal instruction.`,
     `OpenVLA-7B on our arm sorts colored blocks when told "put the red ones on the left". It is slow at about one action a second and it drops maybe one block in fifteen, but there are no scripts.`,
     `OpenVLA on a real arm: one month in`],
+  // The ninth element names a picture in data/pictures.json, drawn for a real use case that the row resembles.
+  ['text-to-image', ['danemarguglio/sprite32'], [], 'h',
+    `Trains sprite32 from scratch to turn short prompts into 32×32 transparent game sprites.`,
+    `We trained sprite32 on our own sprite sheets over a weekend, with a frozen Qwen3-4B reading the prompt. It turns a line like "red knight with a shield" into a 32-pixel sprite with a transparent background, good enough for our game jam.`,
+    `sprite32: a weekend of training a tiny sprite model`, 'works', '50746237'],
+  ['automatic-speech-recognition', ['nvidia/Nemotron-3-Diarization'], [], 'c',
+    `Adds Nemotron 3 Diarization to a note-taking app to mark who spoke in recorded meetings.`,
+    `Nemotron 3 Diarization now runs after transcription in our note-taking app and labels each paragraph with the speaker. On our recorded meetings it gets the speakers right most of the time, so the notes are finally readable.`,
+    `Speaker labels in meeting notes, at last`, 'works', '50802571'],
 ];
 
 // Age in hours by rank, newest first, so the 24-hour, 7-day, and 30-day views all have something to show.
@@ -502,7 +511,7 @@ function ageAt(rank, total) {
 }
 
 export async function loadSample() {
-  const taxonomy = await (await fetch('../config/tasks.json')).json();
+  const [taxonomy, drawn] = await Promise.all(['../config/tasks.json', '../data/pictures.json'].map((path) => fetch(path).then((res) => res.json())));
   const now = Date.now();
   // Deal the rows out over the ages in a fixed but mixed order, so every area appears in every period.
   const hash = (n) => (n * 2654435761) >>> 0;
@@ -530,5 +539,6 @@ export async function loadSample() {
     };
   });
   const generatedAt = new Date(now).toISOString();
-  return [taxonomy, { generatedAt, items }, { generatedAt }];
+  const pictures = { model: drawn.model, items: Object.fromEntries(ROWS.flatMap((row, index) => (row[8] ? [[items[index].id, drawn.items[row[8]]]] : []))) };
+  return [taxonomy, { generatedAt, items }, { generatedAt }, pictures];
 }

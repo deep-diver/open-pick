@@ -33,13 +33,27 @@ The search behind a busy topic returns hundreds of comments a day, so the job fo
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
-A left rail lists results, areas, tasks, models, and sources with counts, and each count reflects the other filters that are on. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
+A row of tabs along the top narrows the list to one area, such as Image or Audio & speech, and a left rail lists results, tasks, models, and sources. Each count reflects the other filters that are on. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
 
-Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
+Color carries meaning and nothing else. Each row starts with a sign for how it went, green for works, amber for mixed, and red for problems, always with its label. A violet dot marks an area about pictures or video, which is Multimodal, Image, and Video & 3D, and an aqua dot marks Audio & speech. The other areas carry no dot, and labels always stay in the text color next to their dot. Model names are highlighted inside the summary, and figures with a share, size, or unit are set in bold. An orange dot marks a use case added in the last 24 hours.
+
+## Pictures
+
+A use case can carry a picture that shows what the person did. In the list it is a small thumbnail to the left of the summary, and an open row shows it in full next to the quote, with the prompt it was drawn from.
+
+`scripts/pictures.mjs` draws the pictures through Hugging Face Inference Providers with `krea/Krea-2-Turbo` on fal, from the prompts in `config/pictures.json`. It saves each one under `data/pictures/` and lists it in `data/pictures.json`, which the site reads. A use case that is already listed is skipped, so a second run costs nothing.
+
+For now there are two, as a sample: one for a 32-pixel sprite model and one for meeting speaker diarization. Their prompts are written by hand. The workflow has to be started by hand and only uploads the pictures as an artifact, so they can be looked at, resized, and committed on their own:
+
+```
+gh workflow run pictures.yml
+```
+
+fal charges $0.008 per megapixel for this model, so one picture costs under half a cent.
 
 ## Sample data
 
-`demo/` holds the same explorer filled with about a hundred sample use cases, so you can see what it looks like when every area and task has content. It lives at `/demo/`, is labelled as sample data, and asks search engines not to index it. The daily job neither reads nor writes it.
+`demo/` holds the same explorer filled with about a hundred sample use cases, so you can see what it looks like when every area and task has content. Two of the rows carry the pictures drawn for the real use cases they resemble. It lives at `/demo/`, is labelled as sample data, and asks search engines not to index it. The daily job neither reads nor writes it.
 
 ## Setup
 
@@ -47,10 +61,11 @@ The site works as soon as Pages is enabled for the `main` branch. The daily job 
 
 | Name | Kind | Purpose |
 |---|---|---|
-| `HF_TOKEN` | Secret | Raises Hub API rate limits. When `LLM_API_KEY` is not set, it also lets the model summarize use cases through Hugging Face Inference Providers, which needs credits on the account. |
+| `HF_TOKEN` | Secret | Raises Hub API rate limits. When `LLM_API_KEY` is not set, it also lets the model summarize use cases through Hugging Face Inference Providers, which needs credits on the account. It also lets the picture workflow draw. |
 | `LLM_API_KEY` | Secret | Key for any OpenAI-compatible chat API. Turns on use-case summaries. |
 | `LLM_BASE_URL` | Variable | Base URL of that API. Default: `https://router.huggingface.co/v1`. |
 | `LLM_MODEL` | Variable | Model id. Default: `Qwen/Qwen4-35B-A3B`. |
+| `IMAGE_MODEL` | Variable | Model for pictures, a text-to-image model that fal serves on Inference Providers. Default: `krea/Krea-2-Turbo`. |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Secrets | A free Reddit "script" app, for r/LocalLLaMA and friends. |
 
 Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
@@ -60,6 +75,7 @@ Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
 - `config/sources.json`: Hacker News queries, Mastodon tags, dev.to tags, GitHub searches, Reddit subreddits.
 - `config/tasks.json`: areas and tasks, with the keywords used to classify a use case.
 - `config/orgs.txt`: well-known Hub orgs, one per line, case-sensitive. Check with `node scripts/check-orgs.mjs`.
+- `config/pictures.json`: the prompts for the pictures, and the model that draws them.
 
 ## Run locally
 
@@ -73,5 +89,6 @@ python3 -m http.server 8000
 - Use cases are found by keyword search on each source, so a post that never names a model is missed.
 - A task is assigned by keywords in the post, so most coding and agent use cases land under "Text generation".
 - Summaries are written by a model from the post and its thread, so they can be wrong. The original quote is one click away.
+- A picture is drawn by a model from a short prompt, so it illustrates the use case and can show details that are not in the post.
 - Use-case text is quoted from its source under fair use. Each item links back to the original.
 - GitHub disables scheduled workflows in a repository after 60 days without activity. Re-enable the workflow or push a commit if that happens.
