@@ -364,6 +364,10 @@ h1 {
 .tbl tr.lead td.id {
   white-space: normal;
 }
+.tbl tr.sum td.what {
+  white-space: normal;
+  line-height: 1.4;
+}
 .w-36 { width: 36px; }
 .w-50 { width: 50px; }
 .w-56 { width: 56px; }
@@ -478,6 +482,19 @@ tr.detail .act:hover {
 }
 tr.detail.uc td {
   padding-left: 58px;
+}
+tr.detail.uc .ai {
+  margin: 0 0 4px;
+  font: 500 10px/20px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+tr.detail.uc p.sum {
+  max-width: 72ch;
+  margin: 0 0 10px;
+  font: 400 14px/1.6 var(--sans);
+  color: var(--ink);
 }
 tr.detail.uc blockquote {
   max-width: 72ch;

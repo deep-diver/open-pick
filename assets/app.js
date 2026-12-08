@@ -136,11 +136,12 @@ function releaseDetail(release) {
 }
 
 function useCaseRow(useCase, textWidth, compactModels, sortable) {
-  const what = useCase.source === 'hn-comment' ? trim(useCase.text, textWidth) : useCase.title || trim(useCase.text, textWidth);
+  const title = useCase.source === 'hn-comment' ? trim(useCase.text, textWidth) : useCase.title || trim(useCase.text, textWidth);
+  const what = useCase.summary ? (compactModels ? trim(useCase.summary, textWidth) : useCase.summary) : title;
   const shown = compactModels ? useCase.models.slice(0, 1) : useCase.models.slice(0, 2);
   const links = shown.map((id) => (compactModels ? hubLink('model', id, id.split('/')[1]) : hubLink('model', id))).join('<br>');
   const more = useCase.models.length > shown.length ? `<span class="dim"> +${useCase.models.length - shown.length}</span>` : '';
-  return `<tr class="clickable" data-uc="${esc(useCase.id)}">
+  return `<tr class="clickable${useCase.summary ? ' sum' : ''}" data-uc="${esc(useCase.id)}">
     <td class="num mute">${shortAgo(useCase.createdAt)}</td>
     <td class="mono mute hide-md">${SOURCE_SHORT[useCase.source] || useCase.source}</td>
     <td class="what">${esc(what)}</td>
@@ -150,13 +151,15 @@ function useCaseRow(useCase, textWidth, compactModels, sortable) {
   </tr>`;
 }
 
-function useCaseDetail(useCase, colspan) {
+function useCaseDetail(useCase, colspan, compact) {
   const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
   const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
+  const topic = useCase.title && (useCase.summary || quote);
   return `<tr class="detail uc"><td></td><td colspan="${colspan}">${
-    quote ? `<blockquote>${esc(quote)}</blockquote>` : ''
+    useCase.summary ? `<p class="ai">Summary written by a model from the post and its thread</p>${compact ? `<p class="sum">${esc(useCase.summary)}</p>` : ''}` : ''
+  }${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''
   }<p class="mono" style="margin-top:10px"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a>${
-    quote && useCase.title ? ` <span class="dim">on</span> ${esc(trim(useCase.title, 100))}` : ''
+    topic ? ` <span class="dim">on</span> ${esc(trim(useCase.title, 120))}` : ''
   }</p>${
     ids.length ? `<p class="mono mute" style="margin-top:6px">Mentions ${ids.map(([kind, id]) => hubLink(kind, id)).join(' <span class="dim">·</span> ')}</p>` : ''
   }</td></tr>`;
@@ -207,7 +210,7 @@ function radarView(params) {
   const stories = radar.news.filter((item) => dateOnly(item.publishedAt) >= since && (group === 'all' || linked.has(item.url))).slice(0, 8);
   const trending = radar.trending.models.filter((item) => inGroup(item.task)).slice(0, 8);
   const papers = group === 'all' ? radar.papers.slice(0, 5) : [];
-  const caseRow = (useCase) => useCaseRow(useCase, 110, true) + (store.open === useCase.id ? useCaseDetail(useCase, 4) : '');
+  const caseRow = (useCase) => useCaseRow(useCase, 110, true) + (store.open === useCase.id ? useCaseDetail(useCase, 4, true) : '');
 
   onMount(() => {
     bindSearch();
@@ -299,7 +302,7 @@ function useCasesView(params) {
         (group === 'all' || inGroup(useCase.task)) &&
         (source === 'all' || useCase.source === source || (source === 'hn' && useCase.source === 'hn-comment')) &&
         (!model || useCase.models.includes(model) || useCase.datasets.includes(model)) &&
-        (!search || `${useCase.title} ${useCase.text} ${[...useCase.models, ...useCase.datasets].join(' ')}`.toLowerCase().includes(search))
+        (!search || `${useCase.title} ${useCase.text} ${useCase.summary || ''} ${[...useCase.models, ...useCase.datasets].join(' ')}`.toLowerCase().includes(search))
     )
     .sort(CASE_SORTS[sort]());
   const head = (key, label, classes) => `<th class="sortable ${sort === key ? `on${key === 'new' ? ' rev' : ''}` : ''} ${classes}" data-sort="${key}">${label}</th>`;
@@ -312,7 +315,7 @@ function useCasesView(params) {
 
   return `
   <section class="page-head">
-    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Click a row for the quote.</p></div>
+    <div><h1>Use cases</h1><p>Posts, projects, and write-ups where people say what they did with a specific open model or dataset. Each row shows a model-written summary of the post and its thread. Click a row for the original quote.</p></div>
     <p class="statline"><b>${items.length}</b> use cases${model ? ` · mentioning <b>${esc(model)}</b> · <a href="#/use-cases">clear</a>` : ''}</p>
   </section>
   ${toolbar(
@@ -349,7 +352,7 @@ function render() {
   app.innerHTML = (views[view] || radarView)(params);
   if (store.meta) {
     document.querySelector('#status').innerHTML = `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
-    document.querySelector('#foot').innerHTML = `Collected once a day from the Hugging Face Hub, Hacker News, GitHub, dev.to, Mastodon, and news feeds. Rankings use downloads, likes, and collected mentions, not benchmarks. · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
+    document.querySelector('#foot').innerHTML = `Collected once a day from the Hugging Face Hub, Hacker News, GitHub, dev.to, Mastodon, and news feeds. Rankings use downloads, likes, and collected mentions, not benchmarks. Use-case summaries are written by a model from the post and its thread. · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
   }
   for (const fn of mounted.splice(0)) fn();
   if (view !== lastView) window.scrollTo(0, 0);

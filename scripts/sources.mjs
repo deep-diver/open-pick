@@ -213,3 +213,169 @@ export async function discussionsFor(models, since) {
   });
   return rows.filter((r) => r.items.length);
 }
+
+const clip = (text, max) => {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+};
+const loose = { retries: 1, timeout: 15_000 };
+const grab = async (url, options = {}) => {
+  try {
+    return await (await http(url, { ...loose, ...options })).json();
+  } catch {
+    return null;
+  }
+};
+const prose = (markdown, max) =>
+  clip(
+    htmlToText(
+      markdown
+        .replace(/^---[\s\S]*?\n---/, ' ')
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/<(?:[^>"']|"[^"]*"|'[^']*')*>/g, ' ')
+        .split('\n')
+        .filter((line) => !/^\s*(>|<!\[|\[!|<!--|---|\|)/.test(line))
+        .join('\n')
+    )
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[#>*`|]/g, ' '),
+    max
+  );
+const postText = (html) =>
+  String(html || '')
+    .replace(/<span class="invisible">[\s\S]*?<\/span>/g, '')
+    .replace(/<a\b[^>]*class="[^"]*\bmention\b[^"]*"[^>]*>([\s\S]*?)<\/a>/g, (_, inner) => inner.replace(/<[^>]+>/g, ''));
+
+const HN_API = 'https://hacker-news.firebaseio.com/v0';
+const hnItem = (id) => grab(`${HN_API}/item/${id}.json`);
+const hnLine = (item, max) => clip(htmlToText(item.text), max);
+
+async function githubReadme(repo) {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  try {
+    const readme = await (
+      await http(`https://api.github.com/repos/${repo}/readme`, { ...loose, headers: { accept: 'application/vnd.github.raw', ...(token ? { authorization: `Bearer ${token}` } : {}) } })
+    ).text();
+    return prose(readme, 7000);
+  } catch {
+    return '';
+  }
+}
+
+async function linkedPage(url) {
+  const { protocol, host, pathname } = new URL(url);
+  if (protocol !== 'https:' || /^(localhost|127\.|0\.|\[|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return '';
+  const repo = pathname.match(/^\/([\w.-]+\/[\w.-]+)/);
+  if (host === 'github.com' && repo) return githubReadme(repo[1].replace(/\.git$/, ''));
+  const card = pathname.match(/^\/((?:datasets\/|spaces\/)?[\w.-]+\/[\w.-]+)/);
+  if (host === 'huggingface.co' && card) {
+    try {
+      return prose(await (await http(`${HUB_URL}/${card[1]}/raw/main/README.md`, loose)).text(), 7000);
+    } catch {
+      return '';
+    }
+  }
+  try {
+    const res = await http(url, { ...loose, retries: 0, headers: { accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,text/markdown;q=0.8' } });
+    if (!/^text\/(html|plain|markdown)/.test(res.headers.get('content-type') || '')) {
+      await res.body?.cancel();
+      return '';
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    for (let size = 0; size < 2_000_000; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    await reader.cancel().catch(() => {});
+    const html = Buffer.concat(chunks).toString('utf8').replace(/<(script|style|nav|header|footer|aside|noscript|svg|form)[\s\S]*?<\/\1>/gi, ' ');
+    return clip(htmlToText(html), 7000);
+  } catch {
+    return '';
+  }
+}
+
+async function hnComment(useCase) {
+  const self = await hnItem(useCase.id);
+  if (!self) return null;
+  const elders = [];
+  let top = self;
+  while (top.parent && elders.length < 5) {
+    top = (await hnItem(top.parent)) || {};
+    elders.unshift(top);
+  }
+  const story = top.type && top.type !== 'comment' ? top : {};
+  const replies = (await pool((self.kids || []).slice(0, 6), 6, hnItem)).filter((item) => item?.text && !item.deleted);
+  return [
+    `Discussion on Hacker News: ${story.title || useCase.title}${story.url ? ` (${story.url})` : ''}`,
+    story.text ? `Text of the story: ${clip(htmlToText(story.text), 1500)}` : '',
+    elders.some((item) => item.text && !item.deleted) ? `Earlier comments in the discussion, oldest first:\n${elders.filter((item) => item.text && !item.deleted).map((item) => `- ${item.by}: ${hnLine(item, 900)}`).join('\n')}` : '',
+    `The comment itself${self.by ? `, by ${self.by}` : ''}:\n${clip(htmlToText(self.text), 4000)}`,
+    replies.length ? `Replies to the comment:\n${replies.map((item) => `- ${item.by}: ${hnLine(item, 700)}`).join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+async function hnStory(useCase) {
+  const story = await hnItem(useCase.id);
+  if (!story) return null;
+  const [page, comments] = await Promise.all([story.url ? linkedPage(story.url).catch(() => '') : '', pool((story.kids || []).slice(0, 8), 4, hnItem)]);
+  return [
+    `Hacker News post: ${story.title || useCase.title}`,
+    story.url ? `It links to: ${story.url}` : '',
+    story.text ? `Text of the post: ${clip(htmlToText(story.text), 4000)}` : '',
+    page ? `Text of the linked page:\n${page}` : '',
+    comments.some((item) => item?.text && !item.deleted) ? `Top comments on Hacker News:\n${comments.filter((item) => item?.text && !item.deleted).map((item) => `- ${item.by}: ${hnLine(item, 700)}`).join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+async function devtoArticle(useCase) {
+  const id = useCase.id.slice(6);
+  const [article, comments] = await Promise.all([grab(`https://dev.to/api/articles/${id}`), grab(`https://dev.to/api/comments?a_id=${id}`)]);
+  if (!article) return null;
+  return [
+    `dev.to article: ${article.title || useCase.title}`,
+    prose(article.body_markdown, 9000),
+    Array.isArray(comments) && comments.length ? `Comments on the article:\n${comments.slice(0, 5).map((c) => `- ${clip(htmlToText(c.body_html), 500)}`).join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+async function githubRepo(useCase) {
+  const readme = await githubReadme(useCase.id.slice(3));
+  return [`GitHub repository: ${useCase.title}`, readme].filter(Boolean).join('\n\n');
+}
+
+async function mastodonThread(useCase) {
+  const { origin, pathname } = new URL(useCase.url);
+  const id = pathname.split('/').at(-1);
+  const [status, context] = await Promise.all([grab(`${origin}/api/v1/statuses/${id}`), grab(`${origin}/api/v1/statuses/${id}/context`)]);
+  if (!status && !context) return null;
+  const line = (item) => `- ${clip(htmlToText(postText(item.content)), 700)}`;
+  return [
+    status ? `The post itself:\n${clip(htmlToText(postText(status.content)), 4000)}` : `The post itself:\n${useCase.text}`,
+    context?.ancestors?.length ? `Earlier posts in the thread, oldest first:\n${context.ancestors.slice(-4).map(line).join('\n')}` : '',
+    context?.descendants?.length ? `Replies:\n${context.descendants.slice(0, 8).map(line).join('\n')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+const CONTEXT_BUILDERS = { 'hn-comment': hnComment, hn: hnStory, devto: devtoArticle, gh: githubRepo, mastodon: mastodonThread };
+
+export async function useCaseContext(useCase) {
+  const build = CONTEXT_BUILDERS[useCase.source];
+  if (!build) return `The post itself:\n${useCase.title}\n${useCase.text}`;
+  try {
+    return await build(useCase);
+  } catch {
+    return null;
+  }
+}

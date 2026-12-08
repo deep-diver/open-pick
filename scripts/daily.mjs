@@ -7,7 +7,6 @@ import {
   extractHubIds,
   fmtParams,
   hub,
-  HUB_URL,
   http,
   licenseLabel,
   loadJSON,
@@ -20,7 +19,7 @@ import {
   toDate,
 } from './lib.mjs';
 import * as fetchers from './sources.mjs';
-import { enrichReleases, enrichUseCases, llmConfig } from './llm.mjs';
+import { llmConfig, summarizeUseCases } from './llm.mjs';
 
 const taxonomy = await loadJSON('config/tasks.json');
 const config = await loadJSON('config/sources.json');
@@ -257,30 +256,6 @@ function modelMentions(text) {
 }
 const FALLBACK_TASK = { 'image-text-to-text': 'text-generation', 'any-to-any': 'text-generation', 'feature-extraction': 'text-generation' };
 
-async function attachCardIntros(releases) {
-  await pool(releases, 4, async (release) => {
-    try {
-      const readme = await (
-        await http(`${HUB_URL}/${release.kind === 'dataset' ? 'datasets/' : ''}${repoPath(release.id)}/raw/main/README.md`)
-      ).text();
-      release.card = readme
-        .replace(/^---[\s\S]*?\n---/, ' ')
-        .split('\n')
-        .filter((line) => !/^\s*(>|<!\[|\[!|<!--|---|\|)/.test(line))
-        .join(' ')
-        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/[#>*`|]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 700);
-    } catch {
-      release.card = null;
-    }
-  });
-}
-
 const realIds = new Set([
   ...releases.keys(),
   ...[...best.values()].map((info) => `model:${info.id}`),
@@ -426,40 +401,7 @@ const candidates = [
   ...(gh ? await withReadmes(gh.map((c) => ({ ...c, source: 'gh' }))) : []),
   ...(reddit?.posts || []).map((c) => ({ ...c, source: 'reddit' })),
 ];
-const rejectedPath = 'data/rejected.json';
-const rejected = Object.fromEntries(Object.entries((await loadOptionalJSON(rejectedPath)) || {}).filter(([, date]) => date >= daysAgoISO(90).slice(0, 10)));
-const freshUseCases = (await Promise.all(candidates.map(toUseCase))).filter((useCase) => useCase && !rejected[useCase.id]);
-
-const prevReleaseByKey = new Map(prevRadar.releases.map((r) => [`${r.kind}:${r.id}`, r]));
-const reviewedBefore = new Set(prevUseCases.items.filter((u) => u.reviewed).map((u) => u.id));
-
-const llm = llmConfig();
-const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, releases: 0, useCases: 0, error: null };
-if (llm) {
-  const releaseTarget = freshReleases.filter((r) => !r.derivative && ageDays(r.createdAt) <= 14).sort((a, b) => rank(b) - rank(a)).slice(0, 40);
-  const useCaseTarget = freshUseCases.filter((u) => !reviewedBefore.has(u.id)).sort((a, b) => b.score - a.score).slice(0, 100);
-  const newsTitleByUrl = new Map(news.map((item) => [item.url, item.title]));
-  for (const release of releaseTarget) {
-    release.context = [...(release.news || []).map((url) => newsTitleByUrl.get(url)), release.hnTitle].filter(Boolean).slice(0, 3);
-  }
-  try {
-    await attachCardIntros(releaseTarget);
-    llmStatus.releases = await enrichReleases(llm, releaseTarget, taxonomy);
-    llmStatus.useCases = await enrichUseCases(llm, useCaseTarget, taxonomy);
-  } catch (err) {
-    llmStatus.error = String(err.message || err).slice(0, 200);
-  }
-  for (const release of releaseTarget) {
-    delete release.card;
-    delete release.context;
-  }
-  for (const useCase of freshUseCases) if (useCase.rejected) rejected[useCase.id] = TODAY;
-  if (Object.keys(rejected).length) await writeFile(new URL(rejectedPath, ROOT), `${JSON.stringify(rejected)}\n`);
-}
-for (const release of freshReleases) {
-  const prev = prevReleaseByKey.get(`${release.kind}:${release.id}`);
-  if (!release.llmWhy && prev?.llmWhy) Object.assign(release, { why: prev.why, importance: prev.importance, task: prev.task, llmWhy: true });
-}
+const freshUseCases = (await Promise.all(candidates.map(toUseCase))).filter(Boolean);
 
 function merge(previous, fresh, keyOf, keep, cap, sort) {
   const map = new Map(previous.map((item) => [keyOf(item), item]));
@@ -492,21 +434,19 @@ const useCaseList = merge(
   prevUseCases.items,
   freshUseCases,
   (u) => u.id,
-  (u) => !u.rejected && u.firstSeen >= daysAgoISO(90),
+  (u) => u.firstSeen >= daysAgoISO(90),
   1500,
   (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen) || b.score - a.score
 );
+for (const release of releaseList) release.why = heuristicWhy(release);
 
-if (!llm) {
-  for (const release of releaseList) {
-    delete release.importance;
-    delete release.llmWhy;
-    release.why = heuristicWhy(release);
-  }
-  for (const useCase of useCaseList) {
-    delete useCase.situation;
-    delete useCase.outcome;
-    delete useCase.reviewed;
+const llm = llmConfig();
+const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
+if (llm) {
+  try {
+    await summarizeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
+  } catch (err) {
+    llmStatus.error = String(err.message || err).slice(0, 200);
   }
 }
 
@@ -619,4 +559,8 @@ console.log(
 );
 const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');
-console.log(`llm: ${llm ? `enabled, ${llmStatus.releases} release batches, ${llmStatus.useCases} use-case batches${llmStatus.error ? `, error: ${llmStatus.error}` : ''}` : 'not configured (heuristic mode)'}`);
+console.log(
+  llm
+    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
+    : 'llm: not configured (use cases show titles only)'
+);

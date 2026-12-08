@@ -28,14 +28,14 @@ Each run merges with the previous day, so `firstSeen` is stable and the home pag
 
 Model names in free text ("Qwen 3.8 27B", "whisper large v3") are matched against the names of known repos and resolved to a repo id. Repo ids that come from links but are not known yet are checked against the Hub before they are counted.
 
-If an LLM key is configured, the job also asks a model to write a one-sentence "why it matters" for the top releases, using the start of each model card, and to confirm that each use case really is one. Each use case is reviewed once, and rejections are remembered in `data/rejected.json` so later runs do not judge them again. Without a key everything still runs on rules.
+With `HF_TOKEN` or `LLM_API_KEY` set, the job also asks a model to summarize each use case. It first fetches the discussion behind the item: the parent comments and replies for a Hacker News comment, the README or model card and the top comments for a Hacker News story, the full article for dev.to, the README for a GitHub repository, and the thread for a Mastodon post. The model then writes one sentence on what the person did with the model, or nothing when the item turns out not to show a use. Each item is summarized once. A failed call is retried on later runs, up to three times. Without a key, use cases show their title.
 
 ## Site
 
 Static HTML and JavaScript in `index.html` and `assets/`. No build step, no server, no tracking. GitHub Pages serves the repository root.
 
 - **Radar**: a dense, sortable table of releases by period, type, and area. Click a row for linked news, Hacker News threads, Hub discussions, and other builds. News, Daily Papers, and what is trending sit below.
-- **Use cases**: filter by area or source, search, or open every use case that mentions one model. Click a row for the quote.
+- **Use cases**: filter by area or source, search, or open every use case that mentions one model. Each row shows a model-written summary of the post and its thread. Click a row for the original quote.
 - **Finder**: picks a task, language, hardware budget, and license, then queries the Hub API from the browser and ranks the results. Use-case mentions and discussion counts appear as columns.
 - **Playbooks**: situation guides written by hand.
 
@@ -45,10 +45,10 @@ The site works as soon as Pages is enabled for the `main` branch. The daily job 
 
 | Name | Kind | Purpose |
 |---|---|---|
-| `HF_TOKEN` | Secret | Raises Hub API rate limits. |
-| `LLM_API_KEY` | Secret | Key for any OpenAI-compatible chat API. The model step stays off until this is set. |
+| `HF_TOKEN` | Secret | Raises Hub API rate limits. When `LLM_API_KEY` is not set, it also lets the model summarize use cases through Hugging Face Inference Providers, which needs credits on the account. |
+| `LLM_API_KEY` | Secret | Key for any OpenAI-compatible chat API. Turns on use-case summaries. |
 | `LLM_BASE_URL` | Variable | Base URL of that API. Default: `https://router.huggingface.co/v1`. |
-| `LLM_MODEL` | Variable | Model id. Default: `openai/gpt-oss-20b`. |
+| `LLM_MODEL` | Variable | Model id. Default: `Qwen/Qwen4-35B-A3B`. |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Secrets | A free Reddit "script" app, for r/LocalLLaMA and friends. |
 
 Without a Reddit app, Reddit is skipped. There is no free route to X/Twitter.
@@ -76,3 +76,4 @@ python3 -m http.server 8000
 - The finder ranks by downloads, likes, trending, and collected mentions. It does not read benchmark scores.
 - GitHub disables scheduled workflows in a repository after 60 days without activity. Re-enable the workflow or push a commit if that happens.
 - Use-case text is quoted from its source under fair use. Each item links back to the original.
+- Use-case summaries are written by a model from the post and its thread, so they can be wrong. The original quote is one click away.
