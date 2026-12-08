@@ -142,20 +142,20 @@ function render() {
       <div class="seg">${[['24h', '24h'], ['7d', '7d'], ['30d', '30d'], ['', 'All']]
         .map(([id, label]) => `<a class="${state.period === id ? 'on' : ''}" href="${link({ period: id })}">${label}</a>`)
         .join('')}</div></div>
-    <p class="statline"><span><b>${items.length}</b> use case${items.length === 1 ? '' : 's'}${filtered ? ` · <a href="#/">reset filters</a>` : ''}</span><span class="dim">Summaries are written by a model from the post and its thread</span></p>
+    <p class="statline"><b>${items.length}</b> use case${items.length === 1 ? '' : 's'}${filtered ? ` · <a href="#/">reset filters</a>` : ''}</p>
     ${
       items.length
-        ? `<table class="tbl fit"><thead><tr><th class="sortable w-56 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-92 hide-md">Source</th><th>What people did</th><th class="w-100 hide-md">Area</th><th class="w-280">Models</th></tr></thead><tbody id="rows">${items
+        ? `<table class="tbl fit"><thead><tr><th class="sortable w-56 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-104 hide-md">Source</th><th>What people did</th><th class="w-96 hide-md">Area</th><th class="w-228">Models</th></tr></thead><tbody id="rows">${items
             .map((useCase) => {
               const what = useCase.summary || (useCase.source === 'hn-comment' ? trim(useCase.text, 200) : useCase.title || trim(useCase.text, 200));
               const shown = useCase.models.slice(0, 2);
               return `<tr class="clickable${useCase.summary ? ' sum' : ''}" data-uc="${esc(useCase.id)}">
-    <td class="num mute">${shortAgo(useCase.createdAt)}</td>
-    <td class="mono mute hide-md">${SOURCES[sourceOf(useCase)] || useCase.source}</td>
+    <td class="num">${shortAgo(useCase.createdAt)}</td>
+    <td class="source hide-md">${SOURCES[sourceOf(useCase)] || useCase.source}</td>
     <td class="what">${esc(what)}</td>
-    <td class="mute area hide-md">${esc(taxonomy.groupShort[taxonomy.groupOf[useCase.task]] || '—')}</td>
-    <td class="mono models">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}"><span class="dim">${esc(id.split('/')[0])}/</span>${esc(id.split('/')[1])}</a>`).join('<br>')}${
-                useCase.models.length > shown.length ? `<span class="dim"> +${useCase.models.length - shown.length}</span>` : ''
+    <td class="area hide-md">${esc(taxonomy.groupShort[taxonomy.groupOf[useCase.task]] || '—')}</td>
+    <td class="models">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}">${esc(id.split('/')[1])}</a>`).join('<br>')}${
+                useCase.models.length > shown.length ? `<span class="more"> +${useCase.models.length - shown.length}</span>` : ''
               }</td>
   </tr>${state.open === useCase.id ? detail(useCase, link) : ''}`;
             })
