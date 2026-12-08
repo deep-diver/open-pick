@@ -233,6 +233,15 @@
    "seed": 42,
    "drawnAt": "2026-12-08T13:22:20.752Z"
   },
+  "50808074": {
+   "file": "pictures/50808074.jpg",
+   "prompt": "Flat interface illustration, straight-on, filling the frame: one dark window split into two stacked panels. Top panel: a wide meter filled completely brim-to-brim in red, a few abstract grey lines dimmed under a hatched overlay, the workspace behind it greyed out and blocked. Bottom panel: a thinner meter filled only halfway in bright green, a spinner, a long streaming column of abstract lines, and an adjacent pane of abstract code lines still active. Bold red versus green, no words or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat mock-up of a local model runner: the top half shows a memory meter filled completely red with a dimmed, blocked workspace, while the bottom half shows a meter only half filled green with a streaming background task and an active code pane beside it.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T14:13:46.098Z"
+  },
   "devto:5203021": {
    "file": "pictures/devto-5203021.jpg",
    "from": "post",
