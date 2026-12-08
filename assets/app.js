@@ -46,8 +46,10 @@ const hubUrl = (kind, id) => `${HUB}/${kind === 'dataset' ? 'datasets/' : ''}${i
 const idsOf = (useCase) => [...useCase.models, ...useCase.datasets];
 
 // One pattern for every model name in the data, longest first, so a long mention wins over a shorter one that starts the same way.
+// A name may carry the organization in front of it, as in nvidia/Nemotron-3-Diarization.
 function modelPattern(items) {
   const names = new Set(items.flatMap(idsOf).map((id) => id.split('/')[1] || id));
+  const orgs = [...new Set(items.flatMap(idsOf).map((id) => id.split('/')[0]))].filter((org) => org.length > 1).map(escapeRe);
   const sources = new Map();
   const generic = new Set(['all', 'and', 'any', 'are', 'base', 'can', 'chat', 'code', 'data', 'dev', 'fast', 'flash', 'for', 'from', 'gpt', 'hub', 'image', 'instruct', 'large', 'medium', 'mini', 'model', 'nano', 'next', 'open', 'pro', 'small', 'text', 'the', 'tiny', 'this', 'video', 'vision']);
   for (const name of names) {
@@ -61,7 +63,7 @@ function modelPattern(items) {
     }
   }
   const ordered = [...sources].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).map(([source]) => source);
-  return ordered.length ? new RegExp(`(?<![\\w])(${ordered.join('|')})(?![\\w])`, 'gi') : null;
+  return ordered.length ? new RegExp(`(?<![\\w])((?:${orgs.map((org) => `${org}/`).join('|')})?(?:${ordered.join('|')}))(?![\\w])`, 'gi') : null;
 }
 
 // Numbers worth a glance: a share, a size, a unit, or a thousands separator. Bare small digits are usually versions.
@@ -71,7 +73,7 @@ function emphasize(text, model) {
   const MODEL = '\u0001';
   const FIGURE = '\u0002';
   // A lone word only counts as a model when it is written like a name, so "clip" the verb stays plain.
-  const lone = (name) => (name.match(/[a-z]+|\d+/gi) || []).length === 1 && !/^[A-Z]/.test(name);
+  const lone = (name) => { const word = name.replace(/^[^/]+\//, ''); return (word.match(/[a-z]+|\d+/gi) || []).length === 1 && !/^[A-Z]/.test(word); };
   let marked = model ? text.replace(model, (name) => (lone(name) ? name : `${MODEL}${name}${MODEL}`)) : text;
   marked = marked.replace(NUMBER, (figure, suffix, at) => {
     if (marked.slice(0, at).split(MODEL).length % 2 === 0) return figure;
