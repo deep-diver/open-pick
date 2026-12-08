@@ -10,6 +10,8 @@ const PERIODS = [
 ];
 const NO_TASK = 'uncategorized';
 const FACET_LIMIT = 8;
+// A page can bring its own data and label itself in the status bar; the sample-data page does both.
+const page = window.OPEN_PICK || {};
 const store = { useCases: null, taxonomy: null, meta: null, more: {} };
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -143,7 +145,7 @@ function render() {
     <p class="statline"><span><b>${items.length}</b> use case${items.length === 1 ? '' : 's'}${filtered ? ` · <a href="#/">reset filters</a>` : ''}</span><span class="dim">Summaries are written by a model from the post and its thread</span></p>
     ${
       items.length
-        ? `<table class="tbl fit"><thead><tr><th class="sortable w-56 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-92 hide-md">Source</th><th>What people did</th><th class="w-100 hide-md">Area</th><th class="w-240">Models</th></tr></thead><tbody id="rows">${items
+        ? `<table class="tbl fit"><thead><tr><th class="sortable w-56 ${newest ? 'on' : 'rev on'}" data-sort="when">When</th><th class="w-92 hide-md">Source</th><th>What people did</th><th class="w-100 hide-md">Area</th><th class="w-280">Models</th></tr></thead><tbody id="rows">${items
             .map((useCase) => {
               const what = useCase.summary || (useCase.source === 'hn-comment' ? trim(useCase.text, 200) : useCase.title || trim(useCase.text, 200));
               const shown = useCase.models.slice(0, 2);
@@ -152,7 +154,7 @@ function render() {
     <td class="mono mute hide-md">${SOURCES[sourceOf(useCase)] || useCase.source}</td>
     <td class="what">${esc(what)}</td>
     <td class="mute area hide-md">${esc(taxonomy.groupShort[taxonomy.groupOf[useCase.task]] || '—')}</td>
-    <td class="mono models">${shown.map((id) => `<a href="${link({ model: id })}"><span class="dim">${esc(id.split('/')[0])}/</span>${esc(id.split('/')[1])}</a>`).join('<br>')}${
+    <td class="mono models">${shown.map((id) => `<a href="${link({ model: id })}" title="${esc(id)}"><span class="dim">${esc(id.split('/')[0])}/</span>${esc(id.split('/')[1])}</a>`).join('<br>')}${
                 useCase.models.length > shown.length ? `<span class="dim"> +${useCase.models.length - shown.length}</span>` : ''
               }</td>
   </tr>${state.open === useCase.id ? detail(useCase, link) : ''}`;
@@ -164,8 +166,13 @@ function render() {
 </div>`;
 
   if (store.meta) {
-    document.querySelector('#status').innerHTML = `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
-    document.querySelector('#foot').innerHTML = `Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries are written by a model and can be wrong; each row links to the original. · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
+    document.querySelector('#status').innerHTML = page.load
+      ? `${page.label ? `<span class="flag">${esc(page.label)}</span>` : ''}<a href="${esc(page.home || './')}">Real use cases ↗</a>`
+      : `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
+    document.querySelector('#foot').innerHTML = `${
+      page.note ||
+      'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries are written by a model and can be wrong; each row links to the original.'
+    } · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
   }
 
   let timer;
@@ -202,7 +209,9 @@ async function boot() {
       return null;
     }
   };
-  const [taxonomy, useCases, meta] = await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json')]);
+  const [taxonomy, useCases, meta] = page.load
+    ? await page.load()
+    : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json')]);
   if (taxonomy) {
     taxonomy.labelOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task.label]));
     taxonomy.taskOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task]));

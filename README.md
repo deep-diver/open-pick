@@ -35,6 +35,10 @@ Static HTML and JavaScript in `index.html` and `assets/`. No build step, no serv
 
 A left rail lists areas, tasks, models, and sources with counts, and each count reflects the other filters that are on. The toolbar searches the summaries and narrows the list to the last 24 hours, 7 days, or 30 days. Click a model to see every use case that mentions it.
 
+## Sample data
+
+`demo/` holds the same explorer filled with about a hundred sample use cases, so you can see what it looks like when every area and task has content. It lives at `/demo/`, is labelled as sample data, and asks search engines not to index it. The daily job neither reads nor writes it.
+
 ## Setup
 
 The site works as soon as Pages is enabled for the `main` branch. The daily job needs no secrets, but these improve it. Add them under Settings, Secrets and variables, Actions.

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>open-pick: sample data</title>
+    <meta name="robots" content="noindex" />
+    <meta name="description" content="The open-pick explorer filled with sample data, to show what it looks like." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <link rel="stylesheet" href="../assets/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="#/"><i aria-hidden="true"></i>open-pick</a>
+      <p class="tag">Sample data, to show what a full explorer looks like</p>
+      <div class="status" id="status"></div>
+    </header>
+    <main id="app"><p class="empty">Loading…</p></main>
+    <footer id="foot"></footer>
+    <script type="module">
+      import { loadSample } from './demo.js';
+      // The app reads this before it starts, and shows the label in the status bar.
+      window.OPEN_PICK = { load: loadSample, label: 'Sample data', home: '../', note: 'This page is filled with sample data. None of it is a real use case.' };
+      await import('../assets/app.js');
+    </script>
+  </body>
+</html>
