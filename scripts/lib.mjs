@@ -189,6 +189,18 @@ export const compact = (n) => {
   return String(value);
 };
 
+// One Hacker News story can give thirty use cases, and then the page is that discussion. Each story keeps at most `perStory` of them, the newest.
+// Returns what is left and how many were left out.
+export function spreadStories(list, perStory) {
+  const stories = new Map();
+  for (const item of list) {
+    if (item.source === 'hn-comment' && item.title) stories.set(item.title, [...(stories.get(item.title) || []), item]);
+  }
+  const dropped = new Set();
+  for (const same of stories.values()) same.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(perStory).forEach((item) => dropped.add(item));
+  return [list.filter((item) => !dropped.has(item)), dropped.size];
+}
+
 export const normalizeText = (text) => String(text || '').replace(/[‐‑]/g, '-').replace(/[   ]/g, ' ');
 
 export function parseJSON(text) {

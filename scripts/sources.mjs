@@ -56,37 +56,42 @@ export async function hackerNews(config, sinceTs) {
   };
 }
 
-export async function mastodon(tags, since) {
+// Each instance on the list has its own timeline for a tag, and knows the same post by a different number.
+// So a post remembers where it was read, in `api`, and is kept once by the address its author gave it.
+export async function mastodon({ tags, instances = ['mastodon.social'] }, since) {
   const out = [];
-  for (const tag of tags) {
-    let maxId = '';
-    // Each page holds at most forty posts, so go back until the posts are older than the window.
-    for (let page = 0; page < 6; page++) {
-      const list = await (await http(`https://mastodon.social/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40${maxId ? `&max_id=${maxId}` : ''}`)).json();
-      if (!list.length) break;
-      out.push(
-        ...list
-          .filter((status) => !BRIDGED_LINK_BOTS.test(`${status.url || ''} ${status.account?.url || ''}`))
-          .map((status) => status.reblog || status)
-          .filter((status) => status.created_at >= since)
-          .map((status) => ({
-            id: `mastodon:${status.id}`,
-            url: status.url,
-            title: (status.card?.title || '').slice(0, 140),
-            text: htmlToText(status.content || ''),
-            createdAt: status.created_at,
-            score: status.favourites_count + status.reblogs_count,
-            tags: (status.tags || []).map((t) => t.name),
-          }))
-      );
-      const oldest = list.at(-1);
-      if (oldest.created_at < since) break;
-      maxId = oldest.id;
+  for (const instance of instances) {
+    for (const tag of tags) {
+      let maxId = '';
+      // Each page holds at most forty posts, so go back until the posts are older than the window.
+      for (let page = 0; page < 6; page++) {
+        const list = await (await http(`https://${instance}/api/v1/timelines/tag/${encodeURIComponent(tag)}?limit=40${maxId ? `&max_id=${maxId}` : ''}`)).json();
+        if (!list.length) break;
+        out.push(
+          ...list
+            .filter((status) => !BRIDGED_LINK_BOTS.test(`${status.url || ''} ${status.account?.url || ''}`))
+            .map((status) => status.reblog || status)
+            .filter((status) => status.created_at >= since)
+            .map((status) => ({
+              id: `mastodon:${status.id}`,
+              url: status.url || `https://${instance}/@${status.account?.username}/${status.id}`,
+              api: `https://${instance}/api/v1/statuses/${status.id}`,
+              title: (status.card?.title || '').slice(0, 140),
+              text: htmlToText(status.content || ''),
+              createdAt: status.created_at,
+              score: status.favourites_count + status.reblogs_count,
+              tags: (status.tags || []).map((t) => t.name),
+            }))
+        );
+        const oldest = list.at(-1);
+        if (oldest.created_at < since) break;
+        maxId = oldest.id;
+        await sleep(200);
+      }
       await sleep(200);
     }
-    await sleep(200);
   }
-  return dedupeBy(out, 'id');
+  return dedupeBy(out, 'url');
 }
 
 export async function devto(tags) {
@@ -317,8 +322,7 @@ export async function pictureCandidates(useCase) {
   const links = [];
   const on = (page) => (picture) => ({ ...picture, page });
   if (useCase.source === 'mastodon') {
-    const { origin, pathname } = new URL(useCase.url);
-    const status = await grab(`${origin}/api/v1/statuses/${pathname.split('/').at(-1)}`);
+    const status = await grab(mastodonApi(useCase));
     for (const media of status?.media_attachments || []) {
       if (media.type === 'image') own.push({ url: media.url || media.preview_url, alt: media.description || '', page: useCase.url });
     }
@@ -419,10 +423,12 @@ async function githubRepo(useCase) {
   return [`GitHub repository: ${useCase.title}`, prose(await githubReadme(useCase.id.slice(3)), 7000)].filter(Boolean).join('\n\n');
 }
 
+// The thread of a Mastodon post is read where the post was found, or on its own instance for the older ones.
+const mastodonApi = (useCase) => useCase.api || `${new URL(useCase.url).origin}/api/v1/statuses/${new URL(useCase.url).pathname.split('/').at(-1)}`;
+
 async function mastodonThread(useCase) {
-  const { origin, pathname } = new URL(useCase.url);
-  const id = pathname.split('/').at(-1);
-  const [status, context] = await Promise.all([grab(`${origin}/api/v1/statuses/${id}`), grab(`${origin}/api/v1/statuses/${id}/context`)]);
+  const api = mastodonApi(useCase);
+  const [status, context] = await Promise.all([grab(api), grab(`${api}/context`)]);
   if (!status && !context) return null;
   const line = (item) => `- ${clip(htmlToText(postText(item.content)), 700)}`;
   return [

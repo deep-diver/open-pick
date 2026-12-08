@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, toDate } from './lib.mjs';
+import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, spreadStories, toDate } from './lib.mjs';
 import * as fetchers from './sources.mjs';
 import { savePictures } from './pictures.mjs';
-import { classifyIndustries, judgeUseCases, llmConfig, summarizeUseCases, writePicturePrompts } from './llm.mjs';
+import { classifyIndustries, judgeUseCases, llmConfig, summarizeUseCases, titleUseCases, writePicturePrompts } from './llm.mjs';
 
 const taxonomy = await loadJSON('config/tasks.json');
 const config = await loadJSON('config/sources.json');
@@ -24,6 +24,7 @@ const TODAY = new Date(NOW).toISOString().slice(0, 10);
 const daysAgoISO = (days) => new Date(NOW - days * DAY).toISOString();
 const since = { social: daysAgoISO(firstRun ? 4 : 2) };
 const sinceTs = (iso) => Math.floor(Date.parse(iso) / 1000);
+let storiesLeftOut = 0;
 
 const health = {};
 async function source(id, fn) {
@@ -66,7 +67,7 @@ async function seedAliases() {
 
 const [hn, masto, dev, gh, reddit, trend, aliasSeed] = await Promise.all([
   source('hn', () => fetchers.hackerNews(config.hn, sinceTs(since.social))),
-  source('mastodon', () => fetchers.mastodon(config.mastodon.tags, since.social)),
+  source('mastodon', () => fetchers.mastodon(config.mastodon, since.social)),
   source('devto', () => fetchers.devto(config.devto.tags)),
   source('github', () => fetchers.githubProjects(config.github, new Date(NOW - config.github.createdDays * DAY).toISOString().slice(0, 10))),
   source('reddit', () => fetchers.reddit(config.reddit)),
@@ -226,13 +227,16 @@ function merge(previous, fresh, keyOf, keep, cap, sort) {
   return [...map.values()].filter(keep).sort(sort).slice(0, cap);
 }
 
-const useCaseList = merge(prevUseCases.items, freshUseCases, (u) => u.id, (u) => u.firstSeen >= daysAgoISO(90), 1500, (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen) || b.score - a.score);
+let useCaseList = merge(prevUseCases.items, freshUseCases, (u) => u.id, (u) => u.firstSeen >= daysAgoISO(90), 1500, (a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen) || b.score - a.score);
+
+[useCaseList, storiesLeftOut] = spreadStories(useCaseList, config.hn.perStory ?? 10);
 
 const llm = llmConfig();
-const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, judged: 0, judgeFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
+const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, headlined: 0, headlineFailed: 0, judged: 0, judgeFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
 if (llm) {
   try {
     await summarizeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
+    await titleUseCases(llm, useCaseList, llmStatus);
     if (industries) await classifyIndustries(llm, useCaseList, industries, llmStatus);
     if (activities) await judgeUseCases(llm, useCaseList, activities, llmStatus);
     await writePicturePrompts(llm, useCaseList, fetchers.useCaseContext, llmStatus);
@@ -274,6 +278,7 @@ await Promise.all([
 ]);
 
 console.log(`use cases ${shownUseCases.length} shown, ${leftOut} left out (${freshUseCases.length} new)`);
+if (storiesLeftOut) console.log(`stories: ${storiesLeftOut} use cases left out beyond ${config.hn.perStory ?? 10} per story`);
 if (pictures) console.log(
   `pictures: ${pictures.fromPost} from the post, ${pictures.none} with none, ${pictures.drawn} drawn${pictures.failed ? `, ${pictures.failed} failed` : ''}${pictures.later ? `, ${pictures.later} left for the next run` : ''}${pictures.tool ? '' : ` (none saved: ${pictures.error || 'Pillow is not installed'})`}`
 );
@@ -281,6 +286,6 @@ const failed = Object.entries(health).filter(([, h]) => !h.ok);
 console.log(failed.length ? `sources failed: ${failed.map(([id, h]) => `${id} (${h.error})`).join(', ')}` : 'all sources ok');
 console.log(
   llm
-    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${llmStatus.judged} judged, ${llmStatus.picturePrompts} picture prompts, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
+    ? `llm: ${llm.model} · ${llmStatus.summarized} summarized (${llmStatus.empty} with no use case), ${llmStatus.failed} failed, ${llmStatus.classified} sorted by industry, ${llmStatus.headlined} headlines, ${llmStatus.judged} judged, ${llmStatus.picturePrompts} picture prompts, ${compact(llmStatus.tokens.prompt)} prompt and ${compact(llmStatus.tokens.completion)} completion tokens${llmStatus.error ? `, error: ${llmStatus.error}` : ''}`
     : 'llm: not configured (use cases show titles only)'
 );

@@ -20,9 +20,12 @@ const NO_TASK = 'uncategorized';
 const REASONS = { unexpected: 'Unexpected use', result: 'Strong result', caution: 'Went wrong' };
 // Among the use cases worth a look, an unexpected one and a strong result come before what went wrong.
 const RANK = { unexpected: 0, result: 1, caution: 2 };
+// A lead of a handful stays a lead. What is worth a look beyond these waits below, like everything else.
+const PICKS = 6;
+const VISIT = 'open-pick.last-visit';
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
-const store = { useCases: null, taxonomy: null, meta: null, models: null, pictures: null, industries: null, activities: null };
+const store = { useCases: null, taxonomy: null, meta: null, models: null, pictures: null, industries: null, activities: null, sinceDate: '' };
 const pictureOf = (useCase) => store.pictures?.[useCase.id];
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,6 +105,7 @@ function route() {
     area: params.area || params.group || '',
     industry: params.industry || '',
     activity: params.activity || '',
+    new: params.new === '1',
     task: params.task || '',
     model: params.model || '',
     source: params.source || '',
@@ -132,19 +136,39 @@ function metaOf(useCase) {
   )}${Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''}<span class="when">${shortAgo(useCase.createdAt)}</span></span></span></p>`;
 }
 
-// What a card shows, with the summary first as the way in.
+// When the last visit began, as a timestamp, or 0 when this is the first one or the last one was less than six hours ago.
+// The tab remembers it for as long as it is open, so that a reload does not make the arrivals of this visit disappear.
+function lastVisit() {
+  const SIX_HOURS = 6 * 3_600_000;
+  const now = Date.now();
+  const stored = Number(localStorage.getItem(VISIT)) || 0;
+  const inTab = sessionStorage.getItem(VISIT);
+  if (inTab !== null) return Number(inTab) || 0;
+  const since = stored && now - stored > SIX_HOURS ? stored : 0;
+  sessionStorage.setItem(VISIT, String(since));
+  localStorage.setItem(VISIT, String(since || !stored ? now : stored));
+  return since;
+}
+
+const dayOf = (timestamp) => new Date(timestamp).toISOString().slice(0, 10);
+const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+// What a card shows, with a headline as the way in and the sentence under it.
 // Only a picture from the post is shown in a list. A drawn one is an illustration, and forty of them side by side are noise, so it waits inside the use case.
 function card(useCase, lead) {
   const fromPost = pictureOf(useCase)?.from === 'post' ? pictureOf(useCase) : null;
-  const text = useCase.summary ? emphasize(useCase.summary, store.models) : esc(trim(useCase.title || useCase.text, 200));
+  const sentence = useCase.summary ? emphasize(useCase.summary, store.models) : esc(trim(useCase.title || useCase.text, 200));
+  // Until the model has written a headline, the sentence is the heading.
+  const text = useCase.headline ? esc(useCase.headline) : sentence;
   const image = fromPost ? `<img src="${esc(fromPost.src)}" alt="" width="${fromPost.width || 640}" height="${fromPost.height || 640}" loading="lazy" decoding="async" />` : '';
   const heading = `<h3><button type="button" data-open="${esc(useCase.id)}">${text}</button></h3>`;
   const chevron = '<span class="chevron" aria-hidden="true">›</span>';
+  const what = useCase.headline ? `<p class="what">${sentence}</p>` : '';
   return lead
-    ? `<article class="card lead" data-uc="${esc(useCase.id)}">${chevron}${REASONS[useCase.reason] ? `<p class="why">${REASONS[useCase.reason]}</p>` : ''}${heading}${
+    ? `<article class="card lead" data-uc="${esc(useCase.id)}">${chevron}${REASONS[useCase.reason] ? `<p class="why">${REASONS[useCase.reason]}</p>` : ''}${heading}${what}${
         image ? `<div class="art">${image}</div>` : ''
       }${metaOf(useCase)}</article>`
-    : `<article class="card row${image ? ' pic' : ''}" data-uc="${esc(useCase.id)}"><div class="body">${chevron}${heading}${metaOf(useCase)}</div>${image}</article>`;
+    : `<article class="card row${image ? ' pic' : ''}" data-uc="${esc(useCase.id)}"><div class="body">${chevron}${heading}${what}${metaOf(useCase)}</div>${image}</article>`;
 }
 
 function detailOf(useCase) {
@@ -168,7 +192,8 @@ function detailOf(useCase) {
     <div class="inner">
       ${drawing ? `<div class="side"><img src="${esc(drawing.src)}" alt="${esc(drawing.alt || (drawing.from ? 'Picture from the post' : ''))}" width="${drawing.width || 640}" height="${drawing.height || 640}" /><div class="origin">${origin}</div></div>` : ''}
       <div class="main">
-        <h2>${useCase.summary ? emphasize(useCase.summary, store.models) : esc(trim(useCase.title || useCase.text, 200))}</h2>
+        <h2>${useCase.headline ? esc(useCase.headline) : emphasize(useCase.summary, store.models)}</h2>
+        ${useCase.headline && useCase.summary ? `<p class="what">${emphasize(useCase.summary, store.models)}</p>` : ''}
         ${metaOf(useCase)}
         ${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
         <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a> <span class="dim">on</span> ${esc(
@@ -261,6 +286,7 @@ function render() {
     (skip === 'area' || !state.area || inArea(useCase.task)) &&
     (skip === 'industry' || !state.industry || useCase.industry === state.industry) &&
     (skip === 'activity' || !state.activity || useCase.activity === state.activity) &&
+    (skip === 'new' || !state.new || !store.sinceDate || useCase.firstSeen > store.sinceDate) &&
     (skip === 'task' || !state.task || (useCase.task || NO_TASK) === state.task) &&
     (skip === 'model' || !state.model || idsOf(useCase).includes(state.model)) &&
     (skip === 'source' || !state.source || sourceOf(useCase) === state.source) &&
@@ -303,13 +329,18 @@ function render() {
   const items = visible
     .filter((useCase) => test(useCase))
     .sort((a, b) => (state.sort === 'old' ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
-  const filtered = state.q || state.area || state.industry || state.activity || state.task || state.model || state.source || state.tone;
-  // A use case that a model found worth a look leads. The rest follow, newest first.
-  const picks = items.filter((useCase) => REASONS[useCase.reason]).sort((a, b) => RANK[a.reason] - RANK[b.reason]);
-  const others = items.filter((useCase) => !REASONS[useCase.reason]);
+  const filtered = state.q || state.area || state.industry || state.activity || state.task || state.model || state.source || state.tone || state.new;
+  // A use case that a model found worth a look leads, a handful of them. The rest follow, newest first.
+  const worth = items.filter((useCase) => REASONS[useCase.reason]).sort((a, b) => RANK[a.reason] - RANK[b.reason]);
+  const picks = worth.slice(0, PICKS);
+  const others = [...items.filter((useCase) => !REASONS[useCase.reason]), ...worth.slice(PICKS)];
+  const arrivals = store.sinceDate ? visible.filter((useCase) => useCase.firstSeen > store.sinceDate).length : 0;
+  const arrived = arrivals && state.new;
   const when = PERIODS.find(([id]) => id === state.period)?.[2];
   const count = `${items.length} use case${items.length === 1 ? '' : 's'}`;
-  const intro = filtered
+  const intro = arrived
+    ? `<b>${count}</b> added since your last visit on ${dayLabel(store.sinceDate)}.`
+    : filtered
     ? `<b>${count}</b> of ${visible.length} match the filters. <a href="#/">Reset the filters</a>`
     : `<b>${count}</b>${state.period === 'all' ? ', kept for 90 days,' : ` from ${when},`} collected from Hacker News, GitHub, dev.to, and Mastodon. Each line is written by a model from the original post, and each one links back to it.`;
 
@@ -321,18 +352,20 @@ function render() {
       .join('')}${note ? `<p class="note">${note}</p>` : ''}</div></details>`;
   };
   const chips = [
+    state.new && store.sinceDate && ['new', `since ${dayLabel(store.sinceDate)}`],
     state.area && ['area', taxonomy.groupLabel[state.area] || state.area],
     state.task && ['task', taskLabel(state.task)],
     state.source && ['source', SOURCES[state.source] || state.source],
   ]
     .filter(Boolean)
-    .map(([name, label]) => `<a class="chip" href="${link({ [name]: '' })}" title="Clear this filter">${esc(label)} <span aria-hidden="true">×</span></a>`)
+    .map(([name, label]) => `<a class="chip" href="${link({ [name]: name === 'new' ? '0' : '' })}" title="Clear this filter">${esc(label)} <span aria-hidden="true">×</span></a>`)
     .join('');
   const block = (title, note, body, aside = '') => `<section class="block"><div class="block-head"><div><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}</div>${aside}</div>${body}</section>`;
 
   app.innerHTML = `<header class="intro">
     <h1>What people did with open models and datasets</h1>
     <p>${intro}</p>
+    ${arrivals && !state.new ? `<p class="since"><b>${arrivals}</b> use case${arrivals === 1 ? '' : 's'} added since your last visit on ${dayLabel(store.sinceDate)}. <a href="${link({ new: '1', period: 'all' })}">Show them</a></p>` : ''}
   </header>
   <div class="toolbar">
     <label class="search"><span aria-hidden="true">/</span><input id="search" type="search" placeholder="Search use cases" value="${esc(state.q)}" aria-label="Search use cases" autocomplete="off" /></label>
@@ -437,6 +470,12 @@ async function boot() {
     pictures &&
     Object.fromEntries(Object.entries(pictures.items).map(([id, item]) => [id, { ...item, src: `${page.pictureBase || 'data/'}${item.file}`, model: pictures.model }]));
   store.models = useCases ? modelPattern(useCases.items) : null;
+  try {
+    const since = lastVisit();
+    store.sinceDate = since ? dayOf(since) : '';
+  } catch {
+    // Without storage for it, nothing can be said about the last visit.
+  }
   render();
   window.addEventListener('hashchange', render);
   app.addEventListener('click', (event) => {

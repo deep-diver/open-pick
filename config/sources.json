@@ -1,10 +1,14 @@
 {
   "hn": {
-    "storyQueries": ["LLM", "open weights", "local LLM", "Qwen", "DeepSeek", "Llama", "Mistral", "Stable Diffusion", "Whisper", "RAG"],
-    "commentQueries": ["huggingface", "open weights", "local LLM", "fine-tuned", "Whisper", "Qwen", "DeepSeek", "Llama", "Flux", "embeddings", "RAG"]
+    "storyQueries": ["LLM", "open weights", "local LLM", "Qwen", "DeepSeek", "Llama", "Mistral", "Stable Diffusion", "Whisper", "RAG", "Show HN AI", "fine-tuned"],
+    "commentQueries": ["huggingface", "open weights", "local LLM", "fine-tuned", "Whisper", "Qwen", "DeepSeek", "Llama", "Flux", "embeddings", "RAG", "I trained", "I fine-tuned"],
+    "perStory": 10
   },
-  "mastodon": { "tags": ["LocalLLaMA", "llm", "MachineLearning", "StableDiffusion", "huggingface"] },
-  "devto": { "tags": ["ai", "llm", "machinelearning", "huggingface", "ollama", "rag", "langchain"] },
+  "mastodon": {
+    "instances": ["mastodon.social", "fosstodon.org", "hachyderm.io", "mas.to", "techhub.social"],
+    "tags": ["LocalLLaMA", "localllm", "llm", "MachineLearning", "ollama", "huggingface", "comfyui", "generativeart"]
+  },
+  "devto": { "tags": ["ai", "llm", "machinelearning", "huggingface", "ollama", "rag", "langchain", "qwen", "llama", "mistral", "stablediffusion", "finetuning", "aiagents", "deepseek"] },
   "github": {
     "queries": ["huggingface", "local llm", "ollama", "whisper", "fine-tune", "text-to-image", "stable diffusion", "embedding model"],
     "createdDays": 7,

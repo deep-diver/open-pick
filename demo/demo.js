@@ -532,6 +532,14 @@ const LLM_ACTIVITY = ['code', 'code', 'automate', 'train', 'write', 'write', 'an
 const UNEXPECTED = new Set([45, 53, 55, 71, 91, 95, 103, 110]);
 const STRONG = /%|replaces?|halv|beats|a fifth|\d+ times|from \d+ [a-z]+ to \d+|under (a|one) (second|minute)/;
 
+// On the real site a model writes the headline. Here the title of the post does, when it is short enough: a name in front of a colon is dropped.
+const headlineOf = (title) => {
+  const text = String(title || '').replace(/^Show HN: /, '');
+  const cut = text.match(/^[\w.-]+\/[\w.-]+: (.+)$/);
+  const headline = (cut ? cut[1] : text).trim();
+  return headline && headline.split(' ').length <= 8 ? headline : undefined;
+};
+
 // Age in hours by rank, newest first, so the 24-hour, 7-day, and 30-day views all have something to show.
 function ageAt(rank, total) {
   if (rank < 7) return 1 + rank * 3;
@@ -567,6 +575,7 @@ export async function loadSample() {
       tone,
       industry: INDUSTRY[index],
       activity: task === 'text-generation' ? LLM_ACTIVITY[index] : activityOf(task),
+      headline: headlineOf(title),
       reason: UNEXPECTED.has(index) ? 'unexpected' : tone === 'problems' ? 'caution' : STRONG.test(summary) ? 'result' : 'none',
       brief: 5,
     };
