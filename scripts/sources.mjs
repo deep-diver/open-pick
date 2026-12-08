@@ -313,7 +313,7 @@ async function hnComment(useCase) {
     `Discussion on Hacker News: ${story.title || useCase.title}${story.url ? ` (${story.url})` : ''}`,
     story.text ? `Text of the story: ${clip(htmlToText(story.text), 1500)}` : '',
     elders.some((item) => item.text && !item.deleted) ? `Earlier comments in the discussion, oldest first:\n${elders.filter((item) => item.text && !item.deleted).map((item) => `- ${item.by}: ${hnLine(item, 900)}`).join('\n')}` : '',
-    `The comment itself${self.by ? `, by ${self.by}` : ''}:\n${clip(htmlToText(self.text), 4000)}`,
+    `The comment itself:\n${clip(htmlToText(self.text), 4000)}`,
     replies.length ? `Replies to the comment:\n${replies.map((item) => `- ${item.by}: ${hnLine(item, 700)}`).join('\n')}` : '',
   ]
     .filter(Boolean)
