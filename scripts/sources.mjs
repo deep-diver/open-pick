@@ -286,11 +286,11 @@ const raw = (url) =>
     .replace(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:blob|raw)\/([^/]+)\/(.+)$/, 'https://raw.githubusercontent.com/$1/$2/$3')
     .replace(/^https?:\/\/huggingface\.co\/((?:datasets\/|spaces\/)?[\w.-]+\/[\w.-]+)\/blob\/([^/]+)\/(.+)$/, `${HUB_URL}/$1/resolve/$2/$3`);
 
-// The pictures that a README names, in order, each with the text that describes it.
-const readmePictures = (markdown, base) =>
+// The pictures that a README names, in order, each with the text that describes it. `via` says where a picture sits, and so how much it says about the use case.
+const readmePictures = (markdown, base, via = 'readme') =>
   [...markdown.matchAll(/<img\b[^>]*>|!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gi)]
     .map((match) => (match[0].startsWith('<') ? { url: attribute(match[0], 'src'), alt: attribute(match[0], 'alt') } : { url: match[2], alt: match[1] }))
-    .map((picture) => ({ url: picture.url ? raw(resolve(base, picture.url)) : '', alt: picture.alt }));
+    .map((picture) => ({ url: picture.url ? raw(resolve(base, picture.url)) : '', alt: picture.alt, via }));
 
 // The pictures that a page puts forward: the one it announces for previews first, then the ones it shows, from the top.
 async function pagePictures(url) {
@@ -303,7 +303,8 @@ async function pagePictures(url) {
     return '';
   };
   const shown = [...html.matchAll(/<img\b[^>]*>/gi)].map((tag) => ({ url: attribute(tag, 'src') || attribute(tag, 'data-src'), alt: attribute(tag, 'alt') }));
-  return [{ url: announced(['og:image', 'twitter:image']), alt: announced(['og:image:alt', 'twitter:image:alt']) }, ...shown].map((picture) => ({ url: picture.url ? raw(resolve(url, picture.url)) : '', alt: picture.alt }));
+  return [{ url: announced(['og:image', 'twitter:image']), alt: announced(['og:image:alt', 'twitter:image:alt']), via: 'preview' }, ...shown.map((picture) => ({ ...picture, via: 'body' }))]
+    .map((picture) => ({ url: picture.url ? raw(resolve(url, picture.url)) : '', alt: picture.alt, via: picture.via }));
 }
 
 // The links in a Hacker News comment, each with its text. The stored text cuts a long address short, so the comment is read again.
@@ -324,14 +325,14 @@ export async function pictureCandidates(useCase) {
   if (useCase.source === 'mastodon') {
     const status = await grab(mastodonApi(useCase));
     for (const media of status?.media_attachments || []) {
-      if (media.type === 'image') own.push({ url: media.url || media.preview_url, alt: media.description || '', page: useCase.url });
+      if (media.type === 'image') own.push({ url: media.url || media.preview_url, alt: media.description || '', page: useCase.url, via: 'attachment' });
     }
-    if (status?.card?.image) own.push({ url: status.card.image, alt: status.card.title || '', page: status.card.url || useCase.url });
+    if (status?.card?.image) own.push({ url: status.card.image, alt: status.card.title || '', page: status.card.url || useCase.url, via: 'preview' });
   }
   if (useCase.source === 'devto') {
     const article = await grab(`https://dev.to/api/articles/${useCase.id.slice(6)}`);
     if (article?.body_markdown) own.push(...readmePictures(article.body_markdown, useCase.url).map(on(useCase.url)));
-    if (article?.cover_image) own.push({ url: article.cover_image, alt: article.title || '', page: useCase.url });
+    if (article?.cover_image) own.push({ url: article.cover_image, alt: article.title || '', page: useCase.url, via: 'preview' });
   }
   if (useCase.source === 'gh') {
     const repo = useCase.id.slice(3);
@@ -351,7 +352,7 @@ export async function pictureCandidates(useCase) {
     if (/\/tags?\//.test(url) || NOT_A_PAGE.test(url)) continue;
     const picture = raw(url);
     // The text of a link is no description when it is only the address.
-    if (IMAGE_FILE.test(picture)) own.push({ url: picture, alt: /^https?:\/\//.test(text) ? '' : text, page: useCase.url });
+    if (IMAGE_FILE.test(picture)) own.push({ url: picture, alt: /^https?:\/\//.test(text) ? '' : text, page: useCase.url, via: 'link' });
     else links.push(picture);
   }
   for (const url of [...new Set(links)].slice(0, 6)) {

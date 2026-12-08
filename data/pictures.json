@@ -8,7 +8,8 @@
    "page": "https://github.com/danemarguglio/sprite32",
    "origin": "https://raw.githubusercontent.com/danemarguglio/sprite32/HEAD/release/samples-1.1.png",
    "width": 640,
-   "height": 481
+   "height": 481,
+   "via": "readme"
   },
   "50759643": {
    "file": "pictures/50759643.jpg",
@@ -17,7 +18,8 @@
    "page": "https://huggingface.co/mradermacher/prelude-base-GGUF",
    "origin": "https://www.nethype.de/huggingface_embed/quantpplgraph.png",
    "width": 640,
-   "height": 495
+   "height": 495,
+   "via": "body"
   },
   "50762448": {
    "file": "pictures/50762448.jpg",
@@ -26,7 +28,8 @@
    "page": "https://goambient.ai/blog/tempora-1/",
    "origin": "https://goambient.ai/_astro/cover.C1czA-Qt_ZLUgCL.jpg",
    "width": 640,
-   "height": 360
+   "height": 360,
+   "via": "preview"
   },
   "50763033": {
    "file": "pictures/50763033.jpg",
@@ -44,7 +47,8 @@
    "page": "https://news.ycombinator.com/item?id=50781458",
    "origin": "http://runtimeterror.com/pages/iv/images/c2ab35a3baa41ed63592afc40b76121a.png",
    "width": 640,
-   "height": 360
+   "height": 360,
+   "via": "link"
   },
   "50786193": {
    "file": "pictures/50786193.jpg",
@@ -53,7 +57,8 @@
    "page": "https://aibenchy.com/compare/qwen-qwen3-8-27b-high/qwen-qwen4-35b-a3b-local-high/",
    "origin": "https://aibenchy.com/og/en/compare/selector.png",
    "width": 640,
-   "height": 336
+   "height": 336,
+   "via": "preview"
   },
   "50787009": {
    "file": "pictures/50787009.jpg",
@@ -80,7 +85,8 @@
    "page": "https://pixel-dioramas.specr.net",
    "origin": "https://pixel-dioramas.specr.net/og-image.png",
    "width": 640,
-   "height": 336
+   "height": 336,
+   "via": "preview"
   },
   "50791490": {
    "file": "pictures/50791490.jpg",
@@ -161,7 +167,8 @@
    "page": "https://huggingface.co/nvidia/Nemotron-3-Diarization",
    "origin": "https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/main/streaming_diarization_demo.gif",
    "width": 552,
-   "height": 640
+   "height": 640,
+   "via": "body"
   },
   "50802571": {
    "file": "pictures/50802571.jpg",
@@ -177,7 +184,8 @@
    "page": "https://dev.to/inferencekey/haru-4b-on-a-16-gb-gpu-budget-the-133-ms-frame-not-the-average-48e",
    "origin": "https://inferencekey.com/assets/research/haru-4b-full-duplex-voice-spanish/summary.jpg",
    "width": 640,
-   "height": 360
+   "height": 360,
+   "via": "readme"
   },
   "mastodon:117739771949045459": {
    "file": "pictures/mastodon-117739771949045459.jpg",
@@ -186,7 +194,8 @@
    "page": "https://steigerlegal.ch/2026/12/06/vergleich-qwen38-qwen4-podcast-transkript/",
    "origin": "https://assets.chaos.social/cache/preview_cards/images/052/280/170/original/48f79feed2ebaa5d.png",
    "width": 480,
-   "height": 480
+   "height": 480,
+   "via": "preview"
   },
   "mastodon:117744578259517637": {
    "file": "pictures/mastodon-117744578259517637.jpg",
@@ -231,7 +240,8 @@
    "page": "https://huggingface.co/blog/qwen4",
    "origin": "https://files.mastodon.social/cache/preview_cards/images/217/314/553/original/8fc052335ea259c2.png",
    "width": 640,
-   "height": 346
+   "height": 346,
+   "via": "preview"
   },
   "mastodon:117740636535792303": {
    "file": "pictures/mastodon-117740636535792303.jpg",
@@ -240,7 +250,8 @@
    "page": "https://habr.com/ru/articles/1116628/",
    "origin": "https://zhub.link/system/cache/preview_cards/images/003/111/711/original/43fe93f2de089121.jpg",
    "width": 639,
-   "height": 360
+   "height": 360,
+   "via": "preview"
   },
   "mastodon:117739022051245580": {
    "file": "pictures/mastodon-117739022051245580.jpg",

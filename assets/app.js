@@ -1,4 +1,7 @@
 const app = document.querySelector('#app');
+const sheet = document.querySelector('#sheet');
+const filters = document.querySelector('#filters');
+const filterButton = document.querySelector('#filter');
 const HUB = 'https://huggingface.co';
 const SOURCES = { hn: 'Hacker News', gh: 'GitHub', devto: 'dev.to', mastodon: 'Mastodon', reddit: 'Reddit' };
 // A Hacker News story and a comment under it count as the same source.
@@ -9,24 +12,23 @@ const PERIODS = [
   ['7d', 7, 'this week'],
   ['30d', 30, 'this month'],
 ];
-// How it went for the person who posted, in a fixed order. The sign shape carries the meaning without the color.
+// How it went for the person who posted, in a fixed order, each with the name of the color of its dot.
 const TONES = [
-  ['works', '✓', 'Worked'],
-  ['mixed', '~', 'Mixed'],
-  ['problems', '✕', 'Fell short'],
+  ['works', 'Worked', 'good'],
+  ['mixed', 'Mixed', 'warn'],
+  ['problems', 'Fell short', 'bad'],
 ];
-const NO_TASK = 'uncategorized';
 // Why a use case may be worth a reader's attention, as a model judges it from what the person wrote.
 const REASONS = { unexpected: 'Unexpected use', result: 'Strong result', caution: 'Went wrong' };
 // Among the use cases worth a look, an unexpected one and a strong result come before what went wrong.
 const RANK = { unexpected: 0, result: 1, caution: 2 };
-// A lead of a handful stays a lead. What is worth a look beyond these waits below, like everything else.
 const PICKS = 6;
 const VISIT = 'open-pick.last-visit';
+// The sources whose own words are kept with a use case.
+const QUOTED = new Set(['hn-comment', 'mastodon', 'reddit', 'devto']);
 // A page can bring its own data and label itself in the status bar; the sample-data page does both.
 const page = window.OPEN_PICK || {};
-const store = { useCases: null, taxonomy: null, meta: null, models: null, pictures: null, industries: null, activities: null, sinceDate: '' };
-const pictureOf = (useCase) => store.pictures?.[useCase.id];
+const store = { useCases: null, taxonomy: null, meta: null, models: null, modelOf: null, pictures: null, industries: null, activities: null, sinceDate: '', order: [] };
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -37,9 +39,9 @@ const trim = (text, max) => {
 const shortAgo = (iso) => {
   const hours = (Date.now() - Date.parse(iso)) / 3.6e6;
   if (hours < 1) return 'now';
-  if (hours < 24) return `${Math.floor(hours)}h`;
+  if (hours < 24) return `${Math.floor(hours)}h ago`;
   const days = Math.floor(hours / 24);
-  return days < 30 ? `${days}d` : `${Math.floor(days / 7)}w`;
+  return days < 30 ? `${days}d ago` : `${Math.floor(days / 7)}w ago`;
 };
 const ago = (iso) => {
   const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
@@ -47,11 +49,22 @@ const ago = (iso) => {
 };
 const query = (params) =>
   Object.entries(params)
-    .filter(([, value]) => value != null && value !== '')
+    .filter(([, value]) => value != null && value !== '' && value !== false)
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
 const hubUrl = (kind, id) => `${HUB}/${kind === 'dataset' ? 'datasets/' : ''}${id.split('/').map(encodeURIComponent).join('/')}`;
 const idsOf = (useCase) => [...useCase.models, ...useCase.datasets];
+const nameOf = (id) => id.split('/')[1] || id;
+
+const ICON = {
+  search: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" /></svg>',
+  filter: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 11.5h12" /><circle cx="6" cy="4.5" r="1.9" class="knob" /><circle cx="10" cy="11.5" r="1.9" class="knob" /></svg>',
+  close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" /></svg>',
+  out: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5h6.5V10M12.5 3.5 3.5 12.5" /></svg>',
+  left: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>',
+  right: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>',
+  branch: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V7a3 3 0 0 1 3-3h6" /><path d="m8.5 1.5 2.5 2.5-2.5 2.5" /></svg>',
+};
 
 // One pattern for every model name in the data, longest first, so a long mention wins over a shorter one that starts the same way.
 // A name may carry the organization in front of it, as in nvidia/Nemotron-3-Diarization.
@@ -74,67 +87,66 @@ function modelPattern(items) {
   return ordered.length ? new RegExp(`(?<![\\w])((?:${orgs.map((org) => `${org}/`).join('|')})?(?:${ordered.join('|')}))(?![\\w])`, 'gi') : null;
 }
 
-// Numbers worth a glance: a share, a size, a unit, or a thousands separator. Bare small digits are usually versions.
-const NUMBER = /\d[\d,]*(?:\.\d+)?((?:\s?(?:%|ms|GB|MB|TB|kB|tok\/s|tokens?|frames?|pages?|rows?|steps?|languages?|hours?|minutes?|seconds?|photos?|images?|videos?|calls?|tickets?|words?|lines?))|[BMK]\b|\+)?/g;
+// The id behind a model name as a summary writes it, when exactly one id reads the same without its punctuation.
+const plain = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const idsByName = (items) => {
+  const known = new Map();
+  for (const id of new Set(items.flatMap(idsOf))) {
+    for (const key of [plain(id), plain(nameOf(id))]) known.set(key, known.has(key) && known.get(key) !== id ? null : (known.get(key) ?? id));
+  }
+  return (name) => known.get(plain(name)) || null;
+};
 
-function emphasize(text, model) {
+// A model name in a sentence is a way to every use case that names it, so it is a link. It gets a color and no background.
+function emphasize(text, pattern, link) {
   const MODEL = '\u0001';
-  const FIGURE = '\u0002';
-  // A lone word only counts as a model when it is written like a name, so "clip" the verb stays plain.
-  const lone = (name) => { const word = name.replace(/^[^/]+\//, ''); return (word.match(/[a-z]+|\d+/gi) || []).length === 1 && !/^[A-Z]/.test(word); };
-  let marked = model ? text.replace(model, (name) => (lone(name) ? name : `${MODEL}${name}${MODEL}`)) : text;
-  marked = marked.replace(NUMBER, (figure, suffix, at) => {
-    if (marked.slice(0, at).split(MODEL).length % 2 === 0) return figure;
-    return suffix || figure.includes(',') ? `${FIGURE}${figure}${FIGURE}` : figure;
-  });
+  const marked = pattern ? text.replace(pattern, (name) => `${MODEL}${name}${MODEL}`) : text;
   return marked
-    .split(new RegExp(`(${MODEL}[^${MODEL}]*${MODEL}|${FIGURE}[^${FIGURE}]*${FIGURE})`))
+    .split(new RegExp(`(${MODEL}[^${MODEL}]*${MODEL})`))
     .map((piece) => {
-      if (piece[0] === MODEL) return `<mark>${esc(piece.slice(1, -1))}</mark>`;
-      if (piece[0] === FIGURE) return `<b class="n">${esc(piece.slice(1, -1))}</b>`;
-      return esc(piece);
+      if (piece[0] !== MODEL) return esc(piece);
+      const name = piece.slice(1, -1);
+      const id = store.modelOf?.(name);
+      return id ? `<a class="m" href="${link({ model: id })}" title="Every use case that names ${esc(id)}">${esc(name)}</a>` : `<span class="m">${esc(name)}</span>`;
     })
     .join('');
 }
+
+// The words of the post without the addresses, and without the spaces that tags leave behind.
+const cleanQuote = (text) =>
+  String(text || '')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/# ([\w-]+)/g, '#$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+const isExcerpt = (useCase) => (useCase.excerpt === undefined ? /^…|…$/.test(String(useCase.text || '')) : Boolean(useCase.excerpt));
 
 function route() {
   const [, search] = location.hash.replace(/^#\/?/, '').split('?');
   const params = Object.fromEntries(new URLSearchParams(search || ''));
   return {
     q: params.q || '',
-    area: params.area || params.group || '',
-    industry: params.industry || '',
-    activity: params.activity || '',
-    new: params.new === '1',
-    task: params.task || '',
     model: params.model || '',
-    source: params.source || '',
+    activity: params.activity || '',
+    industry: params.industry || '',
     tone: TONES.some(([id]) => id === params.tone) ? params.tone : '',
     // "all" has to be spelled out in the address, or it would fall back to the default.
     period: [...PERIODS.map(([id]) => id), 'all'].includes(params.period) ? params.period : '7d',
-    sort: params.sort === 'old' ? 'old' : 'new',
+    since: params.since === '1',
     open: params.open || '',
   };
 }
 
 // An address for the page with some filters changed. Opening a use case is never carried along.
 const go = (extra) => `#/?${query({ ...route(), open: '', ...extra })}`;
-
-const sign = (tone) => `<i class="sign ${tone}">${TONES.find(([id]) => id === tone)?.[1] || ''}</i>`;
-const taskLabel = (id) => (id === NO_TASK ? 'Uncategorized' : store.taxonomy.labelOf[id] || id);
-
-// The line under every summary: how it went, what the person did, the industry, and the source with the time.
-function metaOf(useCase) {
-  const [glyph, label] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
-  const activity = store.activities?.labelOf[useCase.activity];
-  const industry = store.industries?.shortOf[useCase.industry];
-  const fresh = Date.now() - 86_400_000;
-  return `<p class="meta"><span class="facts">${glyph ? `<span class="tone ${useCase.tone}"><i class="sign ${useCase.tone}">${glyph}</i>${label}</span>` : ''}${
-    activity ? `<span class="activity">${esc(activity)}</span>` : ''
-  }${industry ? `<span>${esc(industry)}</span>` : ''}${pictureOf(useCase)?.from === 'post' ? '<span>picture from the post</span>' : ''}<span>${esc(
-    SOURCES[sourceOf(useCase)] || useCase.source
-  )}${Date.parse(useCase.createdAt) >= fresh ? '<i class="new" title="Added in the last 24 hours"></i>' : ''}<span class="when">${shortAgo(useCase.createdAt)}</span></span></span></p>`;
-}
+const pictureOf = (useCase) => store.pictures?.[useCase.id];
+// A picture is shown in a list only when it sits in the post itself. The preview card of a linked page says little about the use case.
+const listPicture = (useCase) => (pictureOf(useCase)?.from === 'post' && pictureOf(useCase).via !== 'preview' ? pictureOf(useCase) : null);
+const headlineOf = (useCase) => useCase.headline || useCase.summary || useCase.title || useCase.text || '';
+const toneOf = (useCase) => {
+  const [label, color] = TONES.find(([id]) => id === useCase.tone)?.slice(1) || [];
+  return label ? `<span class="tone ${color}"><i></i>${label}</span>` : '';
+};
 
 // When the last visit began, as a timestamp, or 0 when this is the first one or the last one was less than six hours ago.
 // The tab remembers it for as long as it is open, so that a reload does not make the arrivals of this visit disappear.
@@ -153,280 +165,427 @@ function lastVisit() {
 const dayOf = (timestamp) => new Date(timestamp).toISOString().slice(0, 10);
 const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
-// What a card shows, with a headline as the way in and the sentence under it.
-// Only a picture from the post is shown in a list. A drawn one is an illustration, and forty of them side by side are noise, so it waits inside the use case.
-function card(useCase, lead) {
-  const fromPost = pictureOf(useCase)?.from === 'post' ? pictureOf(useCase) : null;
-  const sentence = useCase.summary ? emphasize(useCase.summary, store.models) : esc(trim(useCase.title || useCase.text, 200));
-  // Until the model has written a headline, the sentence is the heading.
-  const text = useCase.headline ? esc(useCase.headline) : sentence;
-  const image = fromPost ? `<img src="${esc(fromPost.src)}" alt="" width="${fromPost.width || 640}" height="${fromPost.height || 640}" loading="lazy" decoding="async" />` : '';
-  const heading = `<h3><button type="button" data-open="${esc(useCase.id)}">${text}</button></h3>`;
-  const chevron = '<span class="chevron" aria-hidden="true">›</span>';
-  const what = useCase.headline ? `<p class="what">${sentence}</p>` : '';
-  return lead
-    ? `<article class="card lead" data-uc="${esc(useCase.id)}">${chevron}${REASONS[useCase.reason] ? `<p class="why">${REASONS[useCase.reason]}</p>` : ''}${heading}${what}${
-        image ? `<div class="art">${image}</div>` : ''
-      }${metaOf(useCase)}</article>`
-    : `<article class="card row${image ? ' pic' : ''}" data-uc="${esc(useCase.id)}"><div class="body">${chevron}${heading}${what}${metaOf(useCase)}</div>${image}</article>`;
+// One of each kind of use in turn, newest first, so that a column never runs on with the same thing.
+function interleave(items) {
+  const kinds = new Map();
+  for (const item of items) kinds.set(item.activity || 'other', [...(kinds.get(item.activity || 'other') || []), item]);
+  const out = [];
+  for (let round = 0; out.length < items.length; round++) for (const list of kinds.values()) if (list[round]) out.push(list[round]);
+  return out;
 }
 
-function detailOf(useCase) {
-  const { taxonomy } = store;
-  const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
-  const quote = useCase.text && useCase.text !== useCase.title ? useCase.text : '';
+// Everything the page shows follows from the address: which use cases match, and how many each option of a filter would leave.
+function compute(state) {
+  const visible = (store.useCases?.items || []).filter((useCase) => useCase.summary !== null);
+  const days = PERIODS.find(([id]) => id === state.period)?.[1] || 0;
+  const since = days ? Date.now() - days * 86_400_000 : 0;
+  const search = state.q.toLowerCase();
+  const haystack = new Map(visible.map((useCase) => [useCase.id, `${useCase.title} ${useCase.text} ${useCase.summary || ''} ${useCase.headline || ''} ${idsOf(useCase).join(' ')}`.toLowerCase()]));
+  // An option counts what choosing it would yield with every other filter kept, so it skips its own.
+  const test = (useCase, skip) =>
+    Date.parse(useCase.createdAt) >= since &&
+    (skip === 'q' || !search || haystack.get(useCase.id).includes(search)) &&
+    (skip === 'model' || !state.model || idsOf(useCase).includes(state.model)) &&
+    (skip === 'activity' || !state.activity || useCase.activity === state.activity) &&
+    (skip === 'industry' || !state.industry || useCase.industry === state.industry) &&
+    (skip === 'tone' || !state.tone || useCase.tone === state.tone) &&
+    (skip === 'since' || !state.since || !store.sinceDate || useCase.firstSeen > store.sinceDate);
+  const newest = (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+  const items = visible.filter((useCase) => test(useCase)).sort(newest);
+  const filtered = Boolean(state.q || state.model || state.activity || state.industry || state.tone || state.since);
+  // A use case that a model found worth a look leads, a handful of them. The rest follow.
+  const worth = items.filter((useCase) => REASONS[useCase.reason]).sort((a, b) => RANK[a.reason] - RANK[b.reason] || newest(a, b));
+  const picks = filtered ? [] : worth.slice(0, PICKS);
+  const rest = interleave([...items.filter((useCase) => !REASONS[useCase.reason]), ...(filtered ? worth : worth.slice(PICKS))]);
+  const count = (skip, keyOf) => {
+    const tally = new Map();
+    for (const useCase of visible) {
+      if (!test(useCase, skip)) continue;
+      for (const key of keyOf(useCase)) if (key) tally.set(key, (tally.get(key) || 0) + 1);
+    }
+    return tally;
+  };
+  return { visible, items, filtered, picks, rest, count, any: (skip) => visible.filter((useCase) => test(useCase, skip)).length, arrivals: store.sinceDate ? visible.filter((useCase) => useCase.firstSeen > store.sinceDate).length : 0 };
+}
+
+const columns = () => (window.innerWidth > 1100 ? 3 : window.innerWidth > 760 ? 2 : 1);
+
+// An entry of the list: the picture when the post brings one, the headline, the sentence under it, and three facts.
+function entry(useCase, link) {
+  const fromPost = listPicture(useCase);
+  return `<article class="entry${fromPost ? ' with-image' : ''}" data-uc="${esc(useCase.id)}">${
+    fromPost ? `<img src="${esc(fromPost.src)}" alt="" width="${fromPost.width || 640}" height="${fromPost.height || 640}" loading="lazy" decoding="async" />` : ''
+  }<h3><button type="button" data-open="${esc(useCase.id)}">${esc(headlineOf(useCase))}</button></h3>${
+    useCase.summary && useCase.headline ? `<p class="sum">${emphasize(useCase.summary, store.models, link)}</p>` : ''
+  }<p class="meta">${toneOf(useCase)}<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span></p></article>`;
+}
+
+// The lead: one large use case, with the rest of the few worth a look in a column beside it.
+function lead(picks, link) {
+  const [first, ...rest] = picks;
+  const fromPost = listPicture(first);
+  const facts = (useCase) => `<span class="meta">${toneOf(useCase)}<span>${esc(SOURCES[sourceOf(useCase)] || useCase.source)}</span><span>${shortAgo(useCase.createdAt)}</span></span>`;
+  return `<div class="feature">
+    <article class="feature-main${fromPost ? ' with-image' : ''}" data-uc="${esc(first.id)}">${
+      fromPost ? `<img src="${esc(fromPost.src)}" alt="${esc(fromPost.alt || 'Picture from the post')}" width="${fromPost.width || 640}" height="${fromPost.height || 640}" fetchpriority="high" decoding="async" />` : ''
+    }<p class="why">${REASONS[first.reason]}</p>
+      <h3><button type="button" data-open="${esc(first.id)}">${esc(headlineOf(first))}</button></h3>
+      <p class="sum">${first.summary && first.headline ? emphasize(first.summary, store.models, link) : ''}</p>
+      ${facts(first)}
+    </article>
+    <div class="feature-side">${rest
+      .map(
+        (useCase) => `<a class="feature-item" href="${link({ open: useCase.id })}"><span class="why">${REASONS[useCase.reason]}</span><b>${esc(headlineOf(useCase))}</b><span class="sum">${esc(trim(useCase.summary || '', 150))}</span>${facts(useCase)}</a>`
+      )
+      .join('')}</div>
+  </div>`;
+}
+
+// Use cases worth a look for someone reading one: the same model counts most, then the same activity, then the same industry.
+function relatedTo(useCase) {
+  const mine = new Set(idsOf(useCase));
+  return store.useCases.items
+    .filter((other) => other.summary && other.id !== useCase.id && other.url !== useCase.url)
+    .map((other) => {
+      const same = idsOf(other).filter((id) => mine.has(id));
+      const score = same.length * 3 + (other.activity && other.activity === useCase.activity ? 2 : 0) + (other.industry && other.industry === useCase.industry ? 1 : 0);
+      const why = same.length ? `Also uses ${nameOf(same[0])}` : other.activity === useCase.activity ? `Also ${store.activities?.labelOf[other.activity] || ''}` : `Also in ${store.industries?.labelOf[other.industry] || ''}`;
+      return { other, score, why };
+    })
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || Date.parse(b.other.createdAt) - Date.parse(a.other.createdAt))
+    .slice(0, 6);
+}
+
+// One use case at a time, as something to read: what it is, how it was run, how it went, the words of the post, and where to go next.
+// A part is left out when the post says nothing for it. Nothing is filled in.
+function caseSheet(useCase) {
+  const detail = useCase.detail || {};
   const drawing = pictureOf(useCase);
-  const group = taxonomy.groupOf[useCase.task];
-  const industry = store.industries?.labelOf[useCase.industry];
-  const activity = store.activities?.labelOf[useCase.activity];
-  // A picture either comes from the post, or a model drew it from a prompt about the use case. The line says which, and the prompt stays one click away.
-  const origin = drawing?.from
-    ? `<a href="${esc(drawing.page)}" target="_blank" rel="noopener">${drawing.page === useCase.url ? 'From the post' : 'From a page the post links to'} ↗</a>`
-    : drawing
-      ? `Drawn by <a href="${hubUrl('model', drawing.model)}" target="_blank" rel="noopener">${esc(drawing.model.split('/')[1])}</a> from a prompt${
-          drawing.prompt ? ` <details><summary>Show it</summary><p>${esc(drawing.prompt)}</p></details>` : ''
-        }`
-      : '';
-  const fact = (name, label, target) => (label ? `<span>${name} <a href="${target}">${esc(label)}</a></span>` : '');
-  return `<button class="close" type="button" aria-label="Close">✕</button>
-    <div class="inner">
-      ${drawing ? `<div class="side"><img src="${esc(drawing.src)}" alt="${esc(drawing.alt || (drawing.from ? 'Picture from the post' : ''))}" width="${drawing.width || 640}" height="${drawing.height || 640}" /><div class="origin">${origin}</div></div>` : ''}
-      <div class="main">
-        <h2>${useCase.headline ? esc(useCase.headline) : emphasize(useCase.summary, store.models)}</h2>
-        ${useCase.headline && useCase.summary ? `<p class="what">${emphasize(useCase.summary, store.models)}</p>` : ''}
-        ${metaOf(useCase)}
-        ${quote ? `<blockquote>${esc(quote)}</blockquote>` : ''}
-        <p class="mono links"><a href="${esc(useCase.url)}" target="_blank" rel="noopener">Original post ↗</a> <span class="dim">on</span> ${esc(
-          SOURCES[sourceOf(useCase)] || useCase.source
-        )}${useCase.title ? ` <span class="dim">·</span> ${esc(trim(useCase.title, 120))}` : ''}</p>
-        ${
-          ids.length
-            ? `<p class="mono mute links">Mentions ${ids
-                .map(([kind, id]) => `<a href="${go({ model: id })}">${esc(id)}</a> <a href="${hubUrl(kind, id)}" target="_blank" rel="noopener" title="Open on the Hugging Face Hub">Hub ↗</a>`)
-                .join(' <span class="dim">·</span> ')}</p>`
-            : ''
-        }
-        <p class="mono mute links">${[
-          fact('What they did', activity, go({ activity: useCase.activity })),
-          fact('Area', taxonomy.groupLabel[group], go({ area: group })),
-          fact('Industry', industry, go({ industry: useCase.industry })),
-          useCase.task ? fact('Task', taskLabel(useCase.task), go({ task: useCase.task })) : '',
-          fact('Source', SOURCES[sourceOf(useCase)], go({ source: sourceOf(useCase) })),
-        ]
-          .filter(Boolean)
-          .join(' <span class="dim">·</span> ')}</p>
+  const fromPost = drawing?.from === 'post' ? drawing : null;
+  const drawn = drawing && !fromPost ? drawing : null;
+  const ids = [...useCase.models.map((id) => ['model', id]), ...useCase.datasets.map((id) => ['dataset', id])];
+  const links = [
+    toneOf(useCase),
+    store.activities?.labelOf[useCase.activity] ? `<a href="${go({ activity: useCase.activity })}">${esc(store.activities.labelOf[useCase.activity])}</a>` : '',
+    store.industries?.labelOf[useCase.industry] ? `<a href="${go({ industry: useCase.industry })}">${esc(store.industries.labelOf[useCase.industry])}</a>` : '',
+    esc(SOURCES[sourceOf(useCase)] || useCase.source),
+    shortAgo(useCase.createdAt),
+  ].filter(Boolean);
+  const quote = QUOTED.has(useCase.source) ? cleanQuote(useCase.text) : '';
+  const excerpt = quote ? isExcerpt(useCase) : false;
+  const row = (label, values) => (values?.length ? `<div><dt>${label}</dt><dd>${values.map(esc).join(', ')}</dd></div>` : '');
+  const outcomes = [
+    ['worked', 'Worked', 'good'],
+    ['failed', 'Fell short', 'bad'],
+    ['limits', 'Limits', 'warn'],
+  ].filter(([key]) => detail[key]?.length);
+  const related = relatedTo(useCase);
+  const at = store.order.indexOf(useCase.id);
+  return `<div class="sheet-bar">
+      <div class="pager">
+        <button type="button" class="icon-btn" data-step="-1" aria-label="Previous use case" ${at <= 0 ? 'disabled' : ''}>${ICON.left}</button>
+        <button type="button" class="icon-btn" data-step="1" aria-label="Next use case" ${at < 0 || at >= store.order.length - 1 ? 'disabled' : ''}>${ICON.right}</button>
       </div>
-    </div>`;
+      <button type="button" class="icon-btn" data-close aria-label="Close">${ICON.close}</button>
+    </div>
+    <article class="case">
+      ${REASONS[useCase.reason] ? `<p class="why">${REASONS[useCase.reason]}</p>` : ''}
+      <h2 class="case-title">${esc(headlineOf(useCase))}</h2>
+      <p class="case-meta">${links.join('<span class="gap"></span>')}</p>
+
+      <section class="overview${drawn ? ' with-illustration' : ''}">
+        ${useCase.summary && useCase.headline ? `<p class="lead">${emphasize(useCase.summary, store.models, go)}</p>` : ''}
+        ${drawn ? `<figure class="illustration"><img src="${esc(drawn.src)}" alt="" width="112" height="112" loading="lazy" /><figcaption>Illustration drawn by AI${drawn.prompt ? ` <details><summary>Prompt</summary><p>${esc(drawn.prompt)}</p></details>` : ''}</figcaption></figure>` : ''}
+      </section>
+      ${
+        fromPost
+          ? `<figure class="from-post${fromPost.via === 'preview' ? ' preview' : ''}"><img src="${esc(fromPost.src)}" alt="${esc(fromPost.alt || 'Picture from the post')}" width="${fromPost.width || 640}" height="${fromPost.height || 640}" loading="lazy" /><figcaption><span>${fromPost.via === 'preview' ? 'Preview image of a page the post links to' : 'Picture from the post'}</span><a class="text-link" href="${esc(fromPost.page)}" target="_blank" rel="noopener">Where it sits ${ICON.out}</a></figcaption></figure>`
+          : ''
+      }
+
+      ${
+        ['models', 'tools', 'hardware', 'quantization'].some((key) => detail[key]?.length)
+          ? `<section><h3 class="label">Setup</h3><dl class="setup">
+              <div><dt>Models</dt><dd>${(detail.models || []).map((name) => { const id = store.modelOf?.(name); return id ? `<a href="${go({ model: id })}">${esc(name)}</a> <a class="text-link" href="${hubUrl('model', id)}" target="_blank" rel="noopener" aria-label="${esc(name)} on the Hugging Face Hub">${ICON.out}</a>` : esc(name); }).join(', ')}</dd></div>
+              ${row('Tools', detail.tools)}${row('Hardware', detail.hardware)}${row('Quantization', detail.quantization)}
+            </dl></section>`
+          : ''
+      }
+      ${
+        outcomes.length
+          ? `<section><h3 class="label">Outcome</h3><ul class="outcomes">${outcomes.map(([key, label, color]) => `<li><span class="tone ${color}"><i></i>${label}</span><ul>${detail[key].map((value) => `<li>${esc(value)}</li>`).join('')}</ul></li>`).join('')}</ul></section>`
+          : ''
+      }
+      ${
+        quote
+          ? `<section><h3 class="label">In their own words</h3><blockquote class="${quote.length > 420 ? 'clamped' : ''}">${esc(quote)}</blockquote>${
+              quote.length > 420 ? '<button type="button" class="text-link more" data-more>Read the whole excerpt</button>' : ''
+            }${excerpt ? '<p class="note">Only part of the post was collected. The whole of it is at the link below.</p>' : ''}</section>`
+          : ''
+      }
+      <section class="sources">
+        <a class="btn primary" href="${esc(useCase.url)}" target="_blank" rel="noopener">Read the post on ${esc(SOURCES[sourceOf(useCase)] || useCase.source)} ${ICON.out}</a>
+        ${ids.map(([kind, id]) => `<a class="btn" href="${hubUrl(kind, id)}" target="_blank" rel="noopener">${esc(nameOf(id))} on the Hub ${ICON.out}</a>`).join('')}
+      </section>
+      ${
+        related.length
+          ? `<section><h3 class="label">Related use cases</h3><ul class="related">${related.map(({ other, why }) => `<li><a href="${go({ open: other.id })}"><span class="why">${esc(why)}</span><b>${esc(headlineOf(other))}</b><span class="meta">${toneOf(other)}<span>${esc(SOURCES[sourceOf(other)] || other.source)}</span></span></a></li>`).join('')}</ul></section>`
+          : ''
+      }
+    </article>`;
 }
 
-// One use case at a time is shown in this dialog, with the quote and the way back to the original.
-const dialog = document.createElement('dialog');
-dialog.className = 'detail';
-dialog.setAttribute('aria-label', 'Use case');
-document.body.append(dialog);
-let shownInDialog = null;
-const closeDialog = () => {
-  if (route().open) location.hash = go({ open: '' });
-  else dialog.close();
-};
+const sheetIsOpen = () => sheet.classList.contains('open');
 
-function showDialog(id) {
+function showDetail(id, moveFocus) {
   if (!id) {
-    if (dialog.open) dialog.close();
-    shownInDialog = null;
+    if (sheetIsOpen()) {
+      sheet.classList.remove('open');
+      sheet.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('locked');
+      if (moveFocus && opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    }
+    shownId = null;
     return;
   }
-  if (id === shownInDialog && dialog.open) return;
   const useCase = store.useCases?.items.find((item) => item.id === id && item.summary !== null);
   if (!useCase) return;
-  dialog.innerHTML = detailOf(useCase);
-  shownInDialog = id;
-  dialog.scrollTop = 0;
-  if (!dialog.open) dialog.showModal();
+  if (!sheetIsOpen()) opener = document.activeElement;
+  sheet.innerHTML = caseSheet(useCase);
+  sheet.scrollTop = 0;
+  sheet.classList.add('open');
+  sheet.removeAttribute('aria-hidden');
+  document.body.classList.toggle('locked', window.matchMedia('(max-width: 900px)').matches);
+  shownId = id;
+  if (moveFocus) sheet.querySelector('[data-close]')?.focus({ preventScroll: true });
 }
 
-dialog.addEventListener('click', (event) => {
-  if (event.target.closest('.close')) return closeDialog();
-  // A click that lands on the dialog element itself hit the backdrop around its content.
-  if (event.target === dialog) closeDialog();
-});
-dialog.addEventListener('cancel', (event) => {
-  event.preventDefault();
-  closeDialog();
-});
-
 let shown = null;
+let shownId = null;
+let opener = null;
+let filterIsOpen = false;
+let laidOut = 0;
 
-function render() {
-  const state = route();
-  // Opening or closing a use case changes nothing else, so the page stays and only the dialog moves.
-  const key = JSON.stringify({ ...state, open: '' });
-  if (key === shown) return showDialog(state.open);
-  const hadFocus = document.activeElement?.id === 'search';
-  const caret = hadFocus ? document.activeElement.selectionStart : null;
-  shown = key;
-  if (dialog.open) dialog.close();
+function renderList(state, view) {
   if (!store.useCases || !store.taxonomy) {
     app.innerHTML = '<p class="empty">The first daily run has not finished yet. Come back shortly.</p>';
     return;
   }
-  const { taxonomy } = store;
-  const link = (extra) => `#/?${query({ ...state, open: '', ...extra })}`;
-  // Items the model found no use for stay in the data file; the page never shows them.
-  const visible = store.useCases.items.filter((useCase) => useCase.summary !== null);
-  const days = PERIODS.find(([id]) => id === state.period)?.[1] || 0;
-  const since = days ? Date.now() - days * 86_400_000 : 0;
-  const search = state.q.toLowerCase();
-  const haystack = new Map(visible.map((useCase) => [useCase.id, `${useCase.title} ${useCase.text} ${useCase.summary || ''} ${idsOf(useCase).join(' ')}`.toLowerCase()]));
-  const inArea = (item) => taxonomy.groupOf[item] === state.area || Boolean(taxonomy.taskOf[item]?.alsoGroups?.includes(state.area));
-  // Each menu counts what its options would yield with every other filter kept.
-  const test = (useCase, skip) =>
-    Date.parse(useCase.createdAt) >= since &&
-    (!search || haystack.get(useCase.id).includes(search)) &&
-    (skip === 'area' || !state.area || inArea(useCase.task)) &&
-    (skip === 'industry' || !state.industry || useCase.industry === state.industry) &&
-    (skip === 'activity' || !state.activity || useCase.activity === state.activity) &&
-    (skip === 'new' || !state.new || !store.sinceDate || useCase.firstSeen > store.sinceDate) &&
-    (skip === 'task' || !state.task || (useCase.task || NO_TASK) === state.task) &&
-    (skip === 'model' || !state.model || idsOf(useCase).includes(state.model)) &&
-    (skip === 'source' || !state.source || sourceOf(useCase) === state.source) &&
-    (skip === 'tone' || !state.tone || useCase.tone === state.tone);
-  const counts = (skip, keyOf) => {
-    const tally = new Map();
-    for (const useCase of visible) {
-      if (!test(useCase, skip)) continue;
-      for (const key of keyOf(useCase)) tally.set(key, (tally.get(key) || 0) + 1);
-    }
-    return tally;
-  };
-  const options = (skip, keyOf, labelOf) =>
-    [...counts(skip, keyOf)]
-      .filter(([, count]) => count > 0)
-      .sort((a, b) => b[1] - a[1] || labelOf(a[0]).localeCompare(labelOf(b[0])))
-      .map(([id, count]) => [id, labelOf(id), count]);
-  // A chosen value stays in its menu even when nothing matches it any more.
-  const withActive = (rows, id, label) => (id && !rows.some(([key]) => key === id) ? [[id, label, 0], ...rows] : rows);
-  // The industries and the activities keep the order of their lists, so each one stays where it was last time.
-  const inOrder = (rows, ids) => [...rows].sort((a, b) => ids.indexOf(a[0]) - ids.indexOf(b[0]));
-  const any = (skip) => visible.filter((useCase) => test(useCase, skip)).length;
-  const { list: industryList = [], labelOf: industryLabel = {}, shortOf: industryShort = {}, aboutOf = {} } = store.industries || {};
-  const industries = inOrder(
-    withActive(options('industry', (u) => [u.industry], (id) => industryLabel[id] || id), state.industry, industryLabel[state.industry] || state.industry).filter(([id]) =>
-      industryList.some((industry) => industry.id === id)
-    ),
-    industryList.map((industry) => industry.id)
-  );
-  const activityList = store.activities?.list || [];
-  const activities = inOrder(
-    withActive(options('activity', (u) => [u.activity], (id) => store.activities.labelOf[id] || id), state.activity, store.activities?.labelOf[state.activity] || state.activity).filter(([id]) =>
-      activityList.some((activity) => activity.id === id)
-    ),
-    activityList.map((activity) => activity.id)
-  );
-  const models = withActive(options('model', idsOf, (id) => id), state.model, state.model);
-  const tally = counts('tone', (u) => (u.tone ? [u.tone] : []));
-  const tones = TONES.filter(([id]) => tally.get(id) || id === state.tone).map(([id, glyph, label]) => [id, label, tally.get(id) || 0, sign(id)]);
-  const items = visible
-    .filter((useCase) => test(useCase))
-    .sort((a, b) => (state.sort === 'old' ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
-  const filtered = state.q || state.area || state.industry || state.activity || state.task || state.model || state.source || state.tone || state.new;
-  // A use case that a model found worth a look leads, a handful of them. The rest follow, newest first.
-  const worth = items.filter((useCase) => REASONS[useCase.reason]).sort((a, b) => RANK[a.reason] - RANK[b.reason]);
-  const picks = worth.slice(0, PICKS);
-  const others = [...items.filter((useCase) => !REASONS[useCase.reason]), ...worth.slice(PICKS)];
-  const arrivals = store.sinceDate ? visible.filter((useCase) => useCase.firstSeen > store.sinceDate).length : 0;
-  const arrived = arrivals && state.new;
+  const link = (extra) => `#/?${query({ ...state, ...extra })}`;
+  const { items, picks, rest, arrivals, filtered } = view;
   const when = PERIODS.find(([id]) => id === state.period)?.[2];
   const count = `${items.length} use case${items.length === 1 ? '' : 's'}`;
-  const intro = arrived
+  const intro = state.since && store.sinceDate
     ? `<b>${count}</b> added since your last visit on ${dayLabel(store.sinceDate)}.`
     : filtered
-    ? `<b>${count}</b> of ${visible.length} match the filters. <a href="#/">Reset the filters</a>`
-    : `<b>${count}</b>${state.period === 'all' ? ', kept for 90 days,' : ` from ${when},`} collected from Hacker News, GitHub, dev.to, and Mastodon. Each line is written by a model from the original post, and each one links back to it.`;
+    ? `<b>${count}</b> match the filters.`
+    : `<b>${count}</b> from ${when}, found on Hacker News, Mastodon, dev.to, and GitHub, and shortened by a model from the post.`;
+  // Ways in for someone with nothing in mind: the kinds of use, the models, and the industries that have the most use cases.
+  const tally = new Map();
+  for (const useCase of items) for (const key of [useCase.activity, useCase.industry, ...idsOf(useCase)]) if (key) tally.set(key, (tally.get(key) || 0) + 1);
+  const top = (keys, labelOf, n) =>
+    [...new Set(items.flatMap(keys).filter(Boolean))]
+      .map((id) => [id, labelOf(id), tally.get(id) || 0])
+      .sort((a, b) => b[2] - a[2] || a[1].localeCompare(b[1]))
+      .slice(0, n);
+  const browse = (title, name, rows) =>
+    rows.length
+      ? `<div class="browse-row"><h2>${title}</h2><p>${rows.map(([id, label, n]) => `<a href="${link({ [name]: id })}"${state[name] === id ? ' class="on"' : ''}>${esc(label)} <b>${n}</b></a>`).join('')}</p></div>`
+      : '';
+  store.order = [...picks, ...rest].map((useCase) => useCase.id);
+  store.rest = rest;
 
-  // A menu of links with counts. The row for a value is [id, label, count], with an optional mark in front of the label and a hint for the pointer.
-  const menu = (name, title, rows, note) => {
-    const chosen = rows.find(([id]) => id && id === state[name]);
-    return `<details class="menu${chosen ? ' on' : ''}" data-menu="${name}"><summary>${chosen ? `${title}: <b>${esc(trim(chosen[1], 24))}</b>` : title}</summary><div class="panel">${rows
-      .map(([id, label, count, mark, hint]) => `<a class="${id === state[name] ? 'on' : ''}" href="${link({ [name]: id })}"${hint ? ` title="${esc(hint)}"` : ''}>${mark || ''}<span>${esc(label)}</span><b>${count}</b></a>`)
-      .join('')}${note ? `<p class="note">${note}</p>` : ''}</div></details>`;
-  };
-  const chips = [
-    state.new && store.sinceDate && ['new', `since ${dayLabel(store.sinceDate)}`],
-    state.area && ['area', taxonomy.groupLabel[state.area] || state.area],
-    state.task && ['task', taskLabel(state.task)],
-    state.source && ['source', SOURCES[state.source] || state.source],
-  ]
-    .filter(Boolean)
-    .map(([name, label]) => `<a class="chip" href="${link({ [name]: '' })}" title="Clear this filter">${esc(label)} <span aria-hidden="true">×</span></a>`)
-    .join('');
-  const block = (title, note, body, aside = '') => `<section class="block"><div class="block-head"><div><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}</div>${aside}</div>${body}</section>`;
-
-  app.innerHTML = `<header class="intro">
-    <h1>What people did with open models and datasets</h1>
+  app.innerHTML = `<header class="hero">
+    <h1>What people do with open AI models</h1>
     <p>${intro}</p>
-    ${arrivals && !state.new ? `<p class="since"><b>${arrivals}</b> use case${arrivals === 1 ? '' : 's'} added since your last visit on ${dayLabel(store.sinceDate)}. <a href="${link({ new: '1', period: 'all' })}">Show them</a></p>` : ''}
+    ${arrivals && !state.since ? `<p class="since"><b>${arrivals}</b> added since your last visit on ${dayLabel(store.sinceDate)}. <a href="${link({ since: '1', period: 'all' })}">Show them</a></p>` : ''}
   </header>
-  <div class="toolbar">
-    <label class="search"><span aria-hidden="true">/</span><input id="search" type="search" placeholder="Search use cases" value="${esc(state.q)}" aria-label="Search use cases" autocomplete="off" /></label>
-    ${menu('model', 'Model', [['', 'All models', any('model')], ...models])}
-    ${menu('activity', 'What they did', [['', 'Everything', any('activity')], ...activities.map(([id, label, count]) => [id, label, count, '', store.activities.aboutOf[id]])])}
-    ${menu('industry', 'Industry', [['', 'All industries', any('industry')], ...industries.map(([id, label, count]) => [id, label, count, '', aboutOf[id]])])}
-    ${menu('tone', 'Result', [['', 'Any result', any('tone')], ...tones], 'How it went for the person who posted, as a model judges it from what they wrote.')}
-    ${chips ? `<div class="chips">${chips}</div>` : ''}
-    <div class="seg">${[['24h', '24h'], ['7d', '7d'], ['30d', '30d'], ['all', 'All']]
-      .map(([id, label]) => `<a class="${state.period === id ? 'on' : ''}" href="${link({ period: id })}">${label}</a>`)
-      .join('')}</div>
-  </div>
+  <div class="chips"></div>
+  <nav class="browse" aria-label="Browse">
+    ${browse('What they did', 'activity', top((useCase) => useCase.activity, (id) => store.activities?.labelOf[id] || id, 6))}
+    ${browse('Model', 'model', top(idsOf, nameOf, 6))}
+    ${browse('Industry', 'industry', top((useCase) => useCase.industry, (id) => store.industries?.labelOf[id] || id, 5))}
+  </nav>
   ${
     picks.length
-      ? block(
-          'Worth a look',
-          'Chosen by a model from what the person wrote: unexpected uses, concrete results, and failures that teach something.',
-          `<div class="picks">${picks.map((useCase) => card(useCase, true)).join('')}</div>`
-        )
+      ? `<section class="section"><div class="section-head"><h2>Worth a look</h2><p>Chosen by a model: what worked, what surprised, and what went wrong.</p></div>${lead(picks, link)}</section>`
       : ''
   }
   ${
-    others.length
-      ? block(
-          'More use cases',
-          '',
-          `<div class="feed">${others.map((useCase) => card(useCase, false)).join('')}</div>`,
-          `<button class="random" type="button" title="Open a use case from this list at random">Pick one at random</button>`
-        )
+    rest.length
+      ? `<section class="section"><div class="section-head"><h2>${filtered ? 'Results' : 'More use cases'}</h2><p>Newest first, one of each kind in turn.</p><button class="random" type="button" title="Open a use case from this list at random">Surprise me</button></div><div class="grid">${'<div class="col"></div>'.repeat(columns())}</div></section>`
       : ''
   }
-  ${!items.length ? '<p class="empty">No use cases match. Try fewer filters or a longer period.</p>' : ''}`;
+  ${!items.length ? '<p class="empty">No use cases match. Try fewer filters or a longer period.</p>' : ''}
+  ${picks.length && !rest.length ? '<p class="empty">That is all for now.</p>' : ''}`;
 
+  laidOut = columns();
+  const grid = document.querySelector('.grid');
+  const template = document.createElement('template');
+  template.innerHTML = rest.map((useCase) => entry(useCase, link)).join('');
+  if (grid) place([...template.content.children], grid);
+  document.querySelector('.random')?.addEventListener('click', () => {
+    const picked = rest[Math.floor(Math.random() * rest.length)];
+    if (picked) location.hash = link({ open: picked.id });
+  });
   if (store.meta) {
     document.querySelector('#status').innerHTML = page.load
       ? `${page.label ? `<span class="flag">${esc(page.label)}</span>` : ''}<a href="${esc(page.home || './')}">Real use cases ↗</a>`
-      : `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
+      : `<a href="https://github.com/deep-diver/open-pick" title="Source and config" aria-label="Source on GitHub">${ICON.branch}</a><span>Updated ${ago(store.meta.generatedAt)}</span>`;
     document.querySelector('#foot').innerHTML = `${
       page.note ||
-      'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries, results, and industries come from a model and can be wrong; each row links to the original.'
-    } · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
+      'Found once a day on Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. The headline, the sentence, the result, the groups, and the setup and outcome are written by a model from the post and can be wrong. The words marked "In their own words" are the poster\'s own. Each use case links back to the original.'
+    } <a href="https://github.com/deep-diver/open-pick">Source</a>`;
   }
-
-  if (hadFocus) {
-    const input = document.querySelector('#search');
-    input.focus();
-    input.setSelectionRange(caret, caret);
-  }
-
-  let timer;
-  document.querySelector('#search').addEventListener('input', (event) => {
-    clearTimeout(timer);
-    const q = event.target.value.trim();
-    timer = setTimeout(() => (location.hash = go({ q })), 220);
-  });
-  document.querySelector('.random')?.addEventListener('click', () => {
-    const picked = others[Math.floor(Math.random() * others.length)];
-    if (picked) location.hash = go({ open: picked.id });
-  });
-  showDialog(state.open);
 }
+
+// Each entry goes to the shortest column in turn, so that none of them waits for a taller neighbor.
+function place(nodes, grid) {
+  laidOut = grid.children.length;
+  for (const node of nodes) {
+    let shortest = grid.children[0];
+    for (const column of grid.children) if (column.scrollHeight < shortest.scrollHeight) shortest = column;
+    shortest.append(node);
+  }
+}
+
+// When the window moves to another number of columns, the entries are dealt out again in their order.
+function relayout() {
+  const grid = document.querySelector('.grid');
+  if (!grid || grid.children.length === columns()) return;
+  const nodes = new Map([...grid.querySelectorAll('.entry')].map((node) => [node.dataset.uc, node]));
+  grid.innerHTML = '<div class="col"></div>'.repeat(columns());
+  place((store.rest || []).map((useCase) => nodes.get(useCase.id)).filter(Boolean), grid);
+}
+
+function renderFilters(state, view) {
+  const link = (extra) => `#/?${query({ ...state, open: '', ...extra })}`;
+  const opt = (name, id, label, count) => `<a class="opt${state[name] === id ? ' on' : ''}" href="${link({ [name]: id })}">${esc(label)}<b>${count}</b></a>`;
+  const group = (title, name, rows, allLabel) =>
+    `<section class="fgroup"><h3>${title}</h3><div class="opts">${opt(name, '', allLabel, view.any(name))}${rows.map(([id, label]) => opt(name, id, label, view.count(name, (useCase) => (name === 'model' ? idsOf(useCase) : [useCase[name]])).get(id) || 0)).join('')}</div></section>`;
+  // Every option of a filter, with what it would leave. The key of an option is the model it names, or its own field.
+  const keyOf = (name) => (name === 'model' ? idsOf : (useCase) => [useCase[name]]);
+  const countOf = (name) => view.count(name, keyOf(name));
+  // The options keep the order of their list, the models go by count, and the one chosen stays even when nothing matches it any more.
+  const listed = (name, labelOf, order = []) =>
+    [...new Set([...countOf(name).keys(), state[name]])]
+      .filter((id) => id && labelOf(id))
+      .sort((a, b) => (order.length ? order.indexOf(a) - order.indexOf(b) : (countOf(name).get(b) || 0) - (countOf(name).get(a) || 0)))
+      .map((id) => [id, labelOf(id)])
+      .slice(0, name === 'model' ? 14 : Infinity);
+  const activityOrder = store.activities?.list.map((activity) => activity.id) || [];
+  const industryOrder = store.industries?.list.map((industry) => industry.id) || [];
+  filters.innerHTML = `<div class="filters-bar"><h2>Filter</h2><button type="button" class="text-link" data-reset>Reset all</button><button type="button" class="icon-btn" data-flip aria-label="Close the filters">${ICON.close}</button></div>
+    <section class="fgroup"><h3>Period</h3><div class="seg">${[['24h', '24h'], ['7d', '7d'], ['30d', '30d'], ['all', 'All time']]
+      .map(([id, label]) => `<a class="${state.period === id ? 'on' : ''}" href="${link({ period: id })}">${label}</a>`)
+      .join('')}</div></section>
+    ${group('Result', 'tone', TONES.filter(([id]) => view.count('tone', (u) => [u.tone]).get(id) || state.tone === id), 'Any result')}
+    ${group('What they did', 'activity', listed('activity', (id) => store.activities?.labelOf[id], activityOrder), 'Everything')}
+    ${group('Industry', 'industry', listed('industry', (id) => store.industries?.labelOf[id], industryOrder), 'Every industry')}
+    ${group('Model', 'model', listed('model', nameOf), 'Every model')}
+    ${store.sinceDate ? `<section class="fgroup"><h3>Added</h3><div class="opts">${opt('since', '1', `Since your last visit on ${dayLabel(store.sinceDate)}`, view.arrivals)}</div></section>` : ''}`;
+}
+
+function renderChrome(state, view) {
+  const chips = [
+    state.model && ['model', nameOf(state.model)],
+    state.activity && ['activity', store.activities?.labelOf[state.activity] || state.activity],
+    state.industry && ['industry', store.industries?.shortOf[state.industry] || state.industry],
+    state.tone && ['tone', TONES.find(([id]) => id === state.tone)?.[1]],
+    state.since && store.sinceDate && ['since', `since ${dayLabel(store.sinceDate)}`],
+  ].filter(Boolean);
+  document.querySelector('.chips').innerHTML = chips
+    .map(([name, label]) => `<a class="chip" href="${go({ [name]: '' })}" title="Clear this filter">${esc(label)}${ICON.close}</a>`)
+    .join('');
+  filterButton.classList.toggle('on', chips.length > 0);
+  filterButton.querySelector('b').textContent = chips.length ? chips.length : '';
+}
+
+function render() {
+  const state = route();
+  const key = JSON.stringify({ ...state, open: '' });
+  if (!store.useCases || !store.taxonomy) {
+    app.innerHTML = '<p class="empty">The first daily run has not finished yet. Come back shortly.</p>';
+    return;
+  }
+  const view = compute(state);
+  if (key !== shown) {
+    shown = key;
+    renderList(state, view);
+  }
+  renderChrome(state, view);
+  if (filterIsOpen) renderFilters(state, view);
+  // A use case that was already open stays put when only a filter changed under it.
+  if (state.open !== shownId) showDetail(state.open, Boolean(state.open));
+}
+
+function setFilters(open) {
+  filterIsOpen = open;
+  filters.classList.toggle('open', open);
+  filterButton.setAttribute('aria-expanded', String(open));
+  if (open) renderFilters(route(), compute(route()));
+}
+
+document.addEventListener('click', (event) => {
+  const control = event.target.closest('[data-open], [data-close], [data-step], [data-more], [data-flip], [data-reset]');
+  if (control) {
+    if (control.hasAttribute('data-open')) location.hash = go({ open: control.dataset.open });
+    if (control.hasAttribute('data-close')) location.hash = go({ open: '' });
+    if (control.hasAttribute('data-step')) {
+      const next = store.order[store.order.indexOf(route().open) + Number(control.dataset.step)];
+      if (next) location.hash = go({ open: next });
+    }
+    if (control.hasAttribute('data-more')) {
+      const quote = control.parentElement.querySelector('blockquote');
+      quote.classList.toggle('clamped');
+      control.textContent = quote.classList.contains('clamped') ? 'Read the whole excerpt' : 'Show less';
+    }
+    if (control.hasAttribute('data-flip')) setFilters(!filterIsOpen);
+    if (control.hasAttribute('data-reset')) location.hash = '#/';
+    return;
+  }
+  // A click anywhere else shuts the filters.
+  if (filterIsOpen && !event.target.closest('#filters, #filter')) setFilters(false);
+  // A whole entry opens its use case. A link or a button inside it does what it says instead.
+  const card = event.target.closest('.entry, .feature-main');
+  if (card && !event.target.closest('a, button')) location.hash = go({ open: card.dataset.uc });
+});
+filterButton.addEventListener('click', () => setFilters(!filterIsOpen));
+
+let timer;
+document.querySelector('#search').addEventListener('input', (event) => {
+  clearTimeout(timer);
+  const q = event.target.value.trim();
+  timer = setTimeout(() => (location.hash = go({ q })), 220);
+});
+document.querySelector('#search').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target.value) {
+    event.target.value = '';
+    location.hash = go({ q: '' });
+  }
+});
+
+window.addEventListener('keydown', (event) => {
+  // A key is for whatever has the focus, so typing in a field never moves around the page.
+  if (event.target.closest?.('input, textarea, select')) return;
+  if (event.key === '/') {
+    event.preventDefault();
+    document.querySelector('#search').focus();
+  } else if (event.key === 'Escape') {
+    if (filterIsOpen) setFilters(false);
+    else if (sheetIsOpen()) location.hash = go({ open: '' });
+  } else if (sheetIsOpen() && (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !event.target.closest?.('a.m, input')) {
+    const next = store.order[store.order.indexOf(route().open) + (event.key === 'ArrowRight' ? 1 : -1)];
+    if (next) location.hash = go({ open: next });
+  }
+});
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(relayout, 150);
+});
 
 async function boot() {
   const optional = async (path) => {
@@ -442,57 +601,35 @@ async function boot() {
     : await Promise.all([optional('config/tasks.json'), optional('data/use-cases.json'), optional('data/meta.json'), optional('data/pictures.json'), optional('config/industries.json'), optional('config/activities.json')]);
   if (taxonomy) {
     taxonomy.labelOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task.label]));
-    taxonomy.taskOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task]));
     taxonomy.groupOf = Object.fromEntries(taxonomy.tasks.map((task) => [task.id, task.group]));
-    taxonomy.groupLabel = Object.fromEntries(taxonomy.groups.map((group) => [group.id, group.label]));
-    taxonomy.groupShort = Object.fromEntries(taxonomy.groups.map((group) => [group.id, group.label.split(/[ &/]+/)[0]]));
   }
-  const industries = industryConfig?.industries || [];
-  if (industries.length) {
-    store.industries = {
-      list: industries,
-      labelOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.label])),
-      shortOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.short])),
-      aboutOf: Object.fromEntries(industries.map((industry) => [industry.id, industry.about])),
-    };
-  }
-  const activities = activityConfig?.activities || [];
-  if (activities.length) {
-    store.activities = {
-      list: activities,
-      labelOf: Object.fromEntries(activities.map((activity) => [activity.id, activity.label])),
-      aboutOf: Object.fromEntries(activities.map((activity) => [activity.id, activity.about])),
-    };
-  }
+  const pick = (list, field) => Object.fromEntries((list || []).map((item) => [item.id, item[field]]));
+  store.industries = industryConfig?.industries?.length ? { list: industryConfig.industries, labelOf: pick(industryConfig.industries, 'label'), shortOf: pick(industryConfig.industries, 'short') } : null;
+  store.activities = activityConfig?.activities?.length ? { list: activityConfig.activities, labelOf: pick(activityConfig.activities, 'label') } : null;
   Object.assign(store, { taxonomy, useCases, meta });
   // The file names the pictures relative to the data folder; the page says where that folder is.
   store.pictures =
     pictures &&
     Object.fromEntries(Object.entries(pictures.items).map(([id, item]) => [id, { ...item, src: `${page.pictureBase || 'data/'}${item.file}`, model: pictures.model }]));
   store.models = useCases ? modelPattern(useCases.items) : null;
+  store.modelOf = useCases ? idsByName(useCases.items) : null;
+  const searchBox = document.querySelector('#search');
+  const syncSearch = () => {
+    const q = route().q;
+    if (document.activeElement !== searchBox && searchBox.value !== q) searchBox.value = q;
+  };
+  window.addEventListener('hashchange', () => {
+    syncSearch();
+    render();
+  });
   try {
     const since = lastVisit();
     store.sinceDate = since ? dayOf(since) : '';
   } catch {
     // Without storage for it, nothing can be said about the last visit.
   }
+  syncSearch();
   render();
-  window.addEventListener('hashchange', render);
-  app.addEventListener('click', (event) => {
-    // Only one menu is open at a time, and a click anywhere else closes it.
-    const inside = event.target.closest('details.menu');
-    for (const open of app.querySelectorAll('details.menu[open]')) if (open !== inside) open.open = false;
-    if (event.target.closest('[data-open]')) return (location.hash = go({ open: event.target.closest('[data-open]').dataset.open }));
-    if (event.target.closest('a, summary')) return;
-    const card = event.target.closest('.card');
-    if (card) location.hash = go({ open: card.dataset.uc });
-  });
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') for (const open of app.querySelectorAll('details.menu[open]')) open.open = false;
-    if (event.key !== '/' || event.target.closest('input, textarea, select')) return;
-    event.preventDefault();
-    document.querySelector('#search')?.focus();
-  });
 }
 
 boot();

@@ -104,7 +104,7 @@ export async function savePictures(items, { token, model, style, undrawn = [], r
       if (shrunk === 'missing') return { ...status, tool: false, output };
       if (!shrunk) continue;
       await writeFile(new URL(`data/pictures/${name}.jpg`, ROOT), shrunk.bytes);
-      output.items[item.id] = { file: `pictures/${name}.jpg`, from: 'post', alt: candidate.alt, page: candidate.page, origin: candidate.url, width: shrunk.width, height: shrunk.height };
+      output.items[item.id] = { file: `pictures/${name}.jpg`, from: 'post', via: candidate.via, alt: candidate.alt, page: candidate.page, origin: candidate.url, width: shrunk.width, height: shrunk.height };
       item.original = candidate.url;
       found = candidate;
       break;
