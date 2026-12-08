@@ -3,17 +3,17 @@
  "items": {
   "50746237": {
    "file": "pictures/50746237.jpg",
-   "alt": "Drawing of a person at a laptop, with a monitor showing a grid of small pixel-art game sprites.",
-   "prompt": "A person at a desk types on a laptop with a blank screen, and the large monitor in front of them shows a neat grid of tiny, crisp pixel-art game sprites: a knight, a dragon, a mushroom, a spaceship, a potion bottle and a sword, each on a checkered transparency background. Flat vector editorial illustration with clean geometric shapes, a muted palette, and an off-white paper background. No text, no letters, no logos, no watermark.",
-   "seed": 42,
-   "drawnAt": "2026-12-08T04:50:50.093Z"
+   "prompt": "Flat interface picture, straight-on, edge to edge: a bold 4-by-4 grid of chunky pixel-art sprites, each square filled with a pale checkerboard transparency pattern so the little images float on nothing. Each cell holds one large 32x32-pixel icon with hard blocky pixels and crisp dark outlines: a red mushroom, a silver sword, a blue potion bottle, a green slime, a gold key, a heart, a torch, a shield. Saturated colors, few elements, no bezel or room, no lettering, a single empty rounded input bar below the grid. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat grid of chunky pixel-art sprites—mushroom, sword, potion, slime, key, heart, torch, shield—each floating on a checkerboard transparent square, with one empty input bar beneath.",
+   "seed": 44,
+   "drawnAt": "2026-12-08T06:07:49.394Z"
   },
   "50802571": {
    "file": "pictures/50802571.jpg",
-   "alt": "Drawing of four people talking around a meeting table, with a laptop showing an audio waveform in several colors.",
-   "prompt": "Four people around a meeting table talk, and a laptop on the table shows a long audio waveform cut into segments in different colors, one color for each speaker. Flat vector editorial illustration with clean geometric shapes, a muted palette, and an off-white paper background. No text, no letters, no logos, no watermark.",
-   "seed": 42,
-   "drawnAt": "2026-12-08T04:48:29.582Z"
+   "prompt": "Flat interface diagram, viewed straight on, filling the frame: a tidy grid of sixteen thin horizontal meeting-audio strips, four per row. Each strip shows a dark grey waveform whose speech chunks are filled with bold blocks in one of only four saturated colors, one color per speaker, separated by narrow black gaps of silence. Block counts and lengths vary from strip to strip, with three or four colors per strip. Colors are assigned purely by voice shape, and no transcript appears. No text, icons, or logos anywhere. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A grid of audio timelines in which the speech of a meeting is painted in three or four bright colors that mark different speakers.",
+   "seed": 44,
+   "drawnAt": "2026-12-08T06:07:49.394Z"
   }
  }
 }
