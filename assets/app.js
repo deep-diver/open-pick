@@ -206,12 +206,16 @@ function lastVisit() {
 const dayOf = (timestamp) => new Date(timestamp).toISOString().slice(0, 10);
 const dayLabel = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
+// The kinds of use that are only about having or trying a model. They come after the kinds in which a model was put to a purpose.
+const LATE = new Set(['run', 'compare']);
+
 // One of each kind of use in turn, newest first, so that a column never runs on with the same thing.
 function interleave(items) {
   const kinds = new Map();
   for (const item of items) kinds.set(item.activity || 'other', [...(kinds.get(item.activity || 'other') || []), item]);
+  const order = [...kinds].sort(([a], [b]) => LATE.has(a) - LATE.has(b));
   const out = [];
-  for (let round = 0; out.length < items.length; round++) for (const list of kinds.values()) if (list[round]) out.push(list[round]);
+  for (let round = 0; out.length < items.length; round++) for (const [, list] of order) if (list[round]) out.push(list[round]);
   return out;
 }
 
@@ -315,8 +319,9 @@ function relatedTo(useCase) {
 }
 
 // One use case at a time, as something to read, in the order a reader asks for it: what was done, with its picture beside the headline,
-// what came of it, how it was done, where to read it, and what to read next. The rest is kept for the end: the words of the post, the preview card
-// of a linked page, and the groups the use case was filed under. A part is left out when the post says nothing for it. Nothing is filled in.
+// what came of it, how it was done, where to read it, and what to read next. The post is linked once, under the sentence; the row further down
+// leads to the models on the Hub. The rest is kept for the end: the words of the post, the preview card of a linked page, and the groups
+// the use case was filed under. A part is left out when the post says nothing for it. Nothing is filled in.
 function caseSheet(useCase) {
   const detail = useCase.detail || {};
   const picture = pictureOf(useCase);
@@ -357,7 +362,7 @@ function caseSheet(useCase) {
       <div class="case-head">
         <div>
           <h2 class="case-title">${esc(headlineOf(useCase))}</h2>
-          <p class="case-meta">${toneOf(useCase)}<a href="${esc(useCase.url)}" target="_blank" rel="noopener">${esc(source)} ${ICON.out}</a><span>${shortAgo(useCase.createdAt)}</span></p>
+          <p class="case-meta">${toneOf(useCase)}<span>${esc(source)}</span><span>${shortAgo(useCase.createdAt)}</span></p>
         </div>
         ${thumb(useCase, false)}
       </div>
@@ -379,10 +384,7 @@ function caseSheet(useCase) {
             </dl></section>`
           : ''
       }
-      <section class="sources">
-        <a class="btn" href="${esc(useCase.url)}" target="_blank" rel="noopener">Read the post on ${esc(source)} ${ICON.out}</a>
-        ${ids.map(([kind, id]) => `<a class="btn" href="${hubUrl(kind, id)}" target="_blank" rel="noopener">${esc(nameOf(id))} on the Hub ${ICON.out}</a>`).join('')}
-      </section>
+      ${ids.length ? `<section class="sources">${ids.map(([kind, id]) => `<a class="btn" href="${hubUrl(kind, id)}" target="_blank" rel="noopener">${esc(nameOf(id))} on the Hub ${ICON.out}</a>`).join('')}</section>` : ''}
       ${
         before || after
           ? `<nav class="step" aria-label="The use cases before and after this one">${

@@ -812,20 +812,6 @@ a.m:hover {
   font-size: 14px;
   color: var(--ink-3);
 }
-.case-meta a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.case-meta a svg {
-  width: 13px;
-  height: 13px;
-}
-.case-meta a:hover {
-  color: var(--accent);
-}
 .case section {
   margin-top: 32px;
 }
