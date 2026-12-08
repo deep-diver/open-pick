@@ -283,7 +283,7 @@ function render() {
       : `<span class="dot"></span><span>data ${ago(store.meta.generatedAt)}</span><a href="https://github.com/deep-diver/open-pick">GitHub ↗</a>`;
     document.querySelector('#foot').innerHTML = `${
       page.note ||
-      'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries and results are written by a model and can be wrong; each row links to the original.'
+      'Collected once a day from Hacker News, Mastodon, dev.to, and GitHub. Only posts where someone applied a model to get something done are listed. Summaries, results, and industries come from a model and can be wrong; each row links to the original.'
     } · <a href="https://github.com/deep-diver/open-pick">Source and config</a>`;
   }
 
