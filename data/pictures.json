@@ -145,24 +145,6 @@
    "seed": 42,
    "drawnAt": "2026-12-08T06:53:32.826Z"
   },
-  "50784864": {
-   "file": "pictures/50784864.jpg",
-   "prompt": "Flat interface picture: a bare dark terminal panel filling most of the frame, mostly empty, with only a handful of short abstract code lines in pale grey and one bright green caret block; to its right, a narrow vertical slot rack with a single small core block and four hand-drawn colored extension tiles, blue, orange, magenta, yellow, sliding into place beside it. Straight-on viewpoint, bold colors, clean vector style, no text, no letters, no numbers, no logos. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A flat illustration of a nearly empty dark code terminal beside a small rack where four brightly colored hand-added extension tiles click into place next to one core block.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:53:29.523Z"
-  },
-  "50784891": {
-   "file": "pictures/50784891.jpg",
-   "prompt": "Flat interface illustration, edge to edge: a dark chat panel split by a thin vertical line into two answer columns. Left column, narrower, shows only five short abstract indented code lines under a tiny tower-case icon, two lines crimson with warning triangles, its meter three of eight bars lit. Right column shows the same code long and complete under a cloud outline, every line emerald and clean, its meter eight of eight bars lit, ending in a checkmark shape. Charcoal background, bold crimson and emerald, no text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A flat side-by-side interface comparison: a narrow column of short, partly red-flagged code lines under a small tower icon versus a tall column of complete emerald code lines under a cloud icon.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:53:26.641Z"
-  },
   "50784906": {
    "file": "pictures/50784906.jpg",
    "prompt": "Flat interface picture, viewed straight on, filling the frame edge to edge: a dark chat window with three short exchange rows, each a small teal user bubble above a wider grey reply block, every row marked by a bold green check. Along the right edge a slim sidebar holds two gauges, one memory bar filled about three quarters and a speed meter, plus a two-position toggle with a graphics-chip glyph and a processor glyph. Charcoal, teal, green. Replies drawn as a few abstract bars, no readable text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
@@ -181,18 +163,9 @@
    "seed": 42,
    "drawnAt": "2026-12-08T06:53:17.735Z"
   },
-  "50784980": {
-   "file": "pictures/50784980.jpg",
-   "prompt": "Flat interface illustration, front-on, edge to edge: a Hacker News–style reading app filling the whole frame. A stacked list of story rows, each with a hollow upvote triangle, a bold dark title made of a few abstract lines, and two short grey metadata lines beneath. One row is expanded into an inline comment thread of nested grey bars, ending in a small reply box beside two pill buttons, one glowing highlighted to show a choice being made. White background, dark text bars, one saturated orange accent, few elements, high contrast, no words, letters or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A clean flat illustration of a Hacker News–style story list app, with upvote triangles, story rows, and one expanded comment thread whose reply area offers two selectable buttons.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:53:15.164Z"
-  },
   "50785055": {
    "file": "pictures/50785055.jpg",
-   "prompt": "Flat interface picture: a dark chat assistant window fills the frame edge to edge, one bold teal accent, showing a short exchange — a single user prompt rendered as a rounded pill with abstract lines, and below it a taller generated answer block with a few abstract grey lines and a small code-snippet box. In the lower corner, a thick circular gauge ring sits almost fully filled in teal, leaving a thin grey gap, beside two tiny unlabeled silhouettes of a laptop and a small mini-PC. Straight-on view, flat vector style, high contrast, no text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "prompt": "Flat interface picture: a dark chat assistant window fills the frame edge to edge, one bold teal accent, showing a short exchange \u2014 a single user prompt rendered as a rounded pill with abstract lines, and below it a taller generated answer block with a few abstract grey lines and a small code-snippet box. In the lower corner, a thick circular gauge ring sits almost fully filled in teal, leaving a thin grey gap, beside two tiny unlabeled silhouettes of a laptop and a small mini-PC. Straight-on view, flat vector style, high contrast, no text. Clean and detailed. No text, letters, numbers, logos, or watermark.",
    "alt": "A flat illustration of a dark local chat assistant window with a prompt and generated answer block, next to a nearly full circular gauge and tiny laptop and mini-PC silhouettes.",
    "width": 640,
    "height": 640,
@@ -225,15 +198,6 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T06:53:02.828Z"
-  },
-  "50785420": {
-   "file": "pictures/50785420.jpg",
-   "prompt": "Flat interface picture, edge to edge, no readable text: a dark code editor filled with a large Python file drawn as indented rows of brightly colored rounded token blocks, syntax highlighting in cyan, amber and magenta. A narrow right-hand sidebar shows a second panel of config-style key-value lines as colored dashes, plus a single very long horizontal gauge bar filled almost entirely, glowing. Below, a small chat pane holds one code-block response in the same token-block style. Bold, high contrast, minimal, vector illustration. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A dark editor screen filled with a Python file drawn as colored code blocks, beside a config-file panel and one nearly full long context bar.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:53:00.082Z"
   },
   "50785664": {
    "file": "pictures/50785664.jpg",
@@ -274,7 +238,7 @@
   "50786193": {
    "file": "pictures/50786193.jpg",
    "from": "post",
-   "alt": "Qwen: Qwen3.8 27B vs Qwen: Qwen4 35B A3B (local Strata Balanced) · Score 8.7 vs 9.3 | AI BENCHY",
+   "alt": "Qwen: Qwen3.8 27B vs Qwen: Qwen4 35B A3B (local Strata Balanced) \u00b7 Score 8.7 vs 9.3 | AI BENCHY",
    "page": "https://aibenchy.com/compare/qwen-qwen3-8-27b-high/qwen-qwen4-35b-a3b-local-high/",
    "origin": "https://aibenchy.com/og/en/compare/selector.png",
    "width": 640,
@@ -318,7 +282,7 @@
   },
   "50786969": {
    "file": "pictures/50786969.jpg",
-   "prompt": "Flat interface illustration of a two-person chat filling the frame edge to edge, drawn as a clean graphic: on the right a small user bubble of abstract grey lines, on the left a larger reply bubble containing a miscalculated page-layout diagram — three overlapping blocks with mismatched widths, red dashed measurement arrows and tick marks, one block spilling past its container. Beside the bubble a small bold calculator keypad icon linked by a thin tool-call arrow. Bold accent red on off-white, no text, straight-on viewpoint. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "prompt": "Flat interface illustration of a two-person chat filling the frame edge to edge, drawn as a clean graphic: on the right a small user bubble of abstract grey lines, on the left a larger reply bubble containing a miscalculated page-layout diagram \u2014 three overlapping blocks with mismatched widths, red dashed measurement arrows and tick marks, one block spilling past its container. Beside the bubble a small bold calculator keypad icon linked by a thin tool-call arrow. Bold accent red on off-white, no text, straight-on viewpoint. Clean and detailed. No text, letters, numbers, logos, or watermark.",
    "alt": "A chat window where the reply bubble holds a layout diagram with mismatched block widths and red measurement arrows, next to a calculator keypad icon suggesting the model needs a maths tool.",
    "width": 640,
    "height": 640,
@@ -327,7 +291,7 @@
   },
   "50786984": {
    "file": "pictures/50786984.jpg",
-   "prompt": "Flat interface illustration, straight-on, filling the frame edge to edge: a dark-themed local coding-agent web UI. A narrow left sidebar holds a stacked tree of small file icons in orange, blue and yellow. The main pane is one huge editor packed with short syntax-colored bars of code — green, orange, blue and grey — in tightly indented blocks, stacked across several file tabs. Along the bottom runs a slim terminal strip with a few plain grey command lines and a single green output block. No letters, numbers or logos. Bold, high-contrast, few elements. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "prompt": "Flat interface illustration, straight-on, filling the frame edge to edge: a dark-themed local coding-agent web UI. A narrow left sidebar holds a stacked tree of small file icons in orange, blue and yellow. The main pane is one huge editor packed with short syntax-colored bars of code \u2014 green, orange, blue and grey \u2014 in tightly indented blocks, stacked across several file tabs. Along the bottom runs a slim terminal strip with a few plain grey command lines and a single green output block. No letters, numbers or logos. Bold, high-contrast, few elements. Clean and detailed. No text, letters, numbers, logos, or watermark.",
    "alt": "A flat picture of a dark local coding agent's web interface: a file-tree sidebar beside a large editor full of colorful abstract code lines, with a slim terminal strip below.",
    "width": 640,
    "height": 640,
@@ -354,7 +318,7 @@
   },
   "50787925": {
    "file": "pictures/50787925.jpg",
-   "prompt": "Flat interface illustration, viewed straight on and filling the frame: a single company-analysis checklist page of twenty-seven rows, most ticked with bold green checkmarks, a few crossed out in red. A slim vertical score bar glows bright green beside it. In the lower corner a small dark calculation panel of abstract rows, one struck through in red. No words, letters or digits anywhere — only checkmarks, crosses, bars and placeholder lines. Bold, high-contrast, clean vector style. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "prompt": "Flat interface illustration, viewed straight on and filling the frame: a single company-analysis checklist page of twenty-seven rows, most ticked with bold green checkmarks, a few crossed out in red. A slim vertical score bar glows bright green beside it. In the lower corner a small dark calculation panel of abstract rows, one struck through in red. No words, letters or digits anywhere \u2014 only checkmarks, crosses, bars and placeholder lines. Bold, high-contrast, clean vector style. Clean and detailed. No text, letters, numbers, logos, or watermark.",
    "alt": "A flat illustration of a stock-analysis checklist with twenty-seven rows, mostly green checkmarks and a few red crosses, next to a bright green score bar and a small calculation panel.",
    "width": 640,
    "height": 640,
@@ -388,15 +352,6 @@
    "seed": 42,
    "drawnAt": "2026-12-08T06:52:19.685Z"
   },
-  "50791699": {
-   "file": "pictures/50791699.jpg",
-   "prompt": "Flat interface illustration, edge to edge: a web browser viewport filled by a chunky retro side-scrolling platformer built as a web page — saturated blue sky, floating orange brick blocks, green pipes, gold coins, white clouds, and one small pixel hero mid-jump above a tiled ground. Bold, high-contrast pixel art, clean rectangles, no scenery around it. Tucked into the lower corner, a small second preview window shows a top-down medieval strategy map in muted greens and greys with tiny soldier sprites. Direct straight-on viewpoint, vivid colors, few elements. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A browser window showing a bright pixel-art side-scrolling platformer clone, with a small second preview of a top-down medieval strategy game.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:52:16.653Z"
-  },
   "50792341": {
    "file": "pictures/50792341.jpg",
    "prompt": "Flat interface illustration, edge to edge, no text: a vertical chat transcript on white. Four stacked conversation rounds, each with a soft grey thought-cloud panel sitting above a reply bubble. The oldest three thought clouds are dimmed, faded, and sealed with a tiny padlock. The newest thought cloud at the bottom is wide open and glowing bright yellow, a large pencil rewriting one scribbled line inside it into a bold red scribble; directly below it, a fresh agent reply bubble. Straight-on view, flat vector, bold colors, one clear subject. Clean and detailed. No text, letters, numbers, logos, or watermark.",
@@ -408,7 +363,7 @@
   },
   "50794455": {
    "file": "pictures/50794455.jpg",
-   "prompt": "Flat interface picture, straight-on, filling the frame edge to edge: an enormous dense grid of hundreds of small photo thumbnails — a parcel left at a front door, a cat on a sofa, a receipt, a beach sunset, a document scan, a plate of food, a street scene — arranged in tight rows and clustered into five category groups, each group ringed and separated by a thick colored band: teal, amber, magenta, lime, slate. The tiles are crisp and varied, the color groups unmistakable, with no cursor, panels, or figures anywhere. Bold, high-contrast, screenshot-clean. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "prompt": "Flat interface picture, straight-on, filling the frame edge to edge: an enormous dense grid of hundreds of small photo thumbnails \u2014 a parcel left at a front door, a cat on a sofa, a receipt, a beach sunset, a document scan, a plate of food, a street scene \u2014 arranged in tight rows and clustered into five category groups, each group ringed and separated by a thick colored band: teal, amber, magenta, lime, slate. The tiles are crisp and varied, the color groups unmistakable, with no cursor, panels, or figures anywhere. Bold, high-contrast, screenshot-clean. Clean and detailed. No text, letters, numbers, logos, or watermark.",
    "alt": "A dense grid of small photo thumbnails sorted into five color-banded category groups, showing thousands of personal photos being categorized automatically.",
    "width": 640,
    "height": 640,
@@ -442,24 +397,6 @@
    "seed": 42,
    "drawnAt": "2026-12-08T06:51:56.798Z"
   },
-  "50800046": {
-   "file": "pictures/50800046.jpg",
-   "prompt": "Flat pixel art illustration: a small retro 2D platformer game fills most of the frame, bright blue sky, green blocky platforms, a chunky hero sprite mid-jump, gold coins and a row of heart icons along the top as its only status display. Along one narrow side sits a thin vertical strip of colored code bars with one line flagged by a red bug icon and a green check mark beside it, showing issues being found and fixed one at a time. No letters, numbers or logos. Bold saturated colors, clean flat viewpoint, no people or hardware. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "Pixel art of a small retro platformer game made from AI-generated code, with a narrow strip of code bars beside it showing a red bug flagged and a green check.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:51:53.538Z"
-  },
-  "50801279": {
-   "file": "pictures/50801279.jpg",
-   "prompt": "Flat interface picture, edge to edge: a single dark chat window filling the frame, no room, no hardware, straight-on view. Top: a user message bubble containing three small drawings — a founding-era gentleman in colonial dress, a moon with a planted flag, and a boot print — plus a few short abstract text lines. Below: a tall assistant reply block of dense abstract gray text lines, rendered in a confident blue tone, with a bold red X badge overlapping its corner. Beside the reply sits one small chip icon of a compressed, half-shrunk model file. Clean, high contrast, bold simple shapes. Clean and detailed. No text, letters, numbers, logos, or watermark.",
-   "alt": "A chat interface showing a prompt with drawings of a colonial gentleman, a flag on the moon, and a boot print, answered by a long confident block of text marked with a red X.",
-   "width": 640,
-   "height": 640,
-   "seed": 42,
-   "drawnAt": "2026-12-08T06:51:49.997Z"
-  },
   "50801588": {
    "file": "pictures/50801588.jpg",
    "from": "post",
@@ -488,7 +425,7 @@
   "mastodon:117739771949045459": {
    "file": "pictures/mastodon-117739771949045459.jpg",
    "from": "post",
-   "alt": "Qwen3.8 vs. Qwen4: Welches KI-Modell korrigiert Podcast-Transkripte besser? – Steiger Legal",
+   "alt": "Qwen3.8 vs. Qwen4: Welches KI-Modell korrigiert Podcast-Transkripte besser? \u2013 Steiger Legal",
    "page": "https://steigerlegal.ch/2026/12/06/vergleich-qwen38-qwen4-podcast-transkript/",
    "origin": "https://assets.chaos.social/cache/preview_cards/images/052/280/170/original/48f79feed2ebaa5d.png",
    "width": 480,
@@ -505,7 +442,7 @@
   },
   "mastodon:117740235889788076": {
    "file": "pictures/mastodon-117740235889788076.jpg",
-   "prompt": "Flat vector interface illustration: a single small square black touch-display module dominates the frame, its screen glowing with four chunked color tiles in teal, amber, magenta and green over a dark bezel, drawn face-on like a product render cropped edge to edge. Behind and below it, one tall narrow column of indented abstract code rows—short grey and blue bars stepping left and right, no readable characters—suggests a generated configuration block. Sparse palette, deep navy background, crisp edges, high contrast for thumbnail legibility. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "prompt": "Flat vector interface illustration: a single small square black touch-display module dominates the frame, its screen glowing with four chunked color tiles in teal, amber, magenta and green over a dark bezel, drawn face-on like a product render cropped edge to edge. Behind and below it, one tall narrow column of indented abstract code rows\u2014short grey and blue bars stepping left and right, no readable characters\u2014suggests a generated configuration block. Sparse palette, deep navy background, crisp edges, high contrast for thumbnail legibility. Clean and detailed. No text, letters, numbers, logos, or watermark.",
    "alt": "Flat illustration of a small square smart-home touch display showing four bright control tiles, set against a single column of indented abstract configuration lines.",
    "width": 640,
    "height": 640,
