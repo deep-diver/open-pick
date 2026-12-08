@@ -215,6 +215,24 @@
    "seed": 42,
    "drawnAt": "2026-12-08T13:09:00.604Z"
   },
+  "50807699": {
+   "file": "pictures/50807699.jpg",
+   "prompt": "Flat interface illustration, straight-on, filling the whole frame edge to edge: a wide dark code editor whose panes are packed with tight rows of colored code blocks — bright orange keywords, teal strings, gray punctuation bars — reading as dense, clean, correct code. Overlapping its lower-left corner sits a small pale panel holding a crude hand-drawn wireframe: four empty rectangles and two circles arranged as one layout. Between the wireframe and the code rows runs a thick jagged red break with a large red question-mark-shaped gap. Bold high contrast, few elements, no characters. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A dark code editor full of neatly colored code blocks, with a small overlay panel showing a rough wireframe sketch of a requested layout, separated from the code by a jagged red break.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T13:22:23.943Z"
+  },
+  "50807729": {
+   "file": "pictures/50807729.jpg",
+   "prompt": "Isometric pixel-art illustration, flat and clean, no readable text: a small blocky town fills the frame, three simple buildings — a bakery with a striped awning, a market stall, a work desk — joined by a bright yellow dashed walking route. A tiny courier sprite carrying a loaf follows the path. Overlaid at the upper right, one floating dark panel holds six short rows of colored blocks in orange, cyan and lime, suggesting a handful of one-word commands, no letters or numbers. Bold saturated colors, few elements, game-window framing. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "Isometric pixel-art town where a small sprite carrying bread follows a dashed yellow route between a bakery, a market stall and a work desk, with a floating panel of six short colored code-like lines.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T13:22:20.752Z"
+  },
   "devto:5203021": {
    "file": "pictures/devto-5203021.jpg",
    "from": "post",
