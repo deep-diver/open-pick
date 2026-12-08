@@ -167,6 +167,49 @@ export function extractHubIds(text, knownOrgs, knownModelIds = null) {
   return { models: [...found.model], datasets: [...found.dataset], spaces: [...found.space] };
 }
 
+const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// A way to tell which models a text names, from the models that are known, each given as { id, quality }.
+// A model is named by the letters and numbers of its name on the Hub, whichever punctuation stands between them,
+// or by a lead that points at it alone: "Qwen4 35b" or "Kimi k3.1", where one model has that start. A lead that several
+// models share, as "Qwen3" does, names none of them. The mention may still go on, as a quantization of the model does, but not with another number: "Qwen4.5" is not "Qwen4".
+// Of two models with the same name, the one of higher quality is named.
+export function modelNames(known) {
+  const whole = new Map();
+  for (const { id, quality } of known) {
+    const key = String(id).split('/')[1]?.toLowerCase().match(/[a-z]+|\d+/g)?.join(' ');
+    if (!key) continue;
+    if (!whole.has(key) || quality > whole.get(key).quality) whole.set(key, { id, quality });
+  }
+  const keys = [...whole.keys()];
+  const leads = new Map([...whole].map(([key, { id }]) => [key, id]));
+  for (const key of keys) {
+    const tokens = key.split(' ');
+    for (let take = tokens.length - 1; take >= 2; take--) {
+      const lead = tokens.slice(0, take).join(' ');
+      if (whole.has(lead) || leads.has(lead)) continue;
+      const starts = keys.filter((other) => other.startsWith(lead));
+      const shortest = starts.reduce((a, b) => (a.length <= b.length ? a : b));
+      if (starts.every((other) => other.startsWith(shortest))) leads.set(lead, whole.get(shortest).id);
+      else leads.set(lead, null);
+    }
+  }
+  const patterns = [...leads]
+    .filter(([, id]) => id)
+    .map(([lead, id]) => ({ id, re: new RegExp(`(?<![\\w])${lead.split(' ').map(escapeRe).join('[\\s\\-_.]*')}(?![\\w]|\\.\\d)`, 'i') }))
+    .sort((a, b) => b.re.source.length - a.re.source.length);
+  return (text) => {
+    let rest = String(text || '');
+    const hits = new Map();
+    for (const { id, re } of patterns) {
+      if (!re.test(rest)) continue;
+      hits.set(id, true);
+      rest = rest.replace(re, (found) => ' '.repeat(found.length));
+    }
+    return [...hits.keys()];
+  };
+}
+
 export function classifyTask(text, taxonomy) {
   const value = String(text).toLowerCase();
   const hit = (keyword) => {
@@ -189,15 +232,17 @@ export const compact = (n) => {
   return String(value);
 };
 
-// One Hacker News story can give thirty use cases, and then the page is that discussion. Each story keeps at most `perStory` of them, the newest.
+// One Hacker News story can give thirty use cases, and then the page is that discussion. Each story keeps at most `perStory` of its comments:
+// the ones that are use cases, then the ones not read yet, then the ones found to be no use, the newest first in each.
 // Returns what is left and how many were left out.
 export function spreadStories(list, perStory) {
   const stories = new Map();
   for (const item of list) {
     if (item.source === 'hn-comment' && item.title) stories.set(item.title, [...(stories.get(item.title) || []), item]);
   }
+  const rank = (item) => (typeof item.summary === 'string' && item.summary ? 0 : item.summary === undefined ? 1 : 2);
   const dropped = new Set();
-  for (const same of stories.values()) same.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(perStory).forEach((item) => dropped.add(item));
+  for (const same of stories.values()) same.sort((a, b) => rank(a) - rank(b) || Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(perStory).forEach((item) => dropped.add(item));
   return [list.filter((item) => !dropped.has(item)), dropped.size];
 }
 

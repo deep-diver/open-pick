@@ -26,12 +26,18 @@ const BRIDGED_LINK_BOTS = /lemmy|lemmus|sh\.itjust\.works|feddit|reddthat|progra
 export async function hackerNews(config, sinceTs) {
   const stories = [];
   const comments = [];
+  // Each post remembers the searches that found it, so that it can be seen where the candidates come from.
+  const found = new Map();
+  const take = (hits, query) => {
+    for (const hit of hits) found.set(hit.objectID, [...new Set([...(found.get(hit.objectID) || []), query])]);
+    return hits;
+  };
   for (const query of config.storyQueries) {
-    stories.push(...(await algolia(query, 'story', sinceTs)));
+    stories.push(...take(await algolia(query, 'story', sinceTs), query));
     await sleep(120);
   }
   for (const query of config.commentQueries) {
-    comments.push(...(await algolia(query, 'comment', sinceTs)));
+    comments.push(...take(await algolia(query, 'comment', sinceTs), query));
     await sleep(120);
   }
   return {
@@ -44,6 +50,7 @@ export async function hackerNews(config, sinceTs) {
       createdAt: s.created_at,
       score: Number(s.points) || 0,
       comments: s.num_comments || 0,
+      found: found.get(s.objectID) || [],
     })),
     comments: dedupeBy(comments, 'objectID').map((c) => ({
       id: c.objectID,
@@ -52,6 +59,7 @@ export async function hackerNews(config, sinceTs) {
       title: c.story_title || '',
       text: htmlToText(c.comment_text || ''),
       createdAt: c.created_at,
+      found: found.get(c.objectID) || [],
     })),
   };
 }

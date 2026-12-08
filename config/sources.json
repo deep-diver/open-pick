@@ -1,8 +1,14 @@
 {
   "hn": {
     "storyQueries": ["LLM", "open weights", "local LLM", "Qwen", "DeepSeek", "Llama", "Mistral", "Stable Diffusion", "Whisper", "RAG", "Show HN AI", "fine-tuned"],
-    "commentQueries": ["huggingface", "open weights", "local LLM", "fine-tuned", "Whisper", "Qwen", "DeepSeek", "Llama", "Flux", "embeddings", "RAG", "I trained", "I fine-tuned"],
-    "perStory": 10
+    "commentQueries": [
+      "huggingface", "open weights", "local LLM", "RAG",
+      "Qwen", "DeepSeek", "Llama", "Whisper", "Gemma", "Phi", "GLM", "Kimi", "Mistral", "MiniMax", "Flux", "Parakeet",
+      "ollama", "llama.cpp", "MLX",
+      "I trained", "I run", "I use", "I made", "I'm using", "I've been using", "I switched", "I replaced", "I wrote",
+      "OCR", "TTS", "transcribe", "photos", "medical", "legal", "search engine"
+    ],
+    "perStory": 6
   },
   "mastodon": {
     "instances": ["mastodon.social", "fosstodon.org", "hachyderm.io", "mas.to", "techhub.social"],
@@ -10,7 +16,11 @@
   },
   "devto": { "tags": ["ai", "llm", "machinelearning", "huggingface", "ollama", "rag", "langchain", "qwen", "llama", "mistral", "stablediffusion", "finetuning", "aiagents", "deepseek"] },
   "github": {
-    "queries": ["huggingface", "local llm", "ollama", "whisper", "fine-tune", "text-to-image", "stable diffusion", "embedding model"],
+    "queries": [
+      "local llm", "llama.cpp", "ollama", "qwen", "llama", "deepseek", "gemma", "mistral", "kimi", "glm",
+      "whisper", "speech-to-text", "tts", "subtitle", "ocr", "pdf", "document", "rag", "vlm", "yolo",
+      "comfyui", "flux", "diffusers", "transformers", "video", "music", "robot", "home assistant", "education", "excel", "android"
+    ],
     "createdDays": 7,
     "minStars": 10
   },

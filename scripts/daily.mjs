@@ -1,8 +1,8 @@
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, pool, repoPath, dropDuplicates, spreadStories, toDate } from './lib.mjs';
+import { ROOT, classifyTask, compact, extractHubIds, hub, http, loadJSON, loadOptionalJSON, loadText, modelFacts, modelNames, pool, repoPath, dropDuplicates, spreadStories, toDate } from './lib.mjs';
 import * as fetchers from './sources.mjs';
 import { savePictures } from './pictures.mjs';
-import { classifyIndustries, describeUseCases, judgeUseCases, llmConfig, secondLook, summarizeUseCases, titleUseCases, writePicturePrompts } from './llm.mjs';
+import { classifyIndustries, describeUseCases, headlineUseCases, judgeUseCases, llmConfig, secondLook, summarizeUseCases, writePicturePrompts } from './llm.mjs';
 
 const taxonomy = await loadJSON('config/tasks.json');
 const config = await loadJSON('config/sources.json');
@@ -91,24 +91,7 @@ for (const x of trend || []) {
 }
 for (const useCase of prevUseCases.items) for (const id of useCase.models || []) learn(id, null, 0);
 const best = new Map([...known.entries()].map(([name, options]) => [name, [...options].sort((a, b) => b.quality - a.quality)[0]]));
-const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const namePatterns = [...best.entries()]
-  .map(([name, info]) => ({
-    info,
-    re: new RegExp(`(?<![\\w])${(name.match(/[a-z]+|\d+/g) || []).map(escapeRe).join('[\\s\\-_.]*')}(?![\\w])`, 'i'),
-  }))
-  .sort((a, b) => b.re.source.length - a.re.source.length);
-
-function modelMentions(text) {
-  let rest = text;
-  const hits = new Map();
-  for (const { info, re } of namePatterns) {
-    if (!re.test(rest)) continue;
-    hits.set(info.id, info);
-    rest = rest.replace(re, (found) => ' '.repeat(found.length));
-  }
-  return [...hits.values()];
-}
+const mentions = modelNames([...best.values()]);
 const FALLBACK_TASK = { 'image-text-to-text': 'text-generation', 'any-to-any': 'text-generation', 'feature-extraction': 'text-generation' };
 
 const realIds = new Set([...best.values()].map((info) => `model:${info.id}`));
@@ -169,7 +152,10 @@ async function toUseCase(candidate) {
   const title = (candidate.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   const quote = QUOTED_SOURCES.has(candidate.source) ? (candidate.text || '').replace(/\s+/g, ' ').trim() : '';
   const link = candidate.source === 'hn-comment' ? '' : candidate.link || '';
-  const search = `${title} ${candidate.text || ''} ${link} ${candidate.readme || ''}`;
+  // A comment names a model in its own words. The title of the discussion it sits under belongs to someone else, and
+  // most comments under a story about a model are about another model or none.
+  const own = candidate.source === 'hn-comment' ? '' : title;
+  const search = `${own} ${candidate.text || ''} ${link} ${candidate.readme || ''}`;
   const ids = hubIds(search);
   for (const [plural, kind] of [
     ['models', 'model'],
@@ -177,7 +163,7 @@ async function toUseCase(candidate) {
   ]) {
     ids[plural] = (await Promise.all(ids[plural].map((id) => verify(kind, id).then((ok) => (ok ? id : null))))).filter(Boolean);
   }
-  for (const mention of modelMentions(search)) if (!ids.models.includes(mention.id)) ids.models.push(mention.id);
+  for (const id of mentions(search)) if (!ids.models.includes(id)) ids.models.push(id);
   if (!ids.models.length && !ids.datasets.length && !ids.spaces.length) return null;
   const firstName = (ids.models[0] || ids.datasets[0] || ids.spaces[0]).split('/')[1];
   const modelTask = best.get(firstName.toLowerCase())?.task;
@@ -194,6 +180,8 @@ async function toUseCase(candidate) {
     text: passage.text,
     excerpt: passage.excerpt,
     createdAt,
+    // The searches that found the post, to see where the candidates come from.
+    found: candidate.found || [],
     score: candidate.score || 0,
     task,
     models: ids.models.slice(0, 6),
@@ -203,7 +191,7 @@ async function toUseCase(candidate) {
 }
 
 async function withReadmes(items) {
-  return pool(items, 4, async (item) => {
+  return pool(items, 8, async (item) => {
     const repo = (item.url || '').split('github.com/')[1]?.replace(/\/$/, '');
     if (!repo) return item;
     try {
@@ -239,16 +227,42 @@ let useCaseList = merge(prevUseCases.items, freshUseCases, (u) => u.id, (u) => u
 [useCaseList, storiesLeftOut] = spreadStories(useCaseList, config.hn.perStory ?? 10);
 [useCaseList, duplicates] = dropDuplicates(useCaseList);
 
+// With --dry-run the run stops here: nothing is read by a model and nothing is written, and the lines say where the candidates come from.
+if (process.argv.includes('--dry-run')) {
+  const fresh = new Set(freshUseCases.map((item) => item.id));
+  const isNew = (item) => fresh.has(item.id);
+  const shown = (item) => Boolean(item.summary);
+  const comments = (item) => item.source === 'hn-comment';
+  const orgs = (item) => [...new Set(item.models.map((id) => id.split('/')[0]))];
+  const tally = (rows, keyOf) => {
+    const counts = new Map();
+    for (const row of rows) for (const key of [].concat(keyOf(row))) if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  };
+  const show = (label, rows, keyOf, n = 14) => console.log(`${label}: ${tally(rows, keyOf).slice(0, n).map(([key, count]) => `${key} ${count}`).join(', ')}`);
+  console.log(`candidates ${useCaseList.length}, of which ${fresh.size} found by this run and ${useCaseList.filter(shown).length} use cases`);
+  show('by source', useCaseList, (item) => item.source);
+  show('found by this run, by source', useCaseList.filter(isNew), (item) => item.source);
+  show('found by this run, Hacker News comments by search', useCaseList.filter((item) => isNew(item) && comments(item)), (item) => item.found);
+  show('found by this run, Hacker News comments by discussion', useCaseList.filter((item) => isNew(item) && comments(item)), (item) => item.title.slice(0, 60), 8);
+  show('by model organization', useCaseList, orgs);
+  show('found by this run, by model organization', useCaseList.filter(isNew), orgs);
+  show('use cases by model organization', useCaseList.filter(shown), orgs);
+  console.log(`comments left out beyond ${config.hn.perStory ?? 10} per discussion: ${storiesLeftOut}; duplicates dropped: ${duplicates}`);
+  process.exit(0);
+}
+
 const llm = llmConfig();
 const llmStatus = { enabled: Boolean(llm), model: llm?.model || null, summarized: 0, empty: 0, failed: 0, classified: 0, industryFailed: 0, described: 0, describeFailed: 0, headlined: 0, headlineFailed: 0, judged: 0, judgeFailed: 0, looked: 0, lookFailed: 0, picturePrompts: 0, pictureFailed: 0, tokens: { prompt: 0, completion: 0 }, error: null };
 if (llm) {
   try {
     await summarizeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
-    await secondLook(llm, useCaseList, fetchers.useCaseContext, llmStatus);
     await describeUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
-    await titleUseCases(llm, useCaseList, llmStatus);
     if (industries) await classifyIndustries(llm, useCaseList, industries, llmStatus);
     if (activities) await judgeUseCases(llm, useCaseList, activities, llmStatus);
+    // The second reading comes after the judging, because it also takes the use cases that were found worth a look.
+    await secondLook(llm, useCaseList, fetchers.useCaseContext, llmStatus);
+    await headlineUseCases(llm, useCaseList, fetchers.useCaseContext, llmStatus);
     await writePicturePrompts(llm, useCaseList, fetchers.useCaseContext, llmStatus);
   } catch (err) {
     llmStatus.error = String(err.message || err).slice(0, 200);
