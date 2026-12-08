@@ -107,6 +107,15 @@
    "seed": 42,
    "drawnAt": "2026-12-08T06:52:25.596Z"
   },
+  "50788396": {
+   "file": "pictures/50788396.jpg",
+   "prompt": "Flat interface illustration, bold and clean: a dark chat window filling the frame edge to edge, teal accents, rows of blank grey placeholder bars standing in for messages, one darker inset panel of short code-like bars, and in the bottom bar a single glowing green dot beside a small graphics-chip icon suggesting an on-device model. In the lower corner a simple inset diagram: a compact home server box with a visible graphics card, joined by one bright cable to the chat window. No words, letters or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat chat interface with placeholder message bars and a green local-model indicator, linked by a bright cable to a small home server with a graphics card.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:32.051Z"
+  },
   "50790919": {
    "file": "pictures/50790919.jpg",
    "from": "post",
@@ -134,6 +143,15 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T06:52:19.685Z"
+  },
+  "50792061": {
+   "file": "pictures/50792061.jpg",
+   "prompt": "Flat interface picture, straight-on, filling the whole frame: a dark routing panel. Near the top, one wide task bar feeds a thick arrow into a small square orchestrator node; from that node, five arrows fan out to a single thin teal coin stack, and each arrow lands on a small file card of abstract indented code bars in green and orange, all five cards piling up at the bottom right. Off to the side sit two tall purple coin stacks barely used, and a nearly empty cost meter with one thin green sliver left. Clean vector UI, no text, bold teal on dark. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat routing panel where one task is handed to an orchestrator that sends five code-writing jobs to one cheap teal coin stack, producing five small code files, beside two barely used tall coin stacks and an almost empty cost meter.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:25.799Z"
   },
   "50792341": {
    "file": "pictures/50792341.jpg",
@@ -206,6 +224,52 @@
    "seed": 44,
    "drawnAt": "2026-12-08T06:07:49.394Z"
   },
+  "50803285": {
+   "file": "pictures/50803285.jpg",
+   "prompt": "Flat interface picture, edge to edge, no photo of a screen: top half shows a professionally shot video still of two people mid-conversation, warm lighting, shallow depth of field; bottom half is a transcript panel with alternating two-color speaker dots and short abstract gray bars of uneven length stacked in tidy rows, one bar repeating in red to mark a glitch; a bright blue audio waveform strip runs along the dividing line with a red playhead. Bold colors, clean vector look, viewpoint straight on. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A video of two people talking above a transcript panel of abstract text bars, speaker dots and a blue waveform strip with a red playhead.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:19.756Z"
+  },
+  "50803503": {
+   "file": "pictures/50803503.jpg",
+   "from": "post",
+   "via": "readme",
+   "alt": "The end of a 4x4 run: three agents reached the exit (green), one died (red), the rest ran out of moves",
+   "page": "https://github.com/jb41/ooz-doom",
+   "origin": "https://raw.githubusercontent.com/jb41/ooz-doom/HEAD/media/doom-4x4-exits.png",
+   "width": 640,
+   "height": 480
+  },
+  "50804052": {
+   "file": "pictures/50804052.jpg",
+   "prompt": "A flat technical diagram, bold and graphic: one tall vertical stack of chunky horizontal blocks representing neural network layers, viewed straight on. The bottom and top blocks are solid saturated teal and orange, drawn thick and dense. The middle blocks are pale, hollow and thinly outlined, visibly emptier. A single thick curved arrow leaves a middle block, loops around outside the stack and re-enters below, tracing a repeat cycle. Two smaller side arrows cross out the bottom blocks, blocked. Plain white background, no words, numbers or letters, no hardware. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A diagram of stacked model layers where the sparse middle layers are cycled by a loop arrow while solid end layers are marked off-limits.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:16.722Z"
+  },
+  "50804193": {
+   "file": "pictures/50804193.jpg",
+   "prompt": "Flat vector illustration of a single tall manuscript page filling the frame, cream paper, straight-on viewpoint. Near the top, a short block of four abstract horizontal line-strokes — the seed paragraph — sits inside a warm amber highlight, with one bold charcoal arrow pointing down from it. Below the arrow, the same ink and rhythm of line-strokes flows unbroken to the bottom edge, denser and longer, reading as the story simply carrying on. No legible characters, only prose strokes; strong cream and amber on deep charcoal. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A manuscript page where a short highlighted opening paragraph, marked by a downward arrow, continues into a long block of flowing prose strokes that fills the rest of the page.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:13.362Z"
+  },
+  "50806778": {
+   "file": "pictures/50806778.jpg",
+   "prompt": "Flat interface illustration, straight-on, no camera angle, vector style, dark navy editor theme filling the frame edge to edge. A narrow left sidebar shows abstract folder and file icons as simple shapes. The main area is split into two columns by a bold white arrow pointing right. Left column: dense, tangled, deeply indented code bars in muted grey with long red-tinted highlighted stripes. Right column: the same structure rewritten as tidy short blocks, half as deep, bright green-tinted highlights. A small green checkmark badge floats at the top corner. Strong red-versus-green contrast, no letters, digits, or logos anywhere. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat illustration of a code editor showing a before-and-after diff, with tangled red-highlighted code on the left and neat green-highlighted code on the right, joined by a large arrow.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:07.284Z"
+  },
   "50807513": {
    "file": "pictures/50807513.jpg",
    "prompt": "Flat interface illustration, edge to edge, no monitor or room. A dark code-editor window fills the frame: a narrow left column of nested folder bars, a wide main pane of code rows drawn as short abstract colored bars, most of them bright green addition rows with a few crossed-out red rows. Overlaid on top, one bold white branch diagram: a single vertical line splitting cleanly into two diverging lines, the new branch highlighted in yellow-orange. Top-down, flat, high contrast, graphic, no glyphs or numbers. Clean and detailed. No text, letters, numbers, logos, or watermark.",
@@ -241,6 +305,15 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T14:13:46.098Z"
+  },
+  "50809685": {
+   "file": "pictures/50809685.jpg",
+   "prompt": "Flat interface illustration, straight-on, edge to edge: a dark charcoal chat panel filled with a conversation. Near the top, a small right-aligned bubble of three short abstract lines; below it, a much longer left-aligned answer made of many thin light-gray placeholder lines that fade out mid-way, with a small glowing cursor at the end and tiny spark-like specks suggesting tokens streaming in. Along the left margin, a narrow rail holds two stacked rounded chips: the upper one glowing bright teal, the lower one dull slate gray. Bold teal on near-black, high contrast, no words or icons. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat illustration of a local chat assistant answering with a long stream of placeholder text, next to a rail of two model chips, one lit teal and one gray.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:04.395Z"
   },
   "devto:5203021": {
    "file": "pictures/devto-5203021.jpg",
@@ -363,6 +436,73 @@
    "height": 640,
    "seed": 42,
    "drawnAt": "2026-12-08T13:09:06.794Z"
+  },
+  "gh:systms-ai/ComfyUI-SYSTMS-Pose": {
+   "file": "pictures/gh-systms-ai-ComfyUI-SYSTMS-Pose.jpg",
+   "from": "post",
+   "via": "readme",
+   "alt": "Keypose morph example",
+   "page": "https://github.com/systms-ai/ComfyUI-SYSTMS-Pose",
+   "origin": "https://raw.githubusercontent.com/systms-ai/ComfyUI-SYSTMS-Pose/HEAD/assets/demo_keypose_morph.gif",
+   "width": 640,
+   "height": 213
+  },
+  "mastodon:117749579169329348": {
+   "file": "pictures/mastodon-117749579169329348.jpg",
+   "from": "post",
+   "via": "attachment",
+   "alt": "",
+   "page": "https://mastodon.social/@beatsmadjam/117749579169329348",
+   "origin": "https://files.mastodon.social/media_attachments/files/117/749/619/078/627/246/original/5048d7a2effad706.png",
+   "width": 640,
+   "height": 640
+  },
+  "mastodon:117743606268155011": {
+   "file": "pictures/mastodon-117743606268155011.jpg",
+   "from": "post",
+   "via": "preview",
+   "alt": "Build a Local Family Medical Companion (MedGemma 2)",
+   "page": "https://ashutoshai.com/showcase/guides/local-family-medical-companion",
+   "origin": "https://files.techhub.social/cache/preview_cards/images/080/566/654/original/4c5787b997e3e033.jpg",
+   "width": 640,
+   "height": 336
+  },
+  "mastodon:117740400579277813": {
+   "file": "pictures/mastodon-117740400579277813.jpg",
+   "from": "post",
+   "via": "preview",
+   "alt": "Kimi K3 vs GLM 5.3 vs Qwen 3.8 Max: заставил их искать ошибки друг друга",
+   "page": "https://habr.com/ru/articles/1116584/",
+   "origin": "https://cdn.fosstodon.org/cache/preview_cards/images/071/443/296/original/579b461af6b705a1.png",
+   "width": 640,
+   "height": 360
+  },
+  "gh:arifsoul/voxcpm2-tts-mcp": {
+   "file": "pictures/gh-arifsoul-voxcpm2-tts-mcp.jpg",
+   "prompt": "Flat interface illustration, edge to edge, one bold subject: a huge dense speech waveform in vivid orange on deep navy filling most of the frame, its peaks sharp and finely detailed, with a slim playback bar beneath. Above it, a single input box holds a few soft gray abstract lines, and a bold arrow runs down from that box into the waveform. Along the bottom edge sit three small rounded voice cards, each with a colored circle and two abstract lines. Crisp vector style, strong contrast, no lettering. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "A flat interface picture where a few abstract text lines in an input box flow down as a bold arrow into a huge orange speech waveform, with three small voice cards below.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:10.365Z"
+  },
+  "gh:arifsoul/chatterbox-tts-mcp": {
+   "file": "pictures/gh-arifsoul-chatterbox-tts-mcp.jpg",
+   "prompt": "Flat interface picture, vector style, dark navy panel filling the frame edge to edge. Left: a short orange audio waveform in a rounded clip card with a small microphone glyph, marked as a five-second voice sample. A thick arrow flows right through a funnel that tints the wave teal, emerging as a long, jagged generated-speech waveform with segment bands. Two horizontal sliders sit below with round knobs at mid positions. A row of four small colored pill chips sits under the waveform. No words, letters, or numbers anywhere; clean bold shapes, teal, orange, navy. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "Illustration of a text-to-speech interface where a short orange voice sample waveform is converted into a long teal speech waveform, with two sliders and emotion chips.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:22.899Z"
+  },
+  "gh:cocktailpeanut/layergen": {
+   "file": "pictures/gh-cocktailpeanut-layergen.jpg",
+   "prompt": "Flat interface picture, viewed straight on: a bright room illustration exploded into transparent layers, each cutout floating in an offset diagonal stack over a grey checkerboard transparency pattern. The back layer is the room wall and floor; drifting forward are a table, a lamp, a rug and a potted plant, each with a thin white outline tracing its cut edge. Behind the lifted top object, the hidden wall and shelf are revealed. Bold warm wood and teal colors, crisp shapes, no words, no numbers, no logos, no people, no hardware. Clean and detailed. No text, letters, numbers, logos, or watermark.",
+   "alt": "An interface view where a room image has been split into six floating transparent layers over a checkerboard, showing the table, lamp and plant pulled out from the wall behind them.",
+   "width": 640,
+   "height": 640,
+   "seed": 42,
+   "drawnAt": "2026-12-08T16:53:28.943Z"
   }
  }
 }
