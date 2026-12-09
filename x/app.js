@@ -278,7 +278,7 @@
   const DATA_URL = REPO + "posts.jsonl";
   const KEY = "openpick-x-v1";
   const THEME_ORDER = ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
-  const SPEEDS = ["3", "5", "8"];
+  const SPEEDS = ["7", "10", "15"];
   const mobileQ = window.matchMedia("(max-width: 600px)");
   const reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -295,7 +295,7 @@
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { s = {}; }
     for (const k of ["liked", "saved", "hidden", "seen"]) if (!s[k] || typeof s[k] !== "object") s[k] = {};
-    if (!SPEEDS.includes(s.speed)) s.speed = "5";
+    if (!SPEEDS.includes(s.speed)) s.speed = "10";
     const now = Date.now();
     const v = s.visit || {};
     if (!v.current) { v.previous = null; }
@@ -1647,7 +1647,7 @@
     else {
       // first run with pre-sync data: default speed counts as untouched so it never overrides a real choice on another device
       const v = flatView();
-      if (v.speed === "5") v.speed = undefined;
+      if (v.speed === "10") v.speed = undefined;
       sync.doc = Core.applyLocal(Core.emptyDoc(), v, Date.now(), { legacy: true }).doc;
       saveSyncMeta();
     }
