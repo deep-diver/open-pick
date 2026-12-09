@@ -494,15 +494,7 @@
     const order = ["dmedia", "dmain", "dlinks", "dorig", "drep"];
     order.forEach((id) => { const el = document.getElementById(id); if (el) d.appendChild(el); });
     if (!desktopQ.matches) return;
-    if (d.classList.contains("solo")) {
-      const left = document.createElement("div"); left.className = "dcol dcol-left";
-      const right = document.createElement("div"); right.className = "dcol dcol-right";
-      d.appendChild(left); d.appendChild(right);
-      const g = (id) => document.getElementById(id);
-      [g("dmain"), g("dlinks")].forEach((el) => el && left.appendChild(el));
-      [g("dorig"), g("drep")].forEach((el) => el && right.appendChild(el));
-      return;
-    }
+    if (d.classList.contains("solo")) return;
     const g = (id) => document.getElementById(id);
     const h = (el) => (el && el.offsetHeight ? el.offsetHeight : 0);
     const left = document.createElement("div"), right = document.createElement("div");
