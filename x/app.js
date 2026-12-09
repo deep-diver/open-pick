@@ -25,7 +25,7 @@
       speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.",
       prev: "이전", next: "다음", pause: "일시정지",
       video: "영상", posted: (d) => `X 게시 ${d}`, postedKst: (d) => `X 게시 ${d} KST`,
-      promo: "홍보성 의심", likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
+      likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
       detailBtn: "자세히", xOriginal: "X 원문",
       like: "관심", bookmark: "북마크", nope: "노관심",
       doneH: "다 봤어!", doneP: "남은 카드가 없어. 아래 저장함이나 숨긴 항목에서 되돌릴 수 있어.",
@@ -40,8 +40,8 @@
       dgNone: (a) => `마지막 확인 후 ${a} · 새 글 없음`,
       dgPrevVisit: (t) => `지난 방문 ${t}. `, dgNoNew: "새 글이 없어서 전체 목록을 보여줘. ", dgSorted: "중요한 것부터 위에 정리했어.",
       dgSaved: "저장", dgSkipped: "건너뜀", dgLeft: "남은 것",
-      top3: "꼭 볼 Top 3", top3Sub: "좋아요 + 2×북마크 + 2×리포스트 점수 순. 홍보성 글은 뺐어.",
-      weak: (n) => `약한 신호 ${n}건`, weakSub: "반응이 낮거나 홍보성이 의심되는 글.",
+      top3: "꼭 볼 Top 3", top3Sub: "좋아요 + 2×북마크 + 2×리포스트 점수 순.",
+      weak: (n) => `더 보기 ${n}건`, weakSub: "반응이 적었던 글도 여기 모아 뒀어.",
       savedTag: "저장됨", likedTag: "관심",
       all: "전체", commercial: "상용 AI", open: "오픈소스·로컬", both: "상용+오픈",
       category: "분류", sortBookmarks: "북마크순", sortLikes: "좋아요순", sortLatest: "최신순", reset: "초기화",
@@ -51,19 +51,19 @@
       genCaption: (g) => `AI 생성 이미지 · 원본 글에 미디어가 없어서 내용을 보고 그린 그림이야${g ? ` (${g})` : ""}.`,
       repliesLabel: "댓글 하이라이트", linksLabel: "관련 링크",
       asOf: (t) => `${t} 기준 · `, asOfShort: (t) => `${t} 기준`,
-      repliesNote: "좋아요 많은 순, 홍보성·스팸은 뺐어.",
+      repliesNote: "좋아요 많은 순.",
       back: "돌아가기",
       why: "왜 눈에 띄었나", original: "원문", viewOnX: "X에서 원문 보기", linkInText: "[링크]",
       reactions: "반응", toolsUsed: "쓴 도구", myMarks: "내 표시",
       unlike: "관심 해제", unsave: "저장 빼기", unhide: "숨김 해제", saveBtn: "저장", hideBtn: "숨기기",
       relatedX: "관련 X 글",
-      themes: { "로컬·오픈소스 추론": "로컬·오픈소스 추론", "게임·3D·영상 창작": "게임·3D·영상 창작", "개발 도구·에이전트": "개발 도구·에이전트", "생활·개인 도구": "생활·개인 도구", "트레이딩/홍보성": "트레이딩/홍보성" },
+      themes: { "로컬·오픈소스 추론": "로컬·오픈소스 추론", "게임·3D·영상 창작": "게임·3D·영상 창작", "개발 도구·에이전트": "개발 도구·에이전트", "생활·개인 도구": "생활·개인 도구", "트레이딩/홍보성": "트레이딩" },
       themeGist: {
         "로컬·오픈소스 추론": "내 기기에서 오픈 모델을 직접 돌린 사례. 저장(북마크) 수요가 높은 편.",
         "게임·3D·영상 창작": "여러 AI 도구를 엮어 결과물을 만든 창작 사례. 영상이나 이미지로 바로 확인돼.",
         "개발 도구·에이전트": "코딩 에이전트를 옮기고, 묶고, 측정하는 워크플로 도구들.",
         "생활·개인 도구": "가족, 집안일 같은 개인 문제를 AI로 푼 이야기.",
-        "트레이딩/홍보성": "수익 주장 위주라 홍보성 의심. 기본은 접어둠.",
+        "트레이딩/홍보성": "AI로 만든 트레이딩 봇과 전략 도구.",
       },
       cats: {},
     },
@@ -86,7 +86,7 @@
       speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle for details. Keyboard: ← → and Space.",
       prev: "Previous", next: "Next", pause: "Pause",
       video: "Video", posted: (d) => `Posted ${d}`, postedKst: (d) => `Posted ${d}`,
-      promo: "Possibly promo", likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
+      likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
       detailBtn: "Details", xOriginal: "View on X",
       like: "Like", bookmark: "Save", nope: "Skip",
       doneH: "You're all caught up!", doneP: "No cards left. Bring some back from your saved or hidden list below.",
@@ -101,8 +101,8 @@
       dgNone: (a) => `Nothing new since you last checked, ${a} ago`,
       dgPrevVisit: (t) => `Last visit ${t}. `, dgNoNew: "No new posts, so here's the full list. ", dgSorted: "Most interesting first.",
       dgSaved: "Saved", dgSkipped: "Skipped", dgLeft: "Left",
-      top3: "Top 3 to see", top3Sub: "Ranked by likes + 2×bookmarks + 2×reposts. Promotional posts left out.",
-      weak: (n) => `Weak signals (${n})`, weakSub: "Low engagement, or looks promotional.",
+      top3: "Top 3 to see", top3Sub: "Ranked by likes + 2×bookmarks + 2×reposts.",
+      weak: (n) => `More posts (${n})`, weakSub: "Posts with fewer reactions, gathered here.",
       savedTag: "Saved", likedTag: "Liked",
       all: "All", commercial: "Commercial AI", open: "Open source & local", both: "Commercial + open",
       category: "Category", sortBookmarks: "Most bookmarked", sortLikes: "Most liked", sortLatest: "Newest", reset: "Reset",
@@ -112,19 +112,19 @@
       genCaption: (g) => `AI-generated image · the original post had no media, so this was drawn from its content${g ? ` (${g})` : ""}.`,
       repliesLabel: "Reply highlights", linksLabel: "Related links",
       asOf: (t) => `as of ${t} · `, asOfShort: (t) => `as of ${t}`,
-      repliesNote: "Most liked first. Promotional and spam replies left out.",
+      repliesNote: "Most liked first.",
       back: "Back",
       why: "Why it stood out", original: "Original post", viewOnX: "See the original on X", linkInText: "[link]",
       reactions: "Engagement", toolsUsed: "Tools used", myMarks: "Your marks",
       unlike: "Unlike", unsave: "Remove save", unhide: "Unhide", saveBtn: "Save", hideBtn: "Hide",
       relatedX: "Related X post",
-      themes: { "로컬·오픈소스 추론": "Local & open-source AI", "게임·3D·영상 창작": "Games, 3D & video", "개발 도구·에이전트": "Dev tools & agents", "생활·개인 도구": "Everyday & personal tools", "트레이딩/홍보성": "Trading / promo", "기타": "Other" },
+      themes: { "로컬·오픈소스 추론": "Local & open-source AI", "게임·3D·영상 창작": "Games, 3D & video", "개발 도구·에이전트": "Dev tools & agents", "생활·개인 도구": "Everyday & personal tools", "트레이딩/홍보성": "Trading", "기타": "Other" },
       themeGist: {
         "로컬·오픈소스 추론": "People running open models on their own machines. These get bookmarked a lot.",
         "게임·3D·영상 창작": "Creative builds that chain several AI tools. Easy to judge from the video or image.",
         "개발 도구·에이전트": "Workflow tools for moving, bundling and measuring coding agents.",
         "생활·개인 도구": "Personal problems, like family or housework, solved with AI.",
-        "트레이딩/홍보성": "Mostly profit claims, likely promotional. Collapsed by default.",
+        "트레이딩/홍보성": "Trading bots and strategy tools built with AI.",
       },
       cats: {
         "3D/그래픽": "3D / graphics", "개발 도구": "Dev tools", "게임 개발": "Game dev", "로컬 추론": "Local AI", "리서치/개인": "Research / personal",
@@ -532,7 +532,7 @@
       ${mediaHTML(p)}
       <div class="car-text">
         <div class="car-meta"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span>
-          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>${p.promo_suspect ? `<span class="pill warn">${esc(L.promo)}</span>` : ""}</div>
+          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span></div>
         <h2 class="car-title">${esc(title(p))}</h2>
         <p class="car-gist">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
@@ -727,7 +727,7 @@
     const v = visual(p);
     return `<div class="row ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
-      <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}${p.promo_suspect ? " · " + esc(L.promo) : ""}</div>
+      <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}</div>
         <div class="rn"><span>${ICON.heart}${num(p.metrics.likes)}</span><span>${ICON.bookmark}${num(p.metrics.bookmarks)}</span></div></div>
       ${triBtns(p)}</div>`;
   }
@@ -744,7 +744,7 @@
       <div class="bbody">
         <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
         <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(cf(p, "gist"))}</p>
-        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span>${p.promo_suspect ? `<span class="pill warn">${esc(L.promo)}</span>` : ""}</div>
+        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span></div>
       </div>
     </article>`;
   }
@@ -834,7 +834,7 @@
           <h1 class="mag-title">${esc(title(p))}</h1>
           <p class="mag-lede">${esc(cf(p, "gist"))}</p>
           <div class="byline"><span class="avatar">${esc((p.author_name || p.author_handle || "?").slice(0, 1).toUpperCase())}</span><span><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)}</span><span class="dotsep">${esc(L.postedKst(kst(p)))}</span>
-            <span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">${esc(L.promo)}</span>` : ""}${S.liked[p.id] ? `<span class="pill like">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</div>
+            <span class="pill">${clsLabel(p.class)}</span>${S.liked[p.id] ? `<span class="pill like">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</div>
         </header>
         ${media.length ? `<figure class="mag-media ${media.length > 1 ? "gallery" : ""}">${media.length > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")}${gen ? `<figcaption>${esc(L.genCaption(gen.generator))}</figcaption>` : ""}</figure>` : ""}
         <div class="mag-body">
