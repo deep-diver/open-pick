@@ -196,6 +196,14 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
 .hud-btn.ring.paused .ring-fg { stroke: rgba(255, 255, 255, .5); filter: none; }
 #pauseIco { display: grid; place-items: center; }
 .car-text { display: flex; flex-direction: column; min-height: 0; padding: 32px 32px 24px; gap: 14px; overflow: hidden; }
+/* the text column has a fixed height (the card fills the viewport). Let nothing in it be squashed by flex:
+   a squashed title or gist gets cut mid-line. fitCarouselText() in app.js instead lowers their line clamps
+   to a whole number of lines, so a shortened line always ends with an ellipsis. */
+.car-text > * { flex-shrink: 0; }
+/* tightened spacing, set by fitCarouselText() only when the column is too tall for whole lines */
+.car-text.car-tight { gap: 6px; padding-top: 14px; padding-bottom: 12px; }
+@media (max-width: 760px) { .car-text.car-tight { gap: 6px; padding-top: 12px; padding-bottom: 10px; } }
+.car-text.car-tight .car-stats { padding-top: 9px; padding-bottom: 9px; }
 .car-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14.5px; color: var(--ink3); }
 /* author + time stay together on the left; the Liked badge and Share form one group on the right.
    When the row is too narrow the action group moves down as a whole and lines up on the left with the author

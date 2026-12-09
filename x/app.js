@@ -421,7 +421,92 @@
     const h = Math.max(min, Math.min(max, vh - top - (mobileQ.matches ? 12 : 28) - foot));
     st.style.setProperty("--stage-h", h + "px");
   }
-  window.addEventListener("resize", () => { fitStage(); moveTabInd(); });
+  window.addEventListener("resize", () => { refitCarousel(); moveTabInd(); });
+  // ---------- carousel text: only whole lines ----------
+  // The card is as tall as the rest of the viewport. When the title, gist and the blocks under them need more
+  // room than that, the gist gives up lines first, then the blocks under the metrics (stack, links), and only
+  // then the title. Each clamp is a whole number of lines, so the cut line ends with an ellipsis.
+  const lineH = (el) => { const cs = getComputedStyle(el); const lh = parseFloat(cs.lineHeight); return lh > 0 ? lh : parseFloat(cs.fontSize) * 1.2; };
+  function naturalLines(el) {
+    const prev = el.style.getPropertyValue("-webkit-line-clamp");
+    el.style.setProperty("-webkit-line-clamp", "unset");
+    const n = Math.max(1, Math.round(el.scrollHeight / lineH(el)));
+    if (prev) el.style.setProperty("-webkit-line-clamp", prev); else el.style.removeProperty("-webkit-line-clamp");
+    return n;
+  }
+  function setClamp(el, n) {
+    if (n <= 0) { el.style.display = "none"; return; }
+    el.style.removeProperty("display");
+    el.style.setProperty("-webkit-line-clamp", String(n));
+  }
+  const isShown = (el) => getComputedStyle(el).display !== "none";
+  function fitCarouselText() {
+    const card = document.querySelector("#card");
+    const text = card && card.querySelector(".car-text");
+    if (!text || ui.mode !== "carousel" || ui.openId) return;
+    const title = text.querySelector(".car-title");
+    const gist = text.querySelector(".car-gist");
+    if (!title) return;
+    const extras = [".car-stack", ".lchips", ".car-links-row"].map((q) => text.querySelector(q)).filter(Boolean);
+    // start from the stylesheet's own clamps
+    for (const el of [title, gist, ...extras]) { if (!el) continue; el.style.removeProperty("-webkit-line-clamp"); el.style.removeProperty("display"); el.style.removeProperty("max-height"); }
+    text.classList.remove("car-tight");
+    const mobile = window.matchMedia("(max-width: 760px)").matches; // stacked layout: the text block takes what it needs, the media shrinks
+    const kids = () => [...text.children].filter(isShown);
+    const contentH = () => {
+      const cs = getComputedStyle(text); // read live: the car-tight class changes padding and gap
+      const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const gap = parseFloat(cs.rowGap) || 0;
+      const k = kids(); return k.reduce((s, el) => s + el.offsetHeight, 0) + gap * Math.max(0, k.length - 1) + pad;
+    };
+    const overflow = () => {
+      if (!mobile) return contentH() - text.clientHeight;
+      const media = card.querySelector(".car-media");
+      if (!media) return 0;
+      const minMedia = parseFloat(getComputedStyle(media).minHeight) || 0;
+      return contentH() - (card.clientHeight - minMedia);
+    };
+    const tMax = Math.min(naturalLines(title), parseInt(getComputedStyle(title).webkitLineClamp, 10) || 4);
+    const gMax = gist && isShown(gist) ? Math.min(naturalLines(gist), parseInt(getComputedStyle(gist).webkitLineClamp, 10) || 4) : 0;
+    let t = tMax, g = gMax;
+    setClamp(title, t); if (gist && gMax) setClamp(gist, g);
+    if (overflow() <= 0.5) return;
+    // Too tall. Give up space in this order, re-checking after every step:
+    //  1) tighten the gaps and padding of the text column
+    //  2) gist down to 2 lines
+    //  3) drop the link chips, then trim the stack pills to one row, then drop the stack
+    //  4) gist down to 1 line
+    //  5) drop the Details / View on X row
+    //  6) title down to 2 lines; last resort: hide the gist, then a one-line title
+    const oneRow = (q) => {
+      const el = extras.filter((e) => e.matches(q))[0];
+      if (!el || !isShown(el) || !el.firstElementChild) return;
+      const row = el.firstElementChild.offsetHeight;
+      if (row > 0 && el.offsetHeight > row + 2) el.style.maxHeight = row + "px";
+    };
+    const drop = (q) => { const el = extras.filter((e) => e.matches(q))[0]; if (el && isShown(el)) el.style.display = "none"; };
+    const steps = [
+      () => text.classList.add("car-tight"),
+      () => { if (g > 2) setClamp(gist, --g); },
+      () => drop(".lchips"),
+      () => oneRow(".car-stack"),
+      () => drop(".car-stack"),
+      () => { if (g > 1) setClamp(gist, --g); },
+      () => drop(".car-links-row"),
+      () => { if (t > 2) setClamp(title, --t); },
+      () => { if (gist && g > 0) setClamp(gist, (g = 0)); },
+      () => { if (t > 1) setClamp(title, --t); },
+    ];
+    const decrementSteps = new Set([steps[1], steps[5], steps[7], steps[9]]);
+    for (const step of steps) {
+      let guard = 0;
+      const repeat = decrementSteps.has(step);
+      do { step(); } while (repeat && overflow() > 0.5 && guard++ < 6);
+      if (overflow() <= 0.5) return;
+    }
+  }
+  const refitCarousel = () => { fitStage(); fitCarouselText(); };
+
   function moveTabInd() {
     const bar = $("#modebar"), on = bar && bar.querySelector("button.on"), ind = $("#tabInd");
     if (!on || !ind) return;
@@ -484,7 +569,7 @@
   async function boot() {
     bindStatic();
     applyLangChrome();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); fitCarouselText(); });
     try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
     try {
@@ -599,7 +684,7 @@
     renderSettings();
     renderCard("rise");
     renderLists();
-    fitStage();
+    refitCarousel();
   }
   function renderSettings() {
     const el = $("#settings");
@@ -607,7 +692,7 @@
     el.innerHTML = ui.settingsOpen ? `<div class="settings glass"><span class="set-l">${esc(L.speedLabel)}</span>
       <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
       <span class="set-help">${esc(L.speedHelp)}</span></div>` : "";
-    fitStage();
+    refitCarousel();
   }
   function updateChips(bump) {
     const c = $("#chips");
@@ -679,6 +764,7 @@
     countUp(st);
     const vid = st.querySelector("video");
     if (vid) { const pr = vid.play(); if (pr && pr.catch) pr.catch(() => {}); }
+    fitCarouselText();
   }
   function renderLists() {
     const el = $("#lists");
