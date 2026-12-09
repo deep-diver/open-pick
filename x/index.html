@@ -14,7 +14,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@500;700&display=swap" />
-  <link rel="stylesheet" href="app.css?v=13" />
+  <link rel="stylesheet" href="app.css?v=14" />
+  <script>
+  (function () {
+    var lang = null;
+    try { var q = new URLSearchParams(location.search).get("lang"); if (q === "ko" || q === "en") lang = q; } catch (e) {}
+    if (!lang) { try { var s = localStorage.getItem("openpick-x-lang"); if (s === "ko" || s === "en") lang = s; } catch (e) {} }
+    if (!lang) {
+      var tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+      var ls = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ""];
+      var ko = false; for (var i = 0; i < ls.length; i++) if (/^ko\b/i.test(ls[i] || "")) ko = true;
+      lang = tz === "Asia/Seoul" || ko ? "ko" : "en";
+    }
+    document.documentElement.lang = lang;
+    document.documentElement.setAttribute("data-prelang", lang);
+    if (lang === "en") { document.title = "open-pick X · What people actually built with AI"; }
+  })();
+  </script>
 </head>
 <body class="mode-carousel">
   <div class="backdrop" aria-hidden="true">
@@ -26,7 +42,10 @@
   <header class="hero" id="hero">
     <div class="hero-top">
       <a class="brand" href="../"><span class="logo" aria-hidden="true"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span></a>
-      <span class="live"><i class="pulse"></i><span id="dataNote">불러오는 중…</span></span>
+      <div class="top-right">
+        <div class="lang" id="langToggle" role="group" aria-label="Language / 언어"><span class="lang-ind" aria-hidden="true"></span><button type="button" data-lang="ko" lang="ko">KO</button><button type="button" data-lang="en" lang="en">EN</button></div>
+        <span class="live"><i class="pulse"></i><span id="dataNote">…</span></span>
+      </div>
     </div>
     <div class="hero-main">
       <div class="hero-copy">
@@ -53,6 +72,6 @@
     <div class="skeleton"><div class="sk-media"></div><div class="sk-text"><i></i><i></i><i class="s"></i><i class="s"></i></div></div>
   </main>
   <div id="toast" class="toast" hidden></div>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

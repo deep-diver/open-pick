@@ -1,17 +1,201 @@
 /* open-pick X: AI use-case browser. Plain JS, no build step. Data: Hugging Face dataset. */
 (() => {
   "use strict";
+  // ---------- language (ko / en) ----------
+  // Priority: ?lang= in the URL (also remembered) > choice saved in localStorage > auto-detect
+  // (Korean when the time zone is Asia/Seoul or a browser language starts with "ko").
+  const LANG_KEY = "openpick-x-lang";
+  const I18N = {
+    ko: {
+      docTitle: "open-pick X · 사람들이 AI로 진짜 만든 것",
+      docDesc: "X에서 반응 터진 AI 실사용 사례를 6시간마다 모아 한 장씩 넘겨 보는 페이지.",
+      heroH1: `사람들이 AI로 <span class="grad">진짜 만든 것</span>만 골랐어`,
+      about: "이게 뭐야?",
+      about1: "상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.",
+      about2: `관심·저장·숨김, 본 글, 마지막 방문 시각은 이 브라우저(localStorage)에만 저장돼. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
+      loading: "불러오는 중…",
+      loadFail: "불러오기 실패",
+      loadErr: (m) => `데이터를 못 불러왔어 (${m}). 잠시 뒤 새로고침해줘.`,
+      dataNote: (n, t) => `${n}건 · 갱신 ${t}`,
+      stats: ["사례", "좋아요 합계", "북마크 합계", "등장한 도구"],
+      tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드" },
+      chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "저장", chipHidden: "숨김",
+      settings: "설정", sec: (s) => `${s}초`,
+      speedLabel: "넘김 속도",
+      speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.",
+      prev: "이전", next: "다음", pause: "일시정지",
+      video: "영상", posted: (d) => `X 게시 ${d}`, postedKst: (d) => `X 게시 ${d} KST`,
+      promo: "홍보성 의심", likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
+      detailBtn: "자세히", xOriginal: "X 원문",
+      like: "관심", bookmark: "북마크", nope: "노관심",
+      doneH: "다 봤어!", doneP: "남은 카드가 없어. 아래 저장함이나 숨긴 항목에서 되돌릴 수 있어.",
+      savedBox: "저장함", hiddenBox: "숨긴 항목", remove: "빼기", undo: "되돌리기",
+      savedEmpty: "북마크한 카드가 여기 모여. 마음에 들면 🔖 눌러봐.", none: "없음",
+      toastSaved: "저장함에 넣었어", toastHidden: "숨겼어",
+      agoHours: (n) => `${n}시간`, agoDays: (n) => `${n}일`,
+      triSave: "저장", triSkip: "건너뜀",
+      digestEyebrow: "DIGEST · 따라잡기",
+      dgFirst: (n) => `처음 왔네! 전체 <em>${n}건</em>`,
+      dgNew: (a, n) => `마지막 확인 후 ${a}, 새 글 <em>${n}건</em>`,
+      dgNone: (a) => `마지막 확인 후 ${a} · 새 글 없음`,
+      dgPrevVisit: (t) => `지난 방문 ${t}. `, dgNoNew: "새 글이 없어서 전체 목록을 보여줘. ", dgSorted: "중요한 것부터 위에 정리했어.",
+      dgSaved: "저장", dgSkipped: "건너뜀", dgLeft: "남은 것",
+      top3: "꼭 볼 Top 3", top3Sub: "좋아요 + 2×북마크 + 2×리포스트 점수 순. 홍보성 글은 뺐어.",
+      weak: (n) => `약한 신호 ${n}건`, weakSub: "반응이 낮거나 홍보성이 의심되는 글.",
+      savedTag: "저장됨", likedTag: "관심",
+      all: "전체", commercial: "상용 AI", open: "오픈소스·로컬", both: "상용+오픈",
+      category: "분류", sortBookmarks: "북마크순", sortLikes: "좋아요순", sortLatest: "최신순", reset: "초기화",
+      boardNote: (n, s, h) => `${n}건 표시 · 저장 ${s} · 숨김 ${h}`, boardEmpty: "조건에 맞는 글이 없어.",
+      other: "기타",
+      genAlt: "AI가 그린 그림", aiBadge: "AI 생성 이미지", aiTitle: "이 글엔 원본 미디어가 없어서 AI가 그린 그림이야",
+      genCaption: (g) => `AI 생성 이미지 · 원본 글에 미디어가 없어서 내용을 보고 그린 그림이야${g ? ` (${g})` : ""}.`,
+      repliesLabel: "댓글 하이라이트", linksLabel: "관련 링크",
+      asOf: (t) => `${t} 기준 · `, asOfShort: (t) => `${t} 기준`,
+      repliesNote: "좋아요 많은 순, 홍보성·스팸은 뺐어.",
+      back: "돌아가기",
+      why: "왜 눈에 띄었나", original: "원문", viewOnX: "X에서 원문 보기", linkInText: "[링크]",
+      reactions: "반응", toolsUsed: "쓴 도구", myMarks: "내 표시",
+      unlike: "관심 해제", unsave: "저장 빼기", unhide: "숨김 해제", saveBtn: "저장", hideBtn: "숨기기",
+      relatedX: "관련 X 글",
+      themes: { "로컬·오픈소스 추론": "로컬·오픈소스 추론", "게임·3D·영상 창작": "게임·3D·영상 창작", "개발 도구·에이전트": "개발 도구·에이전트", "생활·개인 도구": "생활·개인 도구", "트레이딩/홍보성": "트레이딩/홍보성" },
+      themeGist: {
+        "로컬·오픈소스 추론": "내 기기에서 오픈 모델을 직접 돌린 사례. 저장(북마크) 수요가 높은 편.",
+        "게임·3D·영상 창작": "여러 AI 도구를 엮어 결과물을 만든 창작 사례. 영상이나 이미지로 바로 확인돼.",
+        "개발 도구·에이전트": "코딩 에이전트를 옮기고, 묶고, 측정하는 워크플로 도구들.",
+        "생활·개인 도구": "가족, 집안일 같은 개인 문제를 AI로 푼 이야기.",
+        "트레이딩/홍보성": "수익 주장 위주라 홍보성 의심. 기본은 접어둠.",
+      },
+      cats: {},
+    },
+    en: {
+      docTitle: "open-pick X · What people actually built with AI",
+      docDesc: "Real AI builds from X that people loved, collected every 6 hours and ready to flip through.",
+      heroH1: `Only the things people <span class="grad">actually built with AI</span>`,
+      about: "What is this?",
+      about1: "Only X posts where someone shows what they built with commercial AI (Claude, Codex, Gemini, Cursor, Grok…) or open models (Qwen, Ollama, llama.cpp…). Mostly posts with 100+ likes or bookmarks, refreshed every 6 hours. The one-line summaries are written by AI.",
+      about2: `Likes, saves, hidden posts, seen posts and your last visit are stored only in this browser (localStorage). The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
+      loading: "Loading…",
+      loadFail: "Couldn't load",
+      loadErr: (m) => `Couldn't load the data (${m}). Please refresh in a moment.`,
+      dataNote: (n, t) => `${n} posts · updated ${t}`,
+      stats: ["Posts", "Total likes", "Total bookmarks", "Tools featured"],
+      tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board" },
+      chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
+      settings: "Settings", sec: (s) => `${s}s`,
+      speedLabel: "Auto-advance",
+      speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle for details. Keyboard: ← → and Space.",
+      prev: "Previous", next: "Next", pause: "Pause",
+      video: "Video", posted: (d) => `Posted ${d}`, postedKst: (d) => `Posted ${d}`,
+      promo: "Possibly promo", likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
+      detailBtn: "Details", xOriginal: "View on X",
+      like: "Like", bookmark: "Save", nope: "Not for me",
+      doneH: "You're all caught up!", doneP: "No cards left. Bring some back from your saved or hidden list below.",
+      savedBox: "Saved", hiddenBox: "Hidden", remove: "Remove", undo: "Undo",
+      savedEmpty: "Cards you save land here. Hit 🔖 when you like one.", none: "Nothing here",
+      toastSaved: "Saved for later", toastHidden: "Hidden",
+      agoHours: (n) => (n === 1 ? "1 hour" : `${n} hours`), agoDays: (n) => (n === 1 ? "1 day" : `${n} days`),
+      triSave: "Save", triSkip: "Skip",
+      digestEyebrow: "DIGEST · CATCH UP",
+      dgFirst: (n) => `First time here! <em>${n} posts</em> in all`,
+      dgNew: (a, n) => `<em>${n} new</em> since you last checked, ${a} ago`,
+      dgNone: (a) => `Nothing new since you last checked, ${a} ago`,
+      dgPrevVisit: (t) => `Last visit ${t}. `, dgNoNew: "No new posts, so here's the full list. ", dgSorted: "Most interesting first.",
+      dgSaved: "Saved", dgSkipped: "Skipped", dgLeft: "Left",
+      top3: "Top 3 to see", top3Sub: "Ranked by likes + 2×bookmarks + 2×reposts. Promotional posts left out.",
+      weak: (n) => `Weak signals (${n})`, weakSub: "Low engagement, or looks promotional.",
+      savedTag: "Saved", likedTag: "Liked",
+      all: "All", commercial: "Commercial AI", open: "Open source & local", both: "Commercial + open",
+      category: "Category", sortBookmarks: "Most bookmarked", sortLikes: "Most liked", sortLatest: "Newest", reset: "Reset",
+      boardNote: (n, s, h) => `Showing ${n} · saved ${s} · hidden ${h}`, boardEmpty: "No posts match these filters.",
+      other: "Other",
+      genAlt: "Picture drawn by AI", aiBadge: "AI-generated image", aiTitle: "This post had no media, so AI drew a picture for it",
+      genCaption: (g) => `AI-generated image · the original post had no media, so this was drawn from its content${g ? ` (${g})` : ""}.`,
+      repliesLabel: "Reply highlights", linksLabel: "Related links",
+      asOf: (t) => `as of ${t} · `, asOfShort: (t) => `as of ${t}`,
+      repliesNote: "Most liked first. Promotional and spam replies left out.",
+      back: "Back",
+      why: "Why it stood out", original: "Original post", viewOnX: "See the original on X", linkInText: "[link]",
+      reactions: "Engagement", toolsUsed: "Tools used", myMarks: "Your marks",
+      unlike: "Unlike", unsave: "Remove save", unhide: "Unhide", saveBtn: "Save", hideBtn: "Hide",
+      relatedX: "Related X post",
+      themes: { "로컬·오픈소스 추론": "Local & open-source AI", "게임·3D·영상 창작": "Games, 3D & video", "개발 도구·에이전트": "Dev tools & agents", "생활·개인 도구": "Everyday & personal tools", "트레이딩/홍보성": "Trading / promo", "기타": "Other" },
+      themeGist: {
+        "로컬·오픈소스 추론": "People running open models on their own machines. These get bookmarked a lot.",
+        "게임·3D·영상 창작": "Creative builds that chain several AI tools. Easy to judge from the video or image.",
+        "개발 도구·에이전트": "Workflow tools for moving, bundling and measuring coding agents.",
+        "생활·개인 도구": "Personal problems, like family or housework, solved with AI.",
+        "트레이딩/홍보성": "Mostly profit claims, likely promotional. Collapsed by default.",
+      },
+      cats: {
+        "3D/그래픽": "3D / graphics", "개발 도구": "Dev tools", "게임 개발": "Game dev", "로컬 추론": "Local AI", "리서치/개인": "Research / personal",
+        "생활 앱": "Everyday apps", "영상/모션": "Video / motion", "의료/개인 도구": "Health / personal tools", "이미지 생성": "Image generation", "트레이딩": "Trading",
+      },
+    },
+  };
+  function detectLang() {
+    try {
+      const q = new URLSearchParams(location.search).get("lang");
+      if (q === "ko" || q === "en") { try { localStorage.setItem(LANG_KEY, q); } catch (e) { /* ignore */ } return q; }
+    } catch (e) { /* ignore */ }
+    try { const s = localStorage.getItem(LANG_KEY); if (s === "ko" || s === "en") return s; } catch (e) { /* ignore */ }
+    let tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* ignore */ }
+    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+    return tz === "Asia/Seoul" || langs.some((l) => /^ko\b/i.test(l || "")) ? "ko" : "en";
+  }
+  let LANG = detectLang();
+  let L = I18N[LANG];
+  const t = (k, ...a) => { const v = L[k]; return typeof v === "function" ? v(...a) : v; };
+  const themeName = (th) => (th ? L.themes[th] || th : "");
+  const catName = (c) => (c ? L.cats[c] || c : "");
+  // content fields: English mode prefers *_en and falls back to *_ko; Korean mode uses *_ko
+  const cf = (p, base) => (LANG === "en" && p[base + "_en"]) || p[base + "_ko"] || "";
+  function applyLangChrome() {
+    document.documentElement.lang = LANG;
+    document.title = L.docTitle;
+    const md = document.querySelector('meta[name="description"]');
+    if (md) md.setAttribute("content", L.docDesc);
+    document.body.dataset.lang = LANG;
+    const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
+    set(".hero h1", L.heroH1);
+    set(".desc summary", esc(L.about));
+    const ps = document.querySelectorAll(".desc p");
+    if (ps[0]) ps[0].innerHTML = L.about1;
+    if (ps[1]) ps[1].innerHTML = L.about2;
+    document.querySelectorAll("#modebar button[data-mode]").forEach((b) => { b.textContent = L.tabs[b.dataset.mode]; });
+    document.querySelectorAll("#langToggle button").forEach((b) => { b.classList.toggle("on", b.dataset.lang === LANG); b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)); });
+    moveLangInd();
+  }
+  function setLang(lang) {
+    if (lang !== "ko" && lang !== "en") return;
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* ignore */ }
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has("lang")) { u.searchParams.set("lang", lang); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
+    } catch (e) { /* ignore */ }
+    if (lang === LANG) return;
+    LANG = lang; L = I18N[lang];
+    applyLangChrome();
+    if (LAST_UPD !== undefined) renderDataNote();
+    renderStats();
+    if (!POSTS.length) { const ld = $(".loading"); if (ld) ld.textContent = L.loading; return; }
+    render();
+  }
+  function moveLangInd() {
+    const bar = $("#langToggle"); if (!bar) return;
+    const on = bar.querySelector("button.on"), ind = bar.querySelector(".lang-ind");
+    if (!on || !ind) return;
+    ind.style.width = on.offsetWidth + "px";
+    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  }
+  let LAST_UPD;
+  function renderDataNote() {
+    $("#dataNote").textContent = L.dataNote(POSTS.length, LAST_UPD ? fmtTs(LAST_UPD) : "-");
+  }
   const REPO = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/";
   const DATA_URL = REPO + "posts.jsonl";
   const KEY = "openpick-x-v1";
   const THEME_ORDER = ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
-  const THEME_GIST = {
-    "로컬·오픈소스 추론": "내 기기에서 오픈 모델을 직접 돌린 사례. 저장(북마크) 수요가 높은 편.",
-    "게임·3D·영상 창작": "여러 AI 도구를 엮어 결과물을 만든 창작 사례. 영상이나 이미지로 바로 확인돼.",
-    "개발 도구·에이전트": "코딩 에이전트를 옮기고, 묶고, 측정하는 워크플로 도구들.",
-    "생활·개인 도구": "가족, 집안일 같은 개인 문제를 AI로 푼 이야기.",
-    "트레이딩/홍보성": "수익 주장 위주라 홍보성 의심. 기본은 접어둠.",
-  };
   const SPEEDS = ["3", "5", "8"];
   const mobileQ = window.matchMedia("(max-width: 600px)");
   const reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -21,7 +205,7 @@
   let BY = {};
   const S = loadState();
   const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false, hiddenOpen: false,
-    board: { cls: "all", cat: "전체", sort: "bookmarks" } };
+    board: { cls: "all", cat: "*", sort: "bookmarks" } };
   const car = { curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
 
   function loadState() {
@@ -52,14 +236,27 @@
   const kst = (p) => {
     const s = p.posted_at_kst || p.created_kst || "";
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/);
-    return m ? `${+m[2]}월 ${+m[3]}일 ${m[4]}` : s;
+    if (!m) return s;
+    if (LANG === "ko") return `${+m[2]}월 ${+m[3]}일 ${m[4]}`;
+    const e = enDate(ms(p.posted_at));
+    if (e) return e + " KST";
+    return `${EN_MON[+m[2] - 1]} ${+m[3]} ${m[4]} KST`;
+  };
+  const EN_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const enDate = (tms, iso) => {
+    const v = tms || (iso ? Date.parse(iso) : 0);
+    if (!v) return "";
+    const f = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const o = Object.fromEntries(f.formatToParts(new Date(v)).map((x) => [x.type, x.value]));
+    return `${o.month} ${+o.day}, ${o.hour}:${o.minute}`;
   };
   const fmtTs = (t) => {
     const f = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const o = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    if (LANG === "en") return `${EN_MON[+o.month - 1]} ${+o.day}, ${o.hour}:${o.minute} KST`;
     return `${o.month}월 ${o.day}일 ${o.hour}:${o.minute} KST`;
   };
-  const clsLabel = (c) => (c === "open_source" ? "오픈소스·로컬" : c === "both" ? "상용+오픈" : "상용 AI");
+  const clsLabel = (c) => (c === "open_source" ? L.open : c === "both" ? L.both : L.commercial);
   const isOpen = (p) => p.class === "open_source" || p.class === "both";
   const isComm = (p) => p.class === "commercial" || p.class === "both";
   const byScore = (a, b) => (b.score || 0) - (a.score || 0);
@@ -73,7 +270,7 @@
     return { kind: "video", src: hf(m.hf_path) || m.x_url, fb: m.x_url,
       poster: hf(m.poster_hf_path) || m.poster_x_url || "", pfb: m.poster_x_url || "" };
   }
-  const AI_BADGE = `<span class="ai-badge" title="이 글엔 원본 미디어가 없어서 AI가 그린 그림이야">AI 생성 이미지</span>`;
+  const aiBadge = () => `<span class="ai-badge" title="${esc(L.aiTitle)}">${esc(L.aiBadge)}</span>`;
 
   // ---------- look & feel helpers ----------
   const THEME_ACC = { "로컬·오픈소스 추론": "#34f5c5", "게임·3D·영상 창작": "#ff5fa2", "개발 도구·에이전트": "#8f98ff", "생활·개인 도구": "#ffbd4a", "트레이딩/홍보성": "#a0a6ba" };
@@ -143,16 +340,16 @@
     ind.style.width = on.offsetWidth + "px";
     ind.style.transform = `translateX(${on.offsetLeft}px)`;
   }
-  function renderStats(upd) {
+  function renderStats() {
     const likes = POSTS.reduce((s, p) => s + ((p.metrics || {}).likes || 0), 0);
     const bms = POSTS.reduce((s, p) => s + ((p.metrics || {}).bookmarks || 0), 0);
     const tools = new Set(POSTS.flatMap((p) => p.stack || [])).size;
-    $("#stats").innerHTML = [["사례", POSTS.length], ["좋아요 합계", likes], ["북마크 합계", bms], ["등장한 도구", tools]]
+    $("#stats").innerHTML = L.stats.map((l, i) => [l, [POSTS.length, likes, bms, tools][i]])
       .map(([l, v]) => `<div class="hstat"><b data-count="${v}">${num(v)}</b><span>${l}</span></div>`).join("");
     countUp($("#stats"));
   }
-  const title = (p) => p.title_ko || p.gist_ko || "";
-  const chipLabel = (l) => { const t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); return t && t !== l.domain ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
+  const title = (p) => cf(p, "title") || cf(p, "gist");
+  const chipLabel = (l) => { let t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); if (t === "관련 X 글") t = L.relatedX; return t && t !== l.domain ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
   const linkChips = (p, max) => {
     const ls = (p.links || []).slice(0, max || 99);
     return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.title || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
@@ -173,12 +370,14 @@
   }, true);
 
   function cleanText(t) {
-    return esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">[링크]</a>`);
+    return esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${esc(L.linkInText)}</a>`);
   }
 
   // ---------- load ----------
   async function boot() {
     bindStatic();
+    applyLangChrome();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); });
     try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
     try {
@@ -187,15 +386,15 @@
       const txt = await r.text();
       POSTS = txt.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l));
     } catch (e) {
-      $("#view").innerHTML = `<p class="empty glass">데이터를 못 불러왔어 (${esc(e.message)}). 잠시 뒤 새로고침해줘.</p>`;
-      $("#dataNote").textContent = "불러오기 실패";
+      $("#view").innerHTML = `<p class="empty glass">${esc(L.loadErr(e.message))}</p>`;
+      $("#dataNote").textContent = L.loadFail;
       return;
     }
     POSTS.sort(byScore);
     BY = Object.fromEntries(POSTS.map((p) => [p.id, p]));
-    const upd = Math.max(...POSTS.map((p) => ms(p.metrics_updated_at) || ms(p.last_seen_at) || 0));
-    $("#dataNote").textContent = `${POSTS.length}건 · 갱신 ${upd ? fmtTs(upd) : "-"}`;
-    renderStats(upd);
+    LAST_UPD = Math.max(...POSTS.map((p) => ms(p.metrics_updated_at) || ms(p.last_seen_at) || 0));
+    renderDataNote();
+    renderStats();
     document.body.classList.add("ready");
     car.curId = pick(pool(), "");
     readHash();
@@ -212,6 +411,7 @@
       render();
     });
     window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); });
+    $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", () => { car.lastTs = 0; });
     $("#view").addEventListener("click", onClick);
@@ -276,11 +476,11 @@
     const liked = pl.filter((p) => S.liked[p.id]).length;
     const saved = POSTS.filter((p) => S.saved[p.id]).length;
     const hidden = POSTS.filter((p) => S.hidden[p.id]).length;
-    return `<span class="chip"><i class="cdot new"></i>안 본 것 <b>${unseen}</b></span>` +
-      `<span class="chip"><i class="cdot like"></i>관심 <b id="cLike">${liked}</b></span>` +
-      `<span class="chip" id="chipSave"><i class="cdot save"></i>저장 <b id="cSave">${saved}</b></span>` +
-      `<span class="chip"><i class="cdot hide"></i>숨김 <b id="cHide">${hidden}</b></span>` +
-      `<button class="chip btn ${ui.settingsOpen ? "on" : ""}" data-a="settings" aria-label="설정">${ICON.gear}<span>${S.speed}초</span></button>`;
+    return `<span class="chip"><i class="cdot new"></i>${esc(L.chipUnseen)} <b>${unseen}</b></span>` +
+      `<span class="chip"><i class="cdot like"></i>${esc(L.chipLiked)} <b id="cLike">${liked}</b></span>` +
+      `<span class="chip" id="chipSave"><i class="cdot save"></i>${esc(L.chipSaved)} <b id="cSave">${saved}</b></span>` +
+      `<span class="chip"><i class="cdot hide"></i>${esc(L.chipHidden)} <b id="cHide">${hidden}</b></span>` +
+      `<button class="chip btn ${ui.settingsOpen ? "on" : ""}" data-a="settings" aria-label="${esc(L.settings)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>`;
   }
   function renderCarousel() {
     const v = $("#view");
@@ -296,9 +496,9 @@
   function renderSettings() {
     const el = $("#settings");
     if (!el) return;
-    el.innerHTML = ui.settingsOpen ? `<div class="settings glass"><span class="set-l">넘김 속도</span>
-      <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${s}초</button>`).join("")}</div>
-      <span class="set-help">스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.</span></div>` : "";
+    el.innerHTML = ui.settingsOpen ? `<div class="settings glass"><span class="set-l">${esc(L.speedLabel)}</span>
+      <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
+      <span class="set-help">${esc(L.speedHelp)}</span></div>` : "";
     fitStage();
   }
   function updateChips(bump) {
@@ -312,17 +512,17 @@
     const n = (p.media || []).length;
     const taps = `<div class="car-tap l" data-a="tap-prev"></div><div class="car-tap m" data-a="tap-open"></div><div class="car-tap r" data-a="tap-next"></div>`;
     const hud = `<div class="car-hud">
-        <button class="hud-btn" data-a="prev" aria-label="이전">${ICON.prev}</button>
-        <button class="hud-btn ring" data-a="pause" id="pauseBtn" aria-label="일시정지"><svg class="ring-svg" viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" id="ring" cx="22" cy="22" r="19"/></svg><span id="pauseIco">${car.paused ? ICON.play : ICON.pause}</span></button>
-        <button class="hud-btn" data-a="next" aria-label="다음">${ICON.next}</button></div>`;
+        <button class="hud-btn" data-a="prev" aria-label="${esc(L.prev)}">${ICON.prev}</button>
+        <button class="hud-btn ring" data-a="pause" id="pauseBtn" aria-label="${esc(L.pause)}"><svg class="ring-svg" viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" id="ring" cx="22" cy="22" r="19"/></svg><span id="pauseIco">${car.paused ? ICON.play : ICON.pause}</span></button>
+        <button class="hud-btn" data-a="next" aria-label="${esc(L.next)}">${ICON.next}</button></div>`;
     const prog = `<div class="car-prog"><i id="prog"></i></div>`;
     if (!v) return `<div class="car-media text-only"><div class="to">${esc(title(p))}</div>${prog}${taps}${hud}</div>`;
     const inner = v.kind === "image"
       ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.src)}" data-fb="${esc(v.fb)}"><img class="fg kb" alt="" src="${esc(v.src)}" data-fb="${esc(v.fb)}">`
       : `${v.poster ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.poster)}" data-fb="${esc(v.pfb)}">` : ""}<div class="vbox"><video class="fg" style="--ar:${vAR(p)}" src="${esc(v.src)}" data-fb="${esc(v.fb)}" poster="${esc(v.poster)}" muted loop playsinline autoplay preload="metadata"></video></div>`;
     return `<div class="car-media">${inner}<div class="media-shade"></div>${prog}
-      <div class="media-tags"><span class="tag-theme">${esc(p.theme || clsLabel(p.class))}</span>${v.kind === "video" ? `<span class="tag-kind">${ICON.play}영상</span>` : ""}${n > 1 ? `<span class="tag-kind">+${n - 1}</span>` : ""}</div>
-      ${v.gen ? AI_BADGE : ""}${taps}${hud}</div>`;
+      <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}${n > 1 ? `<span class="tag-kind">+${n - 1}</span>` : ""}</div>
+      ${v.gen ? aiBadge() : ""}${taps}${hud}</div>`;
   }
   function cardHTML(p, kind) {
     const liked = !!S.liked[p.id];
@@ -331,25 +531,25 @@
     return `<article class="car-card ${visual(p) ? "" : "textonly"} ${motionOK() && kind ? "car-in-" + kind : ""}" id="card" data-id="${p.id}" style="--acc:${acc(p)}">
       ${mediaHTML(p)}
       <div class="car-text">
-        <div class="car-meta"><span class="who">@${esc(p.author_handle)}</span><span class="when">X 게시 ${esc(kst(p))}</span>
-          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}관심</span>` : ""}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}</div>
+        <div class="car-meta"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span>
+          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>${p.promo_suspect ? `<span class="pill warn">${esc(L.promo)}</span>` : ""}</div>
         <h2 class="car-title">${esc(title(p))}</h2>
-        <p class="car-gist">${esc(p.gist_ko)}</p>
+        <p class="car-gist">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
-          <div class="st"><b data-count="${m.likes || 0}">${num(m.likes)}</b><span>좋아요</span></div>
-          <div class="st"><b data-count="${m.bookmarks || 0}">${num(m.bookmarks)}</b><span>북마크</span></div>
-          <div class="st"><b data-count="${m.reposts || 0}">${num(m.reposts)}</b><span>리포스트</span></div>
+          <div class="st"><b data-count="${m.likes || 0}">${num(m.likes)}</b><span>${esc(L.likes)}</span></div>
+          <div class="st"><b data-count="${m.bookmarks || 0}">${num(m.bookmarks)}</b><span>${esc(L.bookmarks)}</span></div>
+          <div class="st"><b data-count="${m.reposts || 0}">${num(m.reposts)}</b><span>${esc(L.reposts)}</span></div>
         </div>
         <div class="car-stack">${stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
         ${(p.links || []).length ? `<div class="lchips">${linkChips(p, 4)}</div>` : ""}
         <div class="car-links-row">
-          <button class="ghost-btn" data-a="open">${ICON.expand}자세히</button>
-          <a class="ghost-btn" href="${esc(p.url)}" target="_blank" rel="noopener">${ICON.ext}X 원문</a>
+          <button class="ghost-btn" data-a="open">${ICON.expand}${esc(L.detailBtn)}</button>
+          <a class="ghost-btn" href="${esc(p.url)}" target="_blank" rel="noopener">${ICON.ext}${esc(L.xOriginal)}</a>
         </div>
         <div class="car-actions">
-          <div class="car-act" id="actLike"><button class="act like ${liked ? "on" : ""}" data-a="like">${ICON.heart}<span>관심</span></button></div>
-          <div class="car-act" id="actSave"><button class="act save" data-a="save">${ICON.bookmark}<span>북마크</span></button></div>
-          <div class="car-act" id="actHide"><button class="act hide" data-a="hide">${ICON.x}<span>노관심</span></button></div>
+          <div class="car-act" id="actLike"><button class="act like ${liked ? "on" : ""}" data-a="like">${ICON.heart}<span>${esc(L.like)}</span></button></div>
+          <div class="car-act" id="actSave"><button class="act save" data-a="save">${ICON.bookmark}<span>${esc(L.bookmark)}</span></button></div>
+          <div class="car-act" id="actHide"><button class="act hide" data-a="hide">${ICON.x}<span>${esc(L.nope)}</span></button></div>
         </div>
       </div>
     </article>`;
@@ -359,7 +559,7 @@
     if (!st) return;
     let p = curPost();
     if (!p) { car.curId = pick(pool(), ""); p = curPost(); }
-    if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>다 봤어!</h3><p>남은 카드가 없어. 아래 저장함이나 숨긴 항목에서 되돌릴 수 있어.</p></div>`; return; }
+    if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p></div>`; return; }
     st.innerHTML = cardHTML(p, kind);
     car.elapsed = 0;
     if (!S.seen[p.id]) { S.seen[p.id] = true; persist(); }
@@ -376,10 +576,10 @@
     const hidden = POSTS.filter((p) => S.hidden[p.id]);
     const mini = (p, which) => `<div class="mini" style="--acc:${acc(p)}"><div class="mini-t" data-a="open-id" data-id="${p.id}">${thumbImg(p) || `<span class="mini-ph"></span>`}</div>
       <div class="mini-x" data-a="open-id" data-id="${p.id}"><div class="g">${esc(title(p))}</div><div class="s">@${esc(p.author_handle)}</div></div>
-      <span class="acts"><a href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="X 원문">${ICON.ext}</a><button data-a="restore" data-id="${p.id}">${which === "save" ? "빼기" : "되돌리기"}</button></span></div>`;
-    el.innerHTML = `<section class="box glass"><div class="box-h"><h3>${ICON.bookmark}저장함</h3><span class="count">${saved.length}</span></div>${saved.length ? `<div class="mini-list">${saved.map((p) => mini(p, "save")).join("")}</div>` : `<p class="muted">북마크한 카드가 여기 모여. 마음에 들면 🔖 눌러봐.</p>`}</section>
-      <section class="box glass"><button class="box-h toggle" data-a="hidden-toggle"><h3>${ICON.x}숨긴 항목</h3><span class="count">${hidden.length}</span><span class="chev">${ui.hiddenOpen ? "▴" : "▾"}</span></button>
-      ${ui.hiddenOpen ? `<div class="mini-list">${hidden.map((p) => mini(p, "hide")).join("") || `<p class="muted">없음</p>`}</div>` : ""}</section>`;
+      <span class="acts"><a href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="${esc(L.xOriginal)}">${ICON.ext}</a><button data-a="restore" data-id="${p.id}">${esc(which === "save" ? L.remove : L.undo)}</button></span></div>`;
+    el.innerHTML = `<section class="box glass"><div class="box-h"><h3>${ICON.bookmark}${esc(L.savedBox)}</h3><span class="count">${saved.length}</span></div>${saved.length ? `<div class="mini-list">${saved.map((p) => mini(p, "save")).join("")}</div>` : `<p class="muted">${esc(L.savedEmpty)}</p>`}</section>
+      <section class="box glass"><button class="box-h toggle" data-a="hidden-toggle"><h3>${ICON.x}${esc(L.hiddenBox)}</h3><span class="count">${hidden.length}</span><span class="chev">${ui.hiddenOpen ? "▴" : "▾"}</span></button>
+      ${ui.hiddenOpen ? `<div class="mini-list">${hidden.map((p) => mini(p, "hide")).join("") || `<p class="muted">${esc(L.none)}</p>`}</div>` : ""}</section>`;
   }
   function goNext() {
     if (car.exiting) return;
@@ -407,7 +607,7 @@
     car.elapsed = 0;
     const btn = $("#actLike button");
     btn.classList.toggle("on", !!S.liked[p.id]);
-    $("#likeBadge").innerHTML = S.liked[p.id] ? `<span class="pill like car-badge">${ICON.heart}관심</span>` : "";
+    $("#likeBadge").innerHTML = S.liked[p.id] ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : "";
     if (S.liked[p.id] && motionOK()) {
       restartAnim(btn, "car-pop");
       const b = document.createElement("span");
@@ -432,7 +632,7 @@
       const to = ($("#chipSave") || btn).getBoundingClientRect();
       const chip = document.createElement("span");
       chip.className = "car-chip";
-      chip.innerHTML = `${ICON.bookmark}저장`;
+      chip.innerHTML = `${ICON.bookmark}${esc(L.savedTag)}`;
       chip.style.left = from.left + from.width / 2 - 34 + "px";
       chip.style.top = from.top + "px";
       chip.style.setProperty("--cx", to.left + to.width / 2 - (from.left + from.width / 2) + "px");
@@ -456,7 +656,7 @@
     renderCard("next");
     updateChips(which === "save" ? "cSave" : "cHide");
     renderLists();
-    if (which === "save") toast("저장함에 넣었어", true); else toast("숨겼어", true);
+    if (which === "save") toast(L.toastSaved, true); else toast(L.toastHidden, true);
   }
   function undoGone() {
     const id = car.lastGone;
@@ -476,7 +676,7 @@
   let toastTimer = 0;
   function toast(text, undo) {
     const t = $("#toast");
-    t.innerHTML = `<span class="t-ico">${undo ? ICON.x : ICON.check}</span><span>${esc(text)}</span>${undo ? `<button data-a="undo">되돌리기</button>` : ""}`;
+    t.innerHTML = `<span class="t-ico">${undo ? ICON.x : ICON.check}</span><span>${esc(text)}</span>${undo ? `<button data-a="undo">${esc(L.undo)}</button>` : ""}`;
     t.hidden = false;
     restartAnim(t, "toast");
     clearTimeout(toastTimer);
@@ -517,17 +717,17 @@
   }
   function ago(prev) {
     const h = (Date.now() - prev) / 3600000;
-    return h < 24 ? `${Math.max(1, Math.round(h))}시간` : `${Math.round(h / 24)}일`;
+    return h < 24 ? L.agoHours(Math.max(1, Math.round(h))) : L.agoDays(Math.round(h / 24));
   }
   function triBtns(p) {
-    return `<span class="tri"><button data-a="tri-save" data-id="${p.id}" class="${S.saved[p.id] ? "on" : ""}">저장</button><button data-a="tri-skip" data-id="${p.id}" class="${S.hidden[p.id] ? "on" : ""}">건너뜀</button></span>`;
+    return `<span class="tri"><button data-a="tri-save" data-id="${p.id}" class="${S.saved[p.id] ? "on" : ""}">${esc(L.triSave)}</button><button data-a="tri-skip" data-id="${p.id}" class="${S.hidden[p.id] ? "on" : ""}">${esc(L.triSkip)}</button></span>`;
   }
   function rowHTML(p) {
     const t = thumbImg(p);
     const v = visual(p);
     return `<div class="row ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
-      <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}${p.promo_suspect ? " · 홍보성 의심" : ""}</div>
+      <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}${p.promo_suspect ? " · " + esc(L.promo) : ""}</div>
         <div class="rn"><span>${ICON.heart}${num(p.metrics.likes)}</span><span>${ICON.bookmark}${num(p.metrics.bookmarks)}</span></div></div>
       ${triBtns(p)}</div>`;
   }
@@ -539,12 +739,12 @@
     ar = Math.max(0.8, Math.min(1.9, ar));
     return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}">${t || `<span>${esc(title(p))}</span>`}
-        <div class="media-tags"><span class="tag-theme">${esc(p.theme || clsLabel(p.class))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}영상</span>` : ""}</div>${v && v.gen ? AI_BADGE : ""}
+        <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
         ${rank ? `<span class="rank">${rank}</span>` : ""}</div>
       <div class="bbody">
-        <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">저장됨</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">관심</em>` : ""}</div>
-        <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(p.gist_ko)}</p>
-        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}</div>
+        <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
+        <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(cf(p, "gist"))}</p>
+        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span>${p.promo_suspect ? `<span class="pill warn">${esc(L.promo)}</span>` : ""}</div>
       </div>
     </article>`;
   }
@@ -552,40 +752,40 @@
     const d = catchupData();
     const saved = d.list.filter((p) => S.saved[p.id]).length;
     const skipped = d.list.filter((p) => S.hidden[p.id]).length;
-    const head = !d.prev ? `처음 왔네! 전체 <em>${d.list.length}건</em>` : d.freshCount ? `마지막 확인 후 ${ago(d.prev)}, 새 글 <em>${d.freshCount}건</em>` : `마지막 확인 후 ${ago(d.prev)} · 새 글 없음`;
+    const head = !d.prev ? L.dgFirst(d.list.length) : d.freshCount ? L.dgNew(ago(d.prev), d.freshCount) : L.dgNone(ago(d.prev));
     $("#view").innerHTML = `<section class="digest glass">
-        <p class="eyebrow">DIGEST · 따라잡기</p>
+        <p class="eyebrow">${esc(L.digestEyebrow)}</p>
         <h2 class="dg-title">${head}</h2>
-        <p class="dg-sub">${d.prev ? `지난 방문 ${fmtTs(d.prev)}. ` : ""}${d.prev && !d.freshCount ? "새 글이 없어서 전체 목록을 보여줘. " : ""}중요한 것부터 위에 정리했어.</p>
-        <div class="dg-stats"><div><b data-count="${saved}">${saved}</b><span>저장</span></div><div><b data-count="${skipped}">${skipped}</b><span>건너뜀</span></div><div><b data-count="${d.list.length - saved - skipped}">${d.list.length - saved - skipped}</b><span>남은 것</span></div></div>
+        <p class="dg-sub">${d.prev ? esc(L.dgPrevVisit(fmtTs(d.prev))) : ""}${d.prev && !d.freshCount ? esc(L.dgNoNew) : ""}${esc(L.dgSorted)}</p>
+        <div class="dg-stats"><div><b data-count="${saved}">${saved}</b><span>${esc(L.dgSaved)}</span></div><div><b data-count="${skipped}">${skipped}</b><span>${esc(L.dgSkipped)}</span></div><div><b data-count="${d.list.length - saved - skipped}">${d.list.length - saved - skipped}</b><span>${esc(L.dgLeft)}</span></div></div>
       </section>
-      <section class="sec"><div class="sec-h"><h2>꼭 볼 Top 3</h2><p>좋아요 + 2×북마크 + 2×리포스트 점수 순. 홍보성 글은 뺐어.</p></div>
+      <section class="sec"><div class="sec-h"><h2>${esc(L.top3)}</h2><p>${esc(L.top3Sub)}</p></div>
         <div class="top3">${d.top.map((p, i) => cardSmall(p, String(i + 1).padStart(2, "0"))).join("")}</div></section>
-      ${d.groups.map((g) => `<section class="sec theme" style="--acc:${THEME_ACC[g.theme] || "#8b93ff"}"><div class="sec-h"><h2><i class="tdot"></i>${esc(g.theme)}<span class="count">${g.items.length}</span></h2>${THEME_GIST[g.theme] ? `<p>${esc(THEME_GIST[g.theme])}</p>` : ""}</div><div class="rows glass">${g.items.map(rowHTML).join("")}</div></section>`).join("")}
-      ${d.weak.length ? `<section class="sec"><button class="toggle-btn" data-a="weak-toggle">약한 신호 ${d.weak.length}건 ${ui.weakOpen ? "▴" : "▾"}</button>
-        ${ui.weakOpen ? `<p class="muted" style="margin:10px 0">반응이 낮거나 홍보성이 의심되는 글.</p><div class="rows glass">${d.weak.map(rowHTML).join("")}</div>` : ""}</section>` : ""}`;
+      ${d.groups.map((g) => `<section class="sec theme" style="--acc:${THEME_ACC[g.theme] || "#8b93ff"}"><div class="sec-h"><h2><i class="tdot"></i>${esc(themeName(g.theme))}<span class="count">${g.items.length}</span></h2>${L.themeGist[g.theme] ? `<p>${esc(L.themeGist[g.theme])}</p>` : ""}</div><div class="rows glass">${g.items.map(rowHTML).join("")}</div></section>`).join("")}
+      ${d.weak.length ? `<section class="sec"><button class="toggle-btn" data-a="weak-toggle">${esc(L.weak(d.weak.length))} ${ui.weakOpen ? "▴" : "▾"}</button>
+        ${ui.weakOpen ? `<p class="muted" style="margin:10px 0">${esc(L.weakSub)}</p><div class="rows glass">${d.weak.map(rowHTML).join("")}</div>` : ""}</section>` : ""}`;
     countUp($("#view"));
   }
 
   // ===== board =====
   function boardList() {
     const b = ui.board;
-    const list = POSTS.filter((p) => (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "전체" || p.category === b.cat));
+    const list = POSTS.filter((p) => (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
     const key = (p) => (b.sort === "likes" ? p.metrics.likes : p.metrics.bookmarks);
     return list.sort((x, y) => (b.sort === "latest" ? (y.posted_at || "").localeCompare(x.posted_at || "") : key(y) - key(x)));
   }
   function renderBoard() {
     const b = ui.board;
-    const cats = ["전체", ...new Set(POSTS.map((p) => p.category).filter(Boolean))];
+    const cats = ["*", ...new Set(POSTS.map((p) => p.category).filter(Boolean))];
     const shown = boardList();
     const seg = (name, opts, val) => `<div class="seg">${opts.map(([v, l]) => `<button data-a="board" data-k="${name}" data-v="${v}" class="${val === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
     $("#view").innerHTML = `<div class="filters glass">
-        ${seg("cls", [["all", `전체<span class="cnt">${POSTS.length}</span>`], ["commercial", `상용 AI<span class="cnt">${POSTS.filter(isComm).length}</span>`], ["open", `오픈소스·로컬<span class="cnt">${POSTS.filter(isOpen).length}</span>`]], b.cls)}
-        <label class="sel"><select id="catSel" aria-label="분류">${cats.map((c) => `<option ${c === b.cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
-        ${seg("sort", [["bookmarks", "북마크순"], ["likes", "좋아요순"], ["latest", "최신순"]], b.sort)}
-        <button class="ghost-btn" data-a="board-reset">초기화</button></div>
-      <p class="muted board-note">${shown.length}건 표시 · 저장 ${POSTS.filter((p) => S.saved[p.id]).length} · 숨김 ${POSTS.filter((p) => S.hidden[p.id]).length}</p>
-      <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || `<p class="empty">조건에 맞는 글이 없어.</p>`}</div>`;
+        ${seg("cls", [["all", `${esc(L.all)}<span class="cnt">${POSTS.length}</span>`], ["commercial", `${esc(L.commercial)}<span class="cnt">${POSTS.filter(isComm).length}</span>`], ["open", `${esc(L.open)}<span class="cnt">${POSTS.filter(isOpen).length}</span>`]], b.cls)}
+        <label class="sel"><select id="catSel" aria-label="${esc(L.category)}">${cats.map((c) => `<option value="${esc(c)}" ${c === b.cat ? "selected" : ""}>${esc(c === "*" ? L.all : catName(c))}</option>`).join("")}</select></label>
+        ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)]], b.sort)}
+        <button class="ghost-btn" data-a="board-reset">${esc(L.reset)}</button></div>
+      <p class="muted board-note">${esc(L.boardNote(shown.length, POSTS.filter((p) => S.saved[p.id]).length, POSTS.filter((p) => S.hidden[p.id]).length))}</p>
+      <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || `<p class="empty">${esc(L.boardEmpty)}</p>`}</div>`;
   }
 
   // ===== detail =====
@@ -613,7 +813,7 @@
     const i = order.indexOf(p.id);
     const mediaArr = p.media || [];
     const media = mediaArr.map((m) => {
-      if (m.type === "generated") return `<div class="gen-wrap"><img alt="AI가 그린 그림" src="${esc(hf(m.hf_path))}">${AI_BADGE}</div>`;
+      if (m.type === "generated") return `<div class="gen-wrap"><img alt="${esc(L.genAlt)}" src="${esc(hf(m.hf_path))}">${aiBadge()}</div>`;
       if (m.type === "image") return `<img alt="" loading="lazy" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url)}">`;
       return `<video controls playsinline muted loop autoplay preload="metadata" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url || "")}" poster="${esc(hf(m.poster_hf_path) || m.poster_x_url || "")}"></video>`;
     });
@@ -621,45 +821,45 @@
     const mt = p.metrics || {};
     const v = visual(p);
     setAmbient(v ? (v.kind === "image" ? v.src : v.poster) : "", acc(p));
-    const repliesHTML = (p.top_replies || []).length ? `<section class="mag-sec"><h3 class="sec-label">댓글 하이라이트</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>`).join("")}</div><p class="muted small">${p.replies_updated_at ? esc(fmtTs(ms(p.replies_updated_at))) + " 기준 · " : ""}좋아요 많은 순, 홍보성·스팸은 뺐어.</p></section>` : "";
-    const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">관련 링크</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
+    const repliesHTML = (p.top_replies || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.repliesLabel)}</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>`).join("")}</div><p class="muted small">${p.replies_updated_at ? esc(L.asOf(fmtTs(ms(p.replies_updated_at)))) : ""}${esc(L.repliesNote)}</p></section>` : "";
+    const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
     $("#view").innerHTML = `<nav class="dnav glass">
-        <button class="ghost-btn" data-a="back">${ICON.back}돌아가기</button>
+        <button class="ghost-btn" data-a="back">${ICON.back}${esc(L.back)}</button>
         <span class="pos">${i >= 0 ? `<b>${i + 1}</b> / ${order.length}` : ""}</span>
-        <button class="ghost-btn" data-a="d-prev" ${i <= 0 ? "disabled" : ""}>${ICON.prev}<span>이전</span></button>
-        <button class="ghost-btn" data-a="d-next" ${i < 0 || i >= order.length - 1 ? "disabled" : ""}><span>다음</span>${ICON.next}</button></nav>
+        <button class="ghost-btn" data-a="d-prev" ${i <= 0 ? "disabled" : ""}>${ICON.prev}<span>${esc(L.prev)}</span></button>
+        <button class="ghost-btn" data-a="d-next" ${i < 0 || i >= order.length - 1 ? "disabled" : ""}><span>${esc(L.next)}</span>${ICON.next}</button></nav>
       <article class="mag ${media.length ? "" : "nomedia"}" style="--acc:${acc(p)}">
         <header class="mag-head">
-          <div class="kicker"><i class="tdot"></i>${esc(p.theme || "")}${p.category ? ` · ${esc(p.category)}` : ""}</div>
+          <div class="kicker"><i class="tdot"></i>${esc(themeName(p.theme))}${p.category ? ` · ${esc(catName(p.category))}` : ""}</div>
           <h1 class="mag-title">${esc(title(p))}</h1>
-          <p class="mag-lede">${esc(p.gist_ko)}</p>
-          <div class="byline"><span class="avatar">${esc((p.author_name || p.author_handle || "?").slice(0, 1).toUpperCase())}</span><span><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)}</span><span class="dotsep">X 게시 ${esc(kst(p))} KST</span>
-            <span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}${S.liked[p.id] ? `<span class="pill like">${ICON.heart}관심</span>` : ""}</div>
+          <p class="mag-lede">${esc(cf(p, "gist"))}</p>
+          <div class="byline"><span class="avatar">${esc((p.author_name || p.author_handle || "?").slice(0, 1).toUpperCase())}</span><span><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)}</span><span class="dotsep">${esc(L.postedKst(kst(p)))}</span>
+            <span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">${esc(L.promo)}</span>` : ""}${S.liked[p.id] ? `<span class="pill like">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</div>
         </header>
-        ${media.length ? `<figure class="mag-media ${media.length > 1 ? "gallery" : ""}">${media.length > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")}${gen ? `<figcaption>AI 생성 이미지 · 원본 글에 미디어가 없어서 내용을 보고 그린 그림이야${gen.generator ? ` (${esc(gen.generator)})` : ""}.</figcaption>` : ""}</figure>` : ""}
+        ${media.length ? `<figure class="mag-media ${media.length > 1 ? "gallery" : ""}">${media.length > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")}${gen ? `<figcaption>${esc(L.genCaption(gen.generator))}</figcaption>` : ""}</figure>` : ""}
         <div class="mag-body">
           <div class="mag-main">
-            <blockquote class="pull"><span class="sec-label">왜 눈에 띄었나</span><p>${esc(p.why_ko)}</p></blockquote>
+            <blockquote class="pull"><span class="sec-label">${esc(L.why)}</span><p>${esc(cf(p, "why"))}</p></blockquote>
             ${linksHTML}
-            <section class="mag-sec"><h3 class="sec-label">원문 <span class="muted">(${esc(p.lang || "")})</span></h3><div class="orig">${cleanText(p.text)}</div>
-              <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">X에서 원문 보기 ${ICON.ext}</a></section>
+            <section class="mag-sec"><h3 class="sec-label">${esc(L.original)} <span class="muted">(${esc(p.lang || "")})</span></h3><div class="orig">${cleanText(p.text)}</div>
+              <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(L.viewOnX)} ${ICON.ext}</a></section>
             ${repliesHTML}
           </div>
           <aside class="mag-side">
             <div class="side-card glass">
-              <h3 class="sec-label">반응 <span class="muted">${p.metrics_updated_at ? fmtTs(ms(p.metrics_updated_at)) + " 기준" : ""}</span></h3>
-              <div class="metrics">${[["좋아요", mt.likes, "heart"], ["북마크", mt.bookmarks, "bookmark"], ["리포스트", mt.reposts, "repost"], ["답글", mt.replies, "reply"], ["인용", mt.quotes, "quote"]].map(([l, val, ic]) => `<div class="metric"><span class="mi">${ICON[ic]}</span><b data-count="${val || 0}">${num(val)}</b><span>${l}</span></div>`).join("")}</div>
+              <h3 class="sec-label">${esc(L.reactions)} <span class="muted">${p.metrics_updated_at ? esc(L.asOfShort(fmtTs(ms(p.metrics_updated_at)))) : ""}</span></h3>
+              <div class="metrics">${[[L.likes, mt.likes, "heart"], [L.bookmarks, mt.bookmarks, "bookmark"], [L.reposts, mt.reposts, "repost"], [L.replies, mt.replies, "reply"], [L.quotes, mt.quotes, "quote"]].map(([l, val, ic]) => `<div class="metric"><span class="mi">${ICON[ic]}</span><b data-count="${val || 0}">${num(val)}</b><span>${l}</span></div>`).join("")}</div>
             </div>
             <div class="side-card glass">
-              <h3 class="sec-label">쓴 도구</h3>
+              <h3 class="sec-label">${esc(L.toolsUsed)}</h3>
               <div class="stack">${(p.stack || []).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
             </div>
             <div class="side-card glass">
-              <h3 class="sec-label">내 표시</h3>
+              <h3 class="sec-label">${esc(L.myMarks)}</h3>
               <div class="mark-btns">
-                <button class="act like ${S.liked[p.id] ? "on" : ""}" data-a="d-like">${ICON.heart}<span>${S.liked[p.id] ? "관심 해제" : "관심"}</span></button>
-                <button class="act save ${S.saved[p.id] ? "on" : ""}" data-a="d-save">${ICON.bookmark}<span>${S.saved[p.id] ? "저장 빼기" : "저장"}</span></button>
-                <button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="d-hide">${ICON.x}<span>${S.hidden[p.id] ? "숨김 해제" : "숨기기"}</span></button>
+                <button class="act like ${S.liked[p.id] ? "on" : ""}" data-a="d-like">${ICON.heart}<span>${esc(S.liked[p.id] ? L.unlike : L.like)}</span></button>
+                <button class="act save ${S.saved[p.id] ? "on" : ""}" data-a="d-save">${ICON.bookmark}<span>${esc(S.saved[p.id] ? L.unsave : L.saveBtn)}</span></button>
+                <button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="d-hide">${ICON.x}<span>${esc(S.hidden[p.id] ? L.unhide : L.hideBtn)}</span></button>
               </div>
             </div>
           </aside>
@@ -694,7 +894,7 @@
       case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); render(); break;
       case "weak-toggle": ui.weakOpen = !ui.weakOpen; render(); break;
       case "board": ui.board[el.dataset.k] = el.dataset.v; render(); break;
-      case "board-reset": ui.board = { cls: "all", cat: "전체", sort: "bookmarks" }; render(); break;
+      case "board-reset": ui.board = { cls: "all", cat: "*", sort: "bookmarks" }; render(); break;
       case "back": closeDetail(); break;
       case "d-prev": case "d-next": {
         const order = detailOrder(); const i = order.indexOf(ui.openId);
