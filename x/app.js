@@ -12,7 +12,7 @@
       heroH1: `사람들이 AI로 <span class="grad">진짜 만든 것</span>만 골랐어`,
       about: "이게 뭐야?",
       about1: "상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.",
-      about2: `관심·저장·숨김, 본 글은 이 브라우저(localStorage)에 저장되고, 위쪽 동기화에서 GitHub로 로그인하면 기기끼리 이어져. 마지막 방문 시각은 기기마다 따로야. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
+      about2: `관심·저장·숨김, 본 글은 이 브라우저(localStorage)에 저장되고, 위쪽 동기화에서 GitHub나 Google로 로그인하면 기기끼리 이어져. 마지막 방문 시각은 기기마다 따로야. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
       loading: "불러오는 중…",
       loadFail: "불러오기 실패",
       loadErr: (m) => `데이터를 못 불러왔어 (${m}). 잠시 뒤 새로고침해줘.`,
@@ -65,14 +65,15 @@
       shFail: "카드를 만들지 못했어. 잠시 뒤 다시 해봐.", shCopyFail: "복사가 안 됐어. 주소창의 링크를 직접 복사해줘.",
       syncLabel: "동기화", close: "닫기",
       syTitle: "기기끼리 이어 보기",
-      syLead: "GitHub로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
+      syLead: "GitHub나 Google로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
       syLeadIn: "로그인돼 있어. 이 계정으로 연 모든 기기가 같은 표시를 공유해.",
       syRow1: "관심 · 북마크 · 숨김", syRow2: "본 글 표시", syRow3: "넘김 속도, 언어 선택",
-      syLogin: "GitHub로 로그인", syWait: "잠깐만…",
+      syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…",
       syPrivacy: "저장되는 건 위 표시 상태뿐이야. 마지막 방문 시각은 기기마다 따로 둬.",
       syNow: "지금 동기화", syLogout: "로그아웃",
       syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
       syDone: (t) => `동기화됨 · ${t} KST`, syDoneNow: "동기화됨", syWelcome: "로그인했어. 표시를 합쳤어", syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.",
+      syNotReadyGoogle: "Google 로그인이 아직 준비 중이야. 설정이 끝나면 여기서 바로 쓸 수 있어. 그동안은 GitHub로 로그인하거나 이 브라우저에 저장하면 돼.",
       syNotReady: "GitHub 로그인이 아직 준비 중이야. 설정이 끝나면 여기서 바로 쓸 수 있어. 그동안은 이 브라우저에 저장돼.",
       syNeedNet: "인터넷 연결을 확인하고 다시 눌러줘.", syLoginFail: "로그인을 끝내지 못했어. 잠시 뒤 다시 해봐.",
       themes: { "로컬·오픈소스 추론": "로컬·오픈소스 추론", "게임·3D·영상 창작": "게임·3D·영상 창작", "개발 도구·에이전트": "개발 도구·에이전트", "생활·개인 도구": "생활·개인 도구", "트레이딩/홍보성": "트레이딩" },
@@ -91,7 +92,7 @@
       heroH1: `Only the things people <span class="grad">actually built with AI</span>`,
       about: "What is this?",
       about1: "Only X posts where someone shows what they built with commercial AI (Claude, Codex, Gemini, Cursor, Grok…) or open models (Qwen, Ollama, llama.cpp…). Mostly posts with 100+ likes or bookmarks, refreshed every 6 hours. The one-line summaries are written by AI.",
-      about2: `Likes, saves, hidden and seen posts are kept in this browser (localStorage), and Sync at the top lets you sign in with GitHub to carry them across devices. Your last visit stays per device. The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
+      about2: `Likes, saves, hidden and seen posts are kept in this browser (localStorage), and Sync at the top lets you sign in with GitHub or Google to carry them across devices. Your last visit stays per device. The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
       loading: "Loading…",
       loadFail: "Couldn't load",
       loadErr: (m) => `Couldn't load the data (${m}). Please refresh in a moment.`,
@@ -144,14 +145,15 @@
       shFail: "Couldn't make the card. Please try again in a moment.", shCopyFail: "Couldn't copy. Please copy the link from the address bar.",
       syncLabel: "Sync", close: "Close",
       syTitle: "Pick up on any device",
-      syLead: "Sign in with GitHub and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
+      syLead: "Sign in with GitHub or Google and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
       syLeadIn: "You're signed in. Every device using this account shares the same marks.",
       syRow1: "Likes, bookmarks, skipped posts", syRow2: "Seen posts", syRow3: "Auto-advance speed, language",
-      syLogin: "Sign in with GitHub", syWait: "One moment…",
+      syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…",
       syPrivacy: "Only the marks above are stored. Your last-visit time stays separate on each device.",
       syNow: "Sync now", syLogout: "Sign out",
       syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
       syDone: (t) => `Synced · ${t} KST`, syDoneNow: "Synced", syWelcome: "Signed in. Your marks are merged", syBye: "Signed out. The marks in this browser stay put.",
+      syNotReadyGoogle: "Google sign-in isn't switched on yet. Once it is, you can use it right here. Until then, sign in with GitHub or keep your marks in this browser.",
       syNotReady: "GitHub sign-in isn't switched on yet. Once it is, you can use it right here. Until then your marks stay in this browser.",
       syNeedNet: "Check your connection and try again.", syLoginFail: "Couldn't finish signing in. Please try again in a moment.",
       themes: { "로컬·오픈소스 추론": "Local & open-source AI", "게임·3D·영상 창작": "Games, 3D & video", "개발 도구·에이전트": "Dev tools & agents", "생활·개인 도구": "Everyday & personal tools", "트레이딩/홍보성": "Trading", "기타": "Other" },
@@ -1353,7 +1355,7 @@
   const PUSH_DELAY = 3000;
   const Core = self.OpenPickSync;
   const sync = { doc: null, client: null, user: null, status: "local", busy: false, again: false, lastSync: 0, err: "", channel: null, pushTimer: 0, retryTimer: 0, fails: 0, loading: null, lastPull: 0 };
-  const syncUI = { open: false, msg: "", msgKind: "", busy: false, lastFocus: null };
+  const syncUI = { open: false, msg: "", msgKind: "", busy: false, provider: "", lastFocus: null };
 
   const explicitLang = () => { try { const s = localStorage.getItem(LANG_KEY); return s === "ko" || s === "en" ? s : undefined; } catch (e) { return undefined; } };
   const flatView = () => ({ liked: S.liked, saved: S.saved, hidden: S.hidden, seen: S.seen, speed: S.speed, lang: explicitLang() });
@@ -1407,8 +1409,9 @@
   // ----- status + header button -----
   const SYNC_ICON = svg('<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.2a4.7 4.7 0 0 1-.5 9.3H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>');
   const GH_ICON = svg('<path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/>');
+  const GOOGLE_ICON = '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
   const avatarOf = (u) => { const a = u && u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture); return typeof a === "string" && /^https:\/\//.test(a) ? a : ""; };
-  const loginOf = (u) => { const m = (u && u.user_metadata) || {}; return String(m.user_name || m.preferred_username || m.name || (u && u.email) || "GitHub"); };
+  const loginOf = (u) => { const m = (u && u.user_metadata) || {}; return String(m.user_name || m.preferred_username || m.name || (u && u.email) || ""); };
   function statusText() {
     if (!sync.user) return L.syLocal;
     if (sync.status === "syncing") return L.sySyncing;
@@ -1542,21 +1545,22 @@
   }
 
   // ----- sign in / out -----
-  async function signIn() {
-    syncUI.busy = true; syncUI.msg = ""; renderSyncModal();
+  async function signIn(provider) {
+    provider = provider === "google" ? "google" : "github";
+    syncUI.busy = true; syncUI.provider = provider; syncUI.msg = ""; renderSyncModal();
     try {
       if (!navigator.onLine) throw new Error("offline");
       const c = await ensureClient();
-      // ask the auth server whether GitHub login is switched on, so a missing setup shows a friendly note instead of a raw error page
+      // ask the auth server whether this login is switched on, so a missing setup shows a friendly note instead of a raw error page
       try {
         const r = await fetch(SB_URL + "/auth/v1/settings", { headers: { apikey: SB_KEY } });
         const j = await r.json();
-        if (j && j.external && j.external.github === false) { syncUI.busy = false; syncUI.msg = L.syNotReady; syncUI.msgKind = "warn"; renderSyncModal(); return; }
+        if (j && j.external && j.external[provider] === false) { syncUI.busy = false; syncUI.msg = provider === "google" ? L.syNotReadyGoogle : L.syNotReady; syncUI.msgKind = "warn"; renderSyncModal(); return; }
       } catch (e) { /* settings unreachable: try the normal flow anyway */ }
       try { if (location.hash) sessionStorage.setItem(RET_KEY, location.hash); } catch (e) { /* ignore */ }
-      const { error } = await c.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.origin + location.pathname } });
+      const { error } = await c.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
       if (error) throw error;
-      // the browser is now leaving for GitHub
+      // the browser is now leaving for GitHub or Google
     } catch (e) {
       syncUI.busy = false;
       syncUI.msg = !navigator.onLine || /offline|lib|fetch/i.test(String(e && e.message)) ? L.syNeedNet : L.syLoginFail;
@@ -1581,7 +1585,8 @@
     m.addEventListener("click", (e) => {
       if (e.target.classList.contains("sm-back") || e.target.closest("[data-sy=close]")) return closeSyncModal();
       const a = e.target.closest("[data-sy]"); if (!a) return;
-      if (a.dataset.sy === "login") signIn();
+      if (a.dataset.sy === "login") signIn("github");
+      else if (a.dataset.sy === "login-google") signIn("google");
       else if (a.dataset.sy === "logout") signOut();
       else if (a.dataset.sy === "now") { sync.lastPull = Date.now(); syncCycle(); }
     });
@@ -1597,7 +1602,8 @@
           <div class="sm-who"><b>${esc(loginOf(u))}</b><span><i class="sdot sd-${sync.status === "local" ? "synced" : esc(sync.status)}" aria-hidden="true"></i>${esc(statusText())}</span></div></div>
         <div class="sm-actions"><button class="sm-btn ghost" data-sy="now" ${syncUI.busy || sync.status === "syncing" ? "disabled" : ""}>${esc(L.syNow)}</button>
           <button class="sm-btn ghost danger" data-sy="logout" ${syncUI.busy ? "disabled" : ""}>${esc(L.syLogout)}</button></div>`
-      : `<button class="sm-gh" data-sy="login" ${syncUI.busy ? "disabled" : ""}>${GH_ICON}<span>${esc(syncUI.busy ? L.syWait : L.syLogin)}</span></button>
+      : `<div class="sm-logins"><button class="sm-gh" data-sy="login" ${syncUI.busy ? "disabled" : ""}>${GH_ICON}<span>${esc(syncUI.busy && syncUI.provider === "github" ? L.syWait : L.syLogin)}</span></button>
+        <button class="sm-gh" data-sy="login-google" ${syncUI.busy ? "disabled" : ""}>${GOOGLE_ICON}<span>${esc(syncUI.busy && syncUI.provider === "google" ? L.syWait : L.syLoginGoogle)}</span></button></div>
         <p class="sm-note">${esc(L.syPrivacy)}</p>`;
     m.innerHTML = `<div class="sm-back"></div>
       <div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="smTitle">
