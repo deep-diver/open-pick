@@ -64,6 +64,7 @@
       shSave: "카드 이미지 저장", shSaveP: "세로형 카드 저장", shSaved: "이미지를 저장했어.",
       shFail: "카드를 만들지 못했어. 잠시 뒤 다시 해봐.", shCopyFail: "복사가 안 됐어. 주소창의 링크를 직접 복사해줘.",
       syncLabel: "동기화", close: "닫기",
+      bmcShort: "커피 한 잔", bmc: "커피 한 잔 사주기", bmcLead: "open-pick이 유용했다면", footNav: "사이트 정보", privacy: "개인정보처리방침", terms: "이용약관",
       syTitle: "기기끼리 이어 보기",
       syLead: "GitHub나 Google로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
       syLeadIn: "로그인돼 있어. 이 계정으로 연 모든 기기가 같은 표시를 공유해.",
@@ -144,6 +145,7 @@
       shSave: "Save card image", shSaveP: "Save portrait", shSaved: "Image saved.",
       shFail: "Couldn't make the card. Please try again in a moment.", shCopyFail: "Couldn't copy. Please copy the link from the address bar.",
       syncLabel: "Sync", close: "Close",
+      bmcShort: "Coffee", bmc: "Buy me a coffee", bmcLead: "If open-pick helps you", footNav: "Site info", privacy: "Privacy", terms: "Terms",
       syTitle: "Pick up on any device",
       syLead: "Sign in with GitHub or Google and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
       syLeadIn: "You're signed in. Every device using this account shares the same marks.",
@@ -211,6 +213,14 @@
     moveLangInd();
     renderSyncBtn();
     if (syncUI.open) renderSyncModal();
+    const bmc = $("#bmcBtn");
+    if (bmc) { bmc.setAttribute("aria-label", L.bmc); bmc.title = L.bmc; }
+    set("#bmcBtn .bmc-t", esc(L.bmcShort));
+    set(".sf-lead", esc(L.bmcLead));
+    set(".bmc-foot span", esc(L.bmc));
+    const nav = $(".sf-links"); if (nav) nav.setAttribute("aria-label", L.footNav);
+    set('.sf-links a[href="privacy/"]', esc(L.privacy));
+    set('.sf-links a[href="terms/"]', esc(L.terms));
   }
   function setLang(lang) {
     if (lang !== "ko" && lang !== "en") return;
@@ -380,7 +390,10 @@
     const top = st.getBoundingClientRect().top + window.scrollY;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     const min = mobileQ.matches ? 520 : 540, max = mobileQ.matches ? 980 : 860;
-    const h = Math.max(min, Math.min(max, vh - top - (mobileQ.matches ? 12 : 28)));
+    // leave room for the site footer (support + policy links) under the card
+    const ft = $("#siteFoot");
+    const foot = ft ? ft.getBoundingClientRect().height : 0;
+    const h = Math.max(min, Math.min(max, vh - top - (mobileQ.matches ? 12 : 28) - foot));
     st.style.setProperty("--stage-h", h + "px");
   }
   window.addEventListener("resize", () => { fitStage(); moveTabInd(); });
