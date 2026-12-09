@@ -1,0 +1,10 @@
+{
+  "name": "open-pick-x-share",
+  "private": true,
+  "type": "module",
+  "description": "Builds static share pages and card images for open-pick X",
+  "dependencies": {
+    "puppeteer-core": "24.10.0",
+    "sharp": "0.34.2"
+  }
+}

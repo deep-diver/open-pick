@@ -57,6 +57,10 @@
       reactions: "반응", toolsUsed: "쓴 도구", myMarks: "내 표시",
       unlike: "관심 해제", unsave: "저장 빼기", unhide: "숨김 해제", saveBtn: "저장", hideBtn: "숨기기",
       relatedX: "관련 X 글",
+      shareLabel: "공유", shTitle: "이 글 공유하기", shMaking: "카드 만드는 중…",
+      shNative: "공유하기", shCopy: "링크 복사", shCopied: "복사했어", shX: "X에 공유",
+      shSave: "카드 이미지 저장", shSaveP: "세로형 카드 저장", shSaved: "이미지를 저장했어.",
+      shFail: "카드를 만들지 못했어. 잠시 뒤 다시 해봐.", shCopyFail: "복사가 안 됐어. 주소창의 링크를 직접 복사해줘.",
       syncLabel: "동기화", close: "닫기",
       syTitle: "기기끼리 이어 보기",
       syLead: "GitHub로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
@@ -130,6 +134,10 @@
       reactions: "Engagement", toolsUsed: "Tools used", myMarks: "Your marks",
       unlike: "Unlike", unsave: "Remove save", unhide: "Unhide", saveBtn: "Save", hideBtn: "Hide",
       relatedX: "Related X post",
+      shareLabel: "Share", shTitle: "Share this post", shMaking: "Making the card…",
+      shNative: "Share…", shCopy: "Copy link", shCopied: "Copied", shX: "Share on X",
+      shSave: "Save card image", shSaveP: "Save portrait", shSaved: "Image saved.",
+      shFail: "Couldn't make the card. Please try again in a moment.", shCopyFail: "Couldn't copy. Please copy the link from the address bar.",
       syncLabel: "Sync", close: "Close",
       syTitle: "Pick up on any device",
       syLead: "Sign in with GitHub and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
@@ -201,6 +209,7 @@
       if (u.searchParams.has("lang")) { u.searchParams.set("lang", lang); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
     } catch (e) { /* ignore */ }
     if (lang === LANG) return;
+    closeShare();
     LANG = lang; L = I18N[lang];
     applyLangChrome();
     if (LAST_UPD !== undefined) renderDataNote();
@@ -497,7 +506,7 @@
   }
   const curPost = () => (car.curId && !S.saved[car.curId] && !S.hidden[car.curId] ? BY[car.curId] : null);
   const limit = () => Number(S.speed) * 1000;
-  const running = () => !syncUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   function chipsHTML() {
     const pl = pool();
@@ -561,7 +570,8 @@
       ${mediaHTML(p)}
       <div class="car-text">
         <div class="car-meta"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span>
-          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span></div>
+          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>
+          <button class="share-ico" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button></div>
         <h2 class="car-title">${esc(title(p))}</h2>
         <p class="car-gist">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
@@ -769,6 +779,7 @@
     return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}">${t || `<span>${esc(title(p))}</span>`}
         <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
+        <button class="share-fab" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}</button>
         ${rank ? `<span class="rank">${rank}</span>` : ""}</div>
       <div class="bbody">
         <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
@@ -855,6 +866,7 @@
     $("#view").innerHTML = `<nav class="dnav glass">
         <button class="ghost-btn" data-a="back">${ICON.back}${esc(L.back)}</button>
         <span class="pos">${i >= 0 ? `<b>${i + 1}</b> / ${order.length}` : ""}</span>
+        <button class="ghost-btn" data-a="share">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button>
         <button class="ghost-btn" data-a="d-prev" ${i <= 0 ? "disabled" : ""}>${ICON.prev}<span>${esc(L.prev)}</span></button>
         <button class="ghost-btn" data-a="d-next" ${i < 0 || i >= order.length - 1 ? "disabled" : ""}><span>${esc(L.next)}</span>${ICON.next}</button></nav>
       <article class="mag ${media.length ? "" : "nomedia"}" style="--acc:${acc(p)}">
@@ -878,6 +890,9 @@
             <div class="side-card glass">
               <h3 class="sec-label">${esc(L.reactions)} <span class="muted">${p.metrics_updated_at ? esc(L.asOfShort(fmtTs(ms(p.metrics_updated_at)))) : ""}</span></h3>
               <div class="metrics">${[[L.likes, mt.likes, "heart"], [L.bookmarks, mt.bookmarks, "bookmark"], [L.reposts, mt.reposts, "repost"], [L.replies, mt.replies, "reply"], [L.quotes, mt.quotes, "quote"]].map(([l, val, ic]) => `<div class="metric"><span class="mi">${ICON[ic]}</span><b data-count="${val || 0}">${num(val)}</b><span>${l}</span></div>`).join("")}</div>
+            </div>
+            <div class="side-card glass share-card">
+              <button class="big-share" data-a="share">${SHARE_ICON}<span>${esc(L.shTitle)}</span></button>
             </div>
             <div class="side-card glass">
               <h3 class="sec-label">${esc(L.toolsUsed)}</h3>
@@ -907,6 +922,7 @@
     const id = el.dataset.id;
     if (a.startsWith("tap-") && car.hush) return;
     switch (a) {
+      case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
       case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
       case "speed": S.speed = el.dataset.v; persist(); car.elapsed = 0; renderSettings(); break;
       case "prev": case "tap-prev": goPrev(); break;
@@ -961,7 +977,7 @@
   }
   function onCancel() { if (car.swipe) { car.swipe = null; car.holding = false; } }
   function onKey(e) {
-    if (syncUI.open) return;
+    if (syncUI.open || shareUI.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
     if (ui.openId) {
       if (e.key === "Escape") closeDetail();
@@ -974,6 +990,159 @@
     else if (e.key === "ArrowLeft") goPrev();
     else if (e.key === " ") { e.preventDefault(); $("#pauseBtn")?.click(); }
   }
+
+  // ======================================================================
+  // ---------- sharing: share sheet, card image, link to the static preview page ----------
+  // The share link points at x/p/<id>/ (static page with og tags and a card image), which sends people to #p=<id>.
+  // ======================================================================
+  const SHARE_ICON = svg('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');
+  const LINK_ICON = svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');
+  const DL_ICON = svg('<path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');
+  const X_LOGO = svg('<path d="M17.8 3h3.1l-6.7 7.7L22 21h-6.2l-4.8-6.3L5.4 21H2.3l7.2-8.2L2 3h6.3l4.3 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/>');
+  const shareUI = { open: false, id: "", url: "", landscape: null, busy: false, msg: "", copied: false, lastFocus: null, token: 0 };
+  const shareBase = () => location.origin + location.pathname.replace(/[^/]*$/, "");
+  let shareManifest = null;
+  async function resolveShareUrl(id) {
+    // x/p/manifest.json lists the posts that already have a preview page
+    if (shareManifest === null) {
+      try { const r = await fetch(shareBase() + "p/manifest.json", { cache: "no-cache" }); shareManifest = r.ok ? (await r.json()).posts || {} : {}; } catch (e) { shareManifest = {}; }
+    }
+    // a post without a preview page yet falls back to the plain hash link
+    return shareManifest[id] ? shareBase() + "p/" + id + "/" + (LANG === "en" ? "en/" : "") : shareBase() + "#p=" + id;
+  }
+  const shareFile = (id, variant) => `open-pick-${id}-${LANG}${variant === "portrait" ? "-portrait" : ""}.png`;
+  function renderCardBlob(p, variant) {
+    return self.OpenPickCard.render(p, { lang: LANG, variant }).then((c) => self.OpenPickCard.toBlob(c, "image/png"));
+  }
+  function renderShare() {
+    const m = ensureShareModal();
+    const p = BY[shareUI.id]; if (!p) return;
+    const canNative = typeof navigator.share === "function";
+    const busy = shareUI.busy;
+    m.innerHTML = `<div class="sm-back"></div>
+      <div class="sm-card sh-card glass" role="dialog" aria-modal="true" aria-labelledby="shTitle" style="--acc:${acc(p)}">
+        <button class="sm-x" data-sh="close" aria-label="${esc(L.close)}">${ICON.x}</button>
+        <h2 id="shTitle" class="sh-h">${esc(L.shTitle)}</h2>
+        <div class="sh-prev ${shareUI.landscapeUrl ? "ready" : ""}">${shareUI.landscapeUrl ? `<img alt="${esc(title(p))}" src="${esc(shareUI.landscapeUrl)}">` : `<span class="sh-load"><i></i>${esc(L.shMaking)}</span>`}</div>
+        <p class="sh-name">${esc(title(p))}</p>
+        <div class="sh-grid">
+          ${canNative ? `<button class="sh-btn primary wide" data-sh="native" ${busy ? "disabled" : ""}>${SHARE_ICON}<span>${esc(L.shNative)}</span></button>` : ""}
+          <button class="sh-btn" data-sh="copy">${shareUI.copied ? ICON.check : LINK_ICON}<span>${esc(shareUI.copied ? L.shCopied : L.shCopy)}</span></button>
+          <button class="sh-btn" data-sh="x">${X_LOGO}<span>${esc(L.shX)}</span></button>
+          <button class="sh-btn" data-sh="save" ${busy ? "disabled" : ""}>${DL_ICON}<span>${esc(L.shSave)}</span></button>
+          <button class="sh-btn" data-sh="savep" title="1080×1350" ${busy ? "disabled" : ""}>${DL_ICON}<span>${esc(L.shSaveP)}</span></button>
+        </div>
+        <p class="sm-msg ${esc(shareUI.msgKind || "")}" role="status" ${shareUI.msg ? "" : "hidden"}>${esc(shareUI.msg)}</p>
+      </div>`;
+  }
+  function ensureShareModal() {
+    let m = $("#shareModal");
+    if (m) return m;
+    m = document.createElement("div");
+    m.id = "shareModal"; m.className = "sm sh"; m.hidden = true;
+    m.addEventListener("click", (e) => {
+      if (e.target.classList.contains("sm-back") || e.target.closest("[data-sh=close]")) return closeShare();
+      const b = e.target.closest("[data-sh]"); if (!b || b.disabled) return;
+      const k = b.dataset.sh;
+      if (k === "copy") copyShareLink();
+      else if (k === "x") shareOnX();
+      else if (k === "native") nativeShare();
+      else if (k === "save") saveCard("landscape");
+      else if (k === "savep") saveCard("portrait");
+    });
+    document.body.appendChild(m);
+    return m;
+  }
+  async function openShare(id) {
+    if (!BY[id] || !self.OpenPickCard) return;
+    const p = BY[id], token = ++shareUI.token;
+    if (shareUI.landscapeUrl) { try { URL.revokeObjectURL(shareUI.landscapeUrl); } catch (e) { /* ignore */ } }
+    Object.assign(shareUI, { open: true, id, url: "", landscape: null, landscapeUrl: "", busy: false, msg: "", msgKind: "", copied: false, lastFocus: document.activeElement });
+    car.holding = false;
+    renderShare();
+    const m = ensureShareModal();
+    m.hidden = false;
+    document.body.classList.add("sm-open");
+    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sh-btn:not([disabled])"); if (f) f.focus({ preventScroll: true }); });
+    resolveShareUrl(id).then((u) => { if (shareUI.token === token) shareUI.url = u; });
+    try {
+      const blob = await renderCardBlob(p, "landscape");
+      if (shareUI.token !== token || !shareUI.open) return;
+      shareUI.landscape = blob; shareUI.landscapeUrl = URL.createObjectURL(blob);
+      renderShare();
+      const f = $("#shareModal .sh-btn:not([disabled])"); if (f && document.activeElement === document.body) f.focus({ preventScroll: true });
+    } catch (e) {
+      if (shareUI.token === token) { shareUI.msg = L.shFail; shareUI.msgKind = "warn"; renderShare(); }
+    }
+  }
+  function closeShare() {
+    const m = $("#shareModal"); if (!m || !shareUI.open) return;
+    shareUI.open = false; shareUI.token++;
+    m.classList.remove("on");
+    document.body.classList.remove("sm-open");
+    setTimeout(() => { if (!shareUI.open) { m.hidden = true; if (shareUI.landscapeUrl) { try { URL.revokeObjectURL(shareUI.landscapeUrl); } catch (e) { /* ignore */ } shareUI.landscapeUrl = ""; } } }, 280);
+    if (shareUI.lastFocus && shareUI.lastFocus.focus) { try { shareUI.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  async function currentShareUrl() { return shareUI.url || (shareUI.url = await resolveShareUrl(shareUI.id)); }
+  async function copyShareLink() {
+    const url = await currentShareUrl();
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {
+      try { const ta = document.createElement("textarea"); ta.value = url; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch (e2) { ok = false; }
+    }
+    shareUI.copied = ok; shareUI.msg = ok ? "" : L.shCopyFail; shareUI.msgKind = "warn";
+    renderShare();
+    if (ok) setTimeout(() => { shareUI.copied = false; if (shareUI.open) renderShare(); }, 1800);
+  }
+  async function shareOnX() {
+    const p = BY[shareUI.id]; if (!p) return;
+    const url = await currentShareUrl();
+    const intent = "https://x.com/intent/post?text=" + encodeURIComponent(title(p)) + "&url=" + encodeURIComponent(url);
+    self.open(intent, "_blank", "noopener");
+  }
+  async function nativeShare() {
+    const p = BY[shareUI.id]; if (!p) return;
+    const url = await currentShareUrl();
+    const data = { title: title(p), text: title(p), url };
+    try {
+      if (shareUI.landscape && navigator.canShare) {
+        const file = new File([shareUI.landscape], shareFile(p.id), { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) { data.files = [file]; data.text = title(p) + "\n" + url; delete data.url; }
+      }
+      await navigator.share(data);
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // the visitor closed the system sheet
+      shareUI.msg = L.shFail; shareUI.msgKind = "warn"; renderShare();
+    }
+  }
+  function download(blob, name) {
+    const a = document.createElement("a");
+    const u = URL.createObjectURL(blob);
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+  async function saveCard(variant) {
+    const p = BY[shareUI.id]; if (!p) return;
+    shareUI.busy = true; shareUI.msg = ""; renderShare();
+    try {
+      const blob = variant === "landscape" && shareUI.landscape ? shareUI.landscape : await renderCardBlob(p, variant);
+      download(blob, shareFile(p.id, variant));
+      shareUI.msg = L.shSaved; shareUI.msgKind = "ok";
+    } catch (e) { shareUI.msg = L.shFail; shareUI.msgKind = "warn"; }
+    shareUI.busy = false;
+    if (shareUI.open) renderShare();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!shareUI.open) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeShare(); }
+    else if (e.key === "Tab") {
+      const els = [...document.querySelectorAll("#shareModal button:not([disabled])")];
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }, true);
 
   // ======================================================================
   // ---------- cross-device sync (Supabase + GitHub login) ----------
