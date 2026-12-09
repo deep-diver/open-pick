@@ -640,9 +640,9 @@
     return `<article class="car-card ${visual(p) ? "" : "textonly"} ${motionOK() && kind ? "car-in-" + kind : ""}" id="card" data-id="${p.id}" style="--acc:${acc(p)}">
       ${mediaHTML(p)}
       <div class="car-text">
-        <div class="car-meta"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span>
-          <span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>
-          <button class="share-ico" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button></div>
+        <div class="car-meta"><span class="who-wrap"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span></span>
+          <span class="meta-acts"><span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>
+          <button class="share-ico" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button></span></div>
         <h2 class="car-title">${esc(title(p))}</h2>
         <p class="car-gist">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
@@ -1074,8 +1074,8 @@
           <div class="kicker"><i class="tdot"></i>${esc(kickerOf(p))}</div>
           <h1 class="mag-title">${esc(title(p))}</h1>
           <p class="mag-lede">${esc(cf(p, "gist"))}</p>
-          <div class="byline"><span class="avatar">${esc((p.author_name || p.author_handle || "?").slice(0, 1).toUpperCase())}</span><span><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)}</span><span class="dotsep">${esc(L.postedKst(kst(p)))}</span>
-            <span class="pill">${clsLabel(p.class)}</span>${S.liked[p.id] ? `<span class="pill like">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</div>
+          <div class="byline"><span class="by-who"><span class="avatar">${esc((p.author_name || p.author_handle || "?").slice(0, 1).toUpperCase())}</span><span><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)}</span></span><span class="dotsep">${esc(L.postedKst(kst(p)))}</span>
+            <span class="by-pills"><span class="pill">${clsLabel(p.class)}</span>${S.liked[p.id] ? `<span class="pill like">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span></div>
         </header>
         ${media.length ? `<figure class="mag-media ${media.length > 1 ? "gallery" : ""}">${media.length > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")}${gen ? `<figcaption>${esc(L.genCaption(gen.generator))}</figcaption>` : ""}</figure>` : ""}
         <div class="mag-body">

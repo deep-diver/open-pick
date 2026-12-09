@@ -197,6 +197,12 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
 #pauseIco { display: grid; place-items: center; }
 .car-text { display: flex; flex-direction: column; min-height: 0; padding: 32px 32px 24px; gap: 14px; overflow: hidden; }
 .car-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14.5px; color: var(--ink3); }
+/* author + time stay together on the left; the Liked badge and Share form one group on the right.
+   When the row is too narrow the action group moves down as a whole and lines up on the left with the author
+   (space-between puts a lone item on a line at the start, unlike margin-left: auto). */
+.car-meta .who-wrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.car-meta { justify-content: space-between; }
+.car-meta .meta-acts { display: inline-flex; align-items: center; gap: 8px; }
 .car-meta .who { color: var(--ink); font-weight: 700; }
 .car-meta .pill { margin: 0; }
 .car-badge { animation: pop-in .45s var(--spring) both; }
@@ -383,6 +389,8 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
 .mag-title { margin: 22px 0 18px; font-family: var(--f-disp); font-weight: 800; font-size: clamp(36px, 5vw, 70px); line-height: 1.06; letter-spacing: -0.048em; word-break: keep-all; text-wrap: balance; }
 .mag-lede { margin: 0 auto; max-width: 780px; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.65; color: var(--ink2); word-break: keep-all; text-wrap: pretty; }
 .byline { margin-top: 24px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 14px; color: var(--ink3); font-size: 15.5px; }
+.byline .by-who, .byline .by-pills { display: inline-flex; align-items: center; gap: 8px 10px; }
+.byline .dotsep { white-space: nowrap; }
 .byline b { color: var(--ink); }
 .byline .pill { margin: 0; }
 .avatar { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; font-weight: 800; color: #0b0b12; background: linear-gradient(135deg, var(--acc), #ff8fc0); }
@@ -634,7 +642,7 @@ body.sm-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .sm-orb, .sm-orb .ic, .sdot.sd-syncing { animation: none; } .sm-card, .sm-back { transition: opacity .15s; } }
 
 /* ---------- share: buttons and sheet ---------- */
-.share-ico { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 10px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .06); color: var(--ink2); font-size: 13.5px; font-weight: 700; transition: background .2s, color .2s, transform .3s var(--spring); }
+.share-ico { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 10px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .06); color: var(--ink2); font-size: 13.5px; font-weight: 700; transition: background .2s, color .2s, transform .3s var(--spring); }
 .share-ico:hover { background: rgba(255, 255, 255, .14); color: var(--ink); transform: translateY(-1px); }
 .share-ico .ic { width: 16px; height: 16px; }
 .share-fab { position: absolute; right: 12px; bottom: 12px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .22);
