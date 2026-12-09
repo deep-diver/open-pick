@@ -556,3 +556,10 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
 .lang button.on { color: #0b0b12; }
 .lang-ind { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 999px; background: linear-gradient(120deg, #b9c0ff, #ff9cc8); box-shadow: 0 4px 18px -4px rgba(180, 150, 255, .8); transition: transform .45s var(--spring), width .45s var(--spring); }
 @media (max-width: 600px) { .lang button { padding: 4px 10px; font-size: 12.5px; } .top-right { gap: 6px; } }
+/* brand never wraps; on narrow phones drop the live "updated" pill before crowding the language toggle */
+.brand { white-space: nowrap; flex: none; }
+.live { white-space: nowrap; }
+@media (max-width: 480px) { .live { display: none; } }
+
+/* English action labels are single words, so they never break mid-label */
+.act span { white-space: nowrap; }

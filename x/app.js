@@ -88,7 +88,7 @@
       video: "Video", posted: (d) => `Posted ${d}`, postedKst: (d) => `Posted ${d}`,
       promo: "Possibly promo", likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
       detailBtn: "Details", xOriginal: "View on X",
-      like: "Like", bookmark: "Save", nope: "Not for me",
+      like: "Like", bookmark: "Save", nope: "Skip",
       doneH: "You're all caught up!", doneP: "No cards left. Bring some back from your saved or hidden list below.",
       savedBox: "Saved", hiddenBox: "Hidden", remove: "Remove", undo: "Undo",
       savedEmpty: "Cards you save land here. Hit 🔖 when you like one.", none: "Nothing here",
