@@ -306,9 +306,10 @@
     s.visit = v;
     return s;
   }
-  let saveTimer = 0;
+  let saveTimer = 0, syncReady = false; // syncReady: the sync state below is initialised (persist runs once earlier, at startup)
   function persist() {
     clearTimeout(saveTimer);
+    if (syncReady) noteLocalChange(); // stamp the change into the sync document right now, so a pull that lands inside the debounce can't revert it
     saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota or private mode */ }
       noteLocalChange();
     }, 150);
@@ -816,6 +817,17 @@
       setTimeout(() => b.remove(), 700);
     }
     updateChips(S.liked[p.id] ? "cLike" : "");
+  }
+  // show the current like state on the card, chips and badge without touching the media or the timer
+  function refreshLikes() {
+    const p = curPost();
+    if (!p) return;
+    const on = !!S.liked[p.id];
+    const btn = $("#actLike button");
+    if (btn) btn.classList.toggle("on", on);
+    const badge = $("#likeBadge");
+    if (badge) badge.innerHTML = on ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : "";
+    updateChips();
   }
   function restartAnim(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function removeCur(which) {
@@ -1635,6 +1647,7 @@
   const PUSH_DELAY = 3000;
   const Core = self.OpenPickSync;
   const sync = { doc: null, client: null, user: null, status: "local", busy: false, again: false, lastSync: 0, err: "", channel: null, pushTimer: 0, retryTimer: 0, fails: 0, loading: null, lastPull: 0 };
+  syncReady = true;
   const syncUI = { open: false, msg: "", msgKind: "", busy: false, provider: "", lastFocus: null };
 
   const explicitLang = () => { try { const s = localStorage.getItem(LANG_KEY); return s === "ko" || s === "en" ? s : undefined; } catch (e) { return undefined; } };
@@ -1670,20 +1683,23 @@
     saveSyncMeta();
     const v = Core.project(merged);
     const keys = (m) => Object.keys(m).sort().join(",");
-    let visible = false;
+    let visible = false, hard = false;
+    const was = car.curId;
     for (const [flag, key] of [["liked", "liked"], ["saved", "saved"], ["hidden", "hidden"]]) {
       if (keys(S[flag]) !== keys(v[key])) { S[flag] = v[key]; visible = true; }
     }
     if (keys(S.seen) !== keys(v.seen)) S.seen = v.seen;
     const spdTs = ((merged.prefs || {}).fts || {}).speed || 0;
-    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); visible = true; }
+    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); visible = true; hard = true; }
     let langChanged = false;
     if ((v.lang === "ko" || v.lang === "en") && v.lang !== LANG) { langChanged = true; }
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     if (langChanged) setLang(v.lang);
     else if (visible && POSTS.length) {
       if (car.curId && (S.saved[car.curId] || S.hidden[car.curId])) car.curId = pick(pool(), "");
-      render();
+      // when the card on screen is untouched, refresh marks in place: rebuilding it would restart its media and timer
+      if (!hard && car.curId === was && ui.mode === "carousel" && !ui.openId && curPost() && $("#card")) { refreshLikes(); renderLists(); }
+      else render();
     }
   }
 
