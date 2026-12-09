@@ -74,6 +74,12 @@
       poster: hf(m.poster_hf_path) || m.poster_x_url || "", pfb: m.poster_x_url || "" };
   }
   const AI_BADGE = `<span class="ai-badge" title="이 글엔 원본 미디어가 없어서 AI가 그린 그림이야">AI 생성 이미지</span>`;
+  const title = (p) => p.title_ko || p.gist_ko || "";
+  const chipLabel = (l) => { const t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); return t && t !== l.domain ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
+  const linkChips = (p, max) => {
+    const ls = (p.links || []).slice(0, max || 99);
+    return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.title || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
+  };
   const isGen = (p) => !!p.generated_media || (p.media || []).some((m) => m.type === "generated");
   function thumbImg(p) {
     const v = visual(p);
@@ -217,7 +223,7 @@
     const v = visual(p);
     const n = (p.media || []).length;
     const taps = `<div class="car-tap l" data-a="tap-prev"></div><div class="car-tap m" data-a="tap-open"></div><div class="car-tap r" data-a="tap-next"></div>`;
-    if (!v) return `<div class="car-media text-only"><div class="to">${esc(p.gist_ko)}</div>${taps}</div>`;
+    if (!v) return `<div class="car-media text-only"><div class="to">${esc(title(p))}</div>${taps}</div>`;
     const inner = v.kind === "image"
       ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.src)}" data-fb="${esc(v.fb)}"><img class="fg" alt="" src="${esc(v.src)}" data-fb="${esc(v.fb)}">`
       : `${v.poster ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.poster)}" data-fb="${esc(v.pfb)}">` : ""}<video src="${esc(v.src)}" data-fb="${esc(v.fb)}" poster="${esc(v.poster)}" muted loop playsinline autoplay preload="metadata"></video>`;
@@ -232,7 +238,9 @@
         ${mediaHTML(p)}
         <div class="car-text">
           <div class="car-meta"><b>@${esc(p.author_handle)}</b> · X 게시 ${esc(kst(p))} KST <span id="likeBadge">${liked ? `<span class="pill like car-badge">관심</span>` : ""}</span>${p.promo_suspect ? ` <span class="pill warn">홍보성 의심</span>` : ""}</div>
+          <h2 class="car-title">${esc(title(p))}</h2>
           <p class="car-gist">${esc(p.gist_ko)}</p>
+          ${(p.links || []).length ? `<div class="lchips">${linkChips(p, 4)}</div>` : ""}
           <div class="car-pills"><span class="pill">${clsLabel(p.class)}</span>${stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
           <div class="car-stackline">${esc(clsLabel(p.class))} · ${esc(stack.slice(0, 4).join(", "))}</div>
           <div class="nums">좋아요 <b>${num(p.metrics.likes)}</b> · 북마크 <b>${num(p.metrics.bookmarks)}</b> · 리포스트 <b>${num(p.metrics.reposts)}</b></div>
@@ -269,7 +277,7 @@
     if (!el) return;
     const saved = POSTS.filter((p) => S.saved[p.id]);
     const hidden = POSTS.filter((p) => S.hidden[p.id]);
-    const mini = (p, which) => `<div class="mini"><span class="g" data-a="open-id" data-id="${p.id}">${esc(p.gist_ko)}</span>
+    const mini = (p, which) => `<div class="mini"><span class="g" data-a="open-id" data-id="${p.id}">${esc(title(p))}</span>
       <span class="acts"><a href="${esc(p.url)}" target="_blank" rel="noopener">원문</a><button data-a="restore" data-id="${p.id}">${which === "save" ? "빼기" : "되돌리기"}</button></span></div>`;
     el.innerHTML = `<div class="box"><h3>저장함 ${saved.length}</h3>${saved.length ? saved.map((p) => mini(p, "save")).join("") : `<p class="small">북마크한 카드가 여기 모여.</p>`}</div>
       <div class="box"><button class="toggle-btn" data-a="hidden-toggle">숨긴 항목 ${hidden.length} ${ui.hiddenOpen ? "▴" : "▾"}</button>
@@ -418,7 +426,7 @@
     const t = thumbImg(p);
     return `<div class="row ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}">
       <div class="rt ${t ? "" : "text-only"}">${t}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
-      <div class="rx"><div class="rg">${esc(p.gist_ko)}</div><div class="small">@${esc(p.author_handle)} · ${esc(kst(p))} · 좋아요 ${num(p.metrics.likes)} · 북마크 ${num(p.metrics.bookmarks)}${p.promo_suspect ? " · 홍보성 의심" : ""}</div></div>
+      <div class="rx"><div class="rg">${esc(title(p))}</div><div class="small">@${esc(p.author_handle)} · ${esc(kst(p))} · 좋아요 ${num(p.metrics.likes)} · 북마크 ${num(p.metrics.bookmarks)}${p.promo_suspect ? " · 홍보성 의심" : ""}</div></div>
       ${triBtns(p)}</div>`;
   }
   function cardSmall(p, rank) {
@@ -427,7 +435,7 @@
     return `<div class="card ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}">
       <div class="thumb ${t ? "" : "text-only"}">${t || esc((p.text || "").slice(0, 160))}${v && v.kind === "video" ? `<span class="play">▶ 영상</span>` : ""}${v && v.gen ? AI_BADGE : ""}</div>
       <div class="small">${rank ? `<span class="rank">${rank}</span> · ` : ""}@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? " · 저장됨" : ""}${S.liked[p.id] ? " · 관심" : ""}</div>
-      <p class="g">${esc(p.gist_ko)}</p>
+      <p class="g">${esc(title(p))}</p><p class="gs">${esc(p.gist_ko)}</p>
       <div><span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}${(p.stack || []).slice(0, 2).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
       <div class="nums">좋아요 <b>${num(p.metrics.likes)}</b> · 북마크 <b>${num(p.metrics.bookmarks)}</b> · 리포스트 <b>${num(p.metrics.reposts)}</b></div>
     </div>`;
@@ -496,7 +504,8 @@
         <div class="dmedia">${media.length ? (imgs > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")) : `<div class="orig">미디어 없는 글이야.</div>`}</div>
         <div class="dtext">
           <div class="small"><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)} · X 게시 ${esc(kst(p))} KST · ${esc(p.category || "")}</div>
-          <h2>${esc(p.gist_ko)}</h2>
+          <h2>${esc(title(p))}</h2>
+          <p class="dgist">${esc(p.gist_ko)}</p>
           <div><span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}${S.liked[p.id] ? `<span class="pill like">관심</span>` : ""}</div>
           <h3>왜 눈에 띄었나</h3><p>${esc(p.why_ko)}</p>
           <h3>쓴 도구</h3><div>${(p.stack || []).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
@@ -508,9 +517,11 @@
             <button class="icon-btn" data-a="d-save">${S.saved[p.id] ? "저장 빼기" : "🔖 저장"}</button>
             <button class="icon-btn" data-a="d-hide">${S.hidden[p.id] ? "숨김 해제" : "숨기기"}</button>
           </div>
+          ${(p.links || []).length ? `<h3>관련 링크</h3><div class="lchips wrap">${linkChips(p)}</div>` : ""}
           <h3>원문 (${esc(p.lang || "")})</h3>
           <div class="orig">${cleanText(p.text)}</div>
           <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">X에서 원문 보기 ↗</a>
+          ${(p.top_replies || []).length ? `<h3>댓글 하이라이트</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="small">@${esc(r.author)} · ♥ ${num(r.likes)}${r.posted_at ? " · " + esc(fmtTs(ms(r.posted_at))) : ""}</div></a>`).join("")}</div><p class="small">${p.replies_updated_at ? esc(fmtTs(ms(p.replies_updated_at))) + " 기준 · " : ""}좋아요 많은 순, 홍보성·스팸은 뺐어.</p>` : ""}
         </div>
       </div>`;
     window.scrollTo(0, 0);
