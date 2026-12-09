@@ -12,7 +12,7 @@
       heroH1: `사람들이 AI로 <span class="grad">진짜 만든 것</span>만 골랐어`,
       about: "이게 뭐야?",
       about1: "상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.",
-      about2: `관심·저장·숨김, 본 글, 마지막 방문 시각은 이 브라우저(localStorage)에만 저장돼. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
+      about2: `관심·저장·숨김, 본 글은 이 브라우저(localStorage)에 저장되고, 위쪽 동기화에서 GitHub로 로그인하면 기기끼리 이어져. 마지막 방문 시각은 기기마다 따로야. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
       loading: "불러오는 중…",
       loadFail: "불러오기 실패",
       loadErr: (m) => `데이터를 못 불러왔어 (${m}). 잠시 뒤 새로고침해줘.`,
@@ -57,6 +57,18 @@
       reactions: "반응", toolsUsed: "쓴 도구", myMarks: "내 표시",
       unlike: "관심 해제", unsave: "저장 빼기", unhide: "숨김 해제", saveBtn: "저장", hideBtn: "숨기기",
       relatedX: "관련 X 글",
+      syncLabel: "동기화", close: "닫기",
+      syTitle: "기기끼리 이어 보기",
+      syLead: "GitHub로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
+      syLeadIn: "로그인돼 있어. 이 계정으로 연 모든 기기가 같은 표시를 공유해.",
+      syRow1: "관심 · 북마크 · 숨김", syRow2: "본 글 표시", syRow3: "넘김 속도, 언어 선택",
+      syLogin: "GitHub로 로그인", syWait: "잠깐만…",
+      syPrivacy: "저장되는 건 위 표시 상태뿐이야. 마지막 방문 시각은 기기마다 따로 둬.",
+      syNow: "지금 동기화", syLogout: "로그아웃",
+      syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
+      syDone: (t) => `동기화됨 · ${t} KST`, syDoneNow: "동기화됨", syWelcome: "로그인했어. 표시를 합쳤어", syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.",
+      syNotReady: "GitHub 로그인이 아직 준비 중이야. 설정이 끝나면 여기서 바로 쓸 수 있어. 그동안은 이 브라우저에 저장돼.",
+      syNeedNet: "인터넷 연결을 확인하고 다시 눌러줘.", syLoginFail: "로그인을 끝내지 못했어. 잠시 뒤 다시 해봐.",
       themes: { "로컬·오픈소스 추론": "로컬·오픈소스 추론", "게임·3D·영상 창작": "게임·3D·영상 창작", "개발 도구·에이전트": "개발 도구·에이전트", "생활·개인 도구": "생활·개인 도구", "트레이딩/홍보성": "트레이딩" },
       themeGist: {
         "로컬·오픈소스 추론": "내 기기에서 오픈 모델을 직접 돌린 사례. 저장(북마크) 수요가 높은 편.",
@@ -73,7 +85,7 @@
       heroH1: `Only the things people <span class="grad">actually built with AI</span>`,
       about: "What is this?",
       about1: "Only X posts where someone shows what they built with commercial AI (Claude, Codex, Gemini, Cursor, Grok…) or open models (Qwen, Ollama, llama.cpp…). Mostly posts with 100+ likes or bookmarks, refreshed every 6 hours. The one-line summaries are written by AI.",
-      about2: `Likes, saves, hidden posts, seen posts and your last visit are stored only in this browser (localStorage). The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
+      about2: `Likes, saves, hidden and seen posts are kept in this browser (localStorage), and Sync at the top lets you sign in with GitHub to carry them across devices. Your last visit stays per device. The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
       loading: "Loading…",
       loadFail: "Couldn't load",
       loadErr: (m) => `Couldn't load the data (${m}). Please refresh in a moment.`,
@@ -118,6 +130,18 @@
       reactions: "Engagement", toolsUsed: "Tools used", myMarks: "Your marks",
       unlike: "Unlike", unsave: "Remove save", unhide: "Unhide", saveBtn: "Save", hideBtn: "Hide",
       relatedX: "Related X post",
+      syncLabel: "Sync", close: "Close",
+      syTitle: "Pick up on any device",
+      syLead: "Sign in with GitHub and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
+      syLeadIn: "You're signed in. Every device using this account shares the same marks.",
+      syRow1: "Likes, bookmarks, skipped posts", syRow2: "Seen posts", syRow3: "Auto-advance speed, language",
+      syLogin: "Sign in with GitHub", syWait: "One moment…",
+      syPrivacy: "Only the marks above are stored. Your last-visit time stays separate on each device.",
+      syNow: "Sync now", syLogout: "Sign out",
+      syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
+      syDone: (t) => `Synced · ${t} KST`, syDoneNow: "Synced", syWelcome: "Signed in. Your marks are merged", syBye: "Signed out. The marks in this browser stay put.",
+      syNotReady: "GitHub sign-in isn't switched on yet. Once it is, you can use it right here. Until then your marks stay in this browser.",
+      syNeedNet: "Check your connection and try again.", syLoginFail: "Couldn't finish signing in. Please try again in a moment.",
       themes: { "로컬·오픈소스 추론": "Local & open-source AI", "게임·3D·영상 창작": "Games, 3D & video", "개발 도구·에이전트": "Dev tools & agents", "생활·개인 도구": "Everyday & personal tools", "트레이딩/홍보성": "Trading", "기타": "Other" },
       themeGist: {
         "로컬·오픈소스 추론": "People running open models on their own machines. These get bookmarked a lot.",
@@ -165,10 +189,13 @@
     document.querySelectorAll("#modebar button[data-mode]").forEach((b) => { b.textContent = L.tabs[b.dataset.mode]; });
     document.querySelectorAll("#langToggle button").forEach((b) => { b.classList.toggle("on", b.dataset.lang === LANG); b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)); });
     moveLangInd();
+    renderSyncBtn();
+    if (syncUI.open) renderSyncModal();
   }
   function setLang(lang) {
     if (lang !== "ko" && lang !== "en") return;
     try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* ignore */ }
+    noteLocalChange();
     try {
       const u = new URL(location.href);
       if (u.searchParams.has("lang")) { u.searchParams.set("lang", lang); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
@@ -224,7 +251,9 @@
   let saveTimer = 0;
   function persist() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota or private mode */ } }, 150);
+    saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota or private mode */ }
+      noteLocalChange();
+    }, 150);
   }
   persist();
 
@@ -468,7 +497,7 @@
   }
   const curPost = () => (car.curId && !S.saved[car.curId] && !S.hidden[car.curId] ? BY[car.curId] : null);
   const limit = () => Number(S.speed) * 1000;
-  const running = () => ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !syncUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   function chipsHTML() {
     const pl = pool();
@@ -932,6 +961,7 @@
   }
   function onCancel() { if (car.swipe) { car.swipe = null; car.holding = false; } }
   function onKey(e) {
+    if (syncUI.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
     if (ui.openId) {
       if (e.key === "Escape") closeDetail();
@@ -945,5 +975,348 @@
     else if (e.key === " ") { e.preventDefault(); $("#pauseBtn")?.click(); }
   }
 
+  // ======================================================================
+  // ---------- cross-device sync (Supabase + GitHub login) ----------
+  // Works fully signed-out (localStorage only). Signing in merges this browser's marks with the account's.
+  // The supabase-js library is loaded lazily and only when a session exists, a login redirect returns, or the modal opens.
+  // ======================================================================
+  const SB_URL = "https://mbubqlrthckqmqmulpfr.supabase.co";
+  const SB_KEY = "sb_publishable_jBC_t5VhX4nm-__C1LXF_w_W9Hb2Ifv"; // public publishable key, safe to ship
+  const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js";
+  const SB_SRI = "sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV";
+  const SB_AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
+  const SYNC_KEY = "openpick-x-sync-v1";
+  const RET_KEY = "openpick-x-return";
+  const PUSH_DELAY = 3000;
+  const Core = self.OpenPickSync;
+  const sync = { doc: null, client: null, user: null, status: "local", busy: false, again: false, lastSync: 0, err: "", channel: null, pushTimer: 0, retryTimer: 0, fails: 0, loading: null, lastPull: 0 };
+  const syncUI = { open: false, msg: "", msgKind: "", busy: false, lastFocus: null };
+
+  const explicitLang = () => { try { const s = localStorage.getItem(LANG_KEY); return s === "ko" || s === "en" ? s : undefined; } catch (e) { return undefined; } };
+  const flatView = () => ({ liked: S.liked, saved: S.saved, hidden: S.hidden, seen: S.seen, speed: S.speed, lang: explicitLang() });
+  function saveSyncMeta() {
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify({ doc: sync.doc, lastSync: sync.lastSync })); } catch (e) { /* quota or private mode */ }
+  }
+  function initSyncDoc() {
+    let meta = null;
+    try { meta = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); } catch (e) { meta = null; }
+    if (meta && meta.doc) { sync.doc = Core.normalize(meta.doc); sync.lastSync = meta.lastSync || 0; }
+    else {
+      // first run with pre-sync data: default speed counts as untouched so it never overrides a real choice on another device
+      const v = flatView();
+      if (v.speed === "5") v.speed = undefined;
+      sync.doc = Core.applyLocal(Core.emptyDoc(), v, Date.now(), { legacy: true }).doc;
+      saveSyncMeta();
+    }
+  }
+  // called after every local change (the marks themselves are written by persist and setLang)
+  function noteLocalChange() {
+    if (!sync.doc) return;
+    const r = Core.applyLocal(sync.doc, flatView(), Date.now());
+    if (!r.changed) return;
+    sync.doc = r.doc;
+    saveSyncMeta();
+    if (sync.user) schedulePush(PUSH_DELAY);
+  }
+
+  // put a merged document into the app state; re-render only when something visible changed
+  function adoptDoc(merged) {
+    sync.doc = merged;
+    saveSyncMeta();
+    const v = Core.project(merged);
+    const keys = (m) => Object.keys(m).sort().join(",");
+    let visible = false;
+    for (const [flag, key] of [["liked", "liked"], ["saved", "saved"], ["hidden", "hidden"]]) {
+      if (keys(S[flag]) !== keys(v[key])) { S[flag] = v[key]; visible = true; }
+    }
+    if (keys(S.seen) !== keys(v.seen)) S.seen = v.seen;
+    if (SPEEDS.includes(v.speed) && v.speed !== S.speed) { S.speed = v.speed; visible = true; }
+    let langChanged = false;
+    if ((v.lang === "ko" || v.lang === "en") && v.lang !== LANG) { langChanged = true; }
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+    if (langChanged) setLang(v.lang);
+    else if (visible && POSTS.length) {
+      if (car.curId && (S.saved[car.curId] || S.hidden[car.curId])) car.curId = pick(pool(), "");
+      render();
+    }
+  }
+
+  // ----- status + header button -----
+  const SYNC_ICON = svg('<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.2a4.7 4.7 0 0 1-.5 9.3H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>');
+  const GH_ICON = svg('<path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/>');
+  const avatarOf = (u) => { const a = u && u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture); return typeof a === "string" && /^https:\/\//.test(a) ? a : ""; };
+  const loginOf = (u) => { const m = (u && u.user_metadata) || {}; return String(m.user_name || m.preferred_username || m.name || (u && u.email) || "GitHub"); };
+  function statusText() {
+    if (!sync.user) return L.syLocal;
+    if (sync.status === "syncing") return L.sySyncing;
+    if (sync.status === "offline") return L.syOffline;
+    if (sync.status === "error") return L.syError;
+    return sync.lastSync ? L.syDone(new Date(sync.lastSync).toLocaleTimeString(LANG === "ko" ? "ko-KR" : "en-US", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" })) : L.syDoneNow;
+  }
+  function renderSyncBtn() {
+    const b = $("#syncBtn"); if (!b) return;
+    const av = avatarOf(sync.user);
+    b.className = "sync-btn" + (sync.user ? " in" : "");
+    b.setAttribute("aria-label", `${L.syncLabel}: ${statusText()}`);
+    b.title = statusText();
+    b.innerHTML = `${sync.user && av ? `<img class="sb-av" alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : SYNC_ICON}<span class="sb-t">${esc(L.syncLabel)}</span>${sync.user ? `<i class="sdot sd-${sync.status === "local" ? "ok" : sync.status}" aria-hidden="true"></i>` : ""}`;
+  }
+  function setStatus(s, err) {
+    sync.status = s; sync.err = err || "";
+    renderSyncBtn();
+    if (syncUI.open) renderSyncModal();
+  }
+
+  // ----- library + auth -----
+  function loadLib() {
+    if (self.supabase && self.supabase.createClient) return Promise.resolve();
+    if (sync.loading) return sync.loading;
+    sync.loading = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = SB_LIB; s.integrity = SB_SRI; s.crossOrigin = "anonymous"; s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => { sync.loading = null; reject(new Error("lib")); };
+      document.head.appendChild(s);
+    });
+    return sync.loading;
+  }
+  let clientP = null;
+  function ensureClient() {
+    if (sync.client) return Promise.resolve(sync.client);
+    if (clientP) return clientP;
+    clientP = loadLib().then(() => {
+      const c = self.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sync.client = c;
+      c.auth.onAuthStateChange((ev, session) => {
+        // never await supabase calls inside this callback; hand off to the next tick
+        setTimeout(() => onSession(session && session.user ? session.user : null, ev), 0);
+      });
+      return c;
+    }).catch((e) => { clientP = null; throw e; });
+    return clientP;
+  }
+  function onSession(user, ev) {
+    const was = sync.user;
+    sync.user = user;
+    if (user && (!was || was.id !== user.id)) {
+      sync.fails = 0;
+      setStatus("syncing");
+      startRealtime();
+      syncCycle();
+    } else if (!user && was) {
+      stopRealtime();
+      clearTimeout(sync.pushTimer); clearTimeout(sync.retryTimer);
+      setStatus("local");
+    } else renderSyncBtn();
+    if (syncUI.open) renderSyncModal();
+  }
+  function startRealtime() {
+    stopRealtime();
+    try {
+      const uid = sync.user.id;
+      let t = 0;
+      sync.channel = sync.client.channel("user_state_" + uid)
+        .on("postgres_changes", { event: "*", schema: "public", table: "user_state", filter: "user_id=eq." + uid }, () => { clearTimeout(t); t = setTimeout(syncCycle, 400); })
+        .subscribe();
+    } catch (e) { sync.channel = null; }
+  }
+  function stopRealtime() {
+    if (sync.channel && sync.client) { try { sync.client.removeChannel(sync.channel); } catch (e) { /* ignore */ } }
+    sync.channel = null;
+  }
+
+  // ----- pull, merge, push -----
+  function schedulePush(ms) {
+    clearTimeout(sync.pushTimer);
+    sync.pushTimer = setTimeout(syncCycle, ms);
+  }
+  async function syncCycle() {
+    if (!sync.client || !sync.user) return;
+    if (sync.busy) { sync.again = true; return; }
+    if (!navigator.onLine) { setStatus("offline"); return; }
+    sync.busy = true;
+    clearTimeout(sync.pushTimer); clearTimeout(sync.retryTimer);
+    setStatus("syncing");
+    try {
+      let pushedDoc = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const sel = await sync.client.from("user_state").select("state, updated_at").maybeSingle();
+        if (sel.error) throw sel.error;
+        const row = sel.data;
+        const merged = Core.prune(Core.merge(sync.doc, row ? row.state : null), Date.now());
+        adoptDoc(merged); // no await between merge and adopt, so local edits are never lost
+        if (row && Core.same(merged, row.state)) { pushedDoc = merged; break; }
+        let res;
+        if (!row) res = await sync.client.from("user_state").insert({ state: merged }).select("updated_at");
+        else res = await sync.client.from("user_state").update({ state: merged }).eq("user_id", sync.user.id).eq("updated_at", row.updated_at).select("updated_at");
+        if (res.error) {
+          if (res.error.code === "23505") continue; // another device created the row first, merge again
+          throw res.error;
+        }
+        if (res.data && res.data.length) { pushedDoc = merged; break; }
+        // 0 rows: another device wrote in between, loop to merge again
+      }
+      if (!pushedDoc) throw new Error("busy");
+      sync.fails = 0; sync.lastSync = Date.now(); saveSyncMeta();
+      setStatus("synced");
+      if (sync.welcome) { sync.welcome = false; toast(L.syWelcome); }
+      if (!Core.same(sync.doc, pushedDoc)) sync.again = true; // edits made while we were talking to the server
+    } catch (e) {
+      sync.fails++;
+      const off = !navigator.onLine || /fetch|network|load failed/i.test(String(e && e.message));
+      setStatus(off ? "offline" : "error", String((e && e.message) || e));
+      sync.retryTimer = setTimeout(syncCycle, Math.min(120000, 8000 * 2 ** Math.min(sync.fails, 4)));
+    } finally {
+      sync.busy = false;
+      if (sync.again) { sync.again = false; schedulePush(PUSH_DELAY); }
+    }
+  }
+  function pullSoon() {
+    if (!sync.user || document.visibilityState !== "visible") return;
+    if (Date.now() - sync.lastPull < 4000) return;
+    sync.lastPull = Date.now();
+    syncCycle();
+  }
+
+  // ----- sign in / out -----
+  async function signIn() {
+    syncUI.busy = true; syncUI.msg = ""; renderSyncModal();
+    try {
+      if (!navigator.onLine) throw new Error("offline");
+      const c = await ensureClient();
+      // ask the auth server whether GitHub login is switched on, so a missing setup shows a friendly note instead of a raw error page
+      try {
+        const r = await fetch(SB_URL + "/auth/v1/settings", { headers: { apikey: SB_KEY } });
+        const j = await r.json();
+        if (j && j.external && j.external.github === false) { syncUI.busy = false; syncUI.msg = L.syNotReady; syncUI.msgKind = "warn"; renderSyncModal(); return; }
+      } catch (e) { /* settings unreachable: try the normal flow anyway */ }
+      try { if (location.hash) sessionStorage.setItem(RET_KEY, location.hash); } catch (e) { /* ignore */ }
+      const { error } = await c.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.origin + location.pathname } });
+      if (error) throw error;
+      // the browser is now leaving for GitHub
+    } catch (e) {
+      syncUI.busy = false;
+      syncUI.msg = !navigator.onLine || /offline|lib|fetch/i.test(String(e && e.message)) ? L.syNeedNet : L.syLoginFail;
+      syncUI.msgKind = "warn";
+      renderSyncModal();
+    }
+  }
+  async function signOut() {
+    syncUI.busy = true; renderSyncModal();
+    try { if (sync.client) await sync.client.auth.signOut(); } catch (e) { /* local sign-out below */ }
+    syncUI.busy = false; syncUI.msg = L.syBye; syncUI.msgKind = "ok";
+    if (sync.user) onSession(null, "SIGNED_OUT");
+    renderSyncModal();
+  }
+
+  // ----- modal -----
+  function ensureModal() {
+    let m = $("#syncModal");
+    if (m) return m;
+    m = document.createElement("div");
+    m.id = "syncModal"; m.className = "sm"; m.hidden = true;
+    m.addEventListener("click", (e) => {
+      if (e.target.classList.contains("sm-back") || e.target.closest("[data-sy=close]")) return closeSyncModal();
+      const a = e.target.closest("[data-sy]"); if (!a) return;
+      if (a.dataset.sy === "login") signIn();
+      else if (a.dataset.sy === "logout") signOut();
+      else if (a.dataset.sy === "now") { sync.lastPull = Date.now(); syncCycle(); }
+    });
+    document.body.appendChild(m);
+    return m;
+  }
+  function renderSyncModal() {
+    const m = ensureModal();
+    const u = sync.user, av = avatarOf(u);
+    const rows = [[ICON.heart, L.syRow1], [ICON.bookmark, L.syRow2], [SYNC_ICON, L.syRow3]].map(([ic, tx]) => `<li><span class="sm-ic">${ic}</span><span>${esc(tx)}</span></li>`).join("");
+    const body = u
+      ? `<div class="sm-user"><span class="sm-av">${av ? `<img alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : GH_ICON}</span>
+          <div class="sm-who"><b>${esc(loginOf(u))}</b><span><i class="sdot sd-${sync.status === "local" ? "synced" : esc(sync.status)}" aria-hidden="true"></i>${esc(statusText())}</span></div></div>
+        <div class="sm-actions"><button class="sm-btn ghost" data-sy="now" ${syncUI.busy || sync.status === "syncing" ? "disabled" : ""}>${esc(L.syNow)}</button>
+          <button class="sm-btn ghost danger" data-sy="logout" ${syncUI.busy ? "disabled" : ""}>${esc(L.syLogout)}</button></div>`
+      : `<button class="sm-gh" data-sy="login" ${syncUI.busy ? "disabled" : ""}>${GH_ICON}<span>${esc(syncUI.busy ? L.syWait : L.syLogin)}</span></button>
+        <p class="sm-note">${esc(L.syPrivacy)}</p>`;
+    m.innerHTML = `<div class="sm-back"></div>
+      <div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="smTitle">
+        <button class="sm-x" data-sy="close" aria-label="${esc(L.close)}">${ICON.x}</button>
+        <div class="sm-orb" aria-hidden="true"><i></i>${SYNC_ICON}</div>
+        <h2 id="smTitle">${esc(L.syTitle)}</h2>
+        <p class="sm-lead">${esc(u ? L.syLeadIn : L.syLead)}</p>
+        <ul class="sm-list">${rows}</ul>
+        ${body}
+        <p class="sm-msg ${esc(syncUI.msgKind)}" role="status" ${syncUI.msg ? "" : "hidden"}>${esc(syncUI.msg)}</p>
+      </div>`;
+  }
+  function openSyncModal() {
+    syncUI.open = true; syncUI.lastFocus = document.activeElement;
+    car.holding = false;
+    renderSyncModal();
+    const m = ensureModal();
+    m.hidden = false;
+    document.body.classList.add("sm-open");
+    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
+    // start loading the library right away so the login click is instant
+    ensureClient().catch(() => { /* shown when the user tries to sign in */ });
+  }
+  function closeSyncModal() {
+    const m = $("#syncModal"); if (!m) return;
+    syncUI.open = false; syncUI.msg = ""; syncUI.busy = false;
+    m.classList.remove("on");
+    document.body.classList.remove("sm-open");
+    setTimeout(() => { if (!syncUI.open) m.hidden = true; }, 260);
+    if (syncUI.lastFocus && syncUI.lastFocus.focus) { try { syncUI.lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  document.addEventListener("keydown", (e) => {
+    if (!syncUI.open) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSyncModal(); }
+    else if (e.key === "Tab") { // keep focus inside the dialog
+      const els = [...document.querySelectorAll("#syncModal button:not([disabled])")];
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }, true);
+
+  function bindSync() {
+    $("#syncBtn")?.addEventListener("click", openSyncModal);
+    document.addEventListener("visibilitychange", pullSoon);
+    window.addEventListener("focus", pullSoon);
+    window.addEventListener("online", () => { if (sync.user) { sync.lastPull = 0; syncCycle(); } });
+    window.addEventListener("offline", () => { if (sync.user) setStatus("offline"); });
+  }
+  function initSync() {
+    initSyncDoc();
+    bindSync();
+    renderSyncBtn();
+    // returning from GitHub carries ?code=..., or ?error_description=... when the login failed
+    const q = new URLSearchParams(location.search);
+    const failed = q.get("error_description") || q.get("error");
+    if (failed) {
+      syncUI.msg = L.syLoginFail; syncUI.msgKind = "warn";
+      q.delete("error"); q.delete("error_description"); q.delete("error_code");
+      history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+      setTimeout(openSyncModal, 600);
+    }
+    if (q.has("code") || failed) {
+      // the login redirect drops the #p=... route; put it back
+      try { const h = sessionStorage.getItem(RET_KEY); sessionStorage.removeItem(RET_KEY); if (h && !location.hash && /^#p=\d+$/.test(h)) history.replaceState(history.state, "", location.pathname + location.search + h); } catch (e) { /* ignore */ }
+    }
+    if (q.has("code")) sync.welcome = true;
+    let hasSession = false;
+    try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
+    if (hasSession || q.has("code")) {
+      // restore a session or finish the login redirect (detectSessionInUrl exchanges the code)
+      ensureClient().then((c) => c.auth.getSession()).then(({ data }) => {
+        if (q.has("code")) { // the one-time code is spent, drop it from the address bar
+          const u = new URLSearchParams(location.search); u.delete("code");
+          history.replaceState(history.state, "", location.pathname + (u.toString() ? "?" + u : "") + location.hash);
+        }
+        if (data && data.session) onSession(data.session.user, "INITIAL_SESSION");
+      }).catch(() => { setStatus(navigator.onLine ? "error" : "offline"); });
+    }
+  }
+
+  initSync();
   boot();
 })();

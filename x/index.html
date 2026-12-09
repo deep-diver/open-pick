@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@500;700&display=swap" />
-  <link rel="stylesheet" href="app.css?v=15" />
+  <link rel="stylesheet" href="app.css?v=16" />
   <script>
   (function () {
     var lang = null;
@@ -43,6 +43,7 @@
     <div class="hero-top">
       <a class="brand" href="../"><span class="logo" aria-hidden="true"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span></a>
       <div class="top-right">
+        <button type="button" class="sync-btn" id="syncBtn" aria-haspopup="dialog"><span class="sb-t">Sync</span></button>
         <div class="lang" id="langToggle" role="group" aria-label="Language / 언어"><span class="lang-ind" aria-hidden="true"></span><button type="button" data-lang="ko" lang="ko">KO</button><button type="button" data-lang="en" lang="en">EN</button></div>
         <span class="live"><i class="pulse"></i><span id="dataNote">…</span></span>
       </div>
@@ -54,7 +55,7 @@
         <details class="desc">
           <summary>이게 뭐야?</summary>
           <p>상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.</p>
-          <p>관심·저장·숨김, 본 글, 마지막 방문 시각은 이 브라우저(localStorage)에만 저장돼. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.</p>
+          <p>관심·저장·숨김, 본 글은 이 브라우저(localStorage)에 저장되고, 위쪽 동기화에서 GitHub로 로그인하면 기기끼리 이어져. 마지막 방문 시각은 기기마다 따로야. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.</p>
         </details>
       </div>
       <div class="stats" id="stats">
@@ -72,6 +73,7 @@
     <div class="skeleton"><div class="sk-media"></div><div class="sk-text"><i></i><i></i><i class="s"></i><i class="s"></i></div></div>
   </main>
   <div id="toast" class="toast" hidden></div>
-  <script src="app.js?v=15"></script>
+  <script src="sync-core.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
