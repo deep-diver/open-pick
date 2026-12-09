@@ -278,7 +278,9 @@
   const DATA_URL = REPO + "posts.jsonl";
   const KEY = "openpick-x-v1";
   const THEME_ORDER = ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
-  const SPEEDS = ["7", "10", "15"];
+  const SPEEDS = ["5", "10", "15"];
+  // "5" saved before this date was the old default, not a choice; those settle on the new 10s default
+  const SPEED_CUTOFF = Date.parse("2026-12-09T23:40:00Z");
   const mobileQ = window.matchMedia("(max-width: 600px)");
   const reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -295,7 +297,7 @@
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { s = {}; }
     for (const k of ["liked", "saved", "hidden", "seen"]) if (!s[k] || typeof s[k] !== "object") s[k] = {};
-    if (!SPEEDS.includes(s.speed)) s.speed = "10";
+    if (!SPEEDS.includes(s.speed) || (s.speed === "5" && !s.spdAt)) s.speed = "10";
     const now = Date.now();
     const v = s.visit || {};
     if (!v.current) { v.previous = null; }
@@ -1212,7 +1214,7 @@
       case "zoom": e.stopPropagation(); { const z = el; openLightbox(z.dataset.id, Number(z.dataset.i) || 0); } break;
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
       case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
-      case "speed": S.speed = el.dataset.v; persist(); car.elapsed = 0; renderSettings(); break;
+      case "speed": S.speed = el.dataset.v; S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); break;
       case "prev": case "tap-prev": goPrev(); break;
       case "next": case "tap-next": goNext(); break;
       case "pause": car.paused = !car.paused; $("#pauseIco").innerHTML = car.paused ? ICON.play : ICON.pause; el.classList.toggle("paused", car.paused); break;
@@ -1673,7 +1675,8 @@
       if (keys(S[flag]) !== keys(v[key])) { S[flag] = v[key]; visible = true; }
     }
     if (keys(S.seen) !== keys(v.seen)) S.seen = v.seen;
-    if (SPEEDS.includes(v.speed) && v.speed !== S.speed) { S.speed = v.speed; visible = true; }
+    const spdTs = ((merged.prefs || {}).fts || {}).speed || 0;
+    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); visible = true; }
     let langChanged = false;
     if ((v.lang === "ko" || v.lang === "en") && v.lang !== LANG) { langChanged = true; }
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
