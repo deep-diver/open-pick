@@ -797,3 +797,46 @@ body.mode-carousel main { padding-bottom: 14px; }
   .row-asof { display: none; }
   .rrefs .lchip span { display: none; }
 }
+
+/* ---------- community pick ---------- */
+.cp-view { max-width: 920px; }
+.cp-head { margin: 6px 0 26px; }
+.cp-head h2 { font-family: var(--f-disp); font-size: clamp(38px, 5vw, 56px); letter-spacing: -0.04em; line-height: 1.05; margin: 8px 0 12px; background: linear-gradient(120deg, #fff 30%, #ff8fc4 70%, #ffb86b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cp-sub { font-size: 19px; color: var(--ink2); margin: 0; line-height: 1.5; }
+.cp-rows { padding: 8px; }
+.cp-row { padding: 14px 12px; }
+.cp-row .rt { width: 132px; height: 92px; }
+.cp-row .rg { font-size: 20px; }
+.cp-n { align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 15px; margin-top: 8px; }
+.cp-likes { font-size: 18px; font-weight: 800; color: #ff8fc4; }
+.cp-likes .ic { width: 17px; height: 17px; color: #ff6fae; fill: currentColor; }
+.cp-x { color: var(--ink3); }
+.cp-mine { font-size: 12.5px; font-weight: 700; color: #ffd0e6; border: 1px solid rgba(255, 111, 174, .4); background: rgba(255, 111, 174, .12); border-radius: 999px; padding: 2px 10px; }
+.cp-rank { position: absolute; left: 6px; top: 6px; min-width: 30px; height: 30px; padding: 0 8px; display: grid; place-items: center; border-radius: 10px; font-family: var(--f-disp); font-weight: 800; font-size: 17px; background: rgba(8, 8, 16, .78); color: #fff; border: 1px solid rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.cp-rank.r1 { background: linear-gradient(135deg, #ffe08a, #ffb347); color: #1a1204; border-color: transparent; }
+.cp-rank.r2 { background: linear-gradient(135deg, #f1f3fb, #b9c0d8); color: #12141c; border-color: transparent; }
+.cp-rank.r3 { background: linear-gradient(135deg, #f3b98a, #c97a45); color: #1c0f06; border-color: transparent; }
+.cp-empty, .cp-few { text-align: center; padding: 48px 24px; border-radius: var(--r-xl); }
+.cp-few { margin-top: 16px; padding: 22px 24px; border-radius: var(--r-lg); }
+.cp-empty h3 { font-family: var(--f-disp); font-size: clamp(26px, 4vw, 36px); letter-spacing: -0.03em; margin: 10px 0 10px; }
+.cp-empty p, .cp-few p { color: var(--ink2); margin: 0 auto 18px; max-width: 480px; font-size: 17px; line-height: 1.55; }
+.cp-few p { margin-bottom: 12px; }
+.cp-empty p:only-child { margin-bottom: 0; }
+.cp-heart { width: 56px; height: 56px; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 111, 174, .14); color: #ff6fae; }
+.cp-heart .ic { width: 28px; height: 28px; fill: currentColor; }
+.cp-btn { border: 0; border-radius: 999px; padding: 12px 26px; font-size: 16px; font-weight: 800; color: #0b0b12; background: linear-gradient(120deg, #fff, #ffd3e8); box-shadow: 0 8px 28px -8px rgba(255, 111, 174, .7); transition: transform .2s; }
+.cp-btn:hover { transform: translateY(-2px); }
+.cp-note { margin: 18px 4px 0; font-size: 13.5px; line-height: 1.55; color: var(--ink3); text-align: center; }
+@media (max-width: 600px) {
+  .tabs button { padding: 9px 2px; font-size: 14.5px; letter-spacing: -0.02em; }
+  .cp-head { margin-bottom: 18px; }
+  .cp-sub { font-size: 16.5px; }
+  .cp-row { padding: 12px 6px; flex-wrap: nowrap; gap: 12px; align-items: flex-start; }
+  .cp-row .rx { flex: 1 1 0; }
+  .cp-row .rt { width: 92px; height: 70px; }
+  .cp-row .rg { font-size: 17px; }
+  .cp-n { gap: 6px 12px; }
+  .cp-likes { font-size: 16.5px; }
+  .cp-rank { min-width: 26px; height: 26px; font-size: 15px; }
+  .cp-empty { padding: 36px 18px; }
+}

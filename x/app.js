@@ -18,7 +18,7 @@
       loadErr: (m) => `데이터를 못 불러왔어 (${m}). 잠시 뒤 새로고침해줘.`,
       dataNote: (n, t) => `${n}건 · 갱신 ${t}`,
       stats: ["사례", "좋아요 합계", "북마크 합계", "등장한 도구"],
-      tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드" },
+      tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드", community: "커뮤니티" },
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "저장", chipHidden: "숨김",
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
@@ -68,6 +68,13 @@
       topics: { open_model: "오픈 모델", open_source_project: "오픈소스 프로젝트" },
       topicGist: { open_model: "오픈 가중치 모델을 직접 돌리거나 써본 글. 계열로 걸러 보고 허깅페이스 모델 페이지로 바로 갈 수 있어.", open_source_project: "공개 저장소가 있는 오픈소스 프로젝트를 소개하거나 만든 글. 칩을 누르면 GitHub로 가." },
       cuCount: (n) => `${n}건`, cuEmpty: "이 카테고리에는 아직 글이 없어.",
+      cpEyebrow: "COMMUNITY PICK", cpTitle: "커뮤니티 픽", cpSub: "로그인한 사람들이 관심을 많이 누른 순서야.",
+      cpLikes: (n) => `관심 ${n}`, cpSaves: (n) => `저장 ${n}`, cpXLikes: "X 좋아요", cpMine: "내가 누름",
+      cpNote: "로그인한 사람의 관심만 집계돼. 로그인하지 않고 누른 관심은 이 기기에만 남고 순위에는 안 들어가.",
+      cpEmptyT: "첫 번째 관심을 기다리는 중", cpEmptyP: "로그인하고 마음에 드는 글에 관심을 눌러줘. 모이는 대로 여기에 순위로 올라와.",
+      cpEmptySigned: "이미 로그인했어. 마음에 드는 글에 관심을 누르면 몇 초 뒤 여기에 올라와.",
+      cpFew: "아직 표가 적어. 로그인하고 관심을 눌러서 순위를 같이 채워줘.", cpSignIn: "로그인하고 참여하기", cpGo: "글 보러 가기",
+      cpErr: "순위를 불러오지 못했어. 잠시 후 다시 시도해줘.", cpRetry: "다시 시도", cpLoading: "순위 불러오는 중…",
       hfLink: "Hugging Face", hfCollection: "Hugging Face 컬렉션", ghLink: "GitHub", refsModels: "오픈 모델", refsProjects: "오픈소스 프로젝트",
       bmcShort: "커피 한 잔", bmc: "커피 한 잔 사주기", bmcLead: "open-pick이 유용했다면", footNav: "사이트 정보", privacy: "개인정보처리방침", terms: "이용약관",
       syTitle: "기기끼리 이어 보기",
@@ -104,7 +111,7 @@
       loadErr: (m) => `Couldn't load the data (${m}). Please refresh in a moment.`,
       dataNote: (n, t) => `${n} posts · updated ${t}`,
       stats: ["Posts", "Total likes", "Total bookmarks", "Tools featured"],
-      tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board" },
+      tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board", community: "Community" },
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
@@ -154,6 +161,13 @@
       topics: { open_model: "Open models", open_source_project: "Open-source projects" },
       topicGist: { open_model: "Posts where someone runs or tests open-weight models. Filter by family and jump straight to the Hugging Face model page.", open_source_project: "Posts introducing or building an open-source project with a public repo. Tap a chip to open it on GitHub." },
       cuCount: (n) => `${n}`, cuEmpty: "No posts in this category yet.",
+      cpEyebrow: "COMMUNITY PICK", cpTitle: "Community Pick", cpSub: "Ranked by how many signed-in people tapped Like.",
+      cpLikes: (n) => (n === 1 ? "1 like" : `${n} likes`), cpSaves: (n) => (n === 1 ? "1 save" : `${n} saves`), cpXLikes: "X likes", cpMine: "You liked",
+      cpNote: "Only signed-in people's likes are counted. Likes made while signed out stay on this device and aren't in the ranking.",
+      cpEmptyT: "Waiting for the first like", cpEmptyP: "Sign in and tap Like on posts you enjoy. They'll show up here, ranked, as votes come in.",
+      cpEmptySigned: "You're signed in. Tap Like on a post you enjoy and it will show up here in a few seconds.",
+      cpFew: "Only a few votes so far. Sign in and tap Like to help fill the ranking.", cpSignIn: "Sign in to join", cpGo: "Browse posts",
+      cpErr: "Couldn't load the ranking. Please try again in a moment.", cpRetry: "Try again", cpLoading: "Loading the ranking…",
       hfLink: "Hugging Face", hfCollection: "Hugging Face collection", ghLink: "GitHub", refsModels: "Open models", refsProjects: "Open-source projects",
       bmcShort: "Coffee", bmc: "Buy me a coffee", bmcLead: "If open-pick helps you", footNav: "Site info", privacy: "Privacy", terms: "Terms",
       syTitle: "Pick up on any device",
@@ -533,7 +547,7 @@
 
   // ---------- render ----------
   function render() {
-    document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "is-detail");
+    document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
     if (ui.openId) document.body.classList.add("is-detail");
     document.querySelectorAll("#modebar button").forEach((b) => b.classList.toggle("on", b.dataset.mode === ui.mode));
@@ -542,6 +556,7 @@
     if (ui.mode !== "carousel") setAmbient("");
     if (ui.mode === "carousel") return renderCarousel();
     if (ui.mode === "catchup") return renderCatchup();
+    if (ui.mode === "community") return renderCommunity();
     return renderBoard();
   }
 
@@ -924,6 +939,70 @@
     if (window.scrollY > top) window.scrollTo({ top, behavior: "auto" });
   }
 
+  // ===== community pick =====
+  // Per-post like totals from signed-in users, read through a public aggregate-only RPC (no per-user data exists in the answer).
+  const cp = { rows: null, at: 0, loading: false, err: false };
+  const CP_TTL = 60000;
+  async function cpLoad(force) {
+    if (cp.loading) return;
+    if (!force && cp.rows && Date.now() - cp.at < CP_TTL) return;
+    cp.loading = true;
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const to = setTimeout(() => ctl && ctl.abort(), 9000);
+    let changed = false;
+    try {
+      const r = await fetch(SB_URL + "/rest/v1/rpc/community_pick_counts", { method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" }, body: "{}", signal: ctl ? ctl.signal : undefined });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      if (!Array.isArray(j)) throw new Error("shape");
+      const rows = j.filter((x) => x && typeof x.post_id === "string" && Number(x.likes) > 0).map((x) => ({ id: x.post_id, likes: Number(x.likes) | 0, saves: Number(x.saves) | 0 }));
+      changed = JSON.stringify(rows) !== JSON.stringify(cp.rows) || cp.err;
+      cp.rows = rows; cp.err = false; cp.at = Date.now();
+    } catch (e) {
+      if (!cp.rows) { cp.err = true; changed = true; }
+      cp.at = Date.now() - CP_TTL + 8000; // keep showing the last answer, try again soon
+    } finally { clearTimeout(to); cp.loading = false; }
+    if (changed && ui.mode === "community" && !ui.openId && !syncUI.open && document.visibilityState !== "hidden") render();
+  }
+  function cpInvalidate() {
+    cp.at = 0;
+    if (ui.mode === "community") cpLoad(true);
+  }
+  // ranked list: community likes first, X likes break ties
+  function cpList() {
+    return (cp.rows || []).filter((r) => BY[r.id]).map((r) => ({ p: BY[r.id], likes: r.likes, saves: r.saves }))
+      .sort((a, b) => (b.likes - a.likes) || (num2(b.p.metrics.likes) - num2(a.p.metrics.likes)) || byScore(a.p, b.p));
+  }
+  const num2 = (v) => Number(v || 0);
+  function cpRowHTML(r, i) {
+    const p = r.p, t = thumbImg(p), v = visual(p);
+    return `<div class="row cp-row ${i < 3 ? "top" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
+      <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}<span class="cp-rank r${i + 1}">${i + 1}</span></div>
+      <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}</div>
+        <div class="rn cp-n"><span class="cp-likes">${ICON.heart}${esc(L.cpLikes(r.likes))}</span>${r.saves ? `<span>${ICON.bookmark}${esc(L.cpSaves(r.saves))}</span>` : ""}<span class="cp-x" title="${esc(L.cpXLikes)}">X ${ICON.heart}${num(p.metrics.likes)}</span>${S.liked[p.id] ? `<span class="cp-mine">${esc(L.cpMine)}</span>` : ""}</div></div></div>`;
+  }
+  function renderCommunity() {
+    if (!cp.err) cpLoad(false); // after a failure the retry button asks again, so a down server can't cause a request loop
+    const head = `<header class="cp-head"><p class="eyebrow">${esc(L.cpEyebrow)}</p><h2>${esc(L.cpTitle)}</h2><p class="cp-sub">${esc(L.cpSub)}</p></header>`;
+    const note = `<p class="cp-note">${esc(L.cpNote)}</p>`;
+    let body;
+    if (!cp.rows) {
+      body = cp.err
+        ? `<div class="cp-empty glass"><p>${esc(L.cpErr)}</p><button class="cp-btn" data-a="cp-retry">${esc(L.cpRetry)}</button></div>`
+        : `<div class="cp-empty glass"><p class="muted">${esc(L.cpLoading)}</p></div>`;
+    } else {
+      const list = cpList();
+      if (!list.length) {
+        body = `<div class="cp-empty glass"><div class="cp-heart" aria-hidden="true">${ICON.heart}</div><h3>${esc(L.cpEmptyT)}</h3><p>${esc(sync.user ? L.cpEmptySigned : L.cpEmptyP)}</p>
+          <button class="cp-btn" data-a="${sync.user ? "cp-go" : "cp-signin"}">${esc(sync.user ? L.cpGo : L.cpSignIn)}</button></div>`;
+      } else {
+        body = `<div class="rows glass cp-rows">${list.slice(0, 50).map(cpRowHTML).join("")}</div>
+          ${list.length < 3 ? `<div class="cp-few glass"><p>${esc(L.cpFew)}</p>${sync.user ? "" : `<button class="cp-btn" data-a="cp-signin">${esc(L.cpSignIn)}</button>`}</div>` : ""}`;
+      }
+    }
+    $("#view").innerHTML = `<div class="cp-view">${head}${body}${note}</div>`;
+  }
+
   // ===== board =====
   function boardList() {
     const b = ui.board;
@@ -948,6 +1027,7 @@
   // ===== detail =====
   function detailOrder() {
     if (ui.mode === "catchup") return catchupData().order;
+    if (ui.mode === "community") return cpList().map((r) => r.p.id);
     if (ui.mode === "board") return boardList().map((p) => p.id);
     return POSTS.slice().sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
   }
@@ -1062,6 +1142,9 @@
       case "weak-toggle": ui.weakOpen = !ui.weakOpen; render(); break;
       case "cu-cat": pickCategory(el.dataset.v); break;
       case "cu-model": { const bar = $("#cuTabs .cu-scroll"), keep = bar ? bar.scrollLeft : 0; ui.cu.model = el.dataset.v; render(); const nb = $("#cuTabs .cu-scroll"); if (nb) nb.scrollLeft = keep; break; }
+      case "cp-signin": openSyncModal(); break;
+      case "cp-go": ui.mode = "carousel"; render(); break;
+      case "cp-retry": cp.err = false; cpLoad(true); render(); break;
       case "board": ui.board[el.dataset.k] = el.dataset.v; render(); break;
       case "board-reset": ui.board = { cls: "all", cat: "*", sort: "bookmarks" }; render(); break;
       case "back": closeDetail(); break;
@@ -1634,6 +1717,7 @@
       if (!pushedDoc) throw new Error("busy");
       sync.fails = 0; sync.lastSync = Date.now(); saveSyncMeta();
       setStatus("synced");
+      cpInvalidate(); // our likes are on the server now, so the ranking may have changed
       if (sync.welcome) { sync.welcome = false; toast(L.syWelcome); }
       if (!Core.same(sync.doc, pushedDoc)) sync.again = true; // edits made while we were talking to the server
     } catch (e) {
