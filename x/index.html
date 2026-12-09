@@ -3,33 +3,56 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>open-pick X · AI 활용 사례</title>
-  <meta name="description" content="X에서 반응 좋은 AI 실사용 사례를 6시간마다 모아 캐러셀로 훑어보는 페이지." />
-  <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
+  <title>open-pick X · 사람들이 AI로 진짜 만든 것</title>
+  <meta name="description" content="X에서 반응 터진 AI 실사용 사례를 6시간마다 모아 한 장씩 넘겨 보는 페이지." />
+  <meta name="theme-color" content="#07070c" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%238f98ff%27/%3E%3Cstop offset=%27.5%27 stop-color=%27%23ff5fa2%27/%3E%3Cstop offset=%271%27 stop-color=%27%2334f5c5%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2713%27 fill=%27none%27 stroke=%27url(%23g)%27 stroke-width=%276%27/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://huggingface.co" />
-  <link rel="stylesheet" href="app.css?v=11" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="app.css?v=12" />
 </head>
-<body>
-  <header class="top">
-    <div class="top-row">
-      <a class="brand" href="../">open-pick</a><span class="brand-sub">/ X</span>
-      <span class="data-note" id="dataNote">불러오는 중…</span>
+<body class="mode-carousel">
+  <div class="backdrop" aria-hidden="true">
+    <div class="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+    <div class="amb" id="ambA"></div><div class="amb" id="ambB"></div>
+    <div class="vignette"></div>
+    <div class="grain"></div>
+  </div>
+  <header class="hero" id="hero">
+    <div class="hero-top">
+      <a class="brand" href="../"><span class="logo" aria-hidden="true"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span></a>
+      <span class="live"><i class="pulse"></i><span id="dataNote">불러오는 중…</span></span>
     </div>
-    <h1>X에서 반응 좋은 AI 실사용 사례</h1>
-    <details class="desc">
-      <summary>설명</summary>
-      <p>상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.</p>
-      <p>관심·저장·숨김, 본 글, 마지막 방문 시각은 이 브라우저(localStorage)에만 저장돼. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.</p>
-    </details>
-    <div class="seg modebar" role="tablist" id="modebar">
-      <button data-mode="carousel" role="tab">캐러셀</button>
+    <div class="hero-main">
+      <div class="hero-copy">
+        <p class="eyebrow">REAL AI · ACTUALLY BUILT · EVERY 6H</p>
+        <h1>사람들이 AI로 <span class="grad">진짜 만든 것</span>만 골랐어</h1>
+        <details class="desc">
+          <summary>이게 뭐야?</summary>
+          <p>상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.</p>
+          <p>관심·저장·숨김, 본 글, 마지막 방문 시각은 이 브라우저(localStorage)에만 저장돼. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.</p>
+        </details>
+      </div>
+      <div class="stats" id="stats">
+        <div class="hstat sk"><b>&nbsp;</b><span>&nbsp;</span></div><div class="hstat sk"><b>&nbsp;</b><span>&nbsp;</span></div><div class="hstat sk"><b>&nbsp;</b><span>&nbsp;</span></div><div class="hstat sk"><b>&nbsp;</b><span>&nbsp;</span></div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" id="modebar">
+      <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
+      <button data-mode="carousel" role="tab" class="on">캐러셀</button>
       <button data-mode="catchup" role="tab">따라잡기</button>
       <button data-mode="board" role="tab">보드</button>
-    </div>
+    </nav>
   </header>
-  <main id="view" aria-live="polite"><p class="loading">데이터 불러오는 중…</p></main>
+  <main id="view" aria-live="polite">
+    <div class="skeleton"><div class="sk-media"></div><div class="sk-text"><i></i><i></i><i class="s"></i><i class="s"></i></div></div>
+  </main>
   <div id="toast" class="toast" hidden></div>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
