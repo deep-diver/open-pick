@@ -1,0 +1,52 @@
+name: X share pages
+
+# Builds the static share pages and card images under x/p/ from the public dataset
+# chansung/open-pick-media. It runs a little after the 6-hourly collector (which writes to the dataset,
+# not to this repo) and never touches anything outside x/p/.
+on:
+  schedule:
+    - cron: "40 3,9,15,21 * * *" # 12:40, 18:40, 00:40, 06:40 in Korea
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild every post, not only new or changed ones"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: x-share
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install tools
+        working-directory: x/tools/share
+        run: npm ci --no-audit --no-fund
+      - name: Build pages and card images
+        working-directory: x/tools/share
+        run: node gen.mjs ${{ inputs.force && '--force' || '' }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: Commit x/p
+        run: |
+          if [ -n "$(git status --porcelain x/p)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add x/p
+            git commit -m "x: share pages and card images $(date -u +%F-%H%M)"
+            # Someone may have pushed to main while the job ran.
+            git pull --rebase
+            git push
+          else
+            echo "No share page changes to commit"
+          fi
