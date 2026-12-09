@@ -57,7 +57,9 @@
       reactions: "반응", toolsUsed: "쓴 도구", myMarks: "내 표시",
       unlike: "관심 해제", unsave: "저장 빼기", unhide: "숨김 해제", saveBtn: "저장", hideBtn: "숨기기",
       relatedX: "관련 X 글",
-      shareLabel: "공유", shTitle: "이 글 공유하기", shMaking: "카드 만드는 중…",
+      shareLabel: "공유",
+      lbOpen: "크게 보기", lbZoomIn: "확대", lbZoomOut: "축소",
+      lbHintD: "← → 넘기기 · 휠이나 +/− 확대 · Esc 닫기", lbHintM: "좌우로 밀어서 넘기기 · 두 손가락으로 확대 · 두 번 탭", shTitle: "이 글 공유하기", shMaking: "카드 만드는 중…",
       shNative: "공유하기", shCopy: "링크 복사", shCopied: "복사했어", shX: "X에 공유",
       shSave: "카드 이미지 저장", shSaveP: "세로형 카드 저장", shSaved: "이미지를 저장했어.",
       shFail: "카드를 만들지 못했어. 잠시 뒤 다시 해봐.", shCopyFail: "복사가 안 됐어. 주소창의 링크를 직접 복사해줘.",
@@ -134,7 +136,9 @@
       reactions: "Engagement", toolsUsed: "Tools used", myMarks: "Your marks",
       unlike: "Unlike", unsave: "Remove save", unhide: "Unhide", saveBtn: "Save", hideBtn: "Hide",
       relatedX: "Related X post",
-      shareLabel: "Share", shTitle: "Share this post", shMaking: "Making the card…",
+      shareLabel: "Share",
+      lbOpen: "View larger", lbZoomIn: "Zoom in", lbZoomOut: "Zoom out",
+      lbHintD: "← → to move · wheel or +/− to zoom · Esc to close", lbHintM: "Swipe to move · pinch to zoom · double-tap", shTitle: "Share this post", shMaking: "Making the card…",
       shNative: "Share…", shCopy: "Copy link", shCopied: "Copied", shX: "Share on X",
       shSave: "Save card image", shSaveP: "Save portrait", shSaved: "Image saved.",
       shFail: "Couldn't make the card. Please try again in a moment.", shCopyFail: "Couldn't copy. Please copy the link from the address bar.",
@@ -180,6 +184,12 @@
   const t = (k, ...a) => { const v = L[k]; return typeof v === "function" ? v(...a) : v; };
   const themeName = (th) => (th ? L.themes[th] || th : "");
   const catName = (c) => (c ? L.cats[c] || c : "");
+  // "Theme · Category", but only once when both read the same in the current language ("Trading · Trading")
+  const kickerOf = (p) => {
+    const th = themeName(p.theme), ct = catName(p.category);
+    if (!ct || ct.trim().toLowerCase() === th.trim().toLowerCase()) return th;
+    return th ? `${th} · ${ct}` : ct;
+  };
   // content fields: English mode prefers *_en and falls back to *_ko; Korean mode uses *_ko
   const cf = (p, base) => (LANG === "en" && p[base + "_en"]) || p[base + "_ko"] || "";
   function applyLangChrome() {
@@ -506,7 +516,7 @@
   }
   const curPost = () => (car.curId && !S.saved[car.curId] && !S.hidden[car.curId] ? BY[car.curId] : null);
   const limit = () => Number(S.speed) * 1000;
-  const running = () => !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   function chipsHTML() {
     const pl = pool();
@@ -548,8 +558,9 @@
   function mediaHTML(p) {
     const v = visual(p);
     const n = (p.media || []).length;
-    const taps = `<div class="car-tap l" data-a="tap-prev"></div><div class="car-tap m" data-a="tap-open"></div><div class="car-tap r" data-a="tap-next"></div>`;
+    const taps = `<div class="car-tap l" data-a="tap-prev"></div><div class="car-tap m" data-a="zoom" data-id="${p.id}" data-i="0"></div><div class="car-tap r" data-a="tap-next"></div>`;
     const hud = `<div class="car-hud">
+        <button class="hud-btn zoom" data-a="zoom" data-id="${p.id}" data-i="0" aria-label="${esc(L.lbOpen)}" title="${esc(L.lbOpen)}">${ICON.expand}</button>
         <button class="hud-btn" data-a="prev" aria-label="${esc(L.prev)}">${ICON.prev}</button>
         <button class="hud-btn ring" data-a="pause" id="pauseBtn" aria-label="${esc(L.pause)}"><svg class="ring-svg" viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" id="ring" cx="22" cy="22" r="19"/></svg><span id="pauseIco">${car.paused ? ICON.play : ICON.pause}</span></button>
         <button class="hud-btn" data-a="next" aria-label="${esc(L.next)}">${ICON.next}</button></div>`;
@@ -777,7 +788,7 @@
     let ar = md.width && md.height ? md.width / md.height : 1.6;
     ar = Math.max(0.8, Math.min(1.9, ar));
     return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
-      <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}">${t || `<span>${esc(title(p))}</span>`}
+      <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}"${t ? ` data-a="zoom" data-id="${p.id}" data-i="0" aria-label="${esc(L.lbOpen)}"` : ""}>${t || `<span>${esc(title(p))}</span>`}
         <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
         <button class="share-fab" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}</button>
         ${rank ? `<span class="rank">${rank}</span>` : ""}</div>
@@ -852,10 +863,11 @@
     const order = detailOrder();
     const i = order.indexOf(p.id);
     const mediaArr = p.media || [];
-    const media = mediaArr.map((m) => {
-      if (m.type === "generated") return `<div class="gen-wrap"><img alt="${esc(L.genAlt)}" src="${esc(hf(m.hf_path))}">${aiBadge()}</div>`;
-      if (m.type === "image") return `<img alt="" loading="lazy" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url)}">`;
-      return `<video controls playsinline muted loop autoplay preload="metadata" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url || "")}" poster="${esc(hf(m.poster_hf_path) || m.poster_x_url || "")}"></video>`;
+    const media = mediaArr.map((m, mi) => {
+      const za = ` data-a="zoom" data-id="${p.id}" data-i="${mi}" role="button" tabindex="0" aria-label="${esc(L.lbOpen)}"`;
+      if (m.type === "generated") return `<div class="gen-wrap"${za}><img alt="${esc(L.genAlt)}" src="${esc(hf(m.hf_path))}">${aiBadge()}</div>`;
+      if (m.type === "image") return `<img alt="" loading="lazy"${za} src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url)}">`;
+      return `<video controls playsinline muted loop autoplay preload="metadata" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url || "")}" poster="${esc(hf(m.poster_hf_path) || m.poster_x_url || "")}"></video><button class="vid-zoom" data-a="zoom" data-id="${p.id}" data-i="${mi}" aria-label="${esc(L.lbOpen)}" title="${esc(L.lbOpen)}">${ICON.expand}</button>`;
     });
     const gen = mediaArr.find((m) => m.type === "generated");
     const mt = p.metrics || {};
@@ -871,7 +883,7 @@
         <button class="ghost-btn" data-a="d-next" ${i < 0 || i >= order.length - 1 ? "disabled" : ""}><span>${esc(L.next)}</span>${ICON.next}</button></nav>
       <article class="mag ${media.length ? "" : "nomedia"}" style="--acc:${acc(p)}">
         <header class="mag-head">
-          <div class="kicker"><i class="tdot"></i>${esc(themeName(p.theme))}${p.category ? ` · ${esc(catName(p.category))}` : ""}</div>
+          <div class="kicker"><i class="tdot"></i>${esc(kickerOf(p))}</div>
           <h1 class="mag-title">${esc(title(p))}</h1>
           <p class="mag-lede">${esc(cf(p, "gist"))}</p>
           <div class="byline"><span class="avatar">${esc((p.author_name || p.author_handle || "?").slice(0, 1).toUpperCase())}</span><span><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)}</span><span class="dotsep">${esc(L.postedKst(kst(p)))}</span>
@@ -922,6 +934,7 @@
     const id = el.dataset.id;
     if (a.startsWith("tap-") && car.hush) return;
     switch (a) {
+      case "zoom": e.stopPropagation(); { const z = el; openLightbox(z.dataset.id, Number(z.dataset.i) || 0); } break;
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
       case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
       case "speed": S.speed = el.dataset.v; persist(); car.elapsed = 0; renderSettings(); break;
@@ -977,7 +990,7 @@
   }
   function onCancel() { if (car.swipe) { car.swipe = null; car.holding = false; } }
   function onKey(e) {
-    if (syncUI.open || shareUI.open) return;
+    if (syncUI.open || shareUI.open || lb.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
     if (ui.openId) {
       if (e.key === "Escape") closeDetail();
@@ -990,6 +1003,187 @@
     else if (e.key === "ArrowLeft") goPrev();
     else if (e.key === " ") { e.preventDefault(); $("#pauseBtn")?.click(); }
   }
+
+  // ======================================================================
+  // ---------- lightbox: full-screen focused viewer for a post's media ----------
+  // Opens from the carousel media (middle tap zone or the expand button), a board thumbnail, or detail media.
+  // Shows every media item of that post uncropped; arrows, keyboard and swipe move between them.
+  // It pushes one history entry so the phone back button closes it without leaving the detail route.
+  // ======================================================================
+    const lb = { open: false, id: "", i: 0, list: [], scale: 1, tx: 0, ty: 0, pts: new Map(), pinch: null, drag: null, swipe: null, lastTap: 0, pushed: false, wasPaused: false, moved: false };
+  function lbItems(p) {
+    return (p.media || []).map((m) => {
+      if (m.type === "video") return { type: "video", src: hf(m.hf_path) || m.x_url, fb: m.x_url || "", poster: hf(m.poster_hf_path) || m.poster_x_url || "" };
+      return { type: "image", gen: m.type === "generated", src: hf(m.hf_path) || m.x_url, fb: m.x_url || "" };
+    });
+  }
+  function ensureLightbox() {
+    let el = $("#lb");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "lb"; el.className = "lb"; el.hidden = true;
+    el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-lb]");
+      if (lb.moved) { lb.moved = false; if (b) return; }
+      if (b) {
+        if (b.dataset.lb === "close") closeLightbox();
+        else if (b.dataset.lb === "prev") lbGo(-1);
+        else if (b.dataset.lb === "next") lbGo(1);
+        else if (b.dataset.lb === "zin") lbZoomBy(1.6);
+        else if (b.dataset.lb === "zout") lbZoomBy(1 / 1.6);
+        return;
+      }
+      if (e.target === el.querySelector(".lb-stage") || e.target.classList.contains("lb-wrap")) closeLightbox();
+    });
+    const st = () => el.querySelector(".lb-stage");
+    el.addEventListener("pointerdown", (e) => {
+      if (!lb.open || e.target.closest("[data-lb], video")) return;
+      lb.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const ps = [...lb.pts.values()];
+      if (ps.length === 2) lb.pinch = { d: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y), s: lb.scale };
+      else if (ps.length === 1) { lb.drag = { x: e.clientX, y: e.clientY, tx: lb.tx, ty: lb.ty }; lb.swipe = { x: e.clientX, y: e.clientY, t: Date.now() }; }
+      try { st().setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!lb.open || !lb.pts.has(e.pointerId)) return;
+      lb.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const ps = [...lb.pts.values()];
+      if (lb.pinch && ps.length === 2) {
+        const d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+        lbSetScale(lb.pinch.s * d / Math.max(1, lb.pinch.d), (ps[0].x + ps[1].x) / 2, (ps[0].y + ps[1].y) / 2);
+        lb.moved = true;
+      } else if (lb.drag && ps.length === 1 && lb.scale > 1) {
+        lb.tx = lb.drag.tx + (e.clientX - lb.drag.x); lb.ty = lb.drag.ty + (e.clientY - lb.drag.y);
+        lb.moved = true; lbApply();
+      }
+    });
+    const end = (e) => {
+      if (!lb.open) return;
+      lb.pts.delete(e.pointerId);
+      if (lb.pts.size < 2) lb.pinch = null;
+      if (lb.pts.size === 0) {
+        const sw = lb.swipe; lb.swipe = null; lb.drag = null;
+        if (!sw) return;
+        const dx = e.clientX - sw.x, dy = e.clientY - sw.y, dt = Date.now() - sw.t;
+        if (lb.scale <= 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4 && dt < 700) { lb.moved = true; lbGo(dx < 0 ? 1 : -1); return; }
+        // double tap / double click toggles zoom
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && dt < 300) {
+          const now = Date.now();
+          if (now - lb.lastTap < 320) { lb.lastTap = 0; if (lb.scale > 1) lbReset(); else lbSetScale(2.5, e.clientX, e.clientY); lb.moved = true; }
+          else lb.lastTap = now;
+        }
+      }
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", (e) => { lb.pts.delete(e.pointerId); lb.pinch = null; lb.drag = null; lb.swipe = null; });
+    el.addEventListener("wheel", (e) => {
+      if (!lb.open || (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 1)) return;
+      e.preventDefault();
+      lbSetScale(lb.scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX, e.clientY);
+    }, { passive: false });
+    return el;
+  }
+  function lbReset() { lb.scale = 1; lb.tx = 0; lb.ty = 0; lbApply(); }
+  function lbSetScale(s, cx, cy) {
+    s = Math.max(1, Math.min(5, s));
+    const stage = $("#lb .lb-stage"); if (!stage) return;
+    const r = stage.getBoundingClientRect();
+    const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+    const k = s / lb.scale;
+    lb.tx = ox - (ox - lb.tx) * k; lb.ty = oy - (oy - lb.ty) * k;
+    lb.scale = s;
+    if (s === 1) { lb.tx = 0; lb.ty = 0; }
+    lbApply();
+  }
+  function lbZoomBy(k) { lbSetScale(lb.scale * k); }
+  function lbApply() {
+    const w = $("#lb .lb-wrap"); if (!w) return;
+    w.style.transform = `translate(${lb.tx}px, ${lb.ty}px) scale(${lb.scale})`;
+    $("#lb").classList.toggle("zoomed", lb.scale > 1);
+    const z = $("#lb .lb-z"); if (z) z.textContent = `${Math.round(lb.scale * 100)}%`;
+  }
+  function renderLightbox() {
+    const el = ensureLightbox();
+    const p = BY[lb.id]; if (!p) return;
+    const it = lb.list[lb.i];
+    const n = lb.list.length;
+    const media = it.type === "video"
+      ? `<video class="lb-media" src="${esc(it.src)}" data-fb="${esc(it.fb)}" poster="${esc(it.poster)}" controls autoplay muted playsinline></video>`
+      : `<img class="lb-media" alt="${esc(it.gen ? L.genAlt : "")}" src="${esc(it.src)}" data-fb="${esc(it.fb)}" draggable="false">`;
+    el.style.setProperty("--acc", acc(p));
+    el.innerHTML = `<div class="lb-bg" ${it.src || it.poster ? `style="background-image:url('${esc((it.type === "video" ? it.poster : it.src) || "")}')"` : ""}></div>
+      <div class="lb-top">
+        <div class="lb-count" aria-live="polite"><b>${lb.i + 1}</b><span>/ ${n}</span></div>
+        <div class="lb-tools">
+          <button class="lb-btn" data-lb="zout" aria-label="${esc(L.lbZoomOut)}">−</button><span class="lb-z">100%</span><button class="lb-btn" data-lb="zin" aria-label="${esc(L.lbZoomIn)}">+</button>
+          <button class="lb-btn lb-x" data-lb="close" aria-label="${esc(L.close)}">${ICON.x}</button>
+        </div>
+      </div>
+      ${n > 1 ? `<button class="lb-nav prev" data-lb="prev" aria-label="${esc(L.prev)}">${ICON.prev}</button><button class="lb-nav next" data-lb="next" aria-label="${esc(L.next)}">${ICON.next}</button>` : ""}
+      <div class="lb-stage"><div class="lb-wrap"></div></div>
+      <div class="lb-cap"><span class="lb-title">${esc(title(p))}</span>${it.gen ? `<span class="ai-badge">${esc(L.aiBadge)}</span>` : ""}${it.type === "video" ? `<span class="lb-tag">${ICON.play}${esc(L.video)}</span>` : ""}<span class="lb-hint">${esc(mobileQ.matches ? L.lbHintM : L.lbHintD)}</span></div>`;
+    el.querySelector(".lb-wrap").innerHTML = media;
+    el.classList.toggle("single", n <= 1);
+    lbApply();
+  }
+  function openLightbox(id, i) {
+    const p = BY[id]; if (!p || lb.open) return;
+    lb.list = lbItems(p);
+    if (!lb.list.length) { if (!ui.openId) openDetail(id); return; } // nothing to enlarge: go to the detail view
+    lb.open = true; lb.id = id; lb.i = Math.max(0, Math.min(i || 0, lb.list.length - 1));
+    lb.scale = 1; lb.tx = 0; lb.ty = 0; lb.pts.clear();
+    lb.wasPaused = car.paused; car.paused = true; car.lastTs = 0;
+    // one extra history entry (same URL) so the back button closes the viewer and keeps #p=<id>
+    try { history.pushState({ ...(history.state || {}), lb: 1 }, "", location.href); lb.pushed = true; } catch (e) { lb.pushed = false; }
+    renderLightbox();
+    const el = ensureLightbox();
+    el.hidden = false;
+    document.body.classList.add("lb-open");
+    requestAnimationFrame(() => { el.classList.add("on"); el.querySelector(".lb-x")?.focus({ preventScroll: true }); });
+    // preload neighbours
+    [lb.i - 1, lb.i + 1].forEach((j) => { const it = lb.list[j]; if (it && it.type === "image") { const im = new Image(); im.src = it.src; } });
+  }
+  function lbGo(d) {
+    const n = lb.list.length; if (n < 2) return;
+    lb.i = (lb.i + d + n) % n;
+    lb.scale = 1; lb.tx = 0; lb.ty = 0;
+    renderLightbox();
+  }
+  function closeLightbox(fromPop) {
+    if (!lb.open) return;
+    if (lb.pushed && !fromPop) { lb.pushed = false; history.back(); return; } // let popstate do the closing
+    lb.open = false; lb.pushed = false;
+    const el = $("#lb");
+    if (el) { el.classList.remove("on"); el.querySelectorAll("video").forEach((v) => v.pause()); }
+    document.body.classList.remove("lb-open");
+    setTimeout(() => { if (!lb.open && el) { el.hidden = true; el.innerHTML = ""; } }, 260);
+    car.paused = lb.wasPaused; car.lastTs = 0;
+  }
+  window.addEventListener("popstate", () => {
+    if (lb.open) {
+      lb.pushed = false;
+      closeLightbox(true);
+      // popstate also fires hashchange in some browsers; the hash did not change, so the detail route stays
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!lb.open) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeLightbox(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); lbGo(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); lbGo(-1); }
+    else if (e.key === "+" || e.key === "=") lbZoomBy(1.3);
+    else if (e.key === "-") lbZoomBy(1 / 1.3);
+    else if (e.key === "0") lbReset();
+    else if (e.key === "Tab") {
+      const els = [...document.querySelectorAll("#lb button")];
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }, true);
 
   // ======================================================================
   // ---------- sharing: share sheet, card image, link to the static preview page ----------
