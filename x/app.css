@@ -439,6 +439,10 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
   .car-gist { font-size: 17px; -webkit-line-clamp: 3; }
   .mag-body { grid-template-columns: minmax(0, 1fr) 300px; gap: 30px; }
   .hero-main { grid-template-columns: 1fr; gap: 24px; }
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hstat { padding: 14px 16px; }
+  .hstat b { font-size: 30px; }
+  .hero-main { padding: 32px 0 26px; }
   body.mode-carousel .stats { display: none; }
 }
 @media (max-width: 900px) {
