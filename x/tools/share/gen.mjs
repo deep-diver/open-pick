@@ -16,6 +16,7 @@ const xDir = path.resolve(here, "../..");
 const outDir = path.join(xDir, "p");
 const SITE = "https://deep-diver.github.io/open-pick/x/";
 const DATA = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/posts.jsonl";
+const PAGE_VERSION = 2; // bump when the page template changes: pages are rewritten, images are kept
 const MIN_REFRESH_MS = 24 * 3600 * 1000; // shown numbers alone never trigger more than one rebuild per day
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -95,7 +96,7 @@ a.s{display:block;margin-top:18px;color:rgba(223,221,245,.5);font-size:14px}
 </head>
 <body>
 <main>
-<img src="og${en ? "-en" : ""}.png?v=${hash}" alt="" width="1200" height="630">
+<img src="${esc(img)}" alt="" width="1200" height="630">
 <h1>${esc(title)}</h1>
 <p>${esc(desc)}<br><span style="opacity:.6">${esc(sub)}</span></p>
 <a class="b" href="${esc(target)}">${esc(cta)}</a>
@@ -135,11 +136,21 @@ async function main() {
     else if (!prev || !files) why = "new";
     else if (prev.hash !== hash) why = "content";
     else if (prev.shown !== shown && now - prev.at >= MIN_REFRESH_MS) why = "numbers";
+    else if (prev.page !== PAGE_VERSION) why = "page";
     if (why) todo.push({ p, hash, shown, why });
   }
   console.log(`posts: ${posts.length}, to build: ${todo.length}${todo.length ? " (" + todo.map((t) => `${t.p.id}:${t.why}`).join(", ") + ")" : ""}`);
   if (!todo.length) return;
+  const pageOnly = todo.filter((t) => t.why === "page");
+  for (const t of pageOnly) {
+    const dir = path.join(outDir, t.p.id);
+    fs.writeFileSync(path.join(dir, "index.html"), pageHTML(t.p, "ko", t.hash));
+    fs.writeFileSync(path.join(dir, "en", "index.html"), pageHTML(t.p, "en", t.hash));
+    man.posts[t.p.id] = { ...man.posts[t.p.id], page: PAGE_VERSION };
+  }
+  todo.splice(0, todo.length, ...todo.filter((t) => t.why !== "page"));
 
+  if (!todo.length) { man.version = 1; man.card = cardVersion; fs.writeFileSync(manPath, JSON.stringify(man, null, 1) + "\n"); return; }
   const server = await staticServer(xDir);
   const port = server.address().port;
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox", "--disable-gpu"] });
@@ -162,7 +173,7 @@ async function main() {
       }
       fs.writeFileSync(path.join(dir, "index.html"), pageHTML(p, "ko", hash));
       fs.writeFileSync(path.join(dir, "en", "index.html"), pageHTML(p, "en", hash));
-      man.posts[p.id] = { hash, shown, at: now };
+      man.posts[p.id] = { hash, shown, at: now, page: PAGE_VERSION };
     }
   } finally { await browser.close(); server.close(); }
   man.version = 1; man.card = cardVersion;
