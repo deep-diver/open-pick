@@ -51,11 +51,20 @@ main { max-width: 1120px; margin: 0 auto; padding: 4px 20px 80px; }
   padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 16px; min-height: 540px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .car-progress { position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--line); }
 .car-progress i { display: block; height: 100%; width: 0; background: var(--accent); }
-.car-body { display: flex; gap: 22px; flex: 1; min-height: 0; }
-.car-media { flex: 1 1 55%; position: relative; border-radius: 14px; overflow: hidden; background: #000; min-height: 300px; display: flex; align-items: center; justify-content: center; }
-.car-media video, .car-media img { width: 100%; height: 100%; object-fit: contain; display: block; max-height: 62vh; }
-.car-media.text-only { background: linear-gradient(135deg, var(--accent-soft), var(--bg)); color: var(--ink); padding: 24px; font-size: 20px; line-height: 1.5; align-items: flex-start; overflow: hidden; }
-.car-media .multi { position: absolute; right: 10px; top: 10px; background: rgba(0,0,0,.6); color: #fff; padding: 2px 9px; border-radius: 999px; font-size: 13px; }
+.car-body { display: flex; gap: 22px; flex: 1 1 0; min-height: 0; }
+.car-media { flex: 1 1 55%; position: relative; border-radius: 14px; overflow: hidden; background: #0c0c0e; min-height: 300px; display: flex; align-items: center; justify-content: center; }
+.car-media img.bg { position: absolute; left: -24px; top: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(22px) brightness(.55); }
+.car-media img.fg, .car-media video { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; max-height: 62vh; }
+.car-media.text-only { background: linear-gradient(135deg, var(--accent-soft), var(--bg)); color: var(--ink); padding: 28px; }
+.car-media.text-only .to { font-size: 30px; line-height: 1.35; font-weight: 700; text-align: center; letter-spacing: -0.01em; }
+.car-card.textonly .car-gist { display: none; }
+.car-media .multi { position: absolute; right: 10px; top: 10px; z-index: 3; background: rgba(0,0,0,.6); color: #fff; padding: 2px 9px; border-radius: 999px; font-size: 13px; }
+.ai-badge { position: absolute; left: 10px; top: 10px; z-index: 3; background: #6d3df5; color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: 0; box-shadow: 0 2px 8px rgba(0,0,0,.35); pointer-events: none; }
+.ai-badge.mini { left: 4px; top: 4px; padding: 1px 6px; font-size: 11px; }
+.thumb .ai-badge { left: auto; right: 8px; top: 8px; }
+.row .rt { position: relative; }
+.gen-wrap { position: relative; }
+.gen-wrap .ai-badge { font-size: 14px; padding: 5px 12px; }
 .car-tap { position: absolute; top: 0; bottom: 0; width: 33.4%; z-index: 2; }
 .car-tap.l { left: 0; } .car-tap.m { left: 33.3%; } .car-tap.r { right: 0; }
 .car-text { flex: 1 1 45%; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -179,11 +188,12 @@ select { font: inherit; padding: 9px 12px; border-radius: 12px; border: 1px soli
   .chip { font-size: 13px; padding: 3px 8px; }
   .car-stage { margin: 0 -2px; }
   .car-card { height: 78vh; height: 78svh; min-height: 520px; padding: 14px 12px 12px; gap: 10px; }
-  .car-body { flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; }
-  .car-media { flex: 1 1 auto; min-height: 140px; }
-  .car-media video, .car-media img { max-height: none; height: 100%; }
-  .car-media.text-only { font-size: 17px; }
-  .car-text { flex: 0 0 auto; gap: 6px; }
+  .car-body { flex-direction: column; gap: 10px; flex: 1 1 0; min-height: 0; }
+  .car-media { flex: 1 1 0; min-height: 0; width: 100%; }
+  .car-media img.fg, .car-media video { max-height: none; }
+  .car-media.text-only { padding: 18px; }
+  .car-media.text-only .to { font-size: 28px; line-height: 1.32; }
+  .car-text { flex: 0 0 auto; gap: 6px; justify-content: flex-end; }
   .car-meta { font-size: 14px; }
   .car-gist { font-size: 22px; line-height: 1.3; -webkit-line-clamp: 3; }
   .car-pills { display: none; }

@@ -50,7 +50,7 @@
   const num = (v) => Number(v || 0).toLocaleString("en-US");
   const hf = (p) => (p ? REPO + p.split("/").map(encodeURIComponent).join("/") : "");
   const kst = (p) => {
-    const s = p.created_kst || "";
+    const s = p.posted_at_kst || p.created_kst || "";
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/);
     return m ? `${+m[2]}월 ${+m[3]}일 ${m[4]}` : s;
   };
@@ -69,10 +69,12 @@
   function visual(p) {
     const m = (p.media || [])[0];
     if (!m) return null;
-    if (m.type === "image") return { kind: "image", src: hf(m.hf_path) || m.x_url, fb: m.x_url };
+    if (m.type === "image" || m.type === "generated") return { kind: "image", gen: m.type === "generated", src: hf(m.hf_path) || m.x_url, fb: m.x_url || "" };
     return { kind: "video", src: hf(m.hf_path) || m.x_url, fb: m.x_url,
       poster: hf(m.poster_hf_path) || m.poster_x_url || "", pfb: m.poster_x_url || "" };
   }
+  const AI_BADGE = `<span class="ai-badge" title="이 글엔 원본 미디어가 없어서 AI가 그린 그림이야">AI 생성 이미지</span>`;
+  const isGen = (p) => !!p.generated_media || (p.media || []).some((m) => m.type === "generated");
   function thumbImg(p) {
     const v = visual(p);
     if (!v) return "";
@@ -94,6 +96,8 @@
   // ---------- load ----------
   async function boot() {
     bindStatic();
+    try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
+    window.scrollTo(0, 0);
     try {
       const r = await fetch(DATA_URL, { cache: "no-cache" });
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -213,21 +217,21 @@
     const v = visual(p);
     const n = (p.media || []).length;
     const taps = `<div class="car-tap l" data-a="tap-prev"></div><div class="car-tap m" data-a="tap-open"></div><div class="car-tap r" data-a="tap-next"></div>`;
-    if (!v) return `<div class="car-media text-only">${esc((p.text || "").slice(0, 360))}${taps}</div>`;
+    if (!v) return `<div class="car-media text-only"><div class="to">${esc(p.gist_ko)}</div>${taps}</div>`;
     const inner = v.kind === "image"
-      ? `<img alt="" src="${esc(v.src)}" data-fb="${esc(v.fb)}">`
-      : `<video src="${esc(v.src)}" data-fb="${esc(v.fb)}" poster="${esc(v.poster)}" muted loop playsinline autoplay preload="metadata"></video>`;
-    return `<div class="car-media">${inner}${n > 1 ? `<span class="multi">+${n - 1}</span>` : ""}${taps}</div>`;
+      ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.src)}" data-fb="${esc(v.fb)}"><img class="fg" alt="" src="${esc(v.src)}" data-fb="${esc(v.fb)}">`
+      : `${v.poster ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.poster)}" data-fb="${esc(v.pfb)}">` : ""}<video src="${esc(v.src)}" data-fb="${esc(v.fb)}" poster="${esc(v.poster)}" muted loop playsinline autoplay preload="metadata"></video>`;
+    return `<div class="car-media">${inner}${n > 1 ? `<span class="multi">+${n - 1}</span>` : ""}${v.gen ? AI_BADGE : ""}${taps}</div>`;
   }
   function cardHTML(p, kind) {
     const liked = !!S.liked[p.id];
     const stack = p.stack || [];
-    return `<div class="car-card ${motionOK() && kind ? "car-in-" + kind : ""}" id="card" data-id="${p.id}">
+    return `<div class="car-card ${visual(p) ? "" : "textonly"} ${motionOK() && kind ? "car-in-" + kind : ""}" id="card" data-id="${p.id}">
       <div class="car-progress"><i id="prog"></i></div>
       <div class="car-body">
         ${mediaHTML(p)}
         <div class="car-text">
-          <div class="car-meta"><b>@${esc(p.author_handle)}</b> · ${esc(kst(p))} KST <span id="likeBadge">${liked ? `<span class="pill like car-badge">관심</span>` : ""}</span>${p.promo_suspect ? ` <span class="pill warn">홍보성 의심</span>` : ""}</div>
+          <div class="car-meta"><b>@${esc(p.author_handle)}</b> · X 게시 ${esc(kst(p))} KST <span id="likeBadge">${liked ? `<span class="pill like car-badge">관심</span>` : ""}</span>${p.promo_suspect ? ` <span class="pill warn">홍보성 의심</span>` : ""}</div>
           <p class="car-gist">${esc(p.gist_ko)}</p>
           <div class="car-pills"><span class="pill">${clsLabel(p.class)}</span>${stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
           <div class="car-stackline">${esc(clsLabel(p.class))} · ${esc(stack.slice(0, 4).join(", "))}</div>
@@ -413,7 +417,7 @@
   function rowHTML(p) {
     const t = thumbImg(p);
     return `<div class="row ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}">
-      <div class="rt ${t ? "" : "text-only"}">${t}</div>
+      <div class="rt ${t ? "" : "text-only"}">${t}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
       <div class="rx"><div class="rg">${esc(p.gist_ko)}</div><div class="small">@${esc(p.author_handle)} · ${esc(kst(p))} · 좋아요 ${num(p.metrics.likes)} · 북마크 ${num(p.metrics.bookmarks)}${p.promo_suspect ? " · 홍보성 의심" : ""}</div></div>
       ${triBtns(p)}</div>`;
   }
@@ -421,7 +425,7 @@
     const v = visual(p);
     const t = thumbImg(p);
     return `<div class="card ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}">
-      <div class="thumb ${t ? "" : "text-only"}">${t || esc((p.text || "").slice(0, 160))}${v && v.kind === "video" ? `<span class="play">▶ 영상</span>` : ""}</div>
+      <div class="thumb ${t ? "" : "text-only"}">${t || esc((p.text || "").slice(0, 160))}${v && v.kind === "video" ? `<span class="play">▶ 영상</span>` : ""}${v && v.gen ? AI_BADGE : ""}</div>
       <div class="small">${rank ? `<span class="rank">${rank}</span> · ` : ""}@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? " · 저장됨" : ""}${S.liked[p.id] ? " · 관심" : ""}</div>
       <p class="g">${esc(p.gist_ko)}</p>
       <div><span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}${(p.stack || []).slice(0, 2).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
@@ -449,7 +453,7 @@
     const b = ui.board;
     const list = POSTS.filter((p) => (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "전체" || p.category === b.cat));
     const key = (p) => (b.sort === "likes" ? p.metrics.likes : p.metrics.bookmarks);
-    return list.sort((x, y) => (b.sort === "latest" ? (y.created_at || "").localeCompare(x.created_at || "") : key(y) - key(x)));
+    return list.sort((x, y) => (b.sort === "latest" ? (y.posted_at || "").localeCompare(x.posted_at || "") : key(y) - key(x)));
   }
   function renderBoard() {
     const b = ui.board;
@@ -477,6 +481,7 @@
     const order = detailOrder();
     const i = order.indexOf(p.id);
     const media = (p.media || []).map((m) => {
+      if (m.type === "generated") return `<div class="gen-wrap"><img alt="AI가 그린 그림" src="${esc(hf(m.hf_path))}">${AI_BADGE}</div><p class="small">AI 생성 이미지 · 원본 글에 미디어가 없어서 내용을 보고 그린 그림이야${m.generator ? ` (${esc(m.generator)})` : ""}.</p>`;
       if (m.type === "image") return `<img alt="" loading="lazy" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url)}">`;
       return `<video controls playsinline muted loop preload="metadata" src="${esc(hf(m.hf_path) || m.x_url)}" data-fb="${esc(m.x_url || "")}" poster="${esc(hf(m.poster_hf_path) || m.poster_x_url || "")}"></video>`;
     });
@@ -490,7 +495,7 @@
       <div class="detail">
         <div class="dmedia">${media.length ? (imgs > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")) : `<div class="orig">미디어 없는 글이야.</div>`}</div>
         <div class="dtext">
-          <div class="small"><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)} · ${esc(kst(p))} KST · ${esc(p.category || "")}</div>
+          <div class="small"><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)} · X 게시 ${esc(kst(p))} KST · ${esc(p.category || "")}</div>
           <h2>${esc(p.gist_ko)}</h2>
           <div><span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}${S.liked[p.id] ? `<span class="pill like">관심</span>` : ""}</div>
           <h3>왜 눈에 띄었나</h3><p>${esc(p.why_ko)}</p>
