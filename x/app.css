@@ -752,3 +752,48 @@ body.mode-carousel main { padding-bottom: 14px; }
   .sf-links { width: 100%; justify-content: center; font-size: 12.5px; }
   body.mode-carousel main { padding-bottom: 10px; }
 }
+
+/* ---------- metrics "as of" stamp ---------- */
+.asof { font-size: 12px; color: var(--ink3); font-weight: 500; letter-spacing: .01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.car-stats:has(.st-asof) { padding: 10px 0 8px; row-gap: 5px; }
+.st-asof { grid-column: 1 / -1; line-height: 1.2; }
+@media (max-width: 600px) { .car-stats { flex-wrap: wrap; row-gap: 2px; } .st-asof { flex-basis: 100%; } }
+.bfoot .asof { flex-basis: 100%; margin-top: -2px; }
+.rn .row-asof { margin-left: 4px; color: var(--ink3); }
+
+/* ---------- catch-up: sticky category tabs ---------- */
+.cu-tabs { position: sticky; top: 8px; z-index: 30; margin: 0 0 22px; border-radius: 20px; padding: 6px; }
+.cu-scroll { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-behavior: auto; overscroll-behavior-x: contain; }
+.cu-scroll::-webkit-scrollbar { display: none; }
+.cu-chip { --cacc: #8f98ff; flex: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; color: var(--ink2); padding: 8px 10px; border-radius: 14px; font-size: 14.5px; font-weight: 700; white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.cu-chip:hover { background: rgba(255, 255, 255, .07); color: var(--ink); }
+.cu-chip em { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--ink3); padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; }
+.cu-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cacc); box-shadow: 0 0 10px var(--cacc); flex: none; }
+.cu-chip:first-child .cu-dot { background: linear-gradient(135deg, #8f98ff, #ff5fa2, #34f5c5); box-shadow: none; }
+.cu-chip.on { background: color-mix(in srgb, var(--cacc) 20%, rgba(255, 255, 255, .06)); border-color: color-mix(in srgb, var(--cacc) 60%, transparent); color: #fff; }
+.cu-chip.on em { background: color-mix(in srgb, var(--cacc) 35%, transparent); color: #fff; }
+.cu-chip.mini { padding: 6px 13px; font-size: 14.5px; border-color: var(--line); background: rgba(255, 255, 255, .04); }
+.cu-chip.mini.on { border-color: color-mix(in srgb, var(--cacc) 65%, transparent); }
+.cu-fam { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+.cu-models { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.cu-mt { font-size: 13px; font-weight: 700; color: var(--ink3); letter-spacing: .04em; }
+.cu-view .rows .empty { padding: 28px; text-align: center; color: var(--ink3); }
+
+/* open-model / open-source chips and category pills */
+.lchip.ref::before { content: "↗"; color: var(--acc); }
+.lchip.ref.hf { border-color: rgba(94, 224, 255, .28); }
+.lchip.ref.gh { border-color: rgba(182, 243, 92, .26); }
+.lchip.ref span { color: var(--ink3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.lchip.static { cursor: default; }
+.lchip.static::before { display: none; }
+.lchip.static:hover { transform: none; background: rgba(255, 255, 255, .05); border-color: var(--line); }
+.rrefs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rrefs .lchip { padding: 4px 10px; font-size: 13px; }
+.pill.tpill { margin: 0; font-size: 12.5px; padding: 3px 10px; background: color-mix(in srgb, var(--tacc) 15%, transparent); color: color-mix(in srgb, var(--tacc) 75%, #fff); border-color: color-mix(in srgb, var(--tacc) 35%, transparent); }
+@media (max-width: 600px) {
+  .cu-tabs { top: 6px; margin-bottom: 16px; border-radius: 18px; padding: 5px; }
+  .cu-chip { padding: 8px 12px; font-size: 14.5px; gap: 6px; }
+  .cu-chip.mini { padding: 6px 11px; font-size: 13.5px; }
+  .row-asof { display: none; }
+  .rrefs .lchip span { display: none; }
+}

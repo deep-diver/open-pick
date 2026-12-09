@@ -64,6 +64,11 @@
       shSave: "카드 이미지 저장", shSaveP: "세로형 카드 저장", shSaved: "이미지를 저장했어.",
       shFail: "카드를 만들지 못했어. 잠시 뒤 다시 해봐.", shCopyFail: "복사가 안 됐어. 주소창의 링크를 직접 복사해줘.",
       syncLabel: "동기화", close: "닫기",
+      cuNav: "카테고리", cuAll: "전체", cuModelAll: "모든 모델", cuModelsTitle: "모델 페이지", cuFamily: "모델 계열로 걸러보기",
+      topics: { open_model: "오픈 모델", open_source_project: "오픈소스 프로젝트" },
+      topicGist: { open_model: "오픈 가중치 모델을 직접 돌리거나 써본 글. 계열로 걸러 보고 허깅페이스 모델 페이지로 바로 갈 수 있어.", open_source_project: "공개 저장소가 있는 오픈소스 프로젝트를 소개하거나 만든 글. 칩을 누르면 GitHub로 가." },
+      cuCount: (n) => `${n}건`, cuEmpty: "이 카테고리에는 아직 글이 없어.",
+      hfLink: "Hugging Face", hfCollection: "Hugging Face 컬렉션", ghLink: "GitHub", refsModels: "오픈 모델", refsProjects: "오픈소스 프로젝트",
       bmcShort: "커피 한 잔", bmc: "커피 한 잔 사주기", bmcLead: "open-pick이 유용했다면", footNav: "사이트 정보", privacy: "개인정보처리방침", terms: "이용약관",
       syTitle: "기기끼리 이어 보기",
       syLead: "GitHub나 Google로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
@@ -145,6 +150,11 @@
       shSave: "Save card image", shSaveP: "Save portrait", shSaved: "Image saved.",
       shFail: "Couldn't make the card. Please try again in a moment.", shCopyFail: "Couldn't copy. Please copy the link from the address bar.",
       syncLabel: "Sync", close: "Close",
+      cuNav: "Categories", cuAll: "All", cuModelAll: "All models", cuModelsTitle: "Model pages", cuFamily: "Filter by model family",
+      topics: { open_model: "Open models", open_source_project: "Open-source projects" },
+      topicGist: { open_model: "Posts where someone runs or tests open-weight models. Filter by family and jump straight to the Hugging Face model page.", open_source_project: "Posts introducing or building an open-source project with a public repo. Tap a chip to open it on GitHub." },
+      cuCount: (n) => `${n}`, cuEmpty: "No posts in this category yet.",
+      hfLink: "Hugging Face", hfCollection: "Hugging Face collection", ghLink: "GitHub", refsModels: "Open models", refsProjects: "Open-source projects",
       bmcShort: "Coffee", bmc: "Buy me a coffee", bmcLead: "If open-pick helps you", footNav: "Site info", privacy: "Privacy", terms: "Terms",
       syTitle: "Pick up on any device",
       syLead: "Sign in with GitHub or Google and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
@@ -263,7 +273,8 @@
   let BY = {};
   const S = loadState();
   const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false, hiddenOpen: false,
-    board: { cls: "all", cat: "*", sort: "bookmarks" } };
+    board: { cls: "all", cat: "*", sort: "bookmarks" },
+    cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
   const car = { curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
 
   function loadState() {
@@ -413,6 +424,25 @@
   }
   const title = (p) => cf(p, "title") || cf(p, "gist");
   const chipLabel = (l) => { let t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); if (t === "관련 X 글") t = L.relatedX; return t && t !== l.domain ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
+  // when the like/bookmark/repost numbers were counted (metrics_as_of; old name metrics_updated_at)
+  const asOfOf = (p) => ms(p.metrics_as_of) || ms(p.metrics_updated_at) || 0;
+  const asOfText = (p) => (asOfOf(p) ? L.asOfShort(fmtTs(asOfOf(p))) : "");
+  const asOfTag = (p, cls) => (asOfOf(p) ? `<span class="${cls || "asof"}" title="${esc(L.reactions)}">${esc(asOfText(p))}</span>` : "");
+  const TOPIC_ACC = { open_model: "#5ee0ff", open_source_project: "#b6f35c" };
+  const topicList = (p) => (p.topics || []).filter((k) => TOPIC_ACC[k]);
+  const hasTopic = (p, k) => (p.topics || []).includes(k);
+  // open-model chips link to the Hugging Face page when a verified repo or collection is stored; otherwise a plain name chip
+  const modelChip = (m) => m.hf_url
+    ? `<a class="lchip ref hf" href="${esc(m.hf_url)}" target="_blank" rel="noopener" title="${esc(m.hf_repo || m.hf_url)}"><b>${esc(m.name)}</b> <span>${esc(m.hf_repo ? m.hf_repo : L.hfCollection)}</span></a>`
+    : `<span class="lchip ref static"><b>${esc(m.name)}</b></span>`;
+  const projectChip = (r) => r.repo_url
+    ? `<a class="lchip ref gh" href="${esc(r.repo_url)}" target="_blank" rel="noopener" title="${esc(r.repo_url)}"><b>${esc(r.name)}</b> <span>${esc(r.repo_url.replace(/^https?:\/\/github\.com\//, ""))}</span></a>`
+    : `<span class="lchip ref static"><b>${esc(r.name)}</b></span>`;
+  const refChips = (p, linkedOnly, max) => {
+    const out = [...(p.open_models || []).filter((m) => !linkedOnly || m.hf_url).map(modelChip), ...(p.open_source_projects || []).filter((r) => !linkedOnly || r.repo_url).map(projectChip)];
+    return out.slice(0, max || 99).join("");
+  };
+  const topicPills = (p) => topicList(p).map((k) => `<span class="pill tpill" style="--tacc:${TOPIC_ACC[k]}">${esc(L.topics[k])}</span>`).join("");
   const linkChips = (p, max) => {
     const ls = (p.links || []).slice(0, max || 99);
     return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.title || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
@@ -455,7 +485,7 @@
     }
     POSTS.sort(byScore);
     BY = Object.fromEntries(POSTS.map((p) => [p.id, p]));
-    LAST_UPD = Math.max(...POSTS.map((p) => ms(p.metrics_updated_at) || ms(p.last_seen_at) || 0));
+    LAST_UPD = Math.max(...POSTS.map((p) => asOfOf(p) || ms(p.last_seen_at) || 0));
     renderDataNote();
     renderStats();
     document.body.classList.add("ready");
@@ -604,6 +634,7 @@
           <div class="st"><b data-count="${m.likes || 0}">${num(m.likes)}</b><span>${esc(L.likes)}</span></div>
           <div class="st"><b data-count="${m.bookmarks || 0}">${num(m.bookmarks)}</b><span>${esc(L.bookmarks)}</span></div>
           <div class="st"><b data-count="${m.reposts || 0}">${num(m.reposts)}</b><span>${esc(L.reposts)}</span></div>
+          ${asOfTag(p, "asof st-asof")}
         </div>
         <div class="car-stack">${stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
         ${(p.links || []).length ? `<div class="lchips">${linkChips(p, 4)}</div>` : ""}
@@ -778,7 +809,47 @@
     const groups = themes.map((t) => ({ theme: t, items: rest.filter((p) => (p.theme || "기타") === t) })).filter((g) => g.items.length);
     const other = rest.filter((p) => !themes.includes(p.theme || "기타"));
     if (other.length) groups.push({ theme: "기타", items: other });
-    return { prev, freshCount: fresh.length, list, top, weak, groups, order: [...top, ...groups.flatMap((g) => g.items), ...weak].map((p) => p.id) };
+    // category tabs: each theme that has posts, then the two topic categories
+    const inCat = (p, key) => (key === "*" ? true : key.startsWith("topic:") ? hasTopic(p, key.slice(6)) : (p.theme || "기타") === key);
+    const catKeys = [...themes, "기타", "topic:open_model", "topic:open_source_project"];
+    const cats = catKeys.map((key) => ({ key, n: list.filter((p) => inCat(p, key)).length })).filter((c) => c.n);
+    let cat = ui.cu.cat;
+    if (cat !== "*" && !cats.some((c) => c.key === cat)) cat = ui.cu.cat = "*";
+    let filtered = null, families = [];
+    if (cat !== "*") {
+      filtered = list.filter((p) => inCat(p, cat)).sort((a, b) => (a.weak_signal - b.weak_signal) || byScore(a, b));
+      if (cat === "topic:open_model") {
+        const fam = new Map();
+        filtered.forEach((p) => new Set((p.open_models || []).map((m) => m.family || m.name)).forEach((f) => fam.set(f, (fam.get(f) || 0) + 1)));
+        families = [...fam].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+        if (ui.cu.model !== "*" && !families.some((f) => f.name === ui.cu.model)) ui.cu.model = "*";
+        if (ui.cu.model !== "*") filtered = filtered.filter((p) => (p.open_models || []).some((m) => (m.family || m.name) === ui.cu.model));
+      }
+    }
+    return { prev, freshCount: fresh.length, list, top, weak, groups, cats, cat, filtered, families,
+      order: (filtered ? filtered : [...top, ...groups.flatMap((g) => g.items), ...weak]).map((p) => p.id) };
+  }
+  const catLabel = (key) => (key === "*" ? L.cuAll : key.startsWith("topic:") ? L.topics[key.slice(6)] : key === "기타" ? L.other : themeName(key));
+  const catAcc = (key) => (key.startsWith("topic:") ? TOPIC_ACC[key.slice(6)] : THEME_ACC[key] || "#8b93ff");
+  function catTabsHTML(d) {
+    const all = { key: "*", n: d.list.length };
+    return `<nav class="cu-tabs glass" id="cuTabs" aria-label="${esc(L.cuNav)}"><div class="cu-scroll">${[all, ...d.cats].map((c) => `<button type="button" class="cu-chip ${d.cat === c.key ? "on" : ""}" data-a="cu-cat" data-v="${esc(c.key)}" style="--cacc:${catAcc(c.key)}" aria-pressed="${d.cat === c.key}"><i class="cu-dot"></i><span>${esc(catLabel(c.key))}</span><em>${c.n}</em></button>`).join("")}</div></nav>`;
+  }
+  function filteredViewHTML(d) {
+    const key = d.cat, topic = key.startsWith("topic:") ? key.slice(6) : "";
+    const gist = topic ? L.topicGist[topic] : L.themeGist[key] || "";
+    const famBar = d.families.length ? `<div class="cu-fam" role="group" aria-label="${esc(L.cuFamily)}"><button type="button" class="cu-chip mini ${ui.cu.model === "*" ? "on" : ""}" data-a="cu-model" data-v="*" style="--cacc:${TOPIC_ACC.open_model}"><span>${esc(L.cuModelAll)}</span></button>${d.families.map((f) => `<button type="button" class="cu-chip mini ${ui.cu.model === f.name ? "on" : ""}" data-a="cu-model" data-v="${esc(f.name)}" style="--cacc:${TOPIC_ACC.open_model}"><span>${esc(f.name)}</span><em>${f.n}</em></button>`).join("")}</div>` : "";
+    // models in view, each linking to its Hugging Face page when verified
+    let modelStrip = "";
+    if (topic === "open_model") {
+      const seen = new Map();
+      d.filtered.forEach((p) => (p.open_models || []).forEach((m) => { if ((ui.cu.model === "*" || (m.family || m.name) === ui.cu.model) && !seen.has(m.name)) seen.set(m.name, m); }));
+      const ms_ = [...seen.values()].filter((m) => m.hf_url);
+      if (ms_.length) modelStrip = `<div class="cu-models"><span class="cu-mt">${esc(L.cuModelsTitle)}</span><div class="lchips wrap">${ms_.map(modelChip).join("")}</div></div>`;
+    }
+    return `<section class="sec theme cu-view" style="--acc:${catAcc(key)}"><div class="sec-h"><h2><i class="tdot"></i>${esc(catLabel(key))}<span class="count">${d.filtered.length}</span></h2>${gist ? `<p>${esc(gist)}</p>` : ""}</div>
+        ${famBar}${modelStrip}
+        <div class="rows glass">${d.filtered.map(rowHTML).join("") || `<p class="empty">${esc(L.cuEmpty)}</p>`}</div></section>`;
   }
   function ago(prev) {
     const h = (Date.now() - prev) / 3600000;
@@ -793,7 +864,7 @@
     return `<div class="row ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
       <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}</div>
-        <div class="rn"><span>${ICON.heart}${num(p.metrics.likes)}</span><span>${ICON.bookmark}${num(p.metrics.bookmarks)}</span></div></div>
+        <div class="rn"><span>${ICON.heart}${num(p.metrics.likes)}</span><span>${ICON.bookmark}${num(p.metrics.bookmarks)}</span>${asOfTag(p, "asof row-asof")}</div>${topicList(p).length || (p.open_models || []).length || (p.open_source_projects || []).length ? `<div class="rrefs">${topicPills(p)}${refChips(p, false, 6)}</div>` : ""}</div>
       ${triBtns(p)}</div>`;
   }
   function cardSmall(p, rank) {
@@ -810,7 +881,7 @@
       <div class="bbody">
         <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
         <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(cf(p, "gist"))}</p>
-        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span></div>
+        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span>${asOfTag(p, "asof")}</div>
       </div>
     </article>`;
   }
@@ -819,7 +890,12 @@
     const saved = d.list.filter((p) => S.saved[p.id]).length;
     const skipped = d.list.filter((p) => S.hidden[p.id]).length;
     const head = !d.prev ? L.dgFirst(d.list.length) : d.freshCount ? L.dgNew(ago(d.prev), d.freshCount) : L.dgNone(ago(d.prev));
-    $("#view").innerHTML = `<section class="digest glass">
+    if (d.filtered) {
+      $("#view").innerHTML = catTabsHTML(d) + filteredViewHTML(d);
+      centerActiveChip();
+      return;
+    }
+    $("#view").innerHTML = catTabsHTML(d) + `<section class="digest glass">
         <p class="eyebrow">${esc(L.digestEyebrow)}</p>
         <h2 class="dg-title">${head}</h2>
         <p class="dg-sub">${d.prev ? esc(L.dgPrevVisit(fmtTs(d.prev))) : ""}${d.prev && !d.freshCount ? esc(L.dgNoNew) : ""}${esc(L.dgSorted)}</p>
@@ -831,6 +907,21 @@
       ${d.weak.length ? `<section class="sec"><button class="toggle-btn" data-a="weak-toggle">${esc(L.weak(d.weak.length))} ${ui.weakOpen ? "▴" : "▾"}</button>
         ${ui.weakOpen ? `<p class="muted" style="margin:10px 0">${esc(L.weakSub)}</p><div class="rows glass">${d.weak.map(rowHTML).join("")}</div>` : ""}</section>` : ""}`;
     countUp($("#view"));
+    centerActiveChip();
+  }
+  // keep the selected category visible in the horizontally scrolling tab row
+  function centerActiveChip() {
+    const bar = $("#cuTabs .cu-scroll"), on = bar && bar.querySelector(".cu-chip.on");
+    if (on && (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
+  }
+  function pickCategory(key) {
+    ui.cu.cat = key; ui.cu.model = "*";
+    const keep = $("#cuTabs") ? $("#cuTabs .cu-scroll").scrollLeft : 0;
+    render();
+    const bar = $("#cuTabs .cu-scroll"); if (bar) bar.scrollLeft = keep;
+    centerActiveChip();
+    const top = $("#view").getBoundingClientRect().top + window.scrollY - 8;
+    if (window.scrollY > top) window.scrollTo({ top, behavior: "auto" });
   }
 
   // ===== board =====
@@ -889,6 +980,8 @@
     const v = visual(p);
     setAmbient(v ? (v.kind === "image" ? v.src : v.poster) : "", acc(p));
     const repliesHTML = (p.top_replies || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.repliesLabel)}</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>`).join("")}</div><p class="muted small">${p.replies_updated_at ? esc(L.asOf(fmtTs(ms(p.replies_updated_at)))) : ""}${esc(L.repliesNote)}</p></section>` : "";
+    const refsHTML = (p.open_models || []).length || (p.open_source_projects || []).length
+      ? `<section class="mag-sec">${(p.open_models || []).length ? `<h3 class="sec-label">${esc(L.refsModels)}</h3><div class="lchips wrap">${(p.open_models || []).map(modelChip).join("")}</div>` : ""}${(p.open_source_projects || []).length ? `<h3 class="sec-label" ${(p.open_models || []).length ? 'style="margin-top:16px"' : ""}>${esc(L.refsProjects)}</h3><div class="lchips wrap">${(p.open_source_projects || []).map(projectChip).join("")}</div>` : ""}</section>` : "";
     const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
     $("#view").innerHTML = `<nav class="dnav glass">
         <button class="ghost-btn" data-a="back">${ICON.back}${esc(L.back)}</button>
@@ -908,6 +1001,7 @@
         <div class="mag-body">
           <div class="mag-main">
             <blockquote class="pull"><span class="sec-label">${esc(L.why)}</span><p>${esc(cf(p, "why"))}</p></blockquote>
+            ${refsHTML}
             ${linksHTML}
             <section class="mag-sec"><h3 class="sec-label">${esc(L.original)} <span class="muted">(${esc(p.lang || "")})</span></h3><div class="orig">${cleanText(p.text)}</div>
               <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(L.viewOnX)} ${ICON.ext}</a></section>
@@ -915,7 +1009,7 @@
           </div>
           <aside class="mag-side">
             <div class="side-card glass">
-              <h3 class="sec-label">${esc(L.reactions)} <span class="muted">${p.metrics_updated_at ? esc(L.asOfShort(fmtTs(ms(p.metrics_updated_at)))) : ""}</span></h3>
+              <h3 class="sec-label">${esc(L.reactions)} <span class="muted">${esc(asOfText(p))}</span></h3>
               <div class="metrics">${[[L.likes, mt.likes, "heart"], [L.bookmarks, mt.bookmarks, "bookmark"], [L.reposts, mt.reposts, "repost"], [L.replies, mt.replies, "reply"], [L.quotes, mt.quotes, "quote"]].map(([l, val, ic]) => `<div class="metric"><span class="mi">${ICON[ic]}</span><b data-count="${val || 0}">${num(val)}</b><span>${l}</span></div>`).join("")}</div>
             </div>
             <div class="side-card glass share-card">
@@ -966,6 +1060,8 @@
       case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); render(); break;
       case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); render(); break;
       case "weak-toggle": ui.weakOpen = !ui.weakOpen; render(); break;
+      case "cu-cat": pickCategory(el.dataset.v); break;
+      case "cu-model": { const bar = $("#cuTabs .cu-scroll"), keep = bar ? bar.scrollLeft : 0; ui.cu.model = el.dataset.v; render(); const nb = $("#cuTabs .cu-scroll"); if (nb) nb.scrollLeft = keep; break; }
       case "board": ui.board[el.dataset.k] = el.dataset.v; render(); break;
       case "board-reset": ui.board = { cls: "all", cat: "*", sort: "bookmarks" }; render(); break;
       case "back": closeDetail(); break;
