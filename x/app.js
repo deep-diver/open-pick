@@ -483,6 +483,44 @@
     if (ui.mode === "board") return boardList().map((p) => p.id);
     return POSTS.slice().sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
   }
+  // Desktop detail: two real columns (flex), so the left one stacks media (sticky) + links + replies without row gaps.
+  // The original text goes under the main text on the right, or under the left column when the right would run much longer.
+  // Mobile (<=860px) is one column in DOM order: media, main, links, original, replies.
+  const desktopQ = window.matchMedia("(min-width: 861px)");
+  function layoutDetail() {
+    const d = document.querySelector(".detail");
+    if (!d) return;
+    d.querySelectorAll(":scope > .dcol").forEach((c) => { while (c.firstChild) d.appendChild(c.firstChild); c.remove(); });
+    const order = ["dmedia", "dmain", "dlinks", "dorig", "drep"];
+    order.forEach((id) => { const el = document.getElementById(id); if (el) d.appendChild(el); });
+    if (!desktopQ.matches) return;
+    if (d.classList.contains("solo")) {
+      const left = document.createElement("div"); left.className = "dcol dcol-left";
+      const right = document.createElement("div"); right.className = "dcol dcol-right";
+      d.appendChild(left); d.appendChild(right);
+      const g = (id) => document.getElementById(id);
+      [g("dmain"), g("dlinks")].forEach((el) => el && left.appendChild(el));
+      [g("dorig"), g("drep")].forEach((el) => el && right.appendChild(el));
+      return;
+    }
+    const g = (id) => document.getElementById(id);
+    const h = (el) => (el && el.offsetHeight ? el.offsetHeight : 0);
+    const left = document.createElement("div"), right = document.createElement("div");
+    left.className = "dcol dcol-left"; right.className = "dcol dcol-right";
+    d.appendChild(left); d.appendChild(right);
+    [g("dmedia"), g("dlinks"), g("drep")].forEach((el) => el && left.appendChild(el));
+    right.appendChild(g("dmain"));
+    const leftH = h(g("dmedia")) + h(g("dlinks")) + h(g("drep"));
+    const mainH = h(g("dmain")), origH = h(g("dorig"));
+    if (leftH >= mainH + 0.35 * origH) right.appendChild(g("dorig")); else left.appendChild(g("dorig"));
+  }
+  // sticky only when the media fits on screen; a tall media column scrolls normally
+  function fitSticky() {
+    const m = document.getElementById("dmedia");
+    if (!m) return;
+    m.classList.toggle("nostick", m.offsetHeight > window.innerHeight - 32);
+  }
+  window.addEventListener("resize", () => { if (ui.openId) { layoutDetail(); fitSticky(); } });
   function renderDetail() {
     const p = BY[ui.openId];
     if (!p) { ui.openId = ""; return render(); }
@@ -495,35 +533,49 @@
     });
     const imgs = (p.media || []).filter((m) => m.type === "image").length;
     const mt = p.metrics;
+    const hasMedia = media.length > 0;
+    const linksHTML = (p.links || []).length ? `<h3>관련 링크</h3><div class="lchips wrap">${linkChips(p)}</div>` : "";
+    const repliesHTML = (p.top_replies || []).length ? `<h3>댓글 하이라이트</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="small">@${esc(r.author)} · ♥ ${num(r.likes)}${r.posted_at ? " · " + esc(fmtTs(ms(r.posted_at))) : ""}</div></a>`).join("")}</div><p class="small">${p.replies_updated_at ? esc(fmtTs(ms(p.replies_updated_at))) + " 기준 · " : ""}좋아요 많은 순, 홍보성·스팸은 뺐어.</p>` : "";
+    // desktop: when the left column would otherwise hold only one small piece of media, the metrics move left too
+    const metricsLeft = false;
+    const metricsHTML = `<h3>반응 <span class="small">(${p.metrics_updated_at ? fmtTs(ms(p.metrics_updated_at)) + " 기준" : ""})</span></h3>
+          <div class="metrics">${[["좋아요", mt.likes], ["북마크", mt.bookmarks], ["리포스트", mt.reposts], ["답글", mt.replies], ["인용", mt.quotes]].map(([l, v]) => `<div class="metric"><b>${num(v)}</b><span>${l}</span></div>`).join("")}</div>`;
     $("#view").innerHTML = `<div class="dnav">
         <button class="icon-btn" data-a="back">← 돌아가기</button>
         <button class="icon-btn" data-a="d-prev" ${i <= 0 ? "disabled" : ""}>이전</button>
         <button class="icon-btn" data-a="d-next" ${i < 0 || i >= order.length - 1 ? "disabled" : ""}>다음</button>
         <span class="pos">${i >= 0 ? `${i + 1} / ${order.length}` : ""}</span></div>
-      <div class="detail">
-        <div class="dmedia">${media.length ? (imgs > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")) : `<div class="orig">미디어 없는 글이야.</div>`}</div>
-        <div class="dtext">
+      <div class="detail ${hasMedia ? "" : "solo"}">
+        <div class="dmedia" id="dmedia">${media.length ? (imgs > 1 ? `<div class="imgs">${media.join("")}</div>` : media.join("")) : ""}</div>
+        <div class="dtext" id="dmain">
           <div class="small"><b>${esc(p.author_name || "")}</b> @${esc(p.author_handle)} · X 게시 ${esc(kst(p))} KST · ${esc(p.category || "")}</div>
           <h2>${esc(title(p))}</h2>
           <p class="dgist">${esc(p.gist_ko)}</p>
           <div><span class="pill">${clsLabel(p.class)}</span>${p.promo_suspect ? `<span class="pill warn">홍보성 의심</span>` : ""}${S.liked[p.id] ? `<span class="pill like">관심</span>` : ""}</div>
           <h3>왜 눈에 띄었나</h3><p>${esc(p.why_ko)}</p>
           <h3>쓴 도구</h3><div>${(p.stack || []).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
-          <h3>반응 <span class="small">(${p.metrics_updated_at ? fmtTs(ms(p.metrics_updated_at)) + " 기준" : ""})</span></h3>
-          <div class="metrics">${[["좋아요", mt.likes], ["북마크", mt.bookmarks], ["리포스트", mt.reposts], ["답글", mt.replies], ["인용", mt.quotes]].map(([l, v]) => `<div class="metric"><b>${num(v)}</b><span>${l}</span></div>`).join("")}</div>
+          ${metricsLeft ? "" : metricsHTML}
           <h3>내 표시</h3>
           <div class="car-controls">
             <button class="icon-btn" data-a="d-like">${S.liked[p.id] ? "♥ 관심 해제" : "♡ 관심"}</button>
             <button class="icon-btn" data-a="d-save">${S.saved[p.id] ? "저장 빼기" : "🔖 저장"}</button>
             <button class="icon-btn" data-a="d-hide">${S.hidden[p.id] ? "숨김 해제" : "숨기기"}</button>
           </div>
-          ${(p.links || []).length ? `<h3>관련 링크</h3><div class="lchips wrap">${linkChips(p)}</div>` : ""}
+        </div>
+        <div class="dlinks" id="dlinks">${linksHTML}</div>
+        <div class="dorig" id="dorig">
           <h3>원문 (${esc(p.lang || "")})</h3>
           <div class="orig">${cleanText(p.text)}</div>
           <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">X에서 원문 보기 ↗</a>
-          ${(p.top_replies || []).length ? `<h3>댓글 하이라이트</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="small">@${esc(r.author)} · ♥ ${num(r.likes)}${r.posted_at ? " · " + esc(fmtTs(ms(r.posted_at))) : ""}</div></a>`).join("")}</div><p class="small">${p.replies_updated_at ? esc(fmtTs(ms(p.replies_updated_at))) + " 기준 · " : ""}좋아요 많은 순, 홍보성·스팸은 뺐어.</p>` : ""}
         </div>
+        <div class="drep" id="drep">${metricsLeft ? metricsHTML : ""}${repliesHTML}</div>
       </div>`;
+    layoutDetail();
+    fitSticky();
+    document.querySelectorAll(".detail img, .detail video").forEach((el) => {
+      el.addEventListener("load", () => { layoutDetail(); fitSticky(); });
+      el.addEventListener("loadedmetadata", () => { layoutDetail(); fitSticky(); });
+    });
     window.scrollTo(0, 0);
   }
 
