@@ -14,9 +14,9 @@ import sharp from "sharp";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const xDir = path.resolve(here, "../..");
 const outDir = path.join(xDir, "p");
-const SITE = "https://deep-diver.github.io/open-pick/x/";
+const SITE = "https://openpick.dev/";
 const DATA = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/posts.jsonl";
-const PAGE_VERSION = 2; // bump when the page template changes: pages are rewritten, images are kept
+const PAGE_VERSION = 4; // bump when the page template changes: pages are rewritten, images are kept
 const MIN_REFRESH_MS = 24 * 3600 * 1000; // shown numbers alone never trigger more than one rebuild per day
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -52,11 +52,20 @@ function pageHTML(p, lang, hash) {
   const target = `${up}#p=${p.id}`;
   const cta = en ? "Open on open-pick X" : "open-pick X에서 열기";
   const sub = en ? "Taking you to the full post…" : "자세한 내용으로 이동하는 중…";
-  const sibling = en ? base : base + "en/";
+  const sibling = en ? "../" : "en/"; // the other language, relative to this page
   return `<!doctype html>
 <html lang="${en ? "en" : "ko"}">
 <head>
 <meta charset="utf-8">
+<script>/* old github.io links go to the same page on openpick.dev */
+(function () {
+  if (location.hostname !== "deep-diver.github.io") return;
+  var pre = "/open-pick/x", path = location.pathname, rest = "/";
+  if (path === pre) rest = "/";
+  else if (path.indexOf(pre + "/") === 0) rest = path.slice(pre.length);
+  location.replace("https://openpick.dev" + rest + location.search + location.hash);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(desc)}">
@@ -82,7 +91,7 @@ function pageHTML(p, lang, hash) {
 <meta name="twitter:image:alt" content="${esc(title)}">
 <meta name="theme-color" content="#07070c">
 <meta http-equiv="refresh" content="0;url=${esc(target)}">
-<script>location.replace(${JSON.stringify(target)});</script>
+<script>if (location.hostname !== "deep-diver.github.io") location.replace(${JSON.stringify(target)});</script>
 <style>
 html{background:#06060b;color:#f5f4fc;font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(120% 80% at 50% -10%,#1a1a45,#06060b 60%)}
@@ -96,7 +105,7 @@ a.s{display:block;margin-top:18px;color:rgba(223,221,245,.5);font-size:14px}
 </head>
 <body>
 <main>
-<img src="${esc(img)}" alt="" width="1200" height="630">
+<img src="${esc((en ? "../og-en.png" : "og.png") + "?v=" + hash)}" alt="" width="1200" height="630">
 <h1>${esc(title)}</h1>
 <p>${esc(desc)}<br><span style="opacity:.6">${esc(sub)}</span></p>
 <a class="b" href="${esc(target)}">${esc(cta)}</a>

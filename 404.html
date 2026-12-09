@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>open-pick X</title>
-<link rel="canonical" href="https://deep-diver.github.io/open-pick/x/">
-<meta http-equiv="refresh" content="0;url=/open-pick/x/">
+<link rel="canonical" href="https://openpick.dev/">
 <script>
-  // keep a #p=<id> route when the missing address carried one
-  var h = location.hash, q = location.search;
-  location.replace("/open-pick/x/" + q + (/^#p=\d+$/.test(h) ? h : ""));
+  // old github.io addresses: /open-pick/x/<rest> maps to https://openpick.dev/<rest>, anything else to the home page
+  var pre = "/open-pick/x", path = location.pathname, rest = "/";
+  if (path === pre) rest = "/";
+  else if (path.indexOf(pre + "/") === 0) rest = path.slice(pre.length);
+  location.replace("https://openpick.dev" + rest + location.search + location.hash);
 </script>
 </head>
 <body>
-<p><a href="/open-pick/x/">open-pick X</a></p>
+<p><a href="https://openpick.dev/">openpick.dev</a></p>
 </body>
 </html>

@@ -8,7 +8,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   const HF = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/";
-  const SITE = "deep-diver.github.io/open-pick/x";
+  const SITE = "openpick.dev";
   const F_KO = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif';
   const F_DISP = '"Bricolage Grotesque", "Pretendard Variable", Pretendard, -apple-system, sans-serif';
   const ACC = { "로컬·오픈소스 추론": "#34f5c5", "게임·3D·영상 창작": "#ff5fa2", "개발 도구·에이전트": "#8f98ff", "생활·개인 도구": "#ffbd4a", "트레이딩/홍보성": "#a0a6ba" };
