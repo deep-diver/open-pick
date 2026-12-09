@@ -1,6 +1,6 @@
 // Builds the static share pages and card images under x/p/ from the public dataset.
 //   node gen.mjs [--posts <path-or-url>] [--force] [--only id,id]
-// Pages:  x/p/<id>/index.html (Korean) and x/p/<id>/en/index.html (English)
+// Pages:  x/p/<id>/index.html (Korean) and x/p/<id>/en/index.html (English, opens the app in English)
 // Images: x/p/<id>/og.png and x/p/<id>/og-en.png (1200x630)
 // Only new posts, or posts whose text, media or shown numbers changed, are rebuilt.
 import fs from "node:fs";
@@ -16,7 +16,7 @@ const xDir = path.resolve(here, "../..");
 const outDir = path.join(xDir, "p");
 const SITE = "https://openpick.dev/";
 const DATA = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/posts.jsonl";
-const PAGE_VERSION = 4; // bump when the page template changes: pages are rewritten, images are kept
+const PAGE_VERSION = 5; // bump when the page template changes: pages are rewritten, images are kept
 const MIN_REFRESH_MS = 24 * 3600 * 1000; // shown numbers alone never trigger more than one rebuild per day
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -49,7 +49,8 @@ function pageHTML(p, lang, hash) {
   const fullTitle = `${title} · ${siteName}`;
   const desc = gist.length > 190 ? gist.slice(0, 189) + "…" : gist;
   const up = en ? "../../../" : "../../"; // path from this page back to the site root
-  const target = `${up}#p=${p.id}`;
+  // the English page opens the app in English (?lang=en), the Korean one leaves the visitor's own language setting alone
+  const target = en ? `${up}?lang=en#p=${p.id}` : `${up}#p=${p.id}`;
   const cta = en ? "Open on open-pick X" : "open-pick X에서 열기";
   const sub = en ? "Taking you to the full post…" : "자세한 내용으로 이동하는 중…";
   const sibling = en ? "../" : "en/"; // the other language, relative to this page
@@ -72,6 +73,7 @@ function pageHTML(p, lang, hash) {
 <link rel="canonical" href="${esc(url)}">
 <link rel="alternate" hreflang="ko" href="${esc(base)}">
 <link rel="alternate" hreflang="en" href="${esc(base + "en/")}">
+<link rel="alternate" hreflang="x-default" href="${esc(base)}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${siteName}">
 <meta property="og:title" content="${esc(title)}">
@@ -90,7 +92,6 @@ function pageHTML(p, lang, hash) {
 <meta name="twitter:image" content="${esc(img)}">
 <meta name="twitter:image:alt" content="${esc(title)}">
 <meta name="theme-color" content="#07070c">
-<meta http-equiv="refresh" content="0;url=${esc(target)}">
 <script>if (location.hostname !== "deep-diver.github.io") location.replace(${JSON.stringify(target)});</script>
 <style>
 html{background:#06060b;color:#f5f4fc;font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}

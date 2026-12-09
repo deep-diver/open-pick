@@ -1396,7 +1396,7 @@
       try { const r = await fetch(shareBase() + "p/manifest.json", { cache: "no-cache" }); shareManifest = r.ok ? (await r.json()).posts || {} : {}; } catch (e) { shareManifest = {}; }
     }
     // a post without a preview page yet falls back to the plain hash link
-    return shareManifest[id] ? shareBase() + "p/" + id + "/" + (LANG === "en" ? "en/" : "") : shareBase() + "#p=" + id;
+    return shareManifest[id] ? shareBase() + "p/" + id + "/" + (LANG === "en" ? "en/" : "") : shareBase() + (LANG === "en" ? "?lang=en" : "") + "#p=" + id;
   }
   const shareFile = (id, variant) => `open-pick-${id}-${LANG}${variant === "portrait" ? "-portrait" : ""}.png`;
   function renderCardBlob(p, variant) {

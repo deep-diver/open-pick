@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Source of the homepage share images (x/og/home.png, x/og/home-en.png). Rendered by home-og.mjs:
+     home-og.html?lang=ko or ?lang=en, 1200x630. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@500;700&display=swap" />
+<style>
+  html,body{margin:0;padding:0}
+  .card{position:relative;width:1200px;height:630px;overflow:hidden;background:#06060b;color:#f5f4fc;
+    font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  .g{position:absolute;border-radius:50%}
+  .g1{width:1100px;height:1100px;left:-380px;top:-560px;background:radial-gradient(circle,rgba(110,90,255,.55),transparent 62%)}
+  .g2{width:1000px;height:1000px;right:-420px;top:-300px;background:radial-gradient(circle,rgba(255,70,160,.38),transparent 60%)}
+  .g3{width:1100px;height:1100px;left:200px;bottom:-760px;background:radial-gradient(circle,rgba(40,230,190,.30),transparent 60%)}
+  .fade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,6,11,0) 40%,rgba(6,6,11,.5))}
+  .pad{position:absolute;inset:0;padding:60px 76px 56px;box-sizing:border-box;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:16px;font-family:"Bricolage Grotesque","Pretendard Variable",sans-serif}
+  .logo{width:52px;height:52px;border-radius:50%;position:relative;background:conic-gradient(from 0deg,#8f98ff,#ff5fa2,#ffbd4a,#34f5c5,#8f98ff);box-shadow:0 0 34px rgba(143,152,255,.55)}
+  .logo i{position:absolute;inset:12px;border-radius:50%;background:#06060b}
+  .bname{font-size:38px;font-weight:700;letter-spacing:-.01em}
+  .bslash{font-size:38px;font-weight:400;color:rgba(223,221,245,.5);margin-left:-4px}
+  .bx{background:#fff;color:#000;border-radius:11px;padding:0 12px;font-weight:800;font-size:32px;line-height:1.35;margin-left:-4px}
+  .mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding-top:6px}
+  .eyebrow{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;letter-spacing:.16em;color:rgba(223,221,245,.55);font-weight:500;margin:0 0 22px}
+  h1{margin:0;font-family:"Bricolage Grotesque","Pretendard Variable",Pretendard,sans-serif;font-weight:800;font-size:104px;line-height:1.08;letter-spacing:-.045em;word-break:keep-all}
+  body.en h1{font-size:96px;line-height:1.06;letter-spacing:-.04em}
+  .grad{background:linear-gradient(100deg,#9aa2ff 0%,#ff6fb0 30%,#ffc35c 55%,#3cf6c9 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{margin:26px 0 0;font-size:40px;font-weight:600;color:rgba(233,231,255,.78);letter-spacing:-.01em}
+  .foot{display:flex;justify-content:space-between;align-items:flex-end}
+  .dom{font-family:"Bricolage Grotesque","Pretendard Variable",sans-serif;font-size:30px;font-weight:600;color:rgba(223,221,245,.6)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="g g1"></div><div class="g g2"></div><div class="g g3"></div><div class="fade"></div>
+  <div class="pad">
+    <div class="brand"><span class="logo"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span></div>
+    <div class="mid">
+      <p class="eyebrow">REAL AI · ACTUALLY BUILT · EVERY 6H</p>
+      <h1 id="h1"></h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="foot"><span></span><span class="dom">openpick.dev</span></div>
+  </div>
+</div>
+<script>
+  const en = new URLSearchParams(location.search).get("lang") === "en";
+  document.body.className = en ? "en" : "ko";
+  document.documentElement.lang = en ? "en" : "ko";
+  document.getElementById("h1").innerHTML = en
+    ? 'Only the things people<br><span class="grad">actually built with AI</span>'
+    : '사람들이 AI로<br><span class="grad">진짜 만든 것</span>만 골랐어';
+  document.getElementById("sub").textContent = en
+    ? "Real-world AI use cases, picked from X"
+    : "Only the things people actually built with AI";
+</script>
+</body>
+</html>
