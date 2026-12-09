@@ -516,7 +516,7 @@
   }
   // sticky only when the media fits on screen; a tall media column scrolls normally
   function fitSticky() {
-    const m = document.getElementById("dmedia");
+    const m = document.querySelector(".dcol-left");
     if (!m) return;
     m.classList.toggle("nostick", m.offsetHeight > window.innerHeight - 32);
   }

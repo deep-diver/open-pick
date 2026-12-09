@@ -193,8 +193,8 @@ select { font: inherit; padding: 9px 12px; border-radius: 12px; border: 1px soli
   .dcol { display: flex; flex-direction: column; min-width: 0; }
   .dcol-left { flex: 1.1 1 0; }
   .dcol-right { flex: 1 1 0; }
-  .dmedia { position: sticky; top: 16px; z-index: 2; }
-  .dmedia.nostick { position: static; }
+  .dcol-left { position: sticky; top: 16px; }
+  .dcol-left.nostick { position: static; }
   .dcol-left > .dlinks > h3:first-child, .dcol-left > .drep > h3:first-child, .dcol-left > .dorig > h3:first-child { margin-top: 22px; }
 }
 
