@@ -65,6 +65,9 @@ img, video { display: block; max-width: 100%; }
 
 /* ---------- hero ---------- */
 .hero { max-width: var(--wrap); margin: 0 auto; padding: 18px var(--pad) 0; position: relative; z-index: 2; }
+/* the carousel chip row tucks up under the hero, so the hero's empty space must not swallow its clicks */
+.hero { pointer-events: none; }
+.hero a, .hero button, .hero input, .hero select, .hero label, .hero summary, .hero details, .hero [role], .hero [tabindex], .hero p, .hero h1 { pointer-events: auto; }
 .hero-top { display: flex; align-items: center; gap: 14px; justify-content: space-between; }
 .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-family: var(--f-disp); font-weight: 700; font-size: 21px; letter-spacing: -0.02em; }
 .logo { width: 30px; height: 30px; border-radius: 50%; position: relative; background: conic-gradient(from 0deg, #8f98ff, #ff5fa2, #ffbd4a, #34f5c5, #8f98ff); animation: spin 9s linear infinite; box-shadow: 0 0 24px rgba(143, 152, 255, .55); }
