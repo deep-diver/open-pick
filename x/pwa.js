@@ -94,7 +94,7 @@
 
   function pageBusy() {
     var b = doc.body;
-    return !b || b.classList.contains("sm-open") || b.classList.contains("lb-open") || b.classList.contains("is-detail") || !!doc.querySelector(".gd, .sh.on, .sh:not([hidden])");
+    return !b || b.classList.contains("sm-open") || b.classList.contains("lb-open") || b.classList.contains("is-detail") || !!doc.querySelector(".gd");
   }
   doc.addEventListener("visibilitychange", function () {
     if (doc.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
@@ -132,7 +132,11 @@
 
   // install prompt: Chrome/Edge/Samsung give beforeinstallprompt; iOS gets a hint
   var deferred = null;
-  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; refreshRows(); });
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); deferred = e;
+    if (S.installed) { S.installed = false; save(S); } // the browser only offers install when the app is not installed (it was uninstalled)
+    refreshRows();
+  });
   window.addEventListener("appinstalled", function () { S.installed = true; save(S); deferred = null; if (cardKind === "inst") closeCard(); refreshRows(); });
 
   var sessionStart = Date.now(), actions = 0, lastTap = 0;
@@ -177,6 +181,7 @@
     if (card && cardKind === "upd") return;
     if (pageBusy()) { setTimeout(offerUpdate, 8000); return; }
     showCard("upd", '<div class="pwa-tx"><b>' + esc(t("updText")) + '</b></div><button type="button" class="pwa-go" data-pwa="upd-go">' + esc(t("updGo")) + '</button><button type="button" class="pwa-x" data-pwa="upd-close" aria-label="' + esc(t("close")) + '">' + X_SVG + '</button>');
+    var mine = card; setTimeout(function () { if (card === mine) closeCard(); }, 15000); // out of the way if ignored; the next check offers it again
   }
   setInterval(function () {
     if (card && cardKind === "inst" && pageBusy()) closeCard(false); // never over a dialog or the viewer

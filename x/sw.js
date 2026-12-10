@@ -8,7 +8,7 @@
  * - Web Push: shows "new posts" notifications and opens the site on tap.
  * The worker has no per-deploy version in it, so it never needs to change when the site does;
  * bump SW_VERSION only when this file's behaviour changes. */
-const SW_VERSION = "1";
+const SW_VERSION = "2";
 const SHELL = "op-shell-" + SW_VERSION;
 const ASSETS = "op-assets";
 const DATA = "op-data";
@@ -107,13 +107,18 @@ async function navigate(event) {
   }
 }
 
-async function staticAsset(req) {
+// ?v= assets: the cached copy answers at once; a conditional request refreshes it in the background, so a deploy
+// that forgot to bump ?v= is at worst one load late instead of stuck
+async function staticAsset(event) {
+  const req = event.request;
   const cache = await caches.open(ASSETS);
   const hit = (await cache.match(req)) || (await (await caches.open(SHELL)).match(req));
-  if (hit) return hit;
-  const res = await fetch(req);
-  if (res && res.ok) { await cache.put(req, res.clone()); pruneSiblings(cache, req.url); }
-  return res;
+  const refresh = fetch(req.url, { cache: "no-cache", credentials: "same-origin" }).then(async (res) => {
+    if (res && res.ok) { await cache.put(req, res.clone()); await pruneSiblings(cache, req.url); await pruneSiblings(await caches.open(SHELL), req.url); }
+    return res;
+  });
+  if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
+  return refresh;
 }
 
 async function networkFirst(req, name, ms) {
@@ -150,7 +155,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin === self.location.origin) {
     if (url.pathname === "/sw.js") return;
     if (req.mode === "navigate") return event.respondWith(navigate(event));
-    if (/\.(?:js|css)$/.test(url.pathname) && url.search) return event.respondWith(staticAsset(req));
+    if (/\.(?:js|css)$/.test(url.pathname) && url.search) return event.respondWith(staticAsset(event));
     if (/^\/(?:icons|og)\//.test(url.pathname) || /\.(?:png|jpe?g|webp|svg|gif|avif)$/.test(url.pathname)) return event.respondWith(swr(req, IMGS, IMG_MAX));
     if (url.pathname === "/p/manifest.json") return event.respondWith(networkFirst(req, DATA, DATA_TIMEOUT));
     if (/\.webmanifest$/.test(url.pathname) || url.pathname === "/offline.html") return event.respondWith(swr(req, SHELL));

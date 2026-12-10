@@ -29,7 +29,7 @@ body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-are
 .pwa-x { flex: none; width: 36px; height: 36px; margin-left: -2px; border: 0; border-radius: 50%; background: transparent; color: var(--ink3); display: grid; place-items: center; cursor: pointer; }
 .pwa-x:hover { background: rgba(255, 255, 255, .08); color: var(--ink); }
 .pwa-x svg { width: 16px; height: 16px; }
-.pwa-upd { z-index: 75; bottom: auto; top: max(10px, calc(var(--pwa-sat) + 8px)); width: auto; max-width: calc(100vw - 24px); padding: 7px 6px 7px 18px; border-radius: 999px; gap: 10px; white-space: nowrap; transform: translate(-50%, -18px) scale(.97); }
+.pwa-upd { z-index: 75; bottom: auto; top: max(10px, calc(var(--pwa-sat) + 8px)); width: max-content; max-width: calc(100vw - 24px); padding: 7px 6px 7px 18px; border-radius: 999px; gap: 10px; white-space: nowrap; transform: translate(-50%, -18px) scale(.97); }
 .pwa-upd.on { transform: translate(-50%, 0) scale(1); }
 .pwa-upd .pwa-go { min-height: 36px; padding: 0 16px; }
 .pwa-upd .pwa-x { width: 32px; height: 32px; margin-left: 0; }
