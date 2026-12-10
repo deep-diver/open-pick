@@ -402,7 +402,7 @@
   const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false, hiddenOpen: false,
     board: { cls: "all", cat: "*", sort: "bookmarks" },
     cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
-  const car = { stick: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
+  const car = { stick: "", keep: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
 
   function loadState() {
     let s = {};
@@ -746,7 +746,7 @@
   function bindStatic() {
     bindDock();
     document.addEventListener("click", (e) => { if (ui.settingsOpen && !e.composedPath().some((n) => n.id === "settings")) { ui.settingsOpen = false; renderSettings(); } });
-    window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); });
+    window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); fadeDetailOut(); });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
     $("#guideBtn")?.addEventListener("click", () => openGuide(false));
@@ -779,9 +779,34 @@
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     ui.openId = "";
     render();
+    fadeDetailOut();
   }
 
   // ---------- render ----------
+  // catch-up / board: posts that stopped matching the active filter stay one render longer, fading out, then drop
+  let fadingOut = new Set();
+  const fadeCls = (p) => (fadingOut.has(p.id) ? "flt-out" : "");
+  function dropFaded() {
+    if (!fadingOut.size) return;
+    fadingOut = new Set();
+    if ((ui.mode === "catchup" || ui.mode === "board") && !ui.openId) render();
+  }
+  // a mark inside the detail view: the post leaves the list behind it with a fade once the detail closes
+  const detailOut = new Set();
+  function noteDetailOut(id) {
+    const p = BY[id];
+    if (p && fActive() && !fMatch(p)) detailOut.add(id); else detailOut.delete(id);
+  }
+  function fadeDetailOut() {
+    if (!detailOut.size || ui.openId) return;
+    const listMode = ui.mode === "catchup" || ui.mode === "board";
+    for (const id of detailOut) {
+      const p = BY[id];
+      if (listMode && p && !fMatch(p) && motionOK()) fadingOut.add(id);
+    }
+    detailOut.clear();
+    if (fadingOut.size) { render(); setTimeout(dropFaded, 340); }
+  }
   function render() {
     document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
@@ -822,7 +847,7 @@
     return (sel.includes("unseen") && !S.liked[p.id] && !S.saved[p.id]) || (sel.includes("liked") && !!S.liked[p.id]) || (sel.includes("saved") && !!S.saved[p.id]);
   }
   // the post the open detail belongs to always stays in the list, so prev/next don't vanish when its mark changes there
-  const fShow = (p) => fMatch(p) || p.id === ui.openId;
+  const fShow = (p) => fMatch(p) || p.id === ui.openId || fadingOut.has(p.id);
   function fCounts() {
     const c = { unseen: 0, liked: 0, saved: 0, hidden: 0 };
     for (const p of POSTS) {
@@ -855,8 +880,8 @@
   const curPost = () => {
     const p = car.curId ? BY[car.curId] : null;
     if (!p) return null;
-    // with a filter on, the card on screen stays until the next advance even if the mark you just made no longer matches
-    if (fActive()) return fMatch(p) || car.stick === p.id ? p : null;
+    // with a filter on, the card on screen stays as long as it matches; car.keep holds it only while its slide-away plays
+    if (fActive()) return fMatch(p) || car.keep === p.id ? p : null;
     return !S.saved[p.id] && !S.hidden[p.id] ? p : null;
   };
   const limit = () => Number(S.speed) * 1000;
@@ -1110,6 +1135,7 @@
       setTimeout(() => b.remove(), 700);
     }
     updateChips(S.liked[p.id] ? "cLike" : "");
+    if (fActive() && !fMatch(p)) leaveCur("like");
   }
   // show the current like state on the card, chips and badge without touching the media or the timer
   function refreshLikes() {
@@ -1125,7 +1151,7 @@
     if (hb) hb.classList.toggle("on", !!S.hidden[p.id]);
     updateChips();
   }
-  // with a filter on, save and skip mark the card where it is (no slide-away, no jump); they toggle
+  // save and skip toggle their mark; when a filter is on and the card no longer matches it, the card slides away to the next match
   function markInPlace(which) {
     const p = curPost();
     if (!p) return;
@@ -1137,6 +1163,30 @@
     refreshLikes();
     renderLists();
     toast(on ? (which === "save" ? L.toastSaved : L.toastHidden) : L.unmarked, false);
+    if (fActive() && !fMatch(p)) leaveCur(which);
+  }
+  // the current card stopped matching the active filter: slide it away (normal exit animation) and show the next match, or the empty state
+  function leaveCur(which) {
+    const p = car.curId ? BY[car.curId] : null;
+    if (!p || car.exiting) return;
+    car.exiting = which;
+    car.keep = p.id;
+    car.elapsed = 0;
+    const card = $("#card");
+    if (!motionOK() || !card) return commitLeave();
+    card.classList.remove("car-in-next", "car-in-prev", "car-in-rise");
+    card.classList.add(which === "save" ? "car-exit-save" : "car-exit-hide");
+    setTimeout(commitLeave, which === "save" ? 300 : 320);
+  }
+  function commitLeave() {
+    const gone = car.curId;
+    car.keep = "";
+    car.exiting = "";
+    car.history = car.history.filter((x) => x !== gone);
+    car.curId = pick(pool(), gone);
+    renderCard("next");
+    updateChips();
+    renderLists();
   }
   function restartAnim(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function removeCur(which) {
@@ -1286,7 +1336,7 @@
   function rowHTML(p) {
     const t = thumbImg(p);
     const v = visual(p);
-    return `<div class="row ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
+    return `<div class="row ${S.hidden[p.id] ? "dim" : ""} ${fadeCls(p)}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
       <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}</div>
         <div class="rn"><span>${ICON.heart}${num(p.metrics.likes)}</span><span>${ICON.bookmark}${num(p.metrics.bookmarks)}</span>${asOfTag(p, "asof row-asof")}</div>${topicList(p).length || (p.open_models || []).length || (p.open_source_projects || []).length ? `<div class="rrefs">${topicPills(p)}${refChips(p, false, 6)}</div>` : ""}</div>
@@ -1298,7 +1348,7 @@
     const md = (p.media || [])[0] || {};
     let ar = md.width && md.height ? md.width / md.height : 1.6;
     ar = Math.max(0.8, Math.min(1.9, ar));
-    return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
+    return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""} ${fadeCls(p)}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}"${t ? ` data-a="zoom" data-id="${p.id}" data-i="0" aria-label="${esc(L.lbOpen)}"` : ""}>${t || `<span>${esc(title(p))}</span>`}
         <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
         <button class="share-fab" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}</button>
@@ -1551,8 +1601,8 @@
       case "restore": delete S.saved[id]; delete S.hidden[id]; persist(); renderLists(); updateChips(); if (!curPost()) { car.curId = id; car.stick = id; renderCard("rise"); } break;
       case "hidden-toggle": ui.hiddenOpen = !ui.hiddenOpen; renderLists(); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;
-      case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); render(); break;
-      case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); render(); break;
+      case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); if (fActive() && BY[id] && !fMatch(BY[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
+      case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); if (fActive() && BY[id] && !fMatch(BY[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
       case "weak-toggle": ui.weakOpen = !ui.weakOpen; render(); break;
       case "cu-cat": pickCategory(el.dataset.v); break;
       case "cu-model": { const bar = $("#cuTabs .cu-scroll"), keep = bar ? bar.scrollLeft : 0; ui.cu.model = el.dataset.v; render(); const nb = $("#cuTabs .cu-scroll"); if (nb) nb.scrollLeft = keep; break; }
@@ -1568,9 +1618,9 @@
         if (order[j]) location.replace("#p=" + order[j]);
         break;
       }
-      case "d-like": S.liked[ui.openId] ? delete S.liked[ui.openId] : (S.liked[ui.openId] = true); persist(); render(); break;
-      case "d-save": S.saved[ui.openId] ? delete S.saved[ui.openId] : (S.saved[ui.openId] = true, delete S.hidden[ui.openId]); persist(); render(); break;
-      case "d-hide": S.hidden[ui.openId] ? delete S.hidden[ui.openId] : (S.hidden[ui.openId] = true, delete S.saved[ui.openId]); persist(); render(); break;
+      case "d-like": S.liked[ui.openId] ? delete S.liked[ui.openId] : (S.liked[ui.openId] = true); persist(); noteDetailOut(ui.openId); render(); break;
+      case "d-save": S.saved[ui.openId] ? delete S.saved[ui.openId] : (S.saved[ui.openId] = true, delete S.hidden[ui.openId]); persist(); noteDetailOut(ui.openId); render(); break;
+      case "d-hide": S.hidden[ui.openId] ? delete S.hidden[ui.openId] : (S.hidden[ui.openId] = true, delete S.saved[ui.openId]); persist(); noteDetailOut(ui.openId); render(); break;
       default: break;
     }
   }

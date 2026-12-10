@@ -1093,3 +1093,7 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 .tr-mini:hover { background: rgba(255, 255, 255, .11); color: var(--ink); }
 .tr-mini .ic { width: 14px; height: 14px; }
 .tr-mini em { font-style: normal; font-size: 11.5px; color: color-mix(in srgb, var(--acc) 70%, #fff); padding-left: 6px; border-left: 1px solid var(--line2); }
+
+/* catch-up / board: a card that stopped matching the filter fades out gently */
+@keyframes flt-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.97); } }
+.row.flt-out, .bcard.flt-out { animation: flt-out .32s ease both; pointer-events: none; }
