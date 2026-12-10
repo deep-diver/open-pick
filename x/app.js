@@ -114,6 +114,7 @@
       mlTitle: "새 글 소식을 메일로 받을래?", mlLead: "하루 한 번, 아침 8시에 지난 24시간 동안 새로 모은 글만 묶어서 보내. 새 글이 없으면 안 보내.",
       mlCheck: "새 글 업데이트 메일 받기 (하루 한 번)", mlTo: (e) => `받는 주소: ${e}`, mlOk: "확인",
       mlNote: "메일마다 있는 수신 거부 링크나 이 동기화 창에서 언제든 끌 수 있어.",
+      pvAdmin: "관리자", pvTitle: "프리뷰 기능", pvSub: "공개 전 기능을 이 브라우저에서만 켜 봐. 다른 사람한테는 안 보여.", pvMaster: "프리뷰 기능 켜기", pvMasterSub: "끄면 모두가 보는 화면 그대로야", pvNone: "지금 프리뷰 중인 기능은 없어.", pvStageTag: "프리뷰", pvOnTag: "프리뷰 켜짐",
       mlRow: "업데이트 메일", mlRowSub: "하루 한 번 · 새 글이 있을 때만", mlOn: "메일 받기를 켰어. 다음 아침 8시부터 받아.", mlOff: "메일 받기를 껐어.", mlFail: "저장하지 못했어. 잠시 뒤 다시 해 봐.",
       syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
       syDone: (t) => `동기화됨 · ${t} KST`, syDoneNow: "동기화됨", syWelcome: "로그인했어. 표시를 합쳤어", syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.",
@@ -238,6 +239,7 @@
       mlTitle: "Get new posts by email?", mlLead: "Once a day at 8 AM KST, one email with only the posts added in the last 24 hours. No new posts, no email.",
       mlCheck: "Email me new post updates (once a day)", mlTo: (e) => `Sent to: ${e}`, mlOk: "Done",
       mlNote: "Turn it off any time with the unsubscribe link in each email or here in the Sync dialog.",
+      pvAdmin: "Admin", pvTitle: "Preview features", pvSub: "Try features before they are released. Only this browser shows them, nobody else sees them.", pvMaster: "Turn on preview features", pvMasterSub: "Off shows the same site everyone sees", pvNone: "No features in preview right now.", pvStageTag: "Preview", pvOnTag: "Preview on",
       mlRow: "Update emails", mlRowSub: "Once a day · only when there are new posts", mlOn: "Update emails are on. The next one arrives at 8 AM KST.", mlOff: "Update emails are off.", mlFail: "Couldn't save that. Try again in a moment.",
       syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
       syDone: (t) => `Synced · ${t} KST`, syDoneNow: "Synced", syWelcome: "Signed in. Your marks are merged", syBye: "Signed out. The marks in this browser stay put.",
@@ -334,7 +336,7 @@
     LANG = lang; L = I18N[lang]; ui.orig = {};
     applyLangChrome();
     mailLangChanged();
-    if (syncUI.open) renderSyncModal();
+    applyFlags();
     if (LAST_UPD !== undefined) renderDataNote();
     renderStats();
     if (!POSTS.length) { const ld = $(".loading"); if (ld) ld.textContent = L.loading; return; }
@@ -2181,6 +2183,7 @@
   const RET_KEY = "openpick-x-return";
   const PUSH_DELAY = 3000;
   const Core = self.OpenPickSync;
+  const Flags = self.Flags || { on: () => false, isAdmin: () => false, master: () => false, list: () => [], setAdmin() {}, setMaster() {}, setFlag() {}, subscribe() {}, flagOn: () => true, init() {} };
   const sync = { doc: null, client: null, user: null, status: "local", busy: false, again: false, lastSync: 0, err: "", channel: null, pushTimer: 0, retryTimer: 0, fails: 0, loading: null, lastPull: 0 };
   syncReady = true;
   const syncUI = { open: false, msg: "", msgKind: "", busy: false, provider: "", lastFocus: null };
@@ -2262,7 +2265,9 @@
     b.className = "sync-btn" + (sync.user ? " in" : "");
     b.setAttribute("aria-label", `${L.syncLabel}: ${statusText()}`);
     b.title = statusText();
-    b.innerHTML = `${sync.user && av ? `<img class="sb-av" alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : SYNC_ICON}<span class="sb-t">${esc(L.syncLabel)}</span>${sync.user ? `<i class="sdot sd-${sync.status === "local" ? "ok" : sync.status}" aria-hidden="true"></i>` : ""}`;
+    const pvOn = sync.user && Flags.isAdmin() && Flags.master();
+    b.classList.toggle("pv-on", !!pvOn);
+    b.innerHTML = `${sync.user && av ? `<img class="sb-av" alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : SYNC_ICON}<span class="sb-t">${esc(L.syncLabel)}</span>${sync.user ? `<i class="sdot sd-${sync.status === "local" ? "ok" : sync.status}" aria-hidden="true"></i>` : ""}${pvOn ? `<span class="pv-pip" aria-hidden="true">P</span>` : ""}`;
   }
   function setStatus(s, err) {
     sync.status = s; sync.err = err || "";
@@ -2355,6 +2360,25 @@
     mail.row.lang = LANG;
     sync.client.from("email_prefs").update({ lang: LANG }).eq("user_id", sync.user.id).then(() => {}, () => {});
   }
+  // feature flags (x/flags.js): a body class per active flag, plus the visible bits of the demo flag
+  function applyFlags() {
+    for (const f of Flags.list()) document.body.classList.toggle("flag-" + f.name, f.active);
+    let mk = $("#pvMark");
+    if (Flags.on("preview-badge-demo")) {
+      if (!mk) { mk = document.createElement("div"); mk.id = "pvMark"; mk.className = "pv-mark"; mk.setAttribute("aria-hidden", "true"); document.body.appendChild(mk); }
+      mk.textContent = L.pvStageTag.toUpperCase() + " · badge-demo";
+    } else if (mk) mk.remove();
+    renderSyncBtn();
+    if (syncUI.open) renderSyncModal();
+  }
+  // admin = a row in public.admins for this user (server side; clients cannot write it). Preview features need it.
+  async function checkAdmin(uid) {
+    try {
+      const r = await sync.client.rpc("is_admin");
+      if (r.error || !sync.user || sync.user.id !== uid) return; // unreachable: keep what we had
+      Flags.setAdmin(r.data === true, uid);
+    } catch (e) { /* offline: the cached answer for this browser stays until the next check */ }
+  }
   function onSession(user, ev) {
     const was = sync.user;
     sync.user = user;
@@ -2365,7 +2389,9 @@
       startRealtime();
       syncCycle();
       loadMailPref();
+      checkAdmin(user.id);
     } else if (!user && was) {
+      Flags.setAdmin(false);
       stopRealtime();
       mail.row = undefined; clearTimeout(mail.waitT);
       if (syncUI.mode === "mail") syncUI.mode = "";
@@ -2491,10 +2517,13 @@
       else if (a.dataset.sy === "ml-check") { mail.check = !mail.check; a.setAttribute("aria-checked", String(mail.check)); a.classList.toggle("on", mail.check); }
       else if (a.dataset.sy === "ml-ok") closeSyncModal(mail.check);
       else if (a.dataset.sy === "ml-toggle") setMailOpt(!(mail.row && mail.row.opted_in));
+      else if (a.dataset.sy === "pv-master") { if (Flags.isAdmin()) Flags.setMaster(!Flags.master()); }
+      else if (a.dataset.sy === "pv-flag") { if (Flags.isAdmin() && Flags.master()) Flags.setFlag(a.dataset.flag, !Flags.flagOn(a.dataset.flag)); }
     });
     document.body.appendChild(m);
     return m;
   }
+  const PREVIEW_ICON = svg('<path d="M9 3.5h6M10 3.5v5.2L5.2 17a2.4 2.4 0 0 0 2.1 3.5h9.4a2.4 2.4 0 0 0 2.1-3.5L14 8.7V3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 14.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
   const MAIL_ICON = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none"/><path d="m4 7 8 6 8-6" fill="none"/></svg>`;
   function renderMailAsk(m) {
     const email = sync.user && sync.user.email;
@@ -2509,6 +2538,16 @@
         <p class="sm-note">${esc(L.mlNote)}</p>
       </div>`;
   }
+  // admin only: master switch + one toggle per preview flag (nothing is rendered for other users)
+  function previewPanelHTML() {
+    if (!Flags.isAdmin()) return "";
+    const m = Flags.master();
+    const rows = Flags.list().map((f) => `<button class="ml-row pv-row" role="switch" aria-checked="${f.enabled}" data-sy="pv-flag" data-flag="${esc(f.name)}" ${m ? "" : "disabled"}><span class="ml-rt"><b>${esc(LANG === "ko" ? f.ko : f.en)}</b><small>${esc(LANG === "ko" ? f.desc_ko : f.desc_en)}</small></span><span class="ml-sw" aria-hidden="true"><i></i></span></button>`).join("");
+    return `<div class="pv-panel"><div class="pv-head"><span class="pv-tag">${PREVIEW_ICON}${esc(L.pvStageTag)}</span><b>${esc(L.pvTitle)}</b></div>
+      <p class="pv-sub">${esc(L.pvSub)}</p>
+      <button class="ml-row pv-master" role="switch" aria-checked="${m}" data-sy="pv-master"><span class="ml-rt"><b>${esc(L.pvMaster)}</b><small>${esc(L.pvMasterSub)}</small></span><span class="ml-sw" aria-hidden="true"><i></i></span></button>
+      ${rows || `<p class="pv-none">${esc(L.pvNone)}</p>`}</div>`;
+  }
   function renderSyncModal() {
     const m = ensureModal();
     if (syncUI.mode === "mail" && sync.user) return renderMailAsk(m);
@@ -2516,9 +2555,10 @@
     const rows = [[ICON.heart, L.syRow1], [ICON.bookmark, L.syRow2], [SYNC_ICON, L.syRow3]].map(([ic, tx]) => `<li><span class="sm-ic">${ic}</span><span>${esc(tx)}</span></li>`).join("");
     const body = u
       ? `<div class="sm-user"><span class="sm-av">${av ? `<img alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : GH_ICON}</span>
-          <div class="sm-who"><b>${esc(loginOf(u))}</b><span><i class="sdot sd-${sync.status === "local" ? "synced" : esc(sync.status)}" aria-hidden="true"></i>${esc(statusText())}</span></div></div>
+          <div class="sm-who"><b>${esc(loginOf(u))}${Flags.isAdmin() ? `<em class="pv-admin">${esc(L.pvAdmin)}</em>` : ""}</b><span><i class="sdot sd-${sync.status === "local" ? "synced" : esc(sync.status)}" aria-hidden="true"></i>${esc(statusText())}</span></div></div>
         <div class="sm-actions"><button class="sm-btn ghost" data-sy="now" ${syncUI.busy || sync.status === "syncing" ? "disabled" : ""}>${esc(L.syNow)}</button>
           <button class="sm-btn ghost danger" data-sy="logout" ${syncUI.busy ? "disabled" : ""}>${esc(L.syLogout)}</button></div>
+        ${previewPanelHTML()}
         ${mail.row ? `<button class="ml-row" role="switch" aria-checked="${!!mail.row.opted_in}" data-sy="ml-toggle" ${mail.busy ? "disabled" : ""}><span class="sm-ic">${MAIL_ICON}</span><span class="ml-rt"><b>${esc(L.mlRow)}</b><small>${esc(L.mlRowSub)}</small></span><span class="ml-sw" aria-hidden="true"><i></i></span></button>` : ""}`
       : `<div class="sm-logins"><button class="sm-gh" data-sy="login" ${syncUI.busy ? "disabled" : ""}>${GH_ICON}<span>${esc(syncUI.busy && syncUI.provider === "github" ? L.syWait : L.syLogin)}</span></button>
         <button class="sm-gh" data-sy="login-google" ${syncUI.busy ? "disabled" : ""}>${GOOGLE_ICON}<span>${esc(syncUI.busy && syncUI.provider === "google" ? L.syWait : L.syLoginGoogle)}</span></button></div>
@@ -2579,6 +2619,9 @@
     if (Core.foldView) { const before = JSON.stringify([S.liked, S.saved, S.hidden, S.seen]); Core.foldView(S); if (JSON.stringify([S.liked, S.saved, S.hidden, S.seen]) !== before) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } } }
     initSyncDoc();
     bindSync();
+    Flags.init();
+    Flags.subscribe(applyFlags);
+    applyFlags();
     renderSyncBtn();
     // returning from GitHub carries ?code=..., or ?error_description=... when the login failed
     const q = new URLSearchParams(location.search);
@@ -2596,6 +2639,7 @@
     if (q.has("code")) sync.welcome = true;
     let hasSession = false;
     try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
+    if (!hasSession && !q.has("code")) Flags.setAdmin(false); // signed out: drop a stale admin hint from an earlier session
     if (hasSession || q.has("code")) {
       // restore a session or finish the login redirect (detectSessionInUrl exchanges the code)
       ensureClient().then((c) => c.auth.getSession()).then(({ data }) => {

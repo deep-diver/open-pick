@@ -1230,3 +1230,21 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 }
 .bfoot { align-items: baseline; }
 .bfoot .bdetail { align-self: center; }
+
+/* ===== admin preview (x/flags.js): badge, panel, demo marker; only rendered for admins ===== */
+.pv-admin { display: inline-block; vertical-align: 2px; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; line-height: 1.5; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); }
+.pv-panel { margin-top: 16px; padding: 14px 14px 4px; border-radius: 20px; border: 1px dashed rgba(143, 152, 255, .55); background: rgba(143, 152, 255, .07); }
+.pv-head { display: flex; text-align: left; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pv-head b { font-size: 17px; font-weight: 800; }
+.pv-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 99px; font-size: 12px; font-weight: 800; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); }
+.pv-tag .ic { width: 14px; height: 14px; }
+.pv-sub { margin: 8px 0 0; text-align: left; font-size: 14px; line-height: 1.5; color: var(--ink2); word-break: keep-all; }
+.pv-panel .ml-row { margin-top: 10px; }
+.pv-panel .pv-row { margin-left: 0; background: rgba(255, 255, 255, .03); }
+.pv-panel .pv-row:disabled { opacity: .45; cursor: not-allowed; }
+.pv-panel .pv-row::before { content: none; }
+.pv-panel .ml-row:last-child { margin-bottom: 10px; }
+.pv-none { margin: 12px 0 10px; font-size: 14px; color: var(--ink2); }
+.sync-btn.pv-on { box-shadow: 0 0 0 2px rgba(143, 152, 255, .75); }
+.pv-pip { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; line-height: 1; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); border: 2px solid #0e0e18; box-sizing: content-box; }
+.pv-mark { position: fixed; z-index: 90; top: 0; left: 50%; transform: translateX(-50%); padding: 2px 12px 3px; border-radius: 0 0 10px 10px; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); pointer-events: none; }
