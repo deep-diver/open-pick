@@ -275,7 +275,7 @@ body.mk-on { overflow: hidden; }
 
 /* narrow result cards (phones, two-column grid on tablets): two chips plus a count */
 .mk-row { container-type: inline-size; }
-@container (max-width: 470px) {
+@container (max-width: 580px) {
   .mk-rtools .mk-chip:nth-of-type(3), .mk-rtools .mk-plus.w { display: none; }
   .mk-rtools .mk-plus.n { display: inline; }
   .mk-rtools .mk-chip { max-width: 46%; }
