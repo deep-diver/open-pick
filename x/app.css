@@ -1097,3 +1097,31 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 /* catch-up / board: a card that stopped matching the filter fades out gently */
 @keyframes flt-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.97); } }
 .row.flt-out, .bcard.flt-out { animation: flt-out .32s ease both; pointer-events: none; }
+
+/* ======================================================================
+   desktop (>=1180px, mouse/trackpad): the dock becomes a vertical rail on the left edge
+   ====================================================================== */
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  :root { --rail-w: 172px; }
+  body { padding-left: var(--rail-w); }
+  .dock { left: 0; right: auto; top: 0; bottom: 0; width: var(--rail-w); padding: 16px 12px; align-items: center; }
+  .dock-in { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; width: 100%; max-height: 100%; flex-wrap: nowrap; }
+  .dock-pill { flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; border-radius: 26px; }
+  .dock-filters { margin-top: 14px; position: relative; }
+  .dock-filters::before { content: ""; position: absolute; left: 18px; right: 18px; top: -8px; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .22), transparent); }
+  .dk { justify-content: flex-start; height: 44px; padding: 0 12px 0 13px; gap: 11px; border-radius: 18px; }
+  .dk-tab .dk-l, .dk-f .dk-l { display: inline; }
+  .dk-f { padding: 0 10px 0 13px; }
+  .dk-n { position: static; margin-left: auto; }
+  .dock-tabs .tab-ind { left: 6px; right: 6px; top: 0; bottom: auto; width: auto !important; height: 44px; transition: transform .5s var(--spring); }
+  .dk-reset { top: -8px; right: -6px; }
+  body.is-detail .dock { transform: translateX(calc(-100% - 20px)); }
+  .site-foot { padding-bottom: 22px; }
+  .toast { bottom: 24px; }
+  /* the rail takes 172px, so the header count pill drops the 'updated …' part like it does on narrower screens */
+  .live .ln-u { display: none; }
+  /* hint bubble sits to the right of the button */
+  .dock-tip::after { left: -6px; bottom: auto; top: var(--ay, 50%); margin-left: 0; margin-top: -5px;
+    border-right: 0; border-bottom: 0; border-left: 1px solid rgba(255, 255, 255, .16); border-top: 1px solid rgba(255, 255, 255, .16); }
+}

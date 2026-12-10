@@ -31,7 +31,7 @@
       trTranslated: "번역", trOriginal: "원문", trToggle: "번역과 원문 전환", trShowOrig: "원문 보기", trShowTr: "번역 보기", trBadge: "번역됨", trPostLabel: "원문 번역",
       guideBtn: "사용법 보기",
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "자세히", tapNext: "다음",
-        tabs: "아래 탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
+        tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
         like: "관심: 더 자주 나와", save: "북마크: 저장함으로", hide: "노관심: 안 볼래", actions: "관심은 더 자주, 북마크는 저장함으로, 노관심은 숨기기!",
         chips: "눌러서 안 본 것(관심·저장·숨김을 아직 안 누른 글)·관심·저장·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 것(아직 아무 반응 안 한 글)·관심·저장·숨김을 눌러 골라 봐 (여러 개 가능). 꾹 누르면 설명이 떠. 캐러셀·따라잡기·보드에 똑같이 적용돼",
         sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
@@ -146,7 +146,7 @@
       trTranslated: "Translated", trOriginal: "Original", trToggle: "Switch between translation and original", trShowOrig: "Show original", trShowTr: "Show translation", trBadge: "Translated", trPostLabel: "Original post, translated",
       guideBtn: "How to use",
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "details", tapNext: "next",
-        tabs: "Switch views down here: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
+        tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
         like: "Like: see it more", save: "Save: to Saved box", hide: "Skip: hide it", actions: "Like shows it more, Save keeps it, Skip hides it!",
         chips: "Tap to pick Unseen (nothing liked, saved or hidden yet), Liked, Saved, Hidden (several at once)", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Tap to pick Unseen (no reaction yet), Liked, Saved, Hidden (several at once). Press and hold for a hint. Applies to Carousel, Catch up and Board",
         sync: "Sign in to sync across devices", lang: "Switch language" },
@@ -624,6 +624,7 @@
   function moveTabInd() {
     const bar = $("#modebar"), on = bar && bar.querySelector("button.on"), ind = $("#tabInd");
     if (!on || !ind) return;
+    if (railOn()) { ind.style.height = on.offsetHeight + "px"; ind.style.transform = `translateY(${on.offsetTop}px)`; return; }
     ind.style.width = on.offsetWidth + "px";
     ind.style.transform = `translateX(${on.offsetLeft}px)`;
   }
@@ -912,9 +913,12 @@
   }
   function dockReserve() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-h")) || 84; }
   // keeps --dock-h = dock height + its bottom offset, so content, the card and toasts clear the floating dock
+  const railQ = window.matchMedia("(min-width: 1180px) and (not (any-pointer: coarse))");
+  const railOn = () => railQ.matches;
   function syncDockH() {
     const d = $("#dock"), inn = d && d.querySelector(".dock-in");
     if (!inn) return;
+    if (railOn()) { document.documentElement.style.setProperty("--dock-h", "0px"); return; }
     const bottom = parseFloat(getComputedStyle(d).bottom) || 0;
     document.documentElement.style.setProperty("--dock-h", Math.ceil(inn.getBoundingClientRect().height + bottom + 12) + "px");
   }
@@ -926,6 +930,18 @@
     el.textContent = text; el.hidden = false; el.classList.remove("on");
     const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
     const w = el.offsetWidth, cx = r.left + r.width / 2;
+    if (railOn()) {
+      const h = el.offsetHeight, cy = r.top + r.height / 2;
+      el.classList.add("side");
+      el.style.left = Math.round(r.right + 12) + "px";
+      el.style.bottom = "auto";
+      el.style.top = Math.round(Math.max(8, Math.min(vh - h - 8, cy - h / 2))) + "px";
+      el.style.setProperty("--ay", Math.round(cy - parseFloat(el.style.top)) + "px");
+      requestAnimationFrame(() => el.classList.add("on"));
+      return;
+    }
+    el.classList.remove("side");
+    el.style.top = "";
     const left = Math.max(8, Math.min(vw - w - 8, cx - w / 2));
     el.style.left = left + "px";
     el.style.bottom = Math.round(vh - r.top + 10) + "px";
