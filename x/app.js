@@ -705,7 +705,11 @@
   function renderStats() {
     const likes = POSTS.reduce((s, p) => s + ((p.metrics || {}).likes || 0), 0);
     const bms = POSTS.reduce((s, p) => s + ((p.metrics || {}).bookmarks || 0), 0);
-    const tools = new Set(POSTS.flatMap((p) => p.stack || [])).size;
+    // distinct tools from the curated `tools` field (shared with the By-tool finder); the old free-text stack only
+    // counts for a post that has no tools yet
+    const tools = new Set(POSTS.flatMap((p) => (Array.isArray(p.tools) && p.tools.length
+      ? p.tools.filter((t) => t && t.key).map((t) => "k:" + t.key)
+      : (p.stack || []).map((x) => "s:" + x)))).size;
     $("#stats").innerHTML = L.stats.map((l, i) => [l, [POSTS.length, likes, bms, tools][i]])
       .map(([l, v]) => `<div class="hstat"><b data-count="${v}">${num(v)}</b><span>${l}</span></div>`).join("");
     countUp($("#stats"));
