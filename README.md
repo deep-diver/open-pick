@@ -117,7 +117,7 @@ node gen.mjs --only <id>,<id>   # rebuild specific posts
 `x/index.html` loads the CSS and scripts with a `?v=` query string:
 
 ```html
-<link rel="stylesheet" href="app.css?v=33" />
+<link rel="stylesheet" href="app.css?v=34" />
 <script src="sync-core.js?v=18"></script>
 <script src="card.js?v=18"></script>
 <script src="app.js?v=33"></script>

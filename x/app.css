@@ -986,3 +986,11 @@ body.is-detail .fbar, body.mode-community .fbar { display: none; }
   .next-upd { margin-left: auto; margin-right: -4px; font-size: 13.5px; padding: 6px 13px; }
   .next-upd .nu-ico { width: 14px; height: 14px; }
 }
+
+/* ---------- mobile: smaller carousel control bar (expand · prev · pause ring · next) ---------- */
+/* Buttons stay 40px tap targets; the bar shrinks through padding, gaps and the larger pause ring (48 -> 40). */
+@media (max-width: 600px) {
+  .car-hud { padding: 2px; gap: 2px; bottom: 10px; }
+  .hud-btn.ring { width: 40px; height: 40px; }
+  .hud-btn .ic { width: 17px; height: 17px; }
+}
