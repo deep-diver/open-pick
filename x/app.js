@@ -641,7 +641,6 @@
     // start from the stylesheet's own clamps
     for (const el of [title, gist, ...extras]) { if (!el) continue; el.style.removeProperty("-webkit-line-clamp"); el.style.removeProperty("display"); el.style.removeProperty("max-height"); }
     text.classList.remove("car-tight");
-    const mobile = window.matchMedia("(max-width: 760px)").matches; // stacked layout: the text block takes what it needs, the media shrinks
     const kids = () => [...text.children].filter(isShown);
     const contentH = () => {
       const cs = getComputedStyle(text); // read live: the car-tight class changes padding and gap
@@ -649,13 +648,8 @@
       const gap = parseFloat(cs.rowGap) || 0;
       const k = kids(); return k.reduce((s, el) => s + el.offsetHeight, 0) + gap * Math.max(0, k.length - 1) + pad;
     };
-    const overflow = () => {
-      if (!mobile) return contentH() - text.clientHeight;
-      const media = card.querySelector(".car-media");
-      if (!media) return 0;
-      const minMedia = parseFloat(getComputedStyle(media).minHeight) || 0;
-      return contentH() - (card.clientHeight - minMedia);
-    };
+    // the text block has a fixed box on every layout now (desktop column, stacked fixed-share row), so compare with it
+    const overflow = () => contentH() - text.clientHeight;
     const tMax = Math.min(naturalLines(title), parseInt(getComputedStyle(title).webkitLineClamp, 10) || 4);
     const gMax = gist && isShown(gist) ? Math.min(naturalLines(gist), parseInt(getComputedStyle(gist).webkitLineClamp, 10) || 4) : 0;
     let t = tMax, g = gMax;
@@ -1223,20 +1217,87 @@
     if (!st) return;
     let p = curPost();
     if (!p) { car.curId = pick(pool(), ""); p = curPost(); }
-    if (!p && fActive()) { setAmbient(""); car.stick = ""; st.innerHTML = filterEmptyHTML(); updateChips(); return; }
+    if (!p && fActive()) {
+      setAmbient(""); car.stick = "";
+      const oldCard = st.querySelector(":scope > .car-card:not(.car-leaving)");
+      if (oldCard && motionOK() && (kind === "next" || kind === "prev")) retireCard(oldCard, kind);
+      else if (oldCard) oldCard.remove();
+      st.querySelectorAll(":scope > .empty-state").forEach((n) => n.remove());
+      st.insertAdjacentHTML("beforeend", filterEmptyHTML());
+      updateChips();
+      return;
+    }
     if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p></div>`; return; }
     recoShown(p);
-    st.innerHTML = cardHTML(p, kind);
+    // next / prev: the old card stays on the stage and slides out while the new one slides in beside it (transform only),
+    // so the stage is never empty between two cards. Anything else replaces the card in place.
+    const slide = (kind === "next" || kind === "prev") && motionOK();
+    const old = st.querySelector(":scope > #card");
+    if (slide && old) retireCard(old, kind);
+    else st.querySelectorAll(":scope > .car-card, :scope > .empty-state").forEach((n) => n.remove());
+    const tpl = document.createElement("template");
+    tpl.innerHTML = cardHTML(p, slide && old ? "" : kind);
+    const fresh = tpl.content.firstElementChild;
+    if (slide && old) fresh.classList.add(kind === "prev" ? "car-slide-in-prev" : "car-slide-in-next");
+    st.appendChild(fresh);
     renderSettings();
     car.stick = p.id;
     car.elapsed = 0;
     if (!S.seen[p.id]) { S.seen[p.id] = true; persist(); }
     const v = visual(p);
     setAmbient(v ? (v.kind === "image" ? v.src : v.poster) : "", acc(p));
-    countUp(st);
-    const vid = st.querySelector("video");
+    if (!(slide && old)) countUp(fresh); // no 0 → N count-up while the card slides in
+    const vid = fresh.querySelector("video");
     if (vid) { const pr = vid.play(); if (pr && pr.catch) pr.catch(() => {}); }
     fitCarouselText();
+    warmNextMedia();
+  }
+  // the card that is leaving: strip its ids (the new card owns #card, #prog, #settings ...), make it inert and slide it out
+  const SLIDE_MS = 440;
+  function retireCard(old, kind) {
+    // a card still sliding out from an earlier, faster change goes at once
+    dropStaleCards(old.parentElement, old);
+    old.removeAttribute("id");
+    old.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    // a card that already played its save / hide exit stays as it ended (invisible); it is not slid out again
+    const exited = old.classList.contains("car-exit-save") || old.classList.contains("car-exit-hide");
+    // where the card is right now (it may still be sliding in from a quick second tap): continue from there, no snap
+    const from = getComputedStyle(old).transform;
+    old.classList.remove("car-in-next", "car-in-prev", "car-in-rise", "car-slide-in-next", "car-slide-in-prev");
+    old.classList.add("car-leaving");
+    if (!exited) {
+      const to = kind === "prev" ? "translate3d(100%, 0, 0)" : "translate3d(-100%, 0, 0)";
+      const start = from && from !== "none" ? from : "translate3d(0, 0, 0)";
+      // the rest of the way takes proportionally less time, so the speed matches a full slide
+      const moved = (() => { try { return Math.abs(new DOMMatrixReadOnly(start).m41) / Math.max(1, old.offsetWidth); } catch (e) { return 0; } })();
+      old.animate([{ transform: start }, { transform: to }], { duration: Math.round(SLIDE_MS * Math.max(0.35, 1 - moved)), easing: "cubic-bezier(.25, .9, .3, 1)", fill: "forwards" });
+    }
+    old.setAttribute("aria-hidden", "true");
+    old.inert = true;
+    old.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch (e) { /* ignore */ } });
+    let gone = false;
+    const done = () => { if (gone) return; gone = true; old.remove(); };
+    old.addEventListener("animationend", (e) => { if (e.target === old) done(); });
+    setTimeout(done, SLIDE_MS + 260);
+  }
+  function dropStaleCards(st, keep) {
+    if (!st) return;
+    st.querySelectorAll(":scope > .car-leaving, :scope > .empty-state").forEach((n) => { if (n !== keep) n.remove(); });
+  }
+  // warm the browser cache with the poster / image of the cards most likely to come next
+  const warmed = new Set();
+  function warmNextMedia() {
+    const list = pool();
+    const fresh = list.filter((q) => !S.seen[q.id] && q.id !== car.curId).slice(0, 2);
+    for (const q of fresh) {
+      const v = visual(q);
+      const url = v ? (v.kind === "image" ? v.src : v.poster) : "";
+      if (!url || warmed.has(url)) continue;
+      warmed.add(url);
+      const img = new Image();
+      img.decoding = "async";
+      img.src = url;
+    }
   }
   function renderLists() {
     const el = $("#lists");

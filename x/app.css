@@ -1248,3 +1248,39 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 .sync-btn.pv-on { box-shadow: 0 0 0 2px rgba(143, 152, 255, .75); }
 .pv-pip { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; line-height: 1; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); border: 2px solid #0e0e18; box-sizing: content-box; }
 .pv-mark { position: fixed; z-index: 90; top: 0; left: 50%; transform: translateX(-50%); padding: 2px 12px 3px; border-radius: 0 0 10px 10px; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); pointer-events: none; }
+
+/* ======================================================================
+   carousel: smooth slide between cards
+   The card that leaves stays on the stage and slides out while the next one slides in beside it, so the stage is
+   never blank between two cards. Transform only (no opacity fade from 0, no animated blur / scale / rotate).
+   ====================================================================== */
+.car-stage > .car-card { position: absolute; inset: 0; height: auto; }
+.car-stage > .car-leaving { pointer-events: none; z-index: 1; }
+.car-stage > .car-card:not(.car-leaving) { z-index: 2; }
+@keyframes car-slide-in-next { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes car-slide-out-next { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, 0, 0); } }
+@keyframes car-slide-in-prev { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes car-slide-out-prev { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
+.car-slide-in-next { animation: car-slide-in-next .44s cubic-bezier(.25, .9, .3, 1) both; }
+.car-slide-out-next { animation: car-slide-out-next .44s cubic-bezier(.25, .9, .3, 1) both; }
+.car-slide-in-prev { animation: car-slide-in-prev .44s cubic-bezier(.25, .9, .3, 1) both; }
+.car-slide-out-prev { animation: car-slide-out-prev .44s cubic-bezier(.25, .9, .3, 1) both; }
+.car-slide-in-next, .car-slide-in-prev, .car-leaving { will-change: transform; backface-visibility: hidden; }
+
+/* stacked layout (phones, tablets up to 760px wide, unfolded foldables in portrait): the media / text split is fixed,
+   so the boundary between the photo/video and the text does not jump from card to card when one card has a link-chip
+   row and the next has not. The text block takes a fixed share; fitCarouselText() trims whole lines to fit it. */
+@media (max-width: 760px) {
+  .car-stage > .car-card { display: grid; grid-template-columns: none; grid-template-rows: minmax(0, 1fr) minmax(0, 60%); }
+  .car-stage > .car-card > .car-media { min-height: 0; }
+  .car-stage > .car-card > .car-text { min-height: 0; }
+}
+@media (max-width: 760px) and (max-height: 760px) {
+  .car-stage > .car-card { grid-template-rows: minmax(min(120px, 17dvh), 1fr) minmax(0, 62%); }
+}
+@media (max-height: 480px) and (max-width: 760px) {
+  .car-stage > .car-card { grid-template-rows: minmax(0, 1fr) minmax(0, 52%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .car-slide-in-next, .car-slide-out-next, .car-slide-in-prev, .car-slide-out-prev { animation: none !important; }
+}
