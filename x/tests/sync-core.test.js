@@ -149,4 +149,14 @@ test("alias: the dropped key never comes back from a device's flat state or an o
   assert.ok(!(DROP in again.items));
   assert.ok(!(DROP in S.project(again).saved));
 });
+test("reco pref: off/on syncs last-write-wins and an untouched device never writes it", () => {
+  const A = device(), B = device();
+  A.mark({ reco: "off" }, 100);
+  B.mark({ reco: "on" }, 200);
+  assert.strictEqual(S.project(S.merge(A.doc, B.doc)).reco, "on");
+  const C = S.applyLocal(A.doc, view({ reco: undefined }), 300);
+  assert.strictEqual(C.changed, false);
+  assert.strictEqual(S.project(C.doc).reco, "off");
+  assert.strictEqual(S.project({ prefs: { reco: 1, fts: {} } }).reco, undefined);
+});
 console.log(`\n${n} tests passed`);

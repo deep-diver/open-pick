@@ -138,6 +138,11 @@ test("works with no tool fields and with odd data", () => {
   assert.strictEqual(r.length, ps.length);
   assert.ok(r.find((e) => e.reason && (e.reason.kind === "cat" || e.reason.kind === "theme")), "falls back to category/theme reasons");
 });
+test("posts you already marked carry no reason line", () => {
+  const ps = feed(); const liked = likeFirst(ps, "Art", 3);
+  const r = R.rank(ps, { liked }, { seed: "s", now: NOW, explore: 0 });
+  assert.ok(r.filter((e) => liked[e.p.id]).every((e) => e.reason === null));
+});
 test("input arrays are not mutated", () => {
   const ps = feed(); const copy = ps.map((p) => p.id);
   R.rank(ps, { liked: likeFirst(ps, "Art", 3) }, { seed: "s", now: NOW });

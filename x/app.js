@@ -38,6 +38,15 @@
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
       speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.",
+      reco: {
+        badge: "추천", badgeX: "탐색", sortForYou: "추천순", sw: "맞춤 추천",
+        swOff: "꺼짐: 인기·최신 순서로만 보여줘", swWait: (n) => `관심·저장·숨김을 3개 이상 누르면 취향을 반영해 (지금 ${n}개)`, swOn: (n) => `관심·저장·숨김 ${n}개로 취향을 읽는 중. 4장 중 1장쯤은 새로운 걸 섞어줘`,
+        boardHint: "관심·저장·숨김으로 읽은 취향에 인기와 최신을 섞은 순서",
+        tool: (l, s) => `${s === "saved" ? "저장한" : "관심 누른"} ${l} 사례와 비슷해서`,
+        author: (l, s) => `${s === "saved" ? "저장한" : "관심 누른"} @${l}의 다른 글이라서`,
+        field: (l, s) => `${s === "saved" ? "저장한" : "관심 누른"} ‘${l}’ 분야라서`,
+        explore: (l) => `다양하게 보라고 ‘${l}’ 글을 섞었어`,
+      },
       prev: "이전", next: "다음", pause: "일시정지",
       video: "영상", posted: (d) => `X 게시 ${d}`, postedKst: (d) => `X 게시 ${d} KST`,
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
@@ -153,6 +162,15 @@
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
       speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle for details. Keyboard: ← → and Space.",
+      reco: {
+        badge: "For you", badgeX: "Explore", sortForYou: "For you", sw: "Personalized picks",
+        swOff: "Off: plain popularity and freshness order", swWait: (n) => `Like, save or hide 3+ posts and picks start to follow your taste (now ${n})`, swOn: (n) => `Reading your taste from ${n} likes, saves and hides. About 1 card in 4 is something new`,
+        boardHint: "Your taste, blended with popularity and freshness",
+        tool: (l, s) => `Similar to ${l} posts you ${s === "saved" ? "saved" : "liked"}`,
+        author: (l, s) => `More from @${l}, whose post you ${s === "saved" ? "saved" : "liked"}`,
+        field: (l, s) => `You ${s === "saved" ? "saved" : "liked"} posts in “${l}”`,
+        explore: (l) => `Mixed in from “${l}” to keep things varied`,
+      },
       prev: "Previous", next: "Next", pause: "Pause",
       video: "Video", posted: (d) => `Posted ${d}`, postedKst: (d) => `Posted ${d}`,
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
@@ -404,11 +422,65 @@
     cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
   const car = { stick: "", keep: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
 
+  // ---------- taste-based ordering (logic lives in reco.js) ----------
+  const Reco = window.OpenPickReco || null;
+  const reco = { n: 0, last: "", recent: [], why: {}, now: Date.now(), seed: "" };
+  try { reco.seed = sessionStorage.getItem("openpick-x-seed") || ""; if (!reco.seed) { reco.seed = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("openpick-x-seed", reco.seed); } } catch (e) { reco.seed = reco.seed || "s"; }
+  const recoOn = () => !!Reco && S.reco !== "off";
+  // the carousel follows taste unless the user is browsing one of their own lists (liked / saved / hidden)
+  const recoPickOn = () => recoOn() && (!S.flt.length || (S.flt.length === 1 && S.flt[0] === "unseen"));
+  const recoSignals = () => (Reco ? Reco.countSignals(POSTS, S) : 0);
+  function recoReasonText(r) {
+    if (!r) return "";
+    const R = L.reco;
+    if (r.kind === "tool") return R.tool(r.label, r.src);
+    if (r.kind === "author") return R.author(r.label, r.src);
+    if (r.kind === "explore") return R.explore(themeName(r.label) || catName(r.label));
+    return R.field(r.kind === "theme" ? themeName(r.label) : catName(r.label), r.src);
+  }
+  const SPARK = '<svg class="rc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.1 5.7 5.7 2.1-5.7 2.1L12 18.1l-2.1-5.7-5.7-2.1 5.7-2.1z" fill="currentColor"/><path d="M19 15.5l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z" fill="currentColor" opacity=".75"/></svg>';
+  function recoLineHTML(r, small) {
+    if (!r || !recoOn()) return "";
+    const x = r.kind === "explore";
+    return `<div class="rc-line ${x ? "rc-x" : ""} ${small ? "rc-sm" : ""}" ${small ? "" : 'id="rcLine"'}><span class="rc-b">${SPARK}${esc(x ? L.reco.badgeX : L.reco.badge)}</span><span class="rc-t">${esc(recoReasonText(r))}</span></div>`;
+  }
+  // next card for the carousel: the top of the taste ranking among the cards not seen yet (slot number = cards shown so far)
+  function recoTop(fresh) {
+    const r = Reco.rank(fresh, S, { seed: reco.seed, offset: reco.n, recent: reco.recent, now: reco.now, profilePosts: POSTS });
+    const top = r[0];
+    if (top.reason) reco.why[top.p.id] = top.reason; else delete reco.why[top.p.id];
+    return top.p.id;
+  }
+  function recoShown(p) {
+    if (reco.last === p.id) return;
+    reco.last = p.id; reco.n++; reco.recent.push(p.theme);
+    if (reco.recent.length > 24) reco.recent.shift();
+  }
+  function updateRecoLine() {
+    const old = $("#rcLine");
+    const p = curPost();
+    const html = p ? recoLineHTML(reco.why[p.id]) : "";
+    if (!html) { if (old) old.remove(); return; }
+    const tpl = document.createElement("template"); tpl.innerHTML = html;
+    if (old) old.replaceWith(tpl.content.firstChild);
+    else { const m = $("#card .car-meta"); if (m) m.after(tpl.content.firstChild); }
+    fitCarouselText();
+  }
+  function toggleReco() {
+    S.reco = S.reco === "off" ? "on" : "off";
+    S.recoAt = Date.now();
+    persist();
+    renderSettings();
+    updateRecoLine();
+    if (ui.mode === "board") render();
+  }
+
   function loadState() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { s = {}; }
     for (const k of ["liked", "saved", "hidden", "seen"]) if (!s[k] || typeof s[k] !== "object") s[k] = {};
     s.flt = parseFlt(s.flt);
+    s.reco = s.reco === "off" ? "off" : "on"; // taste-based ordering; "on" until the user switches it off
     if (!SPEEDS.includes(s.speed) || (s.speed === "5" && !s.spdAt)) s.speed = "10";
     const now = Date.now();
     const v = s.visit || {};
@@ -831,7 +903,7 @@
   const pool = () => POSTS.filter((p) => (fActive() ? fMatch(p) : !S.saved[p.id] && !S.hidden[p.id])).sort((a, b) => (a.weak_signal - b.weak_signal) || byScore(a, b));
   function pick(list, fromId) {
     const fresh = list.filter((p) => !S.seen[p.id] && p.id !== fromId);
-    if (fresh.length) return fresh[0].id;
+    if (fresh.length) return recoPickOn() ? recoTop(fresh) : fresh[0].id;
     const seq = [];
     for (let r = 0; r < 3; r++) list.forEach((p) => { if (r === 0 || S.liked[p.id]) seq.push(p); });
     if (!seq.length) return "";
@@ -911,11 +983,17 @@
     return btns + (fActive() ? `<button type="button" class="dk-reset" data-a="flt-reset" data-tip="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "");
   }
   // carousel auto-advance speed: a small chip floating over the top right of the card
+  function recoSwitchHTML() {
+    if (!Reco) return "";
+    const n = recoSignals(), on = S.reco !== "off";
+    const sub = !on ? L.reco.swOff : n < Reco.MIN_SIGNALS ? L.reco.swWait(n) : L.reco.swOn(n);
+    return `<button type="button" class="rc-switch" role="switch" aria-checked="${on}" data-a="reco-toggle"><span class="rc-sl"><b>${SPARK}${esc(L.reco.sw)}</b><small>${esc(sub)}</small></span><span class="rc-sw" aria-hidden="true"><i></i></span></button>`;
+  }
   function speedHTML() {
     return `<button type="button" class="speed-btn ${ui.settingsOpen ? "on" : ""}" id="speedBtn" data-a="settings" aria-expanded="${ui.settingsOpen}" aria-label="${esc(L.speedBtn)}" title="${esc(L.speedBtn)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>` +
       (ui.settingsOpen ? `<div class="settings glass speed-pop"><span class="set-l">${esc(L.speedLabel)}</span>
       <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
-      <span class="set-help">${esc(L.speedHelp)}</span></div>` : "");
+      <span class="set-help">${esc(L.speedHelp)}</span>${recoSwitchHTML()}</div>` : "");
   }
   function dockReserve() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-h")) || 84; }
   // keeps --dock-h = dock height + its bottom offset, so content, the card and toasts clear the floating dock
@@ -1105,6 +1183,7 @@
         <div class="car-meta"><span class="who-wrap"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span></span>
           <span class="meta-acts"><span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>
           <button class="share-ico" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button></span></div>
+        ${recoLineHTML(reco.why[p.id])}
         <h2 class="car-title">${esc(title(p))}</h2>
         <p class="car-gist">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
@@ -1134,6 +1213,7 @@
     if (!p) { car.curId = pick(pool(), ""); p = curPost(); }
     if (!p && fActive()) { setAmbient(""); car.stick = ""; st.innerHTML = filterEmptyHTML(); updateChips(); return; }
     if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p></div>`; return; }
+    recoShown(p);
     st.innerHTML = cardHTML(p, kind);
     renderSettings();
     car.stick = p.id;
@@ -1421,6 +1501,7 @@
         ${rank ? `<span class="rank">${rank}</span>` : ""}</div>
       <div class="bbody">
         <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
+        ${ui.board.sort === "foryou" && ui.mode === "board" ? recoLineHTML((ui.board.why || {})[p.id], true) : ""}
         <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(cf(p, "gist"))}</p>
         <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span>${asOfTag(p, "asof")}</div>
       </div>
@@ -1536,6 +1617,12 @@
   function boardList() {
     const b = ui.board;
     const list = POSTS.filter((p) => (fActive() ? fShow(p) : fDefaultShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
+    if (b.sort === "foryou" && recoOn()) {
+      const r = Reco.rank(list, S, { seed: reco.seed, now: reco.now, explore: 0, profilePosts: POSTS });
+      b.why = Object.fromEntries(r.filter((e) => e.reason).map((e) => [e.p.id, e.reason]));
+      return r.map((e) => e.p);
+    }
+    b.why = {};
     const key = (p) => (b.sort === "likes" ? p.metrics.likes : p.metrics.bookmarks);
     return list.sort((x, y) => (b.sort === "latest" ? (y.posted_at || "").localeCompare(x.posted_at || "") : key(y) - key(x)));
   }
@@ -1547,7 +1634,7 @@
     $("#view").innerHTML = `<div class="filters glass">
         ${seg("cls", (() => { const base = POSTS.filter((p) => (fActive() ? fMatch(p) : !S.hidden[p.id])); return [["all", `${esc(L.all)}<span class="cnt">${base.length}</span>`], ["commercial", `${esc(L.commercial)}<span class="cnt">${base.filter(isComm).length}</span>`], ["open", `${esc(L.open)}<span class="cnt">${base.filter(isOpen).length}</span>`]]; })(), b.cls)}
         <label class="sel"><select id="catSel" aria-label="${esc(L.category)}">${cats.map((c) => `<option value="${esc(c)}" ${c === b.cat ? "selected" : ""}>${esc(c === "*" ? L.all : catName(c))}</option>`).join("")}</select></label>
-        ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)]], b.sort)}
+        ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)], ...(recoOn() ? [["foryou", `${SPARK}${esc(L.reco.sortForYou)}`]] : [])], b.sort === "foryou" && !recoOn() ? "bookmarks" : b.sort)}
         <button class="ghost-btn" data-a="board-reset">${esc(L.reset)}</button></div>
       <p class="muted board-note">${esc(L.boardNote(shown.length, POSTS.filter((p) => S.saved[p.id]).length, POSTS.filter((p) => S.hidden[p.id]).length))}</p>
       <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || (fActive() ? filterEmptyHTML() : `<p class="empty">${esc(L.boardEmpty)}</p>`)}</div>`;
@@ -1656,6 +1743,7 @@
       case "zoom": e.stopPropagation(); { const z = el; openLightbox(z.dataset.id, Number(z.dataset.i) || 0); } break;
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
       case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
+      case "reco-toggle": e.stopPropagation(); toggleReco(); break;
       case "speed": S.speed = el.dataset.v; S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); break;
       case "prev": case "tap-prev": goPrev(); break;
       case "next": case "tap-next": goNext(); break;
@@ -2085,7 +2173,7 @@
   const syncUI = { open: false, msg: "", msgKind: "", busy: false, provider: "", lastFocus: null };
 
   const explicitLang = () => { try { const s = localStorage.getItem(LANG_KEY); return s === "ko" || s === "en" ? s : undefined; } catch (e) { return undefined; } };
-  const flatView = () => ({ liked: S.liked, saved: S.saved, hidden: S.hidden, seen: S.seen, speed: S.speed, lang: explicitLang(), filter: S.fltAt ? S.flt.join(",") : undefined });
+  const flatView = () => ({ liked: S.liked, saved: S.saved, hidden: S.hidden, seen: S.seen, speed: S.speed, lang: explicitLang(), filter: S.fltAt ? S.flt.join(",") : undefined, reco: S.recoAt ? S.reco : undefined });
   function saveSyncMeta() {
     try { localStorage.setItem(SYNC_KEY, JSON.stringify({ doc: sync.doc, lastSync: sync.lastSync })); } catch (e) { /* quota or private mode */ }
   }
@@ -2129,6 +2217,7 @@
       const sel = parseFlt(v.filter);
       if (sel.join(",") !== S.flt.join(",")) { S.flt = sel; S.fltAt = ((merged.prefs || {}).fts || {}).filter || Date.now(); car.stick = ""; visible = true; hard = true; }
     }
+    if ((v.reco === "on" || v.reco === "off") && v.reco !== S.reco) { S.reco = v.reco; S.recoAt = ((merged.prefs || {}).fts || {}).reco || Date.now(); renderSettings(); updateRecoLine(); }
     let langChanged = false;
     if ((v.lang === "ko" || v.lang === "en") && v.lang !== LANG) { langChanged = true; }
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }

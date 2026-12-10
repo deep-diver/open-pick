@@ -222,7 +222,9 @@
         return { p, score, base: base.get(p.id), aff: a.aff, top: a.top };
       }).sort((x, y) => (y.score - x.score) || (num(y.p.score) - num(x.p.score)) || (x.p.id < y.p.id ? -1 : 1));
     };
-    const toEntry = (e) => ({ p: e.p, score: e.score, reason: e.aff > 0.12 && e.top ? e.top : null });
+    const marked = (id) => !!(state && ((state.liked && state.liked[id]) || (state.saved && state.saved[id]) || (state.hidden && state.hidden[id])));
+    // a post you already liked, saved or hid needs no "because you liked" line
+    const toEntry = (e) => ({ p: e.p, score: e.score, reason: e.aff > 0.12 && e.top && !marked(e.p.id) ? e.top : null });
     const order = [];
     const recent = [...(opts.recent || [])];
     const rest = scoreList(strong);
