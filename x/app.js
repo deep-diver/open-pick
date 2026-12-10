@@ -531,8 +531,10 @@
     const top = st.getBoundingClientRect().top + window.scrollY;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     const min = mobileQ.matches ? 520 : 540, max = mobileQ.matches ? 980 : 860;
-    // the card ends above the floating dock, so its Like / Save / Skip buttons are never covered
-    const h = Math.max(min, Math.min(max, vh - top - dockReserve() - (mobileQ.matches ? 4 : 8)));
+    // the card ends above the floating dock, so its Like / Save / Skip buttons are never covered.
+    // on short screens the minimum gives way: the stage never runs past the dock (fitCarouselText then compacts the text)
+    const avail = vh - top - dockReserve() - (mobileQ.matches ? 4 : 8);
+    const h = Math.max(Math.min(min, avail), Math.min(max, avail));
     st.style.setProperty("--stage-h", h + "px");
   }
   window.addEventListener("resize", () => { syncDockH(); refitCarousel(); moveTabInd(); moveLangInd(); hideDockTip(true); });
@@ -796,14 +798,14 @@
   const detailOut = new Set();
   function noteDetailOut(id) {
     const p = BY[id];
-    if (p && fActive() && !fMatch(p)) detailOut.add(id); else detailOut.delete(id);
+    if (p && (fActive() ? !fMatch(p) : listHidesByDefault() && !!S.hidden[p.id])) detailOut.add(id); else detailOut.delete(id);
   }
   function fadeDetailOut() {
     if (!detailOut.size || ui.openId) return;
     const listMode = ui.mode === "catchup" || ui.mode === "board";
     for (const id of detailOut) {
       const p = BY[id];
-      if (listMode && p && !fMatch(p) && motionOK()) fadingOut.add(id);
+      if (listMode && p && (fActive() ? !fMatch(p) : !!S.hidden[p.id]) && motionOK()) fadingOut.add(id);
     }
     detailOut.clear();
     if (fadingOut.size) { render(); setTimeout(dropFaded, 340); }
@@ -849,6 +851,10 @@
   }
   // the post the open detail belongs to always stays in the list, so prev/next don't vanish when its mark changes there
   const fShow = (p) => fMatch(p) || p.id === ui.openId || fadingOut.has(p.id);
+  // with no status filter, lists leave hidden posts out, except the open detail and a row that is fading out
+  const fDefaultShow = (p) => !S.hidden[p.id] || p.id === ui.openId || fadingOut.has(p.id);
+  // in the list modes a hidden post is never listed without the Hidden filter, so a hide there fades the row out
+  const listHidesByDefault = () => !fActive() && (ui.mode === "catchup" || ui.mode === "board");
   function fCounts() {
     const c = { unseen: 0, liked: 0, saved: 0, hidden: 0 };
     for (const p of POSTS) {
@@ -1328,7 +1334,12 @@
     const prev = S.visit.previous;
     const fresh = prev ? POSTS.filter((p) => ms(p.first_seen_at) > prev) : POSTS.slice();
     let list = fresh.length ? fresh : POSTS.slice();
+    // no status filter: hidden posts stay out of Catch up (they come back with the Hidden filter)
     if (fActive()) list = POSTS.filter(fShow); // with a status filter on, pick from all time, not only what is new
+    else list = list.filter(fDefaultShow);
+    const base = fresh.length ? fresh : POSTS;
+    const poolLen = fActive() ? list.length : base.filter((p) => !S.hidden[p.id]).length;
+    const freshLen = fresh.filter((p) => !S.hidden[p.id]).length;
     list.sort(byScore);
     const top = list.filter((p) => !p.promo_suspect).slice(0, 3);
     const topIds = new Set(top.map((p) => p.id));
@@ -1356,6 +1367,7 @@
       }
     }
     return { prev, freshCount: fresh.length, list, top, weak, groups, cats, cat, filtered, families,
+      poolLen, freshLen,
       order: (filtered ? filtered : [...top, ...groups.flatMap((g) => g.items), ...weak]).map((p) => p.id) };
   }
   const catLabel = (key) => (key === "*" ? L.cuAll : key.startsWith("topic:") ? L.topics[key.slice(6)] : key === "기타" ? L.other : themeName(key));
@@ -1417,8 +1429,10 @@
   function renderCatchup() {
     const d = catchupData();
     const saved = d.list.filter((p) => S.saved[p.id]).length;
-    const skipped = d.list.filter((p) => S.hidden[p.id]).length;
-    const head = fActive() ? L.dgFiltered(d.list.length) : !d.prev ? L.dgFirst(d.list.length) : d.freshCount ? L.dgNew(ago(d.prev), d.freshCount) : L.dgNone(ago(d.prev));
+    // hidden posts are not listed by default, so count them over the same posts the list was picked from
+    const skipped = (fActive() ? d.list : d.freshCount ? POSTS.filter((p) => ms(p.first_seen_at) > d.prev) : POSTS).filter((p) => S.hidden[p.id]).length;
+    const left = Math.max(0, d.list.length - saved - (fActive() ? skipped : 0));
+    const head = fActive() ? L.dgFiltered(d.list.length) : !d.prev ? L.dgFirst(d.poolLen) : d.freshCount ? L.dgNew(ago(d.prev), d.freshLen) : L.dgNone(ago(d.prev));
     if (fActive() && !d.list.length) { $("#view").innerHTML = filterEmptyHTML(); return; }
     if (d.filtered) {
       $("#view").innerHTML = catTabsHTML(d) + filteredViewHTML(d);
@@ -1429,7 +1443,7 @@
         <p class="eyebrow">${esc(L.digestEyebrow)}</p>
         <h2 class="dg-title">${head}</h2>
         <p class="dg-sub">${fActive() ? esc(L.dgFilteredSub) + " " : `${d.prev ? esc(L.dgPrevVisit(fmtTs(d.prev))) : ""}${d.prev && !d.freshCount ? esc(L.dgNoNew) : ""}`}${esc(L.dgSorted)}</p>
-        <div class="dg-stats"><div><b data-count="${saved}">${saved}</b><span>${esc(L.dgSaved)}</span></div><div><b data-count="${skipped}">${skipped}</b><span>${esc(L.dgSkipped)}</span></div><div><b data-count="${d.list.length - saved - skipped}">${d.list.length - saved - skipped}</b><span>${esc(L.dgLeft)}</span></div></div>
+        <div class="dg-stats"><div><b data-count="${saved}">${saved}</b><span>${esc(L.dgSaved)}</span></div><div><b data-count="${skipped}">${skipped}</b><span>${esc(L.dgSkipped)}</span></div><div><b data-count="${left}">${left}</b><span>${esc(L.dgLeft)}</span></div></div>
       </section>
       <section class="sec"><div class="sec-h"><h2>${esc(L.top3)}</h2><p>${esc(L.top3Sub)}</p></div>
         <div class="top3">${d.top.map((p, i) => cardSmall(p, String(i + 1).padStart(2, "0"))).join("")}</div></section>
@@ -1521,7 +1535,7 @@
   // ===== board =====
   function boardList() {
     const b = ui.board;
-    const list = POSTS.filter((p) => (!fActive() || fShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
+    const list = POSTS.filter((p) => (fActive() ? fShow(p) : fDefaultShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
     const key = (p) => (b.sort === "likes" ? p.metrics.likes : p.metrics.bookmarks);
     return list.sort((x, y) => (b.sort === "latest" ? (y.posted_at || "").localeCompare(x.posted_at || "") : key(y) - key(x)));
   }
@@ -1531,7 +1545,7 @@
     const shown = boardList();
     const seg = (name, opts, val) => `<div class="seg">${opts.map(([v, l]) => `<button data-a="board" data-k="${name}" data-v="${v}" class="${val === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
     $("#view").innerHTML = `<div class="filters glass">
-        ${seg("cls", [["all", `${esc(L.all)}<span class="cnt">${POSTS.length}</span>`], ["commercial", `${esc(L.commercial)}<span class="cnt">${POSTS.filter(isComm).length}</span>`], ["open", `${esc(L.open)}<span class="cnt">${POSTS.filter(isOpen).length}</span>`]], b.cls)}
+        ${seg("cls", (() => { const base = POSTS.filter((p) => (fActive() ? fMatch(p) : !S.hidden[p.id])); return [["all", `${esc(L.all)}<span class="cnt">${base.length}</span>`], ["commercial", `${esc(L.commercial)}<span class="cnt">${base.filter(isComm).length}</span>`], ["open", `${esc(L.open)}<span class="cnt">${base.filter(isOpen).length}</span>`]]; })(), b.cls)}
         <label class="sel"><select id="catSel" aria-label="${esc(L.category)}">${cats.map((c) => `<option value="${esc(c)}" ${c === b.cat ? "selected" : ""}>${esc(c === "*" ? L.all : catName(c))}</option>`).join("")}</select></label>
         ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)]], b.sort)}
         <button class="ghost-btn" data-a="board-reset">${esc(L.reset)}</button></div>
@@ -1544,7 +1558,8 @@
     if (ui.mode === "catchup") return catchupData().order;
     if (ui.mode === "community") return cpList().map((r) => r.p.id);
     if (ui.mode === "board") return boardList().map((p) => p.id);
-    return POSTS.filter((p) => !fActive() || fShow(p)).sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
+    // carousel detail: with no status filter, hidden posts are out of the order too (as in the carousel itself)
+    return POSTS.filter((p) => (fActive() ? fShow(p) : !S.hidden[p.id] || p.id === ui.openId)).sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
   }
   // Desktop detail: two real columns (flex), so the left one stacks media (sticky) + links + replies without row gaps.
   // The original text goes under the main text on the right, or under the left column when the right would run much longer.
@@ -1655,8 +1670,8 @@
       case "restore": delete S.saved[id]; delete S.hidden[id]; persist(); renderLists(); updateChips(); if (!curPost()) { car.curId = id; car.stick = id; renderCard("rise"); } break;
       case "hidden-toggle": ui.hiddenOpen = !ui.hiddenOpen; renderLists(); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;
-      case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); if (fActive() && BY[id] && !fMatch(BY[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
-      case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); if (fActive() && BY[id] && !fMatch(BY[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
+      case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
+      case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
       case "weak-toggle": ui.weakOpen = !ui.weakOpen; render(); break;
       case "cu-cat": pickCategory(el.dataset.v); break;
       case "cu-model": { const bar = $("#cuTabs .cu-scroll"), keep = bar ? bar.scrollLeft : 0; ui.cu.model = el.dataset.v; render(); const nb = $("#cuTabs .cu-scroll"); if (nb) nb.scrollLeft = keep; break; }
@@ -2457,6 +2472,8 @@
     window.addEventListener("offline", () => { if (sync.user) setStatus("offline"); });
   }
   function initSync() {
+    // a removed duplicate post: its marks move to the kept post in this device's flat state before the sync document is built
+    if (Core.foldView) { const before = JSON.stringify([S.liked, S.saved, S.hidden, S.seen]); Core.foldView(S); if (JSON.stringify([S.liked, S.saved, S.hidden, S.seen]) !== before) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } } }
     initSyncDoc();
     bindSync();
     renderSyncBtn();

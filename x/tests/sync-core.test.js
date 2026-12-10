@@ -109,4 +109,44 @@ test("filter pref: last write wins, an empty string is a real value, undefined n
   // normalize drops non-string junk
   assert.strictEqual(S.project({ prefs: { filter: 5, fts: {} } }).filter, undefined);
 });
+// duplicate post 2130906505679384953 was removed in favor of 2130236664102502465
+const DROP = "2130906505679384953", KEEP = "2130236664102502465";
+const rec = (o, t) => { const r = { interest: false, bookmark: false, hidden: false, seen: false, ts: t, fts: {} }; for (const f of S.ITEM_FIELDS) { if (o[f]) r[f] = true; r.fts[f] = o[f + "At"] !== undefined ? o[f + "At"] : o[f] ? t : 0; } return r; };
+test("alias: the dropped post's record folds into the kept post and the dropped key goes away", () => {
+  const doc = { version: 1, items: { [DROP]: rec({ interest: true }, 100), [KEEP]: rec({ bookmark: true }, 150) }, prefs: {} };
+  const d = S.normalize(doc);
+  assert.ok(!(DROP in d.items));
+  assert.strictEqual(d.items[KEEP].interest, true);
+  assert.strictEqual(d.items[KEEP].bookmark, true);
+});
+test("alias: newer fts wins per flag when the two records disagree", () => {
+  // dropped says liked at 300, kept says not liked at 200 -> liked; dropped says saved at 100, kept says un-saved at 400 -> not saved
+  const doc = { version: 1, items: {
+    [DROP]: rec({ interest: true, bookmark: true, bookmarkAt: 100 }, 300),
+    [KEEP]: rec({ interest: false, interestAt: 200, bookmark: false, bookmarkAt: 400 }, 400) }, prefs: {} };
+  const d = S.normalize(doc);
+  assert.strictEqual(d.items[KEEP].interest, true);
+  assert.strictEqual(d.items[KEEP].bookmark, false);
+  // the other way round: newer un-like on the dropped id beats the older like on the kept id
+  const doc2 = { version: 1, items: {
+    [DROP]: rec({ interest: false, interestAt: 500 }, 500),
+    [KEEP]: rec({ interest: true, interestAt: 100 }, 100) }, prefs: {} };
+  assert.strictEqual(S.normalize(doc2).items[KEEP].interest, false);
+});
+test("alias: the dropped key never comes back from a device's flat state or an old remote row", () => {
+  // device still has the dropped id in its flat localStorage state
+  const flat = { liked: { [DROP]: true }, saved: {}, hidden: { [DROP]: true }, seen: {} };
+  S.foldView(flat);
+  assert.deepStrictEqual([flat.liked, flat.hidden], [{ [KEEP]: true }, { [KEEP]: true }]);
+  const r = S.applyLocal(S.emptyDoc(), { liked: { [DROP]: true }, saved: {}, hidden: {}, seen: {} }, 1000);
+  assert.ok(!(DROP in r.doc.items)); assert.strictEqual(r.doc.items[KEEP].interest, true);
+  // server row still carries the dropped id, local doc doesn't: merge drops it
+  const remote = { version: 1, items: { [DROP]: rec({ bookmark: true }, 50) }, prefs: {} };
+  const m = S.merge(S.emptyDoc(), remote);
+  assert.ok(!(DROP in m.items)); assert.strictEqual(m.items[KEEP].bookmark, true);
+  // and a second round trip keeps it gone
+  const again = S.merge(m, { version: 1, items: { [DROP]: rec({ bookmark: true }, 50) }, prefs: {} });
+  assert.ok(!(DROP in again.items));
+  assert.ok(!(DROP in S.project(again).saved));
+});
 console.log(`\n${n} tests passed`);

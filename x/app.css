@@ -1060,8 +1060,8 @@ body.mode-community .dock-filters { display: none; }
   .dock-tabs .tab-ind { top: 4px; bottom: 4px; }
 }
 @media (max-width: 389px) { .dk { min-width: 36px; padding: 0 5px; } .dk-svg { width: 20px; height: 20px; } .dk-n { right: 0; top: 2px; } .dock-in { gap: 6px; } }
-/* very narrow: the two pills stack */
-@media (max-width: 349px) { .dock-in { flex-direction: column; gap: 6px; } .dk { min-width: 40px; } }
+/* very narrow: the two pills stack, except on short screens where the second row would eat the card */
+@media (max-width: 349px) and (min-height: 701px) { .dock-in { flex-direction: column; gap: 6px; } .dk { min-width: 40px; } }
 
 /* the card, the board and the footer end above the dock */
 .site-foot { padding-bottom: calc(22px + var(--dock-h, 84px)); }
@@ -1124,4 +1124,46 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   /* hint bubble sits to the right of the button */
   .dock-tip::after { left: -6px; bottom: auto; top: var(--ay, 50%); margin-left: 0; margin-top: -5px;
     border-right: 0; border-bottom: 0; border-left: 1px solid rgba(255, 255, 255, .16); border-top: 1px solid rgba(255, 255, 255, .16); }
+}
+
+/* ======================================================================
+   short screens: keep the carousel's Like / Save / Skip above the bottom dock without scrolling
+   ====================================================================== */
+/* stacked phone layout: the media may shrink to nothing so the text and its buttons fit */
+/* the media keeps a usable strip (about a sixth of the screen); fitCarouselText drops extras from the text before going under it */
+@media (max-width: 760px) and (max-height: 760px) {
+  .car-media { min-height: min(120px, 17dvh); }
+}
+@media (max-height: 700px) {
+  body.mode-carousel .nu-row { display: none; }
+  .car-text .st-asof { display: none; }
+  .car-text .car-stats { flex-wrap: nowrap; padding: 2px 0; }
+  /* narrow + short: number over its label, so Korean labels never break one syllable per line */
+  @media (max-width: 420px) {
+    .car-text .car-stats { gap: 14px; }
+    .car-text .car-stats .st { flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+    .car-text .car-stats .st b { font-size: 19px; }
+    .car-text .car-stats .st span { font-size: 11.5px; white-space: nowrap; }
+  }
+  .dock { bottom: max(6px, env(safe-area-inset-bottom)); }
+  /* the two pills stay side by side even on 320px-wide screens, so the dock is one row */
+  .dock-in { flex-wrap: nowrap; gap: 4px; }
+  .dock-pill { padding: 2px; gap: 0; }
+  .dock-pill .dk { min-width: 34px; padding: 0 4px; }
+  .dk { height: 38px; }
+  .dock-tabs .tab-ind { top: 3px; bottom: 3px; }
+  .car-text { padding: 10px 16px 10px; gap: 6px; }
+  .car-text.car-tight { padding-top: 8px; padding-bottom: 8px; gap: 5px; }
+  .car-meta { gap: 2px 10px; }
+  .car-title { font-size: 20px; line-height: 1.2; }
+  .car-gist { font-size: 14.5px; line-height: 1.4; }
+  .car-actions .act, .car-actions .act.like { min-height: 44px; }
+  .car-hud { bottom: 8px; }
+}
+/* very short (landscape phones): drop the secondary text blocks, keep title, one gist line and the buttons */
+@media (max-height: 480px) {
+  .car-text .car-stats, .car-text .car-stack, .car-text .lchips, .car-text .car-links-row { display: none; }
+  .car-text { padding: 8px 14px 8px; gap: 4px; }
+  .car-title { font-size: 18px; }
+  .car-gist { font-size: 13.5px; }
 }

@@ -21,6 +21,15 @@
   const TOMBSTONE_TTL = 60 * 86400 * 1000;
   const SEEN_TTL = 180 * 86400 * 1000;
 
+  // duplicate posts that were removed in favor of another post: the dropped id's marks fold into the kept id.
+  // Add an entry per future dedup; nothing else needs to change.
+  const ALIASES = { "2130906505679384953": "2130236664102502465" };
+  function canonicalId(id) {
+    let cur = String(id);
+    for (let hops = 0; Object.prototype.hasOwnProperty.call(ALIASES, cur) && hops < 8; hops++) cur = String(ALIASES[cur]);
+    return cur;
+  }
+
   const emptyDoc = () => ({ version: VERSION, items: {}, prefs: { ts: 0, fts: {} } });
   const num = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
 
@@ -39,7 +48,11 @@
         rec.fts[f] = typeof ft === "number" ? ft : f in r ? num(r.ts) : 0;
       }
       rec.ts = Math.max(rec.ts, ...ITEM_FIELDS.map((f) => rec.fts[f]));
-      out.items[id] = rec;
+      // a dropped duplicate folds into the kept post with the per-field merge (newer fts wins per flag)
+      const to = canonicalId(id);
+      if (Object.prototype.hasOwnProperty.call(out.items, to)) out.items[to] = settleExclusive(mergeRecord(out.items[to], rec, ITEM_FIELDS));
+      else if (to !== id) out.items[to] = settleExclusive(rec);
+      else out.items[to] = rec;
     }
     const p = doc.prefs && typeof doc.prefs === "object" ? doc.prefs : {};
     out.prefs.ts = num(p.ts);
@@ -110,10 +123,28 @@
   // Record what changed locally. `view` is the app's flat state ({liked,saved,hidden,seen,speed,lang}).
   // A field that differs from the document gets a fresh write time. Returns { doc, changed }.
   // opts.legacy: first run with pre-sync data, stamp new marks with the legacy time instead of now.
+  // the app's flat state ({liked, saved, hidden, seen} maps of ids): move a dropped duplicate's marks onto the kept id,
+  // in place, so the device never writes the dropped id back into the document
+  function foldView(view) {
+    if (!view || typeof view !== "object") return view;
+    for (const k of ["liked", "saved", "hidden", "seen"]) {
+      const m = view[k];
+      if (!m || typeof m !== "object") continue;
+      for (const id of Object.keys(m)) {
+        const to = canonicalId(id);
+        if (to === id) continue;
+        if (m[id]) m[to] = true;
+        delete m[id];
+      }
+    }
+    return view;
+  }
+
   function applyLocal(doc, view, now, opts) {
     const d = normalize(doc);
     const stamp = opts && opts.legacy ? LEGACY_TS : now;
     let changed = false;
+    foldView(view);
     const flags = { interest: view.liked || {}, bookmark: view.saved || {}, hidden: view.hidden || {}, seen: view.seen || {} };
     const ids = new Set(Object.keys(d.items));
     for (const f of ITEM_FIELDS) for (const id of Object.keys(flags[f])) if (flags[f][id]) ids.add(id);
@@ -152,5 +183,5 @@
 
   const same = (a, b) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 
-  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, emptyDoc, normalize, merge, project, applyLocal, prune, same };
+  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same };
 });
