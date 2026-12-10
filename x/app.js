@@ -93,6 +93,10 @@
       syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…",
       syPrivacy: "저장되는 건 위 표시 상태뿐이야. 마지막 방문 시각은 기기마다 따로 둬.",
       syNow: "지금 동기화", syLogout: "로그아웃",
+      mlTitle: "새 글 소식을 메일로 받을래?", mlLead: "하루 한 번, 아침 8시에 지난 24시간 동안 새로 모은 글만 묶어서 보내. 새 글이 없으면 안 보내.",
+      mlCheck: "새 글 업데이트 메일 받기 (하루 한 번)", mlTo: (e) => `받는 주소: ${e}`, mlOk: "확인",
+      mlNote: "메일마다 있는 수신 거부 링크나 이 동기화 창에서 언제든 끌 수 있어.",
+      mlRow: "업데이트 메일", mlRowSub: "하루 한 번 · 새 글이 있을 때만", mlOn: "메일 받기를 켰어. 다음 아침 8시부터 받아.", mlOff: "메일 받기를 껐어.", mlFail: "저장하지 못했어. 잠시 뒤 다시 해 봐.",
       syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
       syDone: (t) => `동기화됨 · ${t} KST`, syDoneNow: "동기화됨", syWelcome: "로그인했어. 표시를 합쳤어", syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.",
       syNotReadyGoogle: "Google 로그인이 아직 준비 중이야. 설정이 끝나면 여기서 바로 쓸 수 있어. 그동안은 GitHub로 로그인하거나 이 브라우저에 저장하면 돼.",
@@ -195,6 +199,10 @@
       syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…",
       syPrivacy: "Only the marks above are stored. Your last-visit time stays separate on each device.",
       syNow: "Sync now", syLogout: "Sign out",
+      mlTitle: "Get new posts by email?", mlLead: "Once a day at 8 AM KST, one email with only the posts added in the last 24 hours. No new posts, no email.",
+      mlCheck: "Email me new post updates (once a day)", mlTo: (e) => `Sent to: ${e}`, mlOk: "Done",
+      mlNote: "Turn it off any time with the unsubscribe link in each email or here in the Sync dialog.",
+      mlRow: "Update emails", mlRowSub: "Once a day · only when there are new posts", mlOn: "Update emails are on. The next one arrives at 8 AM KST.", mlOff: "Update emails are off.", mlFail: "Couldn't save that. Try again in a moment.",
       syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
       syDone: (t) => `Synced · ${t} KST`, syDoneNow: "Synced", syWelcome: "Signed in. Your marks are merged", syBye: "Signed out. The marks in this browser stay put.",
       syNotReadyGoogle: "Google sign-in isn't switched on yet. Once it is, you can use it right here. Until then, sign in with GitHub or keep your marks in this browser.",
@@ -278,6 +286,8 @@
     closeShare();
     LANG = lang; L = I18N[lang];
     applyLangChrome();
+    mailLangChanged();
+    if (syncUI.open) renderSyncModal();
     if (LAST_UPD !== undefined) renderDataNote();
     renderStats();
     if (!POSTS.length) { const ld = $(".loading"); if (ld) ld.textContent = L.loading; return; }
@@ -1862,16 +1872,77 @@
     }).catch((e) => { clientP = null; throw e; });
     return clientP;
   }
+  // ----- update emails (public.email_prefs, own row only) -----
+  // row: undefined = not loaded or unreachable, null = never answered, else { opted_in, lang }
+  const mail = { row: undefined, asked: false, check: false, busy: false, waitT: 0 };
+  async function loadMailPref() {
+    const uid = sync.user && sync.user.id; if (!uid || !sync.client) return;
+    try {
+      const r = await sync.client.from("email_prefs").select("opted_in, lang").maybeSingle();
+      if (!sync.user || sync.user.id !== uid) return;
+      if (r.error) { mail.row = undefined; return; }
+      mail.row = r.data || null;
+      if (syncUI.open) renderSyncModal();
+      if (mail.row === null) askMailSoon(0);
+    } catch (e) { /* offline: ask on a later visit */ }
+  }
+  // the one-time question waits for the guide, the viewer and the share sheet to close
+  function askMailSoon(ms) {
+    clearTimeout(mail.waitT);
+    mail.waitT = setTimeout(() => {
+      if (mail.row !== null || mail.asked || !sync.user) return;
+      // a first-time visitor sees the guide first (it opens about a second after the posts load)
+      const guideDue = !guideSeen() && !ui.openId && ui.mode === "carousel" && performance.now() < 15000;
+      if (guide.open || lb.open || shareUI.open || guideDue) return askMailSoon(1500);
+      mail.asked = true; mail.check = false;
+      syncUI.mode = "mail"; syncUI.msg = "";
+      if (syncUI.open) { renderSyncModal(); const f = $("#syncModal .ml-check"); if (f) f.focus({ preventScroll: true }); } else openSyncModal();
+    }, ms);
+  }
+  // record the answer (closing the question without ticking the box means no)
+  async function answerMail(optIn) {
+    syncUI.mode = "";
+    if (mail.row !== null || !sync.user) return;
+    mail.row = { opted_in: !!optIn, lang: LANG };
+    try {
+      const r = await sync.client.from("email_prefs").insert({ user_id: sync.user.id, opted_in: !!optIn, lang: LANG });
+      if (r.error && r.error.code !== "23505") throw r.error;
+      if (optIn) toast(L.mlOn);
+    } catch (e) { mail.row = null; mail.asked = false; /* ask again on the next visit */ }
+    if (syncUI.open) renderSyncModal();
+  }
+  async function setMailOpt(on) {
+    if (!mail.row || mail.busy || !sync.user) return;
+    const prev = mail.row.opted_in;
+    mail.busy = true; mail.row.opted_in = on; renderSyncModal();
+    try {
+      const r = await sync.client.from("email_prefs").update({ opted_in: on, lang: LANG }).eq("user_id", sync.user.id).select("opted_in");
+      if (r.error || !r.data || !r.data.length) throw r.error || new Error("none");
+      mail.row.lang = LANG;
+      syncUI.msg = on ? L.mlOn : L.mlOff; syncUI.msgKind = "ok";
+    } catch (e) { mail.row.opted_in = prev; syncUI.msg = L.mlFail; syncUI.msgKind = "warn"; }
+    mail.busy = false;
+    if (syncUI.open) renderSyncModal();
+  }
+  function mailLangChanged() {
+    if (!mail.row || !sync.user || !sync.client || mail.row.lang === LANG) return;
+    mail.row.lang = LANG;
+    sync.client.from("email_prefs").update({ lang: LANG }).eq("user_id", sync.user.id).then(() => {}, () => {});
+  }
   function onSession(user, ev) {
     const was = sync.user;
     sync.user = user;
     if (user && (!was || was.id !== user.id)) {
       sync.fails = 0;
+      mail.row = undefined; mail.asked = false;
       setStatus("syncing");
       startRealtime();
       syncCycle();
+      loadMailPref();
     } else if (!user && was) {
       stopRealtime();
+      mail.row = undefined; clearTimeout(mail.waitT);
+      if (syncUI.mode === "mail") syncUI.mode = "";
       clearTimeout(sync.pushTimer); clearTimeout(sync.retryTimer);
       setStatus("local");
     } else renderSyncBtn();
@@ -1991,19 +2062,38 @@
       else if (a.dataset.sy === "login-google") signIn("google");
       else if (a.dataset.sy === "logout") signOut();
       else if (a.dataset.sy === "now") { sync.lastPull = Date.now(); syncCycle(); }
+      else if (a.dataset.sy === "ml-check") { mail.check = !mail.check; a.setAttribute("aria-checked", String(mail.check)); a.classList.toggle("on", mail.check); }
+      else if (a.dataset.sy === "ml-ok") closeSyncModal(mail.check);
+      else if (a.dataset.sy === "ml-toggle") setMailOpt(!(mail.row && mail.row.opted_in));
     });
     document.body.appendChild(m);
     return m;
   }
+  const MAIL_ICON = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none"/><path d="m4 7 8 6 8-6" fill="none"/></svg>`;
+  function renderMailAsk(m) {
+    const email = sync.user && sync.user.email;
+    m.innerHTML = `<div class="sm-back"></div>
+      <div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="smTitle">
+        <button class="sm-x" data-sy="close" aria-label="${esc(L.close)}">${ICON.x}</button>
+        <div class="sm-orb ml" aria-hidden="true"><i></i>${MAIL_ICON}</div>
+        <h2 id="smTitle">${esc(L.mlTitle)}</h2>
+        <p class="sm-lead">${esc(L.mlLead)}</p>
+        <button class="ml-check${mail.check ? " on" : ""}" role="checkbox" aria-checked="${mail.check}" data-sy="ml-check"><span class="ml-box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="ml-txt"><b>${esc(L.mlCheck)}</b>${email ? `<small>${esc(L.mlTo(email))}</small>` : ""}</span></button>
+        <button class="sm-gh ml-ok" data-sy="ml-ok"><span>${esc(L.mlOk)}</span></button>
+        <p class="sm-note">${esc(L.mlNote)}</p>
+      </div>`;
+  }
   function renderSyncModal() {
     const m = ensureModal();
+    if (syncUI.mode === "mail" && sync.user) return renderMailAsk(m);
     const u = sync.user, av = avatarOf(u);
     const rows = [[ICON.heart, L.syRow1], [ICON.bookmark, L.syRow2], [SYNC_ICON, L.syRow3]].map(([ic, tx]) => `<li><span class="sm-ic">${ic}</span><span>${esc(tx)}</span></li>`).join("");
     const body = u
       ? `<div class="sm-user"><span class="sm-av">${av ? `<img alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : GH_ICON}</span>
           <div class="sm-who"><b>${esc(loginOf(u))}</b><span><i class="sdot sd-${sync.status === "local" ? "synced" : esc(sync.status)}" aria-hidden="true"></i>${esc(statusText())}</span></div></div>
         <div class="sm-actions"><button class="sm-btn ghost" data-sy="now" ${syncUI.busy || sync.status === "syncing" ? "disabled" : ""}>${esc(L.syNow)}</button>
-          <button class="sm-btn ghost danger" data-sy="logout" ${syncUI.busy ? "disabled" : ""}>${esc(L.syLogout)}</button></div>`
+          <button class="sm-btn ghost danger" data-sy="logout" ${syncUI.busy ? "disabled" : ""}>${esc(L.syLogout)}</button></div>
+        ${mail.row ? `<button class="ml-row" role="switch" aria-checked="${!!mail.row.opted_in}" data-sy="ml-toggle" ${mail.busy ? "disabled" : ""}><span class="sm-ic">${MAIL_ICON}</span><span class="ml-rt"><b>${esc(L.mlRow)}</b><small>${esc(L.mlRowSub)}</small></span><span class="ml-sw" aria-hidden="true"><i></i></span></button>` : ""}`
       : `<div class="sm-logins"><button class="sm-gh" data-sy="login" ${syncUI.busy ? "disabled" : ""}>${GH_ICON}<span>${esc(syncUI.busy && syncUI.provider === "github" ? L.syWait : L.syLogin)}</span></button>
         <button class="sm-gh" data-sy="login-google" ${syncUI.busy ? "disabled" : ""}>${GOOGLE_ICON}<span>${esc(syncUI.busy && syncUI.provider === "google" ? L.syWait : L.syLoginGoogle)}</span></button></div>
         <p class="sm-note">${esc(L.syPrivacy)}</p>`;
@@ -2025,12 +2115,13 @@
     const m = ensureModal();
     m.hidden = false;
     document.body.classList.add("sm-open");
-    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".ml-check, .sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
     // start loading the library right away so the login click is instant
     ensureClient().catch(() => { /* shown when the user tries to sign in */ });
   }
-  function closeSyncModal() {
+  function closeSyncModal(mailAnswer) {
     const m = $("#syncModal"); if (!m) return;
+    if (syncUI.mode === "mail") answerMail(mailAnswer === true);
     syncUI.open = false; syncUI.msg = ""; syncUI.busy = false;
     m.classList.remove("on");
     document.body.classList.remove("sm-open");

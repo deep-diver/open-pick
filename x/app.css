@@ -643,6 +643,26 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
 .sm-msg.warn { background: rgba(255, 181, 71, .1); border-color: rgba(255, 181, 71, .35); color: #ffd9a0; }
 .sm-msg.ok { background: rgba(52, 245, 197, .09); border-color: rgba(52, 245, 197, .3); color: #a6ffe6; }
 body.sm-open { overflow: hidden; }
+/* update emails: one-time question and the switch in the sync dialog */
+.sm-orb.ml .ic { animation: none; }
+.ml-check { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px; margin: 0 0 14px; border-radius: 18px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .05); color: var(--ink); transition: background .2s, border-color .2s; }
+.ml-check:hover { background: rgba(255, 255, 255, .09); }
+.ml-check.on { border-color: rgba(143, 152, 255, .7); background: rgba(143, 152, 255, .12); }
+.ml-box { width: 30px; height: 30px; flex: none; border-radius: 9px; border: 2px solid var(--line2); display: grid; place-items: center; color: transparent; transition: background .2s, border-color .2s, color .2s; }
+.ml-box svg { width: 20px; height: 20px; }
+.ml-check.on .ml-box { background: #fff; border-color: #fff; color: #0b0b12; }
+.ml-txt { display: grid; gap: 4px; min-width: 0; }
+.ml-txt b { font-size: 17px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+.ml-txt small, .ml-rt small { font-size: 14px; color: var(--ink2); overflow-wrap: anywhere; }
+.ml-row { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; margin-top: 12px; padding: 12px 14px; border-radius: 18px; border: 1px solid var(--line); background: rgba(255, 255, 255, .045); color: var(--ink); transition: background .2s; }
+.ml-row:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
+.ml-row:disabled { opacity: .7; cursor: progress; }
+.ml-rt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ml-rt b { font-size: 16px; font-weight: 800; }
+.ml-sw { width: 50px; height: 30px; flex: none; border-radius: 99px; background: rgba(255, 255, 255, .14); position: relative; transition: background .25s; }
+.ml-sw i { position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .3s var(--spring); }
+.ml-row[aria-checked="true"] .ml-sw { background: linear-gradient(120deg, #8f98ff, #ff5fa2); }
+.ml-row[aria-checked="true"] .ml-sw i { transform: translateX(20px); }
 @media (max-width: 600px) {
   .sm { place-items: end center; padding: 0; }
   .sm-card { width: 100%; max-height: 92svh; border-radius: 28px 28px 0 0; padding: 30px 20px calc(24px + env(safe-area-inset-bottom)); transform: translateY(60px); }
