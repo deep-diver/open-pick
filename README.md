@@ -10,7 +10,7 @@ Site: https://openpick.dev/
 
 [openpick.dev](https://openpick.dev/) collects X posts where people show something they actually built with commercial AI (Claude, Codex, Gemini, Cursor, Grok…) or open models (Qwen, Ollama, llama.cpp…). Most posts have 100+ likes or bookmarks. The site refreshes every 6 hours, and the one-line summaries are written by AI.
 
-The app has four views: **Carousel**, **Catch up**, **Board** and **Community**. A multi-select status filter (Unseen / Liked / Saved / Hidden) works across views. The UI is in Korean and English (`/en/` is the English entry point). Each post has a share page with a preview card.
+The app has four views: **Carousel**, **Catch up**, **Board** and **Community**. The view tabs and a multi-select status filter (Unseen / Liked / Saved / Hidden) live in a floating dock at the bottom of the screen (long-press or hover a button for a short explanation). **Unseen** means no interaction yet: not liked, not saved, not hidden. The filter works across views. The detail page shows the post text and reply highlights translated into the UI language, with a toggle for the original (translations are stored in the dataset as `text_lang` / `text_ko` / `text_en`; the original is used when a translation is missing). The UI is in Korean and English (`/en/` is the English entry point). Each post has a share page with a preview card.
 
 ## Architecture
 
@@ -117,10 +117,10 @@ node gen.mjs --only <id>,<id>   # rebuild specific posts
 `x/index.html` loads the CSS and scripts with a `?v=` query string:
 
 ```html
-<link rel="stylesheet" href="app.css?v=35" />
+<link rel="stylesheet" href="app.css?v=37" />
 <script src="sync-core.js?v=18"></script>
 <script src="card.js?v=18"></script>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=36"></script>
 ```
 
 When you change one of these files, raise its `?v=` number in `x/index.html`. Otherwise returning visitors may keep running a cached copy.

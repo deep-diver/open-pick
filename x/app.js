@@ -12,7 +12,7 @@
       heroH1: `사람들이 AI로 <span class="grad">진짜 만든 것</span>만 골랐어`,
       about: "이게 뭐야?",
       about1: "상용 AI(Claude, Codex, Gemini, Cursor, Grok…)나 오픈 모델(Qwen, Ollama, llama.cpp…)로 직접 만든 걸 보여준 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 한 줄 요약은 AI가 썼어.",
-      about2: `관심·저장·숨김, 본 글은 이 브라우저(localStorage)에 저장되고, 위쪽 동기화에서 GitHub나 Google로 로그인하면 기기끼리 이어져. 마지막 방문 시각은 기기마다 따로야. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
+      about2: `'안 본 것'은 관심·저장·숨김을 아직 하나도 안 누른 글이야. 관심·저장·숨김 표시는 이 브라우저(localStorage)에 저장되고, 위쪽 동기화에서 GitHub나 Google로 로그인하면 기기끼리 이어져. 마지막 방문 시각은 기기마다 따로야. 데이터는 <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face 데이터셋</a>에서 바로 불러와.`,
       loading: "불러오는 중…",
       loadFail: "불러오기 실패",
       loadErr: (m) => `데이터를 못 불러왔어 (${m}). 잠시 뒤 새로고침해줘.`,
@@ -22,12 +22,18 @@
       nextUpdAt: (t) => `다음 업데이트 ${t} KST`,
       stats: ["사례", "좋아요 합계", "북마크 합계", "등장한 도구"],
       tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드", community: "커뮤니티" },
+      dockLabel: "보기 방식과 상태 필터",
+      tabNavLabel: "보기 방식",
+      tabTip: { carousel: "캐러셀: 카드를 한 장씩 자동으로 넘겨 봐", catchup: "따라잡기: 새 글을 주제별로 훑어봐", board: "보드: 모든 글을 카드로 모아 정렬해서 봐", community: "커뮤니티: 다른 사람들이 많이 고른 글" },
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "저장", chipHidden: "숨김",
+      fltTip: { unseen: "안 본 것: 관심·저장·숨김을 아직 안 누른 글만 보기", liked: "관심: 하트 누른 글만 보기", saved: "저장: 북마크한 글만 보기", hidden: "숨긴 글만 보기" },
+      speedBtn: "넘김 속도",
+      trTranslated: "번역", trOriginal: "원문", trToggle: "번역과 원문 전환", trShowOrig: "원문 보기", trShowTr: "번역 보기", trBadge: "번역됨", trPostLabel: "원문 번역",
       guideBtn: "사용법 보기",
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "자세히", tapNext: "다음",
-        tabs: "보기 방식: 새 글·전체·남들 픽", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
+        tabs: "아래 탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
         like: "관심: 더 자주 나와", save: "북마크: 저장함으로", hide: "노관심: 안 볼래", actions: "관심은 더 자주, 북마크는 저장함으로, 노관심은 숨기기!",
-        chips: "눌러서 안 본 것·관심·저장·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 것·관심·저장·숨김을 눌러 골라 봐 (여러 개 가능). 캐러셀·따라잡기·보드에 똑같이 적용돼",
+        chips: "눌러서 안 본 것(관심·저장·숨김을 아직 안 누른 글)·관심·저장·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 것(아직 아무 반응 안 한 글)·관심·저장·숨김을 눌러 골라 봐 (여러 개 가능). 꾹 누르면 설명이 떠. 캐러셀·따라잡기·보드에 똑같이 적용돼",
         sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
@@ -37,9 +43,9 @@
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
       detailBtn: "자세히", xOriginal: "X 원문",
       like: "관심", bookmark: "북마크", nope: "노관심",
-      fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로", fltTitle: (k) => ({ unseen: "안 본 글만 켜기/끄기", liked: "관심 누른 글 켜기/끄기", saved: "저장한 글 켜기/끄기", hidden: "숨긴 글 켜기/끄기" }[k]),
-      fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "위쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
-      dgFiltered: (n) => `고른 조건에 맞는 글 <em>${n}건</em>`, dgFilteredSub: "위쪽 상태 필터가 켜져 있어서, 새 글 말고 모든 기간의 글에서 골랐어.",
+      fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로",
+      fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
+      dgFiltered: (n) => `고른 조건에 맞는 글 <em>${n}건</em>`, dgFilteredSub: "아래 상태 필터가 켜져 있어서, 새 글 말고 모든 기간의 글에서 골랐어.",
       doneH: "다 봤어!", doneP: "남은 카드가 없어. 아래 저장함이나 숨긴 항목에서 되돌릴 수 있어.",
       savedBox: "저장함", hiddenBox: "숨긴 항목", remove: "빼기", undo: "되돌리기",
       savedEmpty: "북마크한 카드가 여기 모여. 마음에 들면 🔖 눌러봐.", none: "없음",
@@ -121,7 +127,7 @@
       heroH1: `Only the things people <span class="grad">actually built with AI</span>`,
       about: "What is this?",
       about1: "Only X posts where someone shows what they built with commercial AI (Claude, Codex, Gemini, Cursor, Grok…) or open models (Qwen, Ollama, llama.cpp…). Mostly posts with 100+ likes or bookmarks, refreshed every 6 hours. The one-line summaries are written by AI.",
-      about2: `Likes, saves, hidden and seen posts are kept in this browser (localStorage), and Sync at the top lets you sign in with GitHub or Google to carry them across devices. Your last visit stays per device. The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
+      about2: `"Unseen" means posts you haven't liked, saved or hidden yet. Your likes, saves and hidden posts are kept in this browser (localStorage), and Sync at the top lets you sign in with GitHub or Google to carry them across devices. Your last visit stays per device. The data comes straight from a <a href="https://huggingface.co/datasets/chansung/open-pick-media" target="_blank" rel="noopener">Hugging Face dataset</a>.`,
       loading: "Loading…",
       loadFail: "Couldn't load",
       loadErr: (m) => `Couldn't load the data (${m}). Please refresh in a moment.`,
@@ -131,12 +137,18 @@
       nextUpdAt: (t) => `Next update ${t} KST`,
       stats: ["Posts", "Total likes", "Total bookmarks", "Tools featured"],
       tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board", community: "Community" },
+      dockLabel: "Views and status filters",
+      tabNavLabel: "Views",
+      tabTip: { carousel: "Carousel: flip through cards one at a time, automatically", catchup: "Catch up: skim new posts by topic", board: "Board: every post as cards you can sort and filter", community: "Community: what other people picked most" },
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
+      fltTip: { unseen: "Unseen: posts you haven't liked, saved or hidden yet", liked: "Liked: only posts you hearted", saved: "Saved: only bookmarked posts", hidden: "Hidden: only posts you hid" },
+      speedBtn: "Auto-advance speed",
+      trTranslated: "Translated", trOriginal: "Original", trToggle: "Switch between translation and original", trShowOrig: "Show original", trShowTr: "Show translation", trBadge: "Translated", trPostLabel: "Original post, translated",
       guideBtn: "How to use",
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "details", tapNext: "next",
-        tabs: "4 ways to browse", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
+        tabs: "Switch views down here: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
         like: "Like: see it more", save: "Save: to Saved box", hide: "Skip: hide it", actions: "Like shows it more, Save keeps it, Skip hides it!",
-        chips: "Tap to pick Unseen, Liked, Saved, Hidden (several at once)", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Tap to pick Unseen, Liked, Saved, Hidden (several at once). Applies to Carousel, Catch up and Board",
+        chips: "Tap to pick Unseen (nothing liked, saved or hidden yet), Liked, Saved, Hidden (several at once)", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Tap to pick Unseen (no reaction yet), Liked, Saved, Hidden (several at once). Press and hold for a hint. Applies to Carousel, Catch up and Board",
         sync: "Sign in to sync across devices", lang: "Switch language" },
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
@@ -146,8 +158,8 @@
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
       detailBtn: "Details", xOriginal: "View on X",
       like: "Like", bookmark: "Save", nope: "Skip",
-      fltGroup: "Filter by status (pick several)", fltReset: "Back to default view", fltTitle: (k) => ({ unseen: "Toggle unseen posts", liked: "Toggle liked posts", saved: "Toggle saved posts", hidden: "Toggle hidden posts" }[k]),
-      fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter above, or go back to the default view.",
+      fltGroup: "Filter by status (pick several)", fltReset: "Back to default view",
+      fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.",
       dgFiltered: (n) => `<em>${n} posts</em> match your filter`, dgFilteredSub: "A status filter is on, so this picks from all time, not just what is new.",
       doneH: "You're all caught up!", doneP: "No cards left. Bring some back from your saved or hidden list below.",
       savedBox: "Saved", hiddenBox: "Hidden", remove: "Remove", undo: "Undo",
@@ -264,7 +276,15 @@
     const ps = document.querySelectorAll(".desc p");
     if (ps[0]) ps[0].innerHTML = L.about1;
     if (ps[1]) ps[1].innerHTML = L.about2;
-    document.querySelectorAll("#modebar button[data-mode]").forEach((b) => { b.textContent = L.tabs[b.dataset.mode]; });
+    document.querySelectorAll("#modebar button[data-mode]").forEach((b) => {
+      const m = b.dataset.mode, l = b.querySelector(".dk-l");
+      if (l) l.textContent = L.tabs[m];
+      b.setAttribute("aria-label", L.tabTip[m]); b.setAttribute("data-tip", L.tabTip[m]);
+    });
+    const dk = $("#dock"), mb = $("#modebar"), cb = $("#chips");
+    if (dk) dk.setAttribute("aria-label", L.dockLabel);
+    if (mb) mb.setAttribute("aria-label", L.tabNavLabel);
+    if (cb) cb.setAttribute("aria-label", L.fltGroup);
     document.querySelectorAll("#langToggle button").forEach((b) => { b.classList.toggle("on", b.dataset.lang === LANG); b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)); });
     moveLangInd();
     renderSyncBtn();
@@ -280,6 +300,8 @@
     set('.sf-links a[href="privacy/"]', esc(L.privacy));
     set('.sf-links a[href="terms/"]', esc(L.terms));
     renderNextUpd();
+    updateChips();
+    moveTabInd(); syncDockH();
   }
   function setLang(lang) {
     if (lang !== "ko" && lang !== "en") return;
@@ -291,7 +313,7 @@
     } catch (e) { /* ignore */ }
     if (lang === LANG) return;
     closeShare();
-    LANG = lang; L = I18N[lang];
+    LANG = lang; L = I18N[lang]; ui.orig = {};
     applyLangChrome();
     mailLangChanged();
     if (syncUI.open) renderSyncModal();
@@ -466,6 +488,7 @@
     ext: svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
     back: svg('<path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
     gear: svg('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 4.6l1.6 1.2-1.8 3.1-1.9-.7a7.6 7.6 0 0 1-1.9 1.1l-.3 2h-3.6l-.3-2a7.6 7.6 0 0 1-1.9-1.1l-1.9.7-1.8-3.1 1.6-1.2a7.4 7.4 0 0 1 0-2.2L2.6 9.7l1.8-3.1 1.9.7a7.6 7.6 0 0 1 1.9-1.1l.3-2h3.6l.3 2a7.6 7.6 0 0 1 1.9 1.1l1.9-.7 1.8 3.1-1.6 1.2a7.4 7.4 0 0 1 0 2.2z" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+    globe: svg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="2"/>'),
     check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'),
     repost: svg('<path d="M7 7h10l-2.5-2.5M17 17H7l2.5 2.5M4 12V9.5A2.5 2.5 0 0 1 6.5 7M20 12v2.5A2.5 2.5 0 0 1 17.5 17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'),
     reply: svg('<path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>'),
@@ -508,13 +531,11 @@
     const top = st.getBoundingClientRect().top + window.scrollY;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     const min = mobileQ.matches ? 520 : 540, max = mobileQ.matches ? 980 : 860;
-    // leave room for the site footer (support + policy links) under the card
-    const ft = $("#siteFoot");
-    const foot = ft ? ft.getBoundingClientRect().height : 0;
-    const h = Math.max(min, Math.min(max, vh - top - (mobileQ.matches ? 12 : 28) - foot));
+    // the card ends above the floating dock, so its Like / Save / Skip buttons are never covered
+    const h = Math.max(min, Math.min(max, vh - top - dockReserve() - (mobileQ.matches ? 4 : 8)));
     st.style.setProperty("--stage-h", h + "px");
   }
-  window.addEventListener("resize", () => { refitCarousel(); moveTabInd(); moveLangInd(); });
+  window.addEventListener("resize", () => { syncDockH(); refitCarousel(); moveTabInd(); moveLangInd(); hideDockTip(true); });
   // ---------- carousel text: only whole lines ----------
   // The card is as tall as the rest of the viewport. When the title, gist and the blocks under them need more
   // room than that, the gist gives up lines first, then the blocks under the metrics (stack, links), and only
@@ -655,14 +676,48 @@
   }, true);
 
   function cleanText(t) {
-    return esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${esc(L.linkInText)}</a>`);
+    // a link ends at the first CJK character or closing bracket / sentence punctuation that follows it
+    return esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => {
+      const url = u.match(/^[^\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]*/)[0].replace(/[)\].,;:!?]+$/, "");
+      return `<a href="${url}" target="_blank" rel="noopener">${esc(L.linkInText)}</a>${u.slice(url.length)}`;
+    });
+  }
+  // ---------- translations (detail view) ----------
+  // A post or reply can carry text_lang (language of the original) and text_ko / text_en (translations; the version in the
+  // source language is left out). In the UI language we show the translation with a switch to the original. No switch when the
+  // text is already in the UI language or has no translation stored (the original is shown then).
+  ui.orig = {}; // id -> true while that text shows its original
+  function trView(o) {
+    const src = String(o.text_lang || o.lang || "").toLowerCase().split("-")[0];
+    const tx = o["text_" + LANG];
+    const has = !!tx && src !== LANG;
+    const showOrig = !has || !!ui.orig[o.id];
+    return { has, showOrig, text: showOrig ? o.text : tx, src };
+  }
+  const trSegHTML = (id, tv) => `<span class="tr-seg" role="group" aria-label="${esc(L.trToggle)}"><button type="button" data-a="tr-toggle" data-id="${id}" data-v="tr" aria-pressed="${!tv.showOrig}" class="${tv.showOrig ? "" : "on"}">${esc(L.trTranslated)}</button><button type="button" data-a="tr-toggle" data-id="${id}" data-v="orig" aria-pressed="${tv.showOrig}" class="${tv.showOrig ? "on" : ""}">${esc(L.trOriginal)}</button></span>`;
+  function postTextHTML(p) {
+    const tv = trView(p);
+    return `<div class="tr-box" data-tr="${p.id}"><div class="tr-head"><h3 class="sec-label">${esc(tv.has && !tv.showOrig ? L.trPostLabel : L.original)} <span class="muted">(${esc(tv.has && !tv.showOrig ? `${tv.src || "?"} → ${LANG}` : p.text_lang || p.lang || "")})</span></h3>${tv.has ? trSegHTML(p.id, tv) : ""}</div><div class="orig">${cleanText(tv.text)}</div></div>`;
+  }
+  function replyHTML(r) {
+    const tv = trView(r);
+    const mini = tv.has ? `<button type="button" class="tr-mini ${tv.showOrig ? "" : "on"}" data-a="tr-toggle" data-id="${r.id}" data-v="${tv.showOrig ? "tr" : "orig"}" aria-label="${esc(tv.showOrig ? L.trShowTr : L.trShowOrig)}">${ICON.globe}<span>${esc(tv.showOrig ? L.trShowTr : L.trShowOrig)}</span>${tv.showOrig ? "" : `<em>${esc(L.trBadge)}</em>`}</button>` : "";
+    return `<div class="reply" data-tr="${r.id}"><a class="rbody" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(tv.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>${mini}</div>`;
+  }
+  function refreshTr(id) {
+    const el = document.querySelector(`[data-tr="${id}"]`), p = BY[ui.openId];
+    if (!el || !p) return;
+    const tmp = document.createElement("div");
+    if (id === p.id) tmp.innerHTML = postTextHTML(p);
+    else { const r = (p.top_replies || []).find((x) => x.id === id); if (!r) return; tmp.innerHTML = replyHTML(r); }
+    el.replaceWith(tmp.firstElementChild);
   }
 
   // ---------- load ----------
   async function boot() {
     bindStatic();
     applyLangChrome();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); fitCarouselText(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); syncDockH(); fitCarouselText(); });
     try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
     try {
@@ -689,20 +744,14 @@
   }
 
   function bindStatic() {
-    $("#modebar").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-mode]");
-      if (!b) return;
-      ui.mode = b.dataset.mode;
-      if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; }
-      render();
-    });
+    bindDock();
+    document.addEventListener("click", (e) => { if (ui.settingsOpen && !e.composedPath().some((n) => n.id === "settings")) { ui.settingsOpen = false; renderSettings(); } });
     window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
     $("#guideBtn")?.addEventListener("click", () => openGuide(false));
     document.addEventListener("visibilitychange", () => { car.lastTs = 0; });
     $("#view").addEventListener("click", onClick);
-    $("#chips")?.addEventListener("click", onClick);
     $("#view").addEventListener("change", onChange);
     $("#view").addEventListener("pointerdown", onDown);
     $("#view").addEventListener("pointerup", onUp);
@@ -737,9 +786,10 @@
     document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
     if (ui.openId) document.body.classList.add("is-detail");
-    document.querySelectorAll("#modebar button").forEach((b) => b.classList.toggle("on", b.dataset.mode === ui.mode));
+    document.querySelectorAll("#modebar button").forEach((b) => { const on = b.dataset.mode === ui.mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
     moveTabInd();
     updateChips();
+    syncDockH();
     if (ui.openId) return renderDetail();
     if (ui.mode !== "carousel") setAmbient("");
     if (ui.mode === "carousel") return renderCarousel();
@@ -768,7 +818,8 @@
   function fMatch(p, sel) {
     sel = sel || S.flt;
     if (S.hidden[p.id]) return sel.includes("hidden");
-    return (sel.includes("unseen") && !S.seen[p.id]) || (sel.includes("liked") && !!S.liked[p.id]) || (sel.includes("saved") && !!S.saved[p.id]);
+    // "unseen" = no reaction yet: not liked, not saved, not hidden (hidden posts were handled above)
+    return (sel.includes("unseen") && !S.liked[p.id] && !S.saved[p.id]) || (sel.includes("liked") && !!S.liked[p.id]) || (sel.includes("saved") && !!S.saved[p.id]);
   }
   // the post the open detail belongs to always stays in the list, so prev/next don't vanish when its mark changes there
   const fShow = (p) => fMatch(p) || p.id === ui.openId;
@@ -776,7 +827,7 @@
     const c = { unseen: 0, liked: 0, saved: 0, hidden: 0 };
     for (const p of POSTS) {
       if (S.hidden[p.id]) { c.hidden++; continue; }
-      if (!S.seen[p.id]) c.unseen++;
+      if (!S.liked[p.id] && !S.saved[p.id]) c.unseen++;
       if (S.liked[p.id]) c.liked++;
       if (S.saved[p.id]) c.saved++;
     }
@@ -809,24 +860,123 @@
     return !S.saved[p.id] && !S.hidden[p.id] ? p : null;
   };
   const limit = () => Number(S.speed) * 1000;
-  const running = () => !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !ui.settingsOpen && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
+  // ---------- floating dock: view tabs + status filters ----------
+  const dsvg = (body) => `<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const DOCK_IC = {
+    unseen: dsvg('<path d="M11 3.6l1.9 5.4 5.4 1.9-5.4 1.9L11 18.2l-1.9-5.4L3.7 10.9 9.1 9z"/><path d="M19 15.3l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>'),
+    liked: dsvg('<path d="M12 20.3s-7.3-4.5-9.1-9C1.7 8.2 3.8 4.8 7.2 4.8c1.9 0 3.4 1 4.8 2.8 1.4-1.8 2.9-2.8 4.8-2.8 3.4 0 5.5 3.4 4.3 6.5-1.8 4.5-9.1 9-9.1 9z"/>'),
+    saved: dsvg('<path d="M6.8 3.8h10.4a1 1 0 0 1 1 1v15.6l-6.2-4-6.2 4V4.8a1 1 0 0 1 1-1z"/>'),
+    hidden: dsvg('<path d="M3.5 3.5l17 17"/><path d="M10.4 6.1A9.6 9.6 0 0 1 12 6c5 0 8.4 4 9.5 6-.5 1-1.4 2.3-2.7 3.5M6.4 7.7C4.5 9 3.1 10.8 2.5 12c1.1 2 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+  };
   function chipsHTML() {
     const c = fCounts();
     const ids = { unseen: "cNew", liked: "cLike", saved: "cSave", hidden: "cHide" };
     const lab = { unseen: L.chipUnseen, liked: L.chipLiked, saved: L.chipSaved, hidden: L.chipHidden };
-    const toggles = FKEYS.map((k) => { const on = fKeeps(k);
-      return `<button type="button" class="fchip f-${k} ${on ? "on" : ""}" data-a="flt" data-k="${k}" aria-pressed="${on}" title="${esc(L.fltTitle(k))}"><i class="cdot ${k === "unseen" ? "new" : k === "liked" ? "like" : k === "saved" ? "save" : "hide"}"></i><span class="fl">${esc(lab[k])}</span><b id="${ids[k]}">${c[k]}</b></button>`; }).join("");
-    return `<div class="fgroup" role="group" aria-label="${esc(L.fltGroup)}">${toggles}</div>` +
-      (fActive() ? `<button type="button" class="fchip-reset" data-a="flt-reset" title="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "") +
-      (ui.mode === "carousel" ? `<button class="chip btn gear ${ui.settingsOpen ? "on" : ""}" data-a="settings" aria-label="${esc(L.settings)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>` : "");
+    const btns = FKEYS.map((k) => { const on = fKeeps(k), tip = L.fltTip[k];
+      return `<button type="button" class="dk dk-f f-${k} ${on ? "on" : ""}" data-a="flt" data-k="${k}" aria-pressed="${on}" aria-label="${esc(`${tip} (${c[k]})`)}" data-tip="${esc(tip)}">${DOCK_IC[k]}<span class="dk-l">${esc(lab[k])}</span><b class="dk-n" id="${ids[k]}">${c[k]}</b></button>`; }).join("");
+    return btns + (fActive() ? `<button type="button" class="dk-reset" data-a="flt-reset" data-tip="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "");
+  }
+  // carousel auto-advance speed: a small chip floating over the top right of the card
+  function speedHTML() {
+    return `<button type="button" class="speed-btn ${ui.settingsOpen ? "on" : ""}" id="speedBtn" data-a="settings" aria-expanded="${ui.settingsOpen}" aria-label="${esc(L.speedBtn)}" title="${esc(L.speedBtn)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>` +
+      (ui.settingsOpen ? `<div class="settings glass speed-pop"><span class="set-l">${esc(L.speedLabel)}</span>
+      <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
+      <span class="set-help">${esc(L.speedHelp)}</span></div>` : "");
+  }
+  function dockReserve() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-h")) || 84; }
+  // keeps --dock-h = dock height + its bottom offset, so content, the card and toasts clear the floating dock
+  function syncDockH() {
+    const d = $("#dock"), inn = d && d.querySelector(".dock-in");
+    if (!inn) return;
+    const bottom = parseFloat(getComputedStyle(d).bottom) || 0;
+    document.documentElement.style.setProperty("--dock-h", Math.ceil(inn.getBoundingClientRect().height + bottom + 12) + "px");
+  }
+  const dockTip = { hideTimer: 0, showTimer: 0, pressTimer: 0, pressed: false, swallowUntil: 0, sx: 0, sy: 0 };
+  function showDockTip(btn) {
+    const el = $("#dockTip"), text = btn && btn.getAttribute("data-tip");
+    if (!el || !text) return;
+    clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer);
+    el.textContent = text; el.hidden = false; el.classList.remove("on");
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = el.offsetWidth, cx = r.left + r.width / 2;
+    const left = Math.max(8, Math.min(vw - w - 8, cx - w / 2));
+    el.style.left = left + "px";
+    el.style.bottom = Math.round(vh - r.top + 10) + "px";
+    el.style.setProperty("--ax", Math.max(14, Math.min(w - 14, cx - left)) + "px");
+    requestAnimationFrame(() => el.classList.add("on"));
+  }
+  function hideDockTip(now) {
+    const el = $("#dockTip");
+    clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer); clearTimeout(dockTip.pressTimer);
+    if (!el || el.hidden) return;
+    el.classList.remove("on");
+    if (now) el.hidden = true; else dockTip.hideTimer = setTimeout(() => { el.hidden = true; }, 160);
+  }
+  function gotoMode(m) {
+    ui.mode = m;
+    if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; }
+    render();
+  }
+  function bindDock() {
+    const dock = $("#dock");
+    if (!dock) return;
+    dock.addEventListener("click", (e) => {
+      if (performance.now() < dockTip.swallowUntil) { e.preventDefault(); e.stopPropagation(); return; } // the click that ends a long press does nothing
+      hideDockTip(true);
+      const tab = e.target.closest("button[data-mode]");
+      if (tab) { gotoMode(tab.dataset.mode); return; }
+      if (e.target.closest("[data-a]")) onClick(e);
+    });
+    // touch: press and hold about 450ms shows what the button does, without toggling it
+    dock.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest("[data-tip]");
+      if (!b || e.pointerType === "mouse") return;
+      dockTip.sx = e.clientX; dockTip.sy = e.clientY; dockTip.pressed = false;
+      clearTimeout(dockTip.pressTimer);
+      dockTip.pressTimer = setTimeout(() => {
+        dockTip.pressed = true; dockTip.swallowUntil = performance.now() + 60000;
+        showDockTip(b);
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) { /* ignore */ }
+      }, 450);
+    });
+    dock.addEventListener("pointermove", (e) => {
+      if (dockTip.pressTimer && !dockTip.pressed && Math.hypot(e.clientX - dockTip.sx, e.clientY - dockTip.sy) > 10) clearTimeout(dockTip.pressTimer);
+    });
+    const endPress = () => {
+      clearTimeout(dockTip.pressTimer);
+      if (dockTip.pressed) {
+        dockTip.pressed = false;
+        dockTip.swallowUntil = performance.now() + 500;
+        clearTimeout(dockTip.hideTimer); dockTip.hideTimer = setTimeout(() => hideDockTip(), 2400);
+      }
+    };
+    dock.addEventListener("pointerup", endPress);
+    dock.addEventListener("pointercancel", endPress);
+    dock.addEventListener("contextmenu", (e) => e.preventDefault());
+    // mouse: hover; keyboard: focus
+    dock.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest("[data-tip]");
+      if (!b) return;
+      clearTimeout(dockTip.showTimer); dockTip.showTimer = setTimeout(() => showDockTip(b), 320);
+    });
+    dock.addEventListener("pointerout", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest("[data-tip]");
+      if (b && !b.contains(e.relatedTarget)) hideDockTip();
+    });
+    dock.addEventListener("focusin", (e) => { const b = e.target.closest("[data-tip]"); if (b && b.matches(":focus-visible")) showDockTip(b); });
+    dock.addEventListener("focusout", () => hideDockTip());
+    document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#dock")) hideDockTip(true); }, true);
+    window.addEventListener("scroll", () => hideDockTip(true), { passive: true });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDockTip(true); });
   }
   function renderCarousel() {
     const v = $("#view");
-    v.innerHTML = `<div id="settings"></div>
-      <div class="car-stage" id="stage"></div>
+    v.innerHTML = `<div class="car-stage" id="stage"></div>
       <div class="lists" id="lists"></div>`;
-    renderSettings();
     renderCard("rise");
     renderLists();
     refitCarousel();
@@ -834,10 +984,7 @@
   function renderSettings() {
     const el = $("#settings");
     if (!el) return;
-    el.innerHTML = ui.settingsOpen ? `<div class="settings glass"><span class="set-l">${esc(L.speedLabel)}</span>
-      <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
-      <span class="set-help">${esc(L.speedHelp)}</span></div>` : "";
-    refitCarousel();
+    el.innerHTML = speedHTML();
   }
   function updateChips(bump) {
     const c = $("#chips");
@@ -855,13 +1002,13 @@
         <button class="hud-btn ring" data-a="pause" id="pauseBtn" aria-label="${esc(L.pause)}"><svg class="ring-svg" viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" id="ring" cx="22" cy="22" r="19"/></svg><span id="pauseIco">${car.paused ? ICON.play : ICON.pause}</span></button>
         <button class="hud-btn" data-a="next" aria-label="${esc(L.next)}">${ICON.next}</button></div>`;
     const prog = `<div class="car-prog"><i id="prog"></i></div>`;
-    if (!v) return `<div class="car-media text-only"><div class="to">${esc(title(p))}</div>${prog}${taps}${hud}</div>`;
+    if (!v) return `<div class="car-media text-only"><div class="to">${esc(title(p))}</div>${prog}<div class="car-speed" id="settings"></div>${taps}${hud}</div>`;
     const inner = v.kind === "image"
       ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.src)}" data-fb="${esc(v.fb)}"><img class="fg kb" alt="" src="${esc(v.src)}" data-fb="${esc(v.fb)}">`
       : `${v.poster ? `<img class="bg" alt="" aria-hidden="true" src="${esc(v.poster)}" data-fb="${esc(v.pfb)}">` : ""}<div class="vbox"><video class="fg" style="--ar:${vAR(p)}" src="${esc(v.src)}" data-fb="${esc(v.fb)}" poster="${esc(v.poster)}" muted loop playsinline autoplay preload="metadata"></video></div>`;
     return `<div class="car-media">${inner}<div class="media-shade"></div>${prog}
       <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}${n > 1 ? `<span class="tag-kind">+${n - 1}</span>` : ""}</div>
-      ${v.gen ? aiBadge() : ""}${taps}${hud}</div>`;
+      ${v.gen ? aiBadge() : ""}<div class="car-speed" id="settings"></div>${taps}${hud}</div>`;
   }
   function cardHTML(p, kind) {
     const liked = !!S.liked[p.id];
@@ -903,6 +1050,7 @@
     if (!p && fActive()) { setAmbient(""); car.stick = ""; st.innerHTML = filterEmptyHTML(); updateChips(); return; }
     if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p></div>`; return; }
     st.innerHTML = cardHTML(p, kind);
+    renderSettings();
     car.stick = p.id;
     car.elapsed = 0;
     if (!S.seen[p.id]) { S.seen[p.id] = true; persist(); }
@@ -1322,7 +1470,7 @@
     const mt = p.metrics || {};
     const v = visual(p);
     setAmbient(v ? (v.kind === "image" ? v.src : v.poster) : "", acc(p));
-    const repliesHTML = (p.top_replies || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.repliesLabel)}</h3><div class="replies">${p.top_replies.map((r) => `<a class="reply" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(r.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>`).join("")}</div><p class="muted small">${p.replies_updated_at ? esc(L.asOf(fmtTs(ms(p.replies_updated_at)))) : ""}${esc(L.repliesNote)}</p></section>` : "";
+    const repliesHTML = (p.top_replies || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.repliesLabel)}</h3><div class="replies">${p.top_replies.map(replyHTML).join("")}</div><p class="muted small">${p.replies_updated_at ? esc(L.asOf(fmtTs(ms(p.replies_updated_at)))) : ""}${esc(L.repliesNote)}</p></section>` : "";
     const refsHTML = (p.open_models || []).length || (p.open_source_projects || []).length
       ? `<section class="mag-sec">${(p.open_models || []).length ? `<h3 class="sec-label">${esc(L.refsModels)}</h3><div class="lchips wrap">${(p.open_models || []).map(modelChip).join("")}</div>` : ""}${(p.open_source_projects || []).length ? `<h3 class="sec-label" ${(p.open_models || []).length ? 'style="margin-top:16px"' : ""}>${esc(L.refsProjects)}</h3><div class="lchips wrap">${(p.open_source_projects || []).map(projectChip).join("")}</div>` : ""}</section>` : "";
     const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
@@ -1346,7 +1494,7 @@
             <blockquote class="pull"><span class="sec-label">${esc(L.why)}</span><p>${esc(cf(p, "why"))}</p></blockquote>
             ${refsHTML}
             ${linksHTML}
-            <section class="mag-sec"><h3 class="sec-label">${esc(L.original)} <span class="muted">(${esc(p.lang || "")})</span></h3><div class="orig">${cleanText(p.text)}</div>
+            <section class="mag-sec">${postTextHTML(p)}
               <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(L.viewOnX)} ${ICON.ext}</a></section>
             ${repliesHTML}
           </div>
@@ -1397,6 +1545,7 @@
       case "like": toggleLike(); break;
       case "save": if (fActive() || S.saved[car.curId]) markInPlace("save"); else removeCur("save"); break;
       case "hide": if (fActive() || S.hidden[car.curId]) markInPlace("hide"); else removeCur("hide"); break;
+      case "tr-toggle": e.preventDefault(); e.stopPropagation(); ui.orig[id] = el.dataset.v === "orig"; refreshTr(id); break;
       case "flt": toggleFilter(el.dataset.k); break;
       case "flt-reset": setFilter([]); break;
       case "restore": delete S.saved[id]; delete S.hidden[id]; persist(); renderLists(); updateChips(); if (!curPost()) { car.curId = id; car.stick = id; renderCard("rise"); } break;
@@ -2293,24 +2442,24 @@
   function guideSpecs(mobile) {
     const G = L.guide;
     const one = (sel) => $(sel);
-    const chipsEl = () => { const cs = [...document.querySelectorAll("#chips .fchip")].map(gRect).filter(Boolean); return cs.length ? gUnion(cs) : null; };
+    const chipsEl = () => { const cs = [...document.querySelectorAll("#chips .dk-f")].map(gRect).filter(Boolean); return cs.length ? gUnion(cs) : null; };
     const mk = (key, boxes, note, o = {}) => ({ key, boxes: boxes.filter((b) => b.rect), note, ...o });
     const bx = (el, col, pad = 7) => ({ rect: el instanceof Element ? gRect(el) : el, col, pad });
     const btnBoxes = () => [bx(one("#actLike button"), "p", 4), bx(one("#actSave button"), "m", 4), bx(one("#actHide button"), "y", 4)];
     const s = {
-      tabs: mk("tabs", [bx(one("#modebar"), "y", 8)], G.tabs, { sides: ["right", "above", "below"], mw: 330 }),
+      tabs: mk("tabs", [bx(one("#modebar"), "y", 8)], G.tabs, { sides: ["above", "left", "right"], mw: 330 }),
       media: mk("media", [bx(one(".car-media"), "m", 5)], G.media, { sides: ["inside", "below", "above"], mw: 380, taps: true }),
       like: mk("like", [bx(one("#actLike button"), "p", 4)], G.like, { sides: ["above", "below"], mw: 230 }),
       save: mk("save", [bx(one("#actSave button"), "m", 4)], G.save, { sides: ["above", "below"], mw: 230 }),
       hide: mk("hide", [bx(one("#actHide button"), "y", 4)], G.hide, { sides: ["above", "below"], mw: 230 }),
       actions: mk("actions", btnBoxes(), G.actions, { sides: ["above", "below"], mw: 360 }),
-      chips: mk("chips", [bx(chipsEl(), "p", 6)], G.chips, { sides: ["below", "left", "above"], mw: 300 }),
-      speed: mk("speed", [bx(one("#chips .chip.btn"), "y", 6)], G.speed, { sides: ["below", "left", "above"], mw: 280 }),
-      chipsRow: mk("chipsRow", [bx(chipsEl(), "p", 6), bx(one("#chips .chip.btn"), "y", 6)], G.chipsRow, { sides: ["below", "above"], mw: 360 }),
+      chips: mk("chips", [bx(chipsEl(), "p", 6)], G.chips, { sides: ["above", "left"], mw: 300 }),
+      speed: mk("speed", [bx(one("#speedBtn"), "y", 6)], G.speed, { sides: ["below", "left", "above"], mw: 280 }),
+      chipsRow: mk("chipsRow", [bx(chipsEl(), "p", 6)], G.chipsRow, { sides: ["above"], mw: 360 }),
       sync: mk("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["left", "below"], mw: 440 }),
       lang: mk("lang", [bx(one("#langToggle"), "p", 6)], G.lang, { sides: ["right", "below"], mw: 240 }),
     };
-    const order = mobile ? ["tabs", "media", "actions", "chipsRow", "sync", "lang"] : ["sync", "lang", "tabs", "speed", "chips", "like", "save", "hide", "media"];
+    const order = mobile ? ["media", "actions", "speed", "tabs", "chipsRow", "sync", "lang"] : ["sync", "lang", "speed", "like", "save", "hide", "media", "tabs", "chips"];
     return order.map((k) => s[k]).filter((x) => x.boxes.length);
   }
 
@@ -2430,6 +2579,8 @@
     next.classList.toggle("gd-done", last);
     skip.hidden = last;
     dots.innerHTML = mobile ? guide.steps.map((_, i) => `<i class="${i === guide.step ? "on" : ""}"></i>`).join("") : "";
+    // the dock floats at the bottom edge: when a step points at it, the buttons move to the top so they never hide it
+    bar.classList.toggle("top", !!(mobile && specs[0] && gUnion(specs[0].boxes.map((b) => b.rect)).y + gUnion(specs[0].boxes.map((b) => b.rect)).h > H - 96));
     const layer = gd.querySelector(".gd-layer");
     layer.innerHTML = "";
     const barR = gRect(bar);
