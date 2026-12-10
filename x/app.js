@@ -20,6 +20,12 @@
       stats: ["사례", "좋아요 합계", "북마크 합계", "등장한 도구"],
       tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드", community: "커뮤니티" },
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "저장", chipHidden: "숨김",
+      guideBtn: "사용법 보기",
+      guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "자세히", tapNext: "다음",
+        tabs: "보기 방식: 새 글·전체·남들 픽", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
+        like: "관심: 더 자주 나와", save: "북마크: 저장함으로", hide: "노관심: 안 볼래", actions: "관심은 더 자주, 북마크는 저장함으로, 노관심은 숨기기!",
+        chips: "안 본 글 · 관심 · 저장 · 숨김 개수", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 글·관심·저장·숨김 개수야. 옆으로 밀면 ⚙ 자동 넘김 속도(5·10·15초)",
+        sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
       speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.",
@@ -113,6 +119,12 @@
       stats: ["Posts", "Total likes", "Total bookmarks", "Tools featured"],
       tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board", community: "Community" },
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
+      guideBtn: "How to use",
+      guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "details", tapNext: "next",
+        tabs: "4 ways to browse", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
+        like: "Like: see it more", save: "Save: to Saved box", hide: "Skip: hide it", actions: "Like shows it more, Save keeps it, Skip hides it!",
+        chips: "Unseen, liked, saved and hidden counts", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Your counts. Swipe the row sideways for ⚙ auto-advance speed (5, 10, 15s)",
+        sync: "Sign in to sync across devices", lang: "Switch language" },
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
       speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle for details. Keyboard: ← → and Space.",
@@ -237,6 +249,8 @@
     moveLangInd();
     renderSyncBtn();
     if (syncUI.open) renderSyncModal();
+    const gb = $("#guideBtn");
+    if (gb) { gb.setAttribute("aria-label", L.guideBtn); gb.title = L.guideBtn; }
     const bmc = $("#bmcBtn");
     if (bmc) { bmc.setAttribute("aria-label", L.bmc); bmc.title = L.bmc; }
     set("#bmcBtn .bmc-t", esc(L.bmcShort));
@@ -595,6 +609,7 @@
     readHash();
     render();
     requestAnimationFrame(tick);
+    if (!guideSeen() && !ui.openId) setTimeout(() => { if (!guideSeen()) openGuide(true); }, 1100);
   }
 
   function bindStatic() {
@@ -608,6 +623,7 @@
     window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
+    $("#guideBtn")?.addEventListener("click", () => openGuide(false));
     document.addEventListener("visibilitychange", () => { car.lastTs = 0; });
     $("#view").addEventListener("click", onClick);
     $("#view").addEventListener("change", onChange);
@@ -664,7 +680,7 @@
   }
   const curPost = () => (car.curId && !S.saved[car.curId] && !S.hidden[car.curId] ? BY[car.curId] : null);
   const limit = () => Number(S.speed) * 1000;
-  const running = () => !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   function chipsHTML() {
     const pl = pool();
@@ -1284,6 +1300,7 @@
   }
   function onCancel() { if (car.swipe) { car.swipe = null; car.holding = false; } }
   function onKey(e) {
+    if (guide.open) return;
     if (syncUI.open || shareUI.open || lb.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
     if (ui.openId) {
@@ -1982,6 +1999,322 @@
         if (data && data.session) onSession(data.session.user, "INITIAL_SESSION");
       }).catch(() => { setStatus(navigator.onLine ? "error" : "offline"); });
     }
+  }
+
+  // ===== first-visit guide: hand-drawn boxes and notes laid over the live UI =====
+  const GUIDE_KEY = "openpick-x-guide";
+  const GCOL = { y: "#ffe14d", p: "#ff7ab8", m: "#5ff5cc" };
+  const guide = { open: false, mobile: false, step: 0, steps: [], root: null, prevFocus: null, raf: 0, fresh: false, fonts: {}, listening: false };
+  const guideSeen = () => { try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch (e) { return true; } };
+
+  function seeded(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const f1 = (n) => Math.round(n * 10) / 10;
+  // a marker-drawn rectangle: bowed sides, jittered corners, a little overshoot, drawn twice
+  function roughBox(r, seed) {
+    const R = seeded(seed), j = (m) => (R() * 2 - 1) * m;
+    let out = "";
+    for (let pass = 0; pass < 2; pass++) {
+      const k = pass ? 2.6 : 1.6;
+      const P = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(([x, y]) => [x + j(3 * k), y + j(3 * k)]);
+      const s = pass ? 2 : 0;
+      let d = `M${f1(P[s][0] - 5)} ${f1(P[s][1] + j(2))}`;
+      for (let i = 0; i < 4; i++) {
+        const a = P[(s + i) % 4], b = P[(s + i + 1) % 4];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        const b1 = j(Math.min(5, 1.5 + len * 0.02) * k), b2 = j(Math.min(5, 1.5 + len * 0.02) * k);
+        const end = i === 3 ? [a[0] + (b[0] - a[0]) + dx / len * 9, b[1] + dy / len * 9] : b;
+        d += ` C${f1(a[0] + dx / 3 + nx * b1)} ${f1(a[1] + dy / 3 + ny * b1)} ${f1(a[0] + dx * 2 / 3 + nx * b2)} ${f1(a[1] + dy * 2 / 3 + ny * b2)} ${f1(end[0])} ${f1(end[1])}`;
+      }
+      out += (pass ? "|" : "") + d;
+    }
+    return out.split("|");
+  }
+  // a wobbly line from a to b
+  function roughLine(a, b, seed) {
+    const R = seeded(seed), n = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 40));
+    let d = `M${f1(a.x)} ${f1(a.y)}`;
+    for (let i = 1; i <= n; i++) { const t = i / n; d += ` L${f1(a.x + (b.x - a.x) * t + (R() - .5) * 4)} ${f1(a.y + (b.y - a.y) * t + (R() - .5) * 4)}`; }
+    return d;
+  }
+  // a curved arrow from a to its tip b, with a hand-drawn head
+  function roughArrow(a, b, seed) {
+    const R = seeded(seed), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const bend = (R() < .5 ? -1 : 1) * Math.min(46, len * .25);
+    const c1 = [a.x + dx * .3 + nx * bend, a.y + dy * .3 + ny * bend], c2 = [a.x + dx * .72 + nx * bend * .7, a.y + dy * .72 + ny * bend * .7];
+    const tx = b.x - c2[0], ty = b.y - c2[1], tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl;
+    const head = (ang, hl) => { const c = Math.cos(ang), s = Math.sin(ang); return [b.x - (ux * c - uy * s) * hl, b.y - (ux * s + uy * c) * hl]; };
+    const h1 = head(.5 + (R() - .5) * .2, 17), h2 = head(-.5 + (R() - .5) * .2, 15);
+    return `M${f1(a.x)} ${f1(a.y)} C${f1(c1[0])} ${f1(c1[1])} ${f1(c2[0])} ${f1(c2[1])} ${f1(b.x)} ${f1(b.y)} M${f1(h1[0])} ${f1(h1[1])} L${f1(b.x)} ${f1(b.y)} L${f1(h2[0])} ${f1(h2[1])}`;
+  }
+
+  const gRect = (el) => { const r = el && el.getBoundingClientRect(); return r && r.width >= 10 && r.height >= 10 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+  const gUnion = (rs) => { const l = Math.min(...rs.map((r) => r.x)), t = Math.min(...rs.map((r) => r.y)), rt = Math.max(...rs.map((r) => r.x + r.w)), b = Math.max(...rs.map((r) => r.y + r.h)); return { x: l, y: t, w: rt - l, h: b - t }; };
+  const gPad = (r, p) => ({ x: r.x - p, y: r.y - p, w: r.w + p * 2, h: r.h + p * 2 });
+  const gOverlap = (a, b, m = 0) => Math.max(0, Math.min(a.x + a.w + m, b.x + b.w) - Math.max(a.x - m, b.x)) * Math.max(0, Math.min(a.y + a.h + m, b.y + b.h) - Math.max(a.y - m, b.y));
+
+  // what to annotate; every target is measured live and skipped when it is not on screen
+  function guideSpecs(mobile) {
+    const G = L.guide;
+    const one = (sel) => $(sel);
+    const chipsEl = () => { const cs = [...document.querySelectorAll("#chips .chip:not(.btn)")].map(gRect).filter(Boolean); return cs.length ? gUnion(cs) : null; };
+    const mk = (key, boxes, note, o = {}) => ({ key, boxes: boxes.filter((b) => b.rect), note, ...o });
+    const bx = (el, col, pad = 7) => ({ rect: el instanceof Element ? gRect(el) : el, col, pad });
+    const btnBoxes = () => [bx(one("#actLike button"), "p", 4), bx(one("#actSave button"), "m", 4), bx(one("#actHide button"), "y", 4)];
+    const s = {
+      tabs: mk("tabs", [bx(one("#modebar"), "y", 8)], G.tabs, { sides: ["right", "above", "below"], mw: 330 }),
+      media: mk("media", [bx(one(".car-media"), "m", 5)], G.media, { sides: ["inside", "below", "above"], mw: 380, taps: true }),
+      like: mk("like", [bx(one("#actLike button"), "p", 4)], G.like, { sides: ["above", "below"], mw: 230 }),
+      save: mk("save", [bx(one("#actSave button"), "m", 4)], G.save, { sides: ["above", "below"], mw: 230 }),
+      hide: mk("hide", [bx(one("#actHide button"), "y", 4)], G.hide, { sides: ["above", "below"], mw: 230 }),
+      actions: mk("actions", btnBoxes(), G.actions, { sides: ["above", "below"], mw: 360 }),
+      chips: mk("chips", [bx(chipsEl(), "p", 6)], G.chips, { sides: ["below", "left", "above"], mw: 300 }),
+      speed: mk("speed", [bx(one("#chips .chip.btn"), "y", 6)], G.speed, { sides: ["below", "left", "above"], mw: 280 }),
+      chipsRow: mk("chipsRow", [bx(chipsEl(), "p", 6), bx(one("#chips .chip.btn"), "y", 6)], G.chipsRow, { sides: ["below", "above"], mw: 360 }),
+      sync: mk("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["left", "below"], mw: 440 }),
+      lang: mk("lang", [bx(one("#langToggle"), "p", 6)], G.lang, { sides: ["right", "below"], mw: 240 }),
+    };
+    const order = mobile ? ["tabs", "media", "actions", "chipsRow", "sync", "lang"] : ["sync", "lang", "tabs", "speed", "chips", "like", "save", "hide", "media"];
+    return order.map((k) => s[k]).filter((x) => x.boxes.length);
+  }
+
+  function guideFonts() {
+    const fam = LANG === "ko" ? "Gaegu" : "Caveat";
+    if (guide.fonts[fam]) return guide.fonts[fam];
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?family=${fam}:wght@700&display=swap`;
+    const css = new Promise((res) => { link.onload = res; link.onerror = res; });
+    document.head.appendChild(link);
+    const cap = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(res, ms))]);
+    guide.fonts[fam] = cap(css.then(() => (document.fonts ? document.fonts.load(`700 26px ${fam}`, Object.values(L.guide).join(" ") + " 알겠어 Got it 다음 Next") : null)).catch(() => {}), 2500);
+    return guide.fonts[fam];
+  }
+
+  async function openGuide(auto) {
+    if (guide.open || !POSTS.length) return;
+    if (auto && (ui.openId || ui.mode !== "carousel" || lb.open || syncUI.open || shareUI.open)) return;
+    guide.open = true; // pauses the carousel while fonts load
+    try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) { /* ignore */ }
+    guide.prevFocus = document.activeElement;
+    if (shareUI.open) closeShare();
+    let rerendered = false;
+    if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.mode = "carousel"; render(); rerendered = true; }
+    else if (ui.mode !== "carousel") { ui.mode = "carousel"; render(); rerendered = true; }
+    window.scrollTo(0, 0);
+    await Promise.all([guideFonts(), rerendered ? new Promise((r) => setTimeout(r, 700)) : null]);
+    if (!guide.open) return;
+    const gd = document.createElement("div");
+    gd.className = "gd";
+    gd.id = "gd";
+    gd.setAttribute("role", "dialog");
+    gd.setAttribute("aria-modal", "true");
+    gd.setAttribute("aria-label", L.guide.title);
+    gd.lang = LANG;
+    gd.innerHTML = `<svg class="gd-svg" aria-hidden="true"></svg><div class="gd-layer"></div>
+      <div class="gd-bar"><button type="button" class="gd-skip">${esc(L.guide.done)}</button><span class="gd-dots" aria-hidden="true"></span><button type="button" class="gd-next gd-done"></button></div>`;
+    document.body.appendChild(gd);
+    document.documentElement.classList.add("gd-lock");
+    guide.root = gd; guide.step = 0; guide.fresh = true;
+    gd.addEventListener("click", (e) => {
+      if (e.target.closest(".gd-skip")) return closeGuide();
+      if (guide.mobile) guideStep(1); else closeGuide();
+    });
+    if (!guide.listening) {
+      guide.listening = true;
+      window.addEventListener("resize", guideSoon);
+      window.addEventListener("scroll", guideSoon, { passive: true });
+      document.addEventListener("keydown", onGuideKey, true);
+      if (document.fonts) document.fonts.addEventListener("loadingdone", guideSoon);
+    }
+    guideLayout();
+    requestAnimationFrame(() => gd.classList.add("on"));
+    const f = gd.querySelector(guide.mobile ? ".gd-next" : ".gd-done");
+    if (f) f.focus({ preventScroll: true });
+  }
+  function closeGuide() {
+    if (!guide.open) return;
+    guide.open = false;
+    const gd = guide.root; guide.root = null;
+    document.documentElement.classList.remove("gd-lock");
+    if (gd) { gd.classList.remove("on"); setTimeout(() => gd.remove(), 220); }
+    car.lastTs = 0;
+    const back = guide.prevFocus && document.contains(guide.prevFocus) && guide.prevFocus !== document.body ? guide.prevFocus : $("#guideBtn");
+    if (back && back.focus) back.focus({ preventScroll: true });
+  }
+  function onGuideKey(e) {
+    if (!guide.open) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeGuide(); return; }
+    if (e.key === "Tab") {
+      const bs = [...guide.root.querySelectorAll("button")].filter((b) => b.offsetParent !== null);
+      if (!bs.length) return;
+      const i = bs.indexOf(document.activeElement);
+      e.preventDefault();
+      bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus({ preventScroll: true });
+      return;
+    }
+    if (guide.mobile && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); guideStep(e.key === "ArrowRight" ? 1 : -1); return; }
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === " ") e.stopPropagation();
+  }
+  function guideSoon() { if (guide.open && !guide.raf) guide.raf = requestAnimationFrame(() => { guide.raf = 0; guideLayout(); }); }
+  function guideStep(d) {
+    const n = guide.steps.length;
+    const i = guide.step + d;
+    if (i >= n) return closeGuide();
+    if (i < 0) return;
+    guide.step = i; guide.fresh = true;
+    guideLayout(true);
+  }
+
+  function guideLayout(scrollTo) {
+    const gd = guide.root;
+    if (!gd) return;
+    const W = gd.clientWidth, H = gd.clientHeight, M = 10;
+    const mobile = W <= 700;
+    if (mobile !== guide.mobile || !guide.steps.length) { guide.mobile = mobile; guide.step = 0; guide.fresh = true; }
+    gd.classList.toggle("mob", mobile);
+    const all = guideSpecs(mobile);
+    guide.steps = mobile ? all : [0];
+    let specs = all;
+    if (mobile) {
+      if (guide.step >= all.length) guide.step = Math.max(0, all.length - 1);
+      specs = all.length ? [all[guide.step]] : [];
+      if (scrollTo && specs[0]) {
+        const u = gUnion(specs[0].boxes.map((b) => b.rect));
+        if (u.y < 0 || u.y + u.h > H - 90) { window.scrollTo(0, Math.max(0, window.scrollY + u.y - H / 3)); return guideLayout(); }
+      }
+    }
+    const anim = guide.fresh; guide.fresh = false;
+    const vis = (r) => { const iw = Math.max(0, Math.min(r.x + r.w, W) - Math.max(r.x, 0)), ih = Math.max(0, Math.min(r.y + r.h, H) - Math.max(r.y, 0)); return iw * ih >= r.w * r.h * 0.9; };
+    specs = specs.map((sp) => ({ ...sp, boxes: sp.boxes.filter((b) => vis(b.rect)) })).filter((sp) => sp.boxes.length);
+    // bottom bar
+    const bar = gd.querySelector(".gd-bar"), dots = gd.querySelector(".gd-dots"), next = gd.querySelector(".gd-next"), skip = gd.querySelector(".gd-skip");
+    const last = !mobile || guide.step >= guide.steps.length - 1;
+    next.textContent = last ? L.guide.done : L.guide.next;
+    next.classList.toggle("gd-done", last);
+    skip.hidden = last;
+    dots.innerHTML = mobile ? guide.steps.map((_, i) => `<i class="${i === guide.step ? "on" : ""}"></i>`).join("") : "";
+    const layer = gd.querySelector(".gd-layer");
+    layer.innerHTML = "";
+    const barR = gRect(bar);
+    const placed = barR ? [gPad(barR, 6)] : [];
+    const holes = specs.flatMap((sp) => sp.boxes.map((b) => gPad(b.rect, b.pad)));
+    // tap-zone labels inside the media box
+    const extras = [];
+    for (const sp of specs) {
+      if (!sp.taps) continue;
+      const r = sp.boxes[0].rect, y = r.y + r.h * 0.4;
+      [["tapPrev", .15, "y"], ["tapMid", .5, "m"], ["tapNext", .85, "y"]].forEach(([k, fx, c], i) => {
+        const el = document.createElement("div");
+        el.className = "gd-tag"; el.dataset.c = c; el.textContent = L.guide[k];
+        layer.appendChild(el);
+        const w = el.offsetWidth, h = el.offsetHeight, rr = { x: r.x + r.w * fx - w / 2, y: y - h / 2, w, h };
+        el.style.left = f1(rr.x) + "px"; el.style.top = f1(rr.y) + "px";
+        el.style.setProperty("--rot", (i - 1) * 3 + "deg");
+        placed.push(gPad(rr, 4));
+      });
+      extras.push({ a: { x: r.x + r.w * .3, y: r.y + 16 }, b: { x: r.x + r.w * .3, y: r.y + r.h - 16 } }, { a: { x: r.x + r.w * .7, y: r.y + 16 }, b: { x: r.x + r.w * .7, y: r.y + r.h - 16 } });
+    }
+    const meas = document.createElement("div");
+    meas.className = "gd-note gd-meas";
+    layer.appendChild(meas);
+    const clampv = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const notes = [];
+    specs.forEach((sp, si) => {
+      const u = gUnion(sp.boxes.map((b) => b.rect)), up = gPad(u, Math.max(...sp.boxes.map((b) => b.pad)));
+      const own = sp.boxes.map((b) => gPad(b.rect, b.pad));
+      const otherHoles = holes.filter((h) => !own.includes(h));
+      const mw = Math.min(sp.mw || 320, W - 2 * M - 18); // 18 = note side padding
+      let best = null;
+      for (const strict of [true, false]) {
+      if (best) break;
+      [1, .86, .72, .58].forEach((wf, wi) => {
+        meas.textContent = sp.note;
+        meas.style.maxWidth = Math.round(mw * wf) + "px";
+        const w = meas.offsetWidth, h = meas.offsetHeight;
+        sp.sides.forEach((side, sdi) => {
+          for (const gap of side === "inside" ? [0] : [34, 52, 78]) for (const al of side === "inside" ? ["c"] : ["c", "s", "e"]) {
+            let x, y;
+            if (side === "below" || side === "above") {
+              x = al === "c" ? up.x + up.w / 2 - w / 2 : al === "s" ? up.x : up.x + up.w - w;
+              y = side === "below" ? up.y + up.h + gap : up.y - gap - h;
+            } else if (side === "left" || side === "right") {
+              y = al === "c" ? up.y + up.h / 2 - h / 2 : al === "s" ? up.y : up.y + up.h - h;
+              x = side === "right" ? up.x + up.w + gap : up.x - gap - w;
+            } else { x = up.x + up.w / 2 - w / 2; y = up.y + up.h * (mobile ? .58 : .6) - h / 2; }
+            x = clampv(x, M, W - M - w); y = clampv(y, M, H - M - h);
+            const nr = { x, y, w, h };
+            if (side !== "inside" && own.some((o) => gOverlap(nr, o, 6) > 0)) continue;
+            if (placed.some((p) => gOverlap(nr, p, 6) > 0)) continue;
+            // the clamp above can pull a note back onto its own box or off its side; the checks above catch that
+            let cost = sdi * 70 + wi * 18 + gap * .15 + (al === "c" ? 0 : 6);
+            const hit = otherHoles.reduce((a, o) => a + gOverlap(nr, o), 0);
+            if (strict && hit > 0) continue;
+            cost += hit / 12;
+            if (side === "inside") cost += 25;
+            if (!best || cost < best.cost) best = { cost, nr, side, w, h };
+          }
+        });
+      });
+      }
+      if (!best) { // nothing free: slide it up from the bottom of the screen until it clears the other notes
+        meas.style.maxWidth = Math.round(mw * .7) + "px";
+        const w = meas.offsetWidth, h = meas.offsetHeight, x = clampv(u.x, M, W - M - w);
+        let y = H - M - h - (barR ? barR.h + 14 : 0);
+        while (y > M && placed.some((p) => gOverlap({ x, y, w, h }, p, 6) > 0)) y -= 12;
+        best = { nr: { x, y, w, h }, side: "far" };
+      }
+      placed.push(best.nr);
+      notes.push({ sp, si, ...best, u, own });
+    });
+    meas.remove();
+
+    // draw
+    const svg = gd.querySelector(".gd-svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const rr = (r, rad) => `M${f1(r.x + rad)} ${f1(r.y)}h${f1(r.w - 2 * rad)}a${rad} ${rad} 0 0 1 ${rad} ${rad}v${f1(r.h - 2 * rad)}a${rad} ${rad} 0 0 1 -${rad} ${rad}h-${f1(r.w - 2 * rad)}a${rad} ${rad} 0 0 1 -${rad} -${rad}v-${f1(r.h - 2 * rad)}a${rad} ${rad} 0 0 1 ${rad} -${rad}z`;
+    let dim = `M0 0H${W}V${H}H0z`;
+    holes.forEach((h) => { dim += rr(gPad(h, -1), Math.min(16, h.h / 2, h.w / 2)); });
+    let g = `<path class="gd-dim" fill-rule="evenodd" d="${dim}"/>`;
+    const dl = (i) => `style="--d:${(anim ? .12 * i : 0).toFixed(2)}s"`;
+    const cls = anim ? "gd-ink gd-draw" : "gd-ink";
+    let n = 0;
+    notes.forEach((nt) => {
+      nt.sp.boxes.forEach((b, bi) => {
+        const col = GCOL[b.col];
+        const pr = gPad(b.rect, b.pad);
+        roughBox(pr, 101 + nt.si * 17 + bi * 5).forEach((d, k) => { g += `<path class="${cls}" pathLength="1" d="${d}" stroke="${col}" ${k ? 'stroke-width="2" opacity=".55"' : 'stroke-width="3.6"'} ${dl(n++)}/>`; });
+      });
+      // arrow from the note to the nearest box
+      const nr = nt.nr, nc = { x: nr.x + nr.w / 2, y: nr.y + nr.h / 2 };
+      const tgt = nt.sp.boxes.map((b) => gPad(b.rect, b.pad)).sort((a, b) => Math.hypot(a.x + a.w / 2 - nc.x, a.y + a.h / 2 - nc.y) - Math.hypot(b.x + b.w / 2 - nc.x, b.y + b.h / 2 - nc.y))[0];
+      const tip0 = { x: clampv(nc.x, tgt.x, tgt.x + tgt.w), y: clampv(nc.y, tgt.y, tgt.y + tgt.h) };
+      if (nt.side !== "inside" && nt.side !== "far" && !(tip0.x === nc.x && tip0.y === nc.y)) {
+        // pull the tip a few px off the box edge, start at the note edge nearest the tip
+        const from = { x: clampv(tip0.x, nr.x, nr.x + nr.w), y: clampv(tip0.y, nr.y, nr.y + nr.h) };
+        const dx = tip0.x - from.x, dy = tip0.y - from.y, len = Math.hypot(dx, dy);
+        if (len > 22) {
+          const ux = dx / len, uy = dy / len;
+          g += `<path class="${cls}" pathLength="1" d="${roughArrow({ x: from.x + ux * 8, y: from.y + uy * 8 }, { x: tip0.x - ux * 8, y: tip0.y - uy * 8 }, 300 + nt.si * 13)}" stroke="${GCOL[nt.sp.boxes[0].col]}" stroke-width="3.2" ${dl(n++)}/>`;
+        }
+      }
+    });
+    extras.forEach((e, i) => { g += `<path class="${cls} gd-dash" d="${roughLine(e.a, e.b, 700 + i)}" stroke="#fff" stroke-width="2.4" opacity=".75" ${dl(n++)}/>`; });
+    svg.innerHTML = g;
+
+    notes.forEach((nt) => {
+      const el = document.createElement("div");
+      el.className = "gd-note" + (anim ? " gd-pop" : "");
+      el.dataset.c = nt.sp.boxes[0].col;
+      el.textContent = nt.sp.note;
+      el.style.maxWidth = Math.ceil(nt.nr.w - 18) + 3 + "px"; // minus the note padding, plus slack so a fractional text width never wraps
+      el.style.left = f1(nt.nr.x) + "px"; el.style.top = f1(nt.nr.y) + "px";
+      el.style.setProperty("--rot", ((nt.si % 3) - 1) * 1.6 + "deg");
+      el.style.setProperty("--d", (anim ? .12 * (n++) : 0).toFixed(2) + "s");
+      layer.appendChild(el);
+    });
   }
 
   initSync();
