@@ -973,3 +973,16 @@ body.is-detail .fbar, body.mode-community .fbar { display: none; }
 @media (max-width: 374px) { .fchip { font-size: 13px; } .fchip b { font-size: 18px; } .fbar .chip.btn.gear { min-width: 46px; padding: 8px 7px; } }
 @media (max-width: 1000px) and (min-width: 601px) { .fchip { font-size: 15px; padding: 8px 12px; } }
 .flt-empty .es-ico { display: grid; place-items: center; margin: 0 auto; }
+
+/* ---------- next-update countdown (collection runs at 00/06/12/18 KST) ---------- */
+.next-upd { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink2);
+  font-size: 12.5px; padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); pointer-events: auto; cursor: default; }
+.next-upd b { font-weight: 700; color: var(--ink); }
+.next-upd .nu-ico { width: 13px; height: 13px; flex: none; opacity: .75; }
+.nu-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+/* wide screens: the row wrapper dissolves and the pill sits in the top row, just left of the buttons */
+@media (min-width: 1150px) {
+  .nu-row { display: contents; }
+  .next-upd { margin-left: auto; margin-right: -4px; font-size: 13.5px; padding: 6px 13px; }
+  .next-upd .nu-ico { width: 14px; height: 14px; }
+}

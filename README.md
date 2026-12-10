@@ -117,10 +117,10 @@ node gen.mjs --only <id>,<id>   # rebuild specific posts
 `x/index.html` loads the CSS and scripts with a `?v=` query string:
 
 ```html
-<link rel="stylesheet" href="app.css?v=32" />
+<link rel="stylesheet" href="app.css?v=33" />
 <script src="sync-core.js?v=18"></script>
 <script src="card.js?v=18"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 ```
 
 When you change one of these files, raise its `?v=` number in `x/index.html`. Otherwise returning visitors may keep running a cached copy.

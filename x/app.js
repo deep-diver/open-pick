@@ -17,6 +17,9 @@
       loadFail: "불러오기 실패",
       loadErr: (m) => `데이터를 못 불러왔어 (${m}). 잠시 뒤 새로고침해줘.`,
       dataNote: (n, t) => `${n}건 · 갱신 ${t}`,
+      nextUpd: (t) => `다음 업데이트까지 <b>${t}</b>`,
+      nextUpdIn: (h, m) => (h ? `${h}시간` : "") + (h && m ? " " : "") + (m || !h ? `${m}분` : ""),
+      nextUpdAt: (t) => `다음 업데이트 ${t} KST`,
       stats: ["사례", "좋아요 합계", "북마크 합계", "등장한 도구"],
       tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드", community: "커뮤니티" },
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "저장", chipHidden: "숨김",
@@ -123,6 +126,9 @@
       loadFail: "Couldn't load",
       loadErr: (m) => `Couldn't load the data (${m}). Please refresh in a moment.`,
       dataNote: (n, t) => `${n} posts · updated ${t}`,
+      nextUpd: (t) => `Next update in <b>${t}</b>`,
+      nextUpdIn: (h, m) => (h ? `${h}h` : "") + (h && m ? " " : "") + (m || !h ? `${m}m` : ""),
+      nextUpdAt: (t) => `Next update ${t} KST`,
       stats: ["Posts", "Total likes", "Total bookmarks", "Tools featured"],
       tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board", community: "Community" },
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
@@ -273,6 +279,7 @@
     const nav = $(".sf-links"); if (nav) nav.setAttribute("aria-label", L.footNav);
     set('.sf-links a[href="privacy/"]', esc(L.privacy));
     set('.sf-links a[href="terms/"]', esc(L.terms));
+    renderNextUpd();
   }
   function setLang(lang) {
     if (lang !== "ko" && lang !== "en") return;
@@ -300,6 +307,47 @@
     ind.style.width = on.offsetWidth + "px";
     ind.style.transform = `translateX(${on.offsetLeft}px)`;
   }
+  // ---------- next-update countdown ----------
+  // New posts are collected at 00:00, 06:00, 12:00 and 18:00 KST (UTC+9, no DST). Always computed in KST.
+  const KST_OFFSET = 9 * 3600e3;
+  const UPD_SLOT = 6 * 3600e3;
+  let nextUpdTimer = 0;
+  function nextUpdateInfo(now = Date.now()) {
+    const kst = now + KST_OFFSET;
+    const into = ((kst % UPD_SLOT) + UPD_SLOT) % UPD_SLOT;
+    const remain = UPD_SLOT - into; // exactly on a slot -> the following slot
+    const totalMin = Math.max(1, Math.ceil(remain / 60e3));
+    const slot = new Date(kst + remain).getUTCHours(); // shifted clock: UTC fields read as KST
+    return { hours: Math.floor(totalMin / 60), mins: totalMin % 60, slot: `${String(slot).padStart(2, "0")}:00` };
+  }
+  function renderNextUpd() {
+    const el = $("#nextUpd"), txt = $("#nextUpdText");
+    if (!el || !txt) return;
+    const n = nextUpdateInfo();
+    txt.innerHTML = L.nextUpd(L.nextUpdIn(n.hours, n.mins));
+    el.title = L.nextUpdAt(n.slot);
+  }
+  function placeNextUpd() {
+    const row = $("#nextUpdRow"), top = $(".hero-top"), right = $(".top-right");
+    if (!row || !top || !right) return;
+    if (window.matchMedia("(min-width: 1150px)").matches) { if (row.parentElement !== top) top.insertBefore(row, right); }
+    else if (row.previousElementSibling !== top) top.after(row);
+  }
+  function scheduleNextUpd() {
+    clearTimeout(nextUpdTimer);
+    const wait = 60e3 - (Date.now() % 60e3) + 50; // wake just after the next whole minute
+    nextUpdTimer = setTimeout(() => { renderNextUpd(); scheduleNextUpd(); }, wait);
+  }
+  function initNextUpd() {
+    if (!$("#nextUpd")) return;
+    placeNextUpd();
+    renderNextUpd();
+    scheduleNextUpd();
+    const q = window.matchMedia("(min-width: 1150px)");
+    if (q.addEventListener) q.addEventListener("change", placeNextUpd); else if (q.addListener) q.addListener(placeNextUpd);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { renderNextUpd(); scheduleNextUpd(); } });
+  }
+
   let LAST_UPD;
   function renderDataNote() {
     $("#dataNote").textContent = L.dataNote(POSTS.length, LAST_UPD ? fmtTs(LAST_UPD) : "-");
@@ -2495,6 +2543,7 @@
     });
   }
 
+  initNextUpd();
   initSync();
   boot();
 })();
