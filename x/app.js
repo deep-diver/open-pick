@@ -30,14 +30,14 @@
       speedBtn: "넘김 속도",
       trTranslated: "번역", trOriginal: "원문", trToggle: "번역과 원문 전환", trShowOrig: "원문 보기", trShowTr: "번역 보기", trBadge: "번역됨", trPostLabel: "원문 번역",
       guideBtn: "사용법 보기",
-      guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "자세히", tapNext: "다음",
-        tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
+      guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "크게 보기", tapNext: "다음",
+        tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 사진·영상 크게 보기. 꾹 누르면 멈춰! 자세한 내용은 제목이나 '자세히' 버튼으로.",
         like: "관심: 더 자주 나와", save: "북마크: 저장함으로", hide: "노관심: 안 볼래", actions: "관심은 더 자주, 북마크는 저장함으로, 노관심은 숨기기!",
         chips: "눌러서 안 본 것(관심·저장·숨김을 아직 안 누른 글)·관심·저장·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 것(아직 아무 반응 안 한 글)·관심·저장·숨김을 눌러 골라 봐 (여러 개 가능). 꾹 누르면 설명이 떠. 캐러셀·따라잡기·보드에 똑같이 적용돼",
         sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
-      speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.",
+      speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 사진·영상 크게 보기. 자세한 내용은 제목이나 '자세히' 버튼으로 들어가. 키보드 ← → 스페이스도 돼.",
       reco: {
         badge: "추천", badgeX: "탐색", sortForYou: "추천순", sw: "맞춤 추천",
         swOff: "꺼짐: 인기·최신 순서로만 보여줘", swWait: (n) => `관심·저장·숨김을 3개 이상 누르면 취향을 반영해 (지금 ${n}개)`, swOn: (n) => `관심·저장·숨김 ${n}개로 취향을 읽는 중. 4장 중 1장쯤은 새로운 걸 섞어줘`,
@@ -50,7 +50,7 @@
       prev: "이전", next: "다음", pause: "일시정지",
       video: "영상", posted: (d) => `X 게시 ${d}`, postedKst: (d) => `X 게시 ${d} KST`,
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
-      detailBtn: "자세히", xOriginal: "X 원문",
+      detailBtn: "자세히", detailOpen: "자세한 내용 보기", xOriginal: "X 원문",
       like: "관심", bookmark: "북마크", nope: "노관심",
       fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로",
       fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
@@ -154,14 +154,14 @@
       speedBtn: "Auto-advance speed",
       trTranslated: "Translated", trOriginal: "Original", trToggle: "Switch between translation and original", trShowOrig: "Show original", trShowTr: "Show translation", trBadge: "Translated", trPostLabel: "Original post, translated",
       guideBtn: "How to use",
-      guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "details", tapNext: "next",
-        tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
+      guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "enlarge", tapNext: "next",
+        tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle to enlarge the photo or video. Hold to pause! For details, tap the title or the Details button.",
         like: "Like: see it more", save: "Save: to Saved box", hide: "Skip: hide it", actions: "Like shows it more, Save keeps it, Skip hides it!",
         chips: "Tap to pick Unseen (nothing liked, saved or hidden yet), Liked, Saved, Hidden (several at once)", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Tap to pick Unseen (no reaction yet), Liked, Saved, Hidden (several at once). Press and hold for a hint. Applies to Carousel, Catch up and Board",
         sync: "Sign in to sync across devices", lang: "Switch language" },
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
-      speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle for details. Keyboard: ← → and Space.",
+      speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle to enlarge the photo or video. For details, tap the title or the Details button. Keyboard: ← → and Space.",
       reco: {
         badge: "For you", badgeX: "Explore", sortForYou: "For you", sw: "Personalized picks",
         swOff: "Off: plain popularity and freshness order", swWait: (n) => `Like, save or hide 3+ posts and picks start to follow your taste (now ${n})`, swOn: (n) => `Reading your taste from ${n} likes, saves and hides. About 1 card in 4 is something new`,
@@ -174,7 +174,7 @@
       prev: "Previous", next: "Next", pause: "Pause",
       video: "Video", posted: (d) => `Posted ${d}`, postedKst: (d) => `Posted ${d}`,
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
-      detailBtn: "Details", xOriginal: "View on X",
+      detailBtn: "Details", detailOpen: "Open details", xOriginal: "View on X",
       like: "Like", bookmark: "Save", nope: "Skip",
       fltGroup: "Filter by status (pick several)", fltReset: "Back to default view",
       fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.",
@@ -1193,13 +1193,14 @@
           <span class="meta-acts"><span id="likeBadge">${liked ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : ""}</span>
           <button class="share-ico" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button></span></div>
         ${recoLineHTML(reco.why[p.id])}
-        <h2 class="car-title">${esc(title(p))}</h2>
-        <p class="car-gist">${esc(cf(p, "gist"))}</p>
+        <h2 class="car-title" data-a="open">${esc(title(p))}</h2>
+        <p class="car-gist" data-a="open">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
           <div class="st"><b data-count="${m.likes || 0}">${num(m.likes)}</b><span>${esc(L.likes)}</span></div>
           <div class="st"><b data-count="${m.bookmarks || 0}">${num(m.bookmarks)}</b><span>${esc(L.bookmarks)}</span></div>
           <div class="st"><b data-count="${m.reposts || 0}">${num(m.reposts)}</b><span>${esc(L.reposts)}</span></div>
           ${asOfTag(p, "asof st-asof")}
+          <button class="car-detail-chip" data-a="open" aria-label="${esc(L.detailOpen)}" title="${esc(L.detailOpen)}">${DETAIL_ICON}<span>${esc(L.detailBtn)}</span><i aria-hidden="true">›</i></button>
         </div>
         <div class="car-stack">${(window.OPMake && window.OPMake.cardTools(p)) || stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
         ${(p.links || []).length ? `<div class="lchips">${linkChips(p, 4)}</div>` : ""}
@@ -1512,7 +1513,7 @@
         <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
         ${ui.board.sort === "foryou" && ui.mode === "board" ? recoLineHTML((ui.board.why || {})[p.id], true) : ""}
         <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(cf(p, "gist"))}</p>
-        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span>${asOfTag(p, "asof")}</div>
+        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span><span class="bdetail">${esc(L.detailBtn)}<i aria-hidden="true">›</i></span>${asOfTag(p, "asof")}</div>
       </div>
     </article>`;
   }
@@ -1748,7 +1749,7 @@
     if (!el) return;
     const a = el.dataset.a;
     const id = el.dataset.id;
-    if (a.startsWith("tap-") && car.hush) return;
+    if ((a.startsWith("tap-") || a === "open") && car.hush) return; // a swipe or a long press on the title is not a tap
     switch (a) {
       case "zoom": e.stopPropagation(); { const z = el; openLightbox(z.dataset.id, Number(z.dataset.i) || 0); } break;
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
@@ -2015,6 +2016,8 @@
   // ---------- sharing: share sheet, card image, link to the static preview page ----------
   // The share link points at x/p/<id>/ (static page with og tags and a card image), which sends people to #p=<id>.
   // ======================================================================
+  // "open the detail" glyph: a page with lines (not the expand arrows, which mean the media lightbox)
+  const DETAIL_ICON = svg('<rect x="4.5" y="3.5" width="15" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
   const SHARE_ICON = svg('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');
   const LINK_ICON = svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');
   const DL_ICON = svg('<path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');

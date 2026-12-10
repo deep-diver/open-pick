@@ -1160,9 +1160,12 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .car-actions .act, .car-actions .act.like { min-height: 44px; }
   .car-hud { bottom: 8px; }
 }
-/* very short (landscape phones): drop the secondary text blocks, keep title, one gist line and the buttons */
+/* very short (landscape phones): drop the secondary text blocks, keep title, one gist line and the buttons.
+   The stats row stays when it carries the Details chip (the Details / View on X row is hidden at this height). */
 @media (max-height: 480px) {
   .car-text .car-stats, .car-text .car-stack, .car-text .lchips, .car-text .car-links-row { display: none; }
+  .car-text .car-stats:has(> .car-detail-chip) { display: flex; justify-content: flex-end; padding: 0; }
+  .car-text .car-stats:has(> .car-detail-chip) > :not(.car-detail-chip) { display: none; }
   .car-text { padding: 8px 14px 8px; gap: 4px; }
   .car-title { font-size: 18px; }
   .car-gist { font-size: 13.5px; }
@@ -1194,3 +1197,36 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 /* Korean text breaks only between words (spaces), never inside a word: board/catch-up card summaries,
    the detail page's post text and reply highlights, and the catch-up digest text */
 .bcard .gs, .orig, .rtxt, .sec-h p, .lists .muted, .cp-note { word-break: keep-all; overflow-wrap: break-word; }
+
+/* ======================================================================
+   carousel: a visible "자세히 / Details" entry on screens that hide the Details / View on X row
+   (stacked phones and tablets up to 760px wide, and very short landscape screens)
+   ====================================================================== */
+.car-detail-chip { display: none; align-items: center; gap: 5px; padding: 5px 9px 5px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent); background: color-mix(in srgb, var(--acc) 16%, rgba(255, 255, 255, .04));
+  color: #fff; font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap; cursor: pointer;
+  transition: background .2s, transform .3s var(--spring); }
+.car-detail-chip .ic { width: 15px; height: 15px; color: color-mix(in srgb, var(--acc) 60%, #fff); }
+.car-detail-chip i { font-style: normal; font-weight: 700; opacity: .8; margin-left: -1px; }
+.car-detail-chip:hover { background: color-mix(in srgb, var(--acc) 28%, rgba(255, 255, 255, .06)); }
+.car-detail-chip:active { transform: scale(.96); }
+.car-detail-chip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+@media (max-width: 760px), (max-height: 480px) {
+  .car-detail-chip { display: inline-flex; }
+}
+@media (max-height: 700px) {
+  .car-detail-chip { padding: 4px 8px; font-size: 12.5px; }
+  .car-detail-chip .ic { width: 14px; height: 14px; }
+}
+/* the title and the summary open the detail view too */
+.car-text .car-title[data-a], .car-text .car-gist[data-a] { cursor: pointer; }
+/* board / catch-up cards: a small "자세히 ›" cue at the end of the stats row; the whole text area opens the detail */
+.bfoot .bdetail { margin-left: auto; gap: 3px; font-weight: 800; color: color-mix(in srgb, var(--acc) 55%, #fff); white-space: nowrap; }
+.bfoot .bdetail i { font-style: normal; font-size: 17px; line-height: 1; }
+.car-stats > .car-detail-chip { margin-left: auto; align-self: center; flex: none; }
+/* phones: the "as of" line shares its line with the Details chip (date on the left, chip on the right) */
+@media (max-width: 600px) {
+  .car-text .car-stats:has(> .car-detail-chip) > .st-asof { flex-basis: auto; align-self: center; }
+}
+.bfoot { align-items: baseline; }
+.bfoot .bdetail { align-self: center; }
