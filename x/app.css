@@ -913,3 +913,89 @@ html.gd-lock { overflow: hidden; scrollbar-gutter: stable; }
   .sync-btn { height: 32px; padding: 0 9px; }
   .guide-btn { width: 32px; height: 32px; }
 }
+
+/* ---------- liked list (#liked): header button + list view ---------- */
+.liked-btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 13px; border-radius: 999px; border: 1px solid rgba(255, 77, 141, .32);
+  background: linear-gradient(135deg, rgba(255, 77, 141, .16), rgba(255, 95, 162, .06)), rgba(14, 14, 24, .7); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  color: #ffd0e2; font-family: var(--f-disp); font-size: 14px; font-weight: 700; flex: none; white-space: nowrap; cursor: pointer;
+  transition: background .2s, color .2s, border-color .2s, transform .3s var(--spring); }
+.liked-btn:hover { color: #fff; border-color: rgba(255, 120, 170, .6); transform: translateY(-1px); }
+.liked-btn.on { background: linear-gradient(135deg, #ff4d8d, #ff7ab0); color: #2a0614; border-color: transparent; }
+.liked-btn .ic { width: 18px; height: 18px; color: var(--like); }
+.liked-btn.on .ic { color: #2a0614; }
+.liked-btn.on .ic path { fill: currentColor; }
+.lb-n { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: rgba(255, 77, 141, .28); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+.liked-btn.on .lb-n { background: rgba(42, 6, 20, .2); color: #2a0614; }
+.chip.like-chip { cursor: pointer; border-color: rgba(255, 77, 141, .35); }
+.chip.like-chip:hover { background: rgba(255, 77, 141, .16); color: var(--ink); }
+@media (max-width: 600px) { .liked-btn { height: 34px; padding: 0 6px 0 10px; gap: 6px; } .liked-btn .lb-t { display: none; } .lb-n { min-width: 22px; height: 22px; font-size: 12.5px; } }
+@media (max-width: 480px) { .liked-btn { height: 32px; padding: 0 5px 0 8px; gap: 4px; } .liked-btn .ic { width: 16px; height: 16px; } .lb-n { min-width: 20px; height: 20px; padding: 0 5px; font-size: 12px; } }
+
+body.is-liked .hero-main { display: none; }
+body.is-liked .tab-ind { opacity: 0; }
+.liked-view { max-width: 980px; margin: 0 auto; animation: rise .35s var(--out) both; }
+.lk-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 6px 0 22px; }
+.lk-title h2 { margin: 0; display: flex; align-items: center; gap: 12px; font-family: var(--f-disp); font-size: clamp(30px, 3.4vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.lk-title h2 .ic { width: 34px; height: 34px; color: var(--like); filter: drop-shadow(0 0 14px rgba(255, 77, 141, .55)); }
+.lk-count { font-size: .62em; min-width: 1.7em; padding: 2px 12px; border-radius: 999px; background: rgba(255, 77, 141, .2); color: #ffd0e2; text-align: center; font-variant-numeric: tabular-nums; }
+.lk-sub { margin: 6px 0 0; color: var(--ink3); font-size: 15px; }
+.lk-back { order: 2; margin-left: auto; }
+.lk-list { display: flex; flex-direction: column; gap: 16px; }
+.lk-item { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 14px 22px; padding: 16px; border-radius: var(--r-lg); border-left: 3px solid var(--acc); }
+.lk-thumb { grid-row: 1 / span 2; position: relative; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; cursor: pointer; background: color-mix(in srgb, var(--acc) 22%, #111); align-self: start; }
+.lk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--out); }
+.lk-thumb:hover img { transform: scale(1.04); }
+.lk-thumb.text-only { display: grid; place-items: center; padding: 14px; font-weight: 700; font-size: 15px; line-height: 1.4; color: var(--ink2); }
+.lk-vid { position: absolute; right: 10px; bottom: 10px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(8, 8, 14, .7); color: #fff; }
+.lk-vid .ic { width: 15px; height: 15px; }
+.lk-body { min-width: 0; cursor: pointer; }
+.lk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 15px; color: var(--ink3); }
+.lk-who { color: var(--ink2); font-weight: 700; }
+.lk-at { color: #ff9cc0; font-weight: 600; }
+.lk-meta em { font-style: normal; color: var(--save); font-weight: 700; }
+.lk-t { margin: 8px 0 6px; font-size: 22px; line-height: 1.35; font-weight: 800; letter-spacing: -0.015em; word-break: keep-all; overflow-wrap: anywhere; }
+.lk-g { margin: 0; font-size: 17px; line-height: 1.6; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.lk-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lk-acts .ghost-btn { padding: 10px 16px; font-size: 15.5px; }
+.lk-unlike { margin-left: auto; color: #ffb3cd; border-color: rgba(255, 77, 141, .35); }
+.lk-unlike .ic { color: var(--like); }
+.lk-unlike:hover { background: rgba(255, 77, 141, .16); }
+.lk-empty { text-align: center; padding: 56px 24px; border-radius: var(--r-lg); }
+.lk-empty-ico .ic { width: 56px; height: 56px; color: var(--like); opacity: .8; }
+.lk-empty h3 { margin: 14px 0 10px; font-size: 26px; font-weight: 800; }
+.lk-empty p { margin: 0 auto 22px; max-width: 460px; font-size: 17px; line-height: 1.65; color: var(--ink2); word-break: keep-all; }
+.lk-empty .ghost-btn { font-size: 16.5px; padding: 12px 22px; }
+@media (max-width: 600px) {
+  .lk-head { gap: 12px; margin: 2px 0 16px; }
+  .lk-back { order: 0; margin-left: 0; padding: 8px 13px; font-size: 14.5px; }
+  .lk-title { flex: 1 1 100%; }
+  .lk-title h2 { font-size: 30px; }
+  .lk-title h2 .ic { width: 28px; height: 28px; }
+  .lk-item { grid-template-columns: 1fr; grid-template-rows: auto; padding: 12px; gap: 12px; }
+  .lk-thumb { grid-row: auto; aspect-ratio: 16 / 9; }
+  .lk-t { font-size: 20px; }
+  .lk-g { font-size: 16px; }
+  .lk-meta { font-size: 14px; }
+  .lk-acts { gap: 8px; }
+  .lk-acts .ghost-btn { flex: 1 1 auto; justify-content: center; padding: 10px 10px; font-size: 14.5px; }
+  .lk-unlike { margin-left: 0; }
+}
+/* narrow phones: the liked button becomes a round heart with a count badge so the header still fits */
+@media (max-width: 420px) {
+  .liked-btn { position: relative; width: 32px; padding: 0; justify-content: center; gap: 0; }
+  .liked-btn .lb-n { position: absolute; top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; background: var(--like); color: #fff; box-shadow: 0 0 0 2px #0b0b12; }
+  .liked-btn.on .lb-n { background: #fff; color: #2a0614; }
+  .brand { font-size: 15px; gap: 5px; }
+  .brand .logo { width: 22px; height: 22px; }
+  .bx { padding: 0 6px; border-radius: 7px; }
+  .lang button { padding: 4px 7px; }
+}
+@media (max-width: 374px) {
+  .hero-top { gap: 6px; }
+  .top-right { gap: 3px; }
+  .brand { font-size: 13.5px; gap: 4px; }
+  .brand .logo { width: 20px; height: 20px; }
+  .bmc-btn { padding: 0 7px; }
+  .sync-btn { padding: 0 8px; }
+  .guide-btn { width: 30px; }
+}
