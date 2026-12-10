@@ -16,7 +16,7 @@
   "use strict";
   const VERSION = 1;
   const ITEM_FIELDS = ["interest", "bookmark", "hidden", "seen"];
-  const PREF_FIELDS = ["speed", "lang"];
+  const PREF_FIELDS = ["speed", "lang", "filter"]; // filter: comma list of unseen,liked,saved,hidden ("" = default view)
   const LEGACY_TS = 1; // marks that existed before sync was added lose to any real write
   const TOMBSTONE_TTL = 60 * 86400 * 1000;
   const SEEN_TTL = 180 * 86400 * 1000;
@@ -96,7 +96,7 @@
   // the flat view the app uses: sets of ids per flag, plus prefs
   function project(doc) {
     const d = normalize(doc);
-    const v = { liked: {}, saved: {}, hidden: {}, seen: {}, speed: d.prefs.speed, lang: d.prefs.lang };
+    const v = { liked: {}, saved: {}, hidden: {}, seen: {}, speed: d.prefs.speed, lang: d.prefs.lang, filter: d.prefs.filter };
     for (const id of Object.keys(d.items)) {
       const r = d.items[id];
       if (r.interest) v.liked[id] = true;
@@ -128,7 +128,7 @@
         rec[f] = want; rec.fts[f] = stamp; rec.ts = Math.max(rec.ts, stamp); changed = true;
       }
     }
-    const prefView = { speed: view.speed, lang: view.lang };
+    const prefView = { speed: view.speed, lang: view.lang, filter: view.filter };
     for (const f of PREF_FIELDS) {
       const want = typeof prefView[f] === "string" ? prefView[f] : undefined;
       if (want === undefined || d.prefs[f] === want) continue;

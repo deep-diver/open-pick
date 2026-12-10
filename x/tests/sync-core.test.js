@@ -94,4 +94,19 @@ test("normalize survives junk and unknown versions", () => {
   assert.deepStrictEqual(S.project(null).saved, {});
   assert.deepStrictEqual(S.project({ items: { 1: "x", 2: { bookmark: true, ts: 5 } } }).saved, { 2: true });
 });
+test("filter pref: last write wins, an empty string is a real value, undefined never writes", () => {
+  const A = device(), B = device();
+  A.mark({ filter: "liked,saved" }, 100);
+  B.mark({ filter: "unseen" }, 200);
+  assert.strictEqual(S.project(S.merge(A.doc, B.doc)).filter, "unseen");
+  // B resets to the default view later: "" beats the older selection
+  B.mark({ filter: "" }, 300);
+  assert.strictEqual(S.project(S.merge(A.doc, B.doc)).filter, "");
+  // a device that never touched the filter (undefined) keeps what the document has
+  const C = S.applyLocal(A.doc, view({ filter: undefined }), 400);
+  assert.strictEqual(C.changed, false);
+  assert.strictEqual(S.project(C.doc).filter, "liked,saved");
+  // normalize drops non-string junk
+  assert.strictEqual(S.project({ prefs: { filter: 5, fts: {} } }).filter, undefined);
+});
 console.log(`\n${n} tests passed`);

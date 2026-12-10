@@ -20,15 +20,12 @@
       stats: ["사례", "좋아요 합계", "북마크 합계", "등장한 도구"],
       tabs: { carousel: "캐러셀", catchup: "따라잡기", board: "보드", community: "커뮤니티" },
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "저장", chipHidden: "숨김",
-      likedList: "관심목록", likedOpen: "관심 누른 글만 모아 보기", likedEmptyH: "아직 관심 누른 글이 없어",
-      likedEmptyP: "캐러셀에서 ♥ 관심을 누르면 여기에 모여. 관심 누른 글은 캐러셀에서도 더 자주 나와.",
-      likedToFeed: "캐러셀로 가기", likedOrder: "최근에 관심 누른 순", likedDetail: "자세히 보기", likedUnlike: "관심 해제",
       guideBtn: "사용법 보기",
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "자세히", tapNext: "다음",
         tabs: "보기 방식: 새 글·전체·남들 픽", media: "좌우 탭은 이전·다음, 가운데는 자세히. 꾹 누르면 멈춰!",
         like: "관심: 더 자주 나와", save: "북마크: 저장함으로", hide: "노관심: 안 볼래", actions: "관심은 더 자주, 북마크는 저장함으로, 노관심은 숨기기!",
-        chips: "안 본 글 · 관심 · 저장 · 숨김 개수", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 글·관심·저장·숨김 개수야. 옆으로 밀면 ⚙ 자동 넘김 속도(5·10·15초)",
-        sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기", liked: "♥ 누른 글 모아 보기" },
+        chips: "눌러서 안 본 것·관심·저장·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 것·관심·저장·숨김을 눌러 골라 봐 (여러 개 가능). 캐러셀·따라잡기·보드에 똑같이 적용돼",
+        sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
       speedHelp: "스와이프로 넘기고, 꾹 누르면 멈춰. 미디어 왼쪽·오른쪽 탭은 이전·다음, 가운데는 자세히. 키보드 ← → 스페이스도 돼.",
@@ -37,10 +34,13 @@
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글", quotes: "인용",
       detailBtn: "자세히", xOriginal: "X 원문",
       like: "관심", bookmark: "북마크", nope: "노관심",
+      fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로", fltTitle: (k) => ({ unseen: "안 본 글만 켜기/끄기", liked: "관심 누른 글 켜기/끄기", saved: "저장한 글 켜기/끄기", hidden: "숨긴 글 켜기/끄기" }[k]),
+      fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "위쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
+      dgFiltered: (n) => `고른 조건에 맞는 글 <em>${n}건</em>`, dgFilteredSub: "위쪽 상태 필터가 켜져 있어서, 새 글 말고 모든 기간의 글에서 골랐어.",
       doneH: "다 봤어!", doneP: "남은 카드가 없어. 아래 저장함이나 숨긴 항목에서 되돌릴 수 있어.",
       savedBox: "저장함", hiddenBox: "숨긴 항목", remove: "빼기", undo: "되돌리기",
       savedEmpty: "북마크한 카드가 여기 모여. 마음에 들면 🔖 눌러봐.", none: "없음",
-      toastSaved: "저장함에 넣었어", toastHidden: "숨겼어",
+      toastSaved: "저장함에 넣었어", toastHidden: "숨겼어", unmarked: "표시를 풀었어",
       agoHours: (n) => `${n}시간`, agoDays: (n) => `${n}일`,
       triSave: "저장", triSkip: "건너뜀",
       digestEyebrow: "DIGEST · 따라잡기",
@@ -122,15 +122,12 @@
       stats: ["Posts", "Total likes", "Total bookmarks", "Tools featured"],
       tabs: { carousel: "Carousel", catchup: "Catch up", board: "Board", community: "Community" },
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
-      likedList: "Liked", likedOpen: "See only the posts you liked", likedEmptyH: "No liked posts yet",
-      likedEmptyP: "Tap ♥ Like on a carousel card and it lands here. Liked posts also show up more often in the carousel.",
-      likedToFeed: "Go to carousel", likedOrder: "Most recently liked first", likedDetail: "Details", likedUnlike: "Unlike",
       guideBtn: "How to use",
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "details", tapNext: "next",
         tabs: "4 ways to browse", media: "Tap the sides for prev / next, the middle for details. Hold to pause!",
         like: "Like: see it more", save: "Save: to Saved box", hide: "Skip: hide it", actions: "Like shows it more, Save keeps it, Skip hides it!",
-        chips: "Unseen, liked, saved and hidden counts", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Your counts. Swipe the row sideways for ⚙ auto-advance speed (5, 10, 15s)",
-        sync: "Sign in to sync across devices", lang: "Switch language", liked: "Your ♥ liked posts" },
+        chips: "Tap to pick Unseen, Liked, Saved, Hidden (several at once)", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Tap to pick Unseen, Liked, Saved, Hidden (several at once). Applies to Carousel, Catch up and Board",
+        sync: "Sign in to sync across devices", lang: "Switch language" },
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
       speedHelp: "Swipe to move, press and hold to pause. Tap the left or right of the media for previous or next, the middle for details. Keyboard: ← → and Space.",
@@ -139,10 +136,13 @@
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies", quotes: "Quotes",
       detailBtn: "Details", xOriginal: "View on X",
       like: "Like", bookmark: "Save", nope: "Skip",
+      fltGroup: "Filter by status (pick several)", fltReset: "Back to default view", fltTitle: (k) => ({ unseen: "Toggle unseen posts", liked: "Toggle liked posts", saved: "Toggle saved posts", hidden: "Toggle hidden posts" }[k]),
+      fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter above, or go back to the default view.",
+      dgFiltered: (n) => `<em>${n} posts</em> match your filter`, dgFilteredSub: "A status filter is on, so this picks from all time, not just what is new.",
       doneH: "You're all caught up!", doneP: "No cards left. Bring some back from your saved or hidden list below.",
       savedBox: "Saved", hiddenBox: "Hidden", remove: "Remove", undo: "Undo",
       savedEmpty: "Cards you save land here. Hit 🔖 when you like one.", none: "Nothing here",
-      toastSaved: "Saved for later", toastHidden: "Hidden",
+      toastSaved: "Saved for later", toastHidden: "Hidden", unmarked: "Mark removed",
       agoHours: (n) => (n === 1 ? "1 hour" : `${n} hours`), agoDays: (n) => (n === 1 ? "1 day" : `${n} days`),
       triSave: "Save", triSkip: "Skip",
       digestEyebrow: "DIGEST · CATCH UP",
@@ -255,8 +255,6 @@
     moveLangInd();
     renderSyncBtn();
     if (syncUI.open) renderSyncModal();
-    set("#likedBtn .lb-t", esc(L.likedList));
-    updateLikedBtn();
     const gb = $("#guideBtn");
     if (gb) { gb.setAttribute("aria-label", L.guideBtn); gb.title = L.guideBtn; }
     const bmc = $("#bmcBtn");
@@ -307,18 +305,22 @@
   const reduceQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // ---------- state ----------
+  // status filter: any of these, OR-ed; an empty list is the default view of each screen
+  const FKEYS = ["unseen", "liked", "saved", "hidden"];
+  const parseFlt = (v) => { const a = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []; return FKEYS.filter((k) => a.includes(k)); };
   let POSTS = [];
   let BY = {};
   const S = loadState();
-  const ui = { mode: "carousel", openId: "", likedOpen: false, likedPushed: false, weakOpen: false, settingsOpen: false, hiddenOpen: false,
+  const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false, hiddenOpen: false,
     board: { cls: "all", cat: "*", sort: "bookmarks" },
     cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
-  const car = { curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
+  const car = { stick: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
 
   function loadState() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { s = {}; }
     for (const k of ["liked", "saved", "hidden", "seen"]) if (!s[k] || typeof s[k] !== "object") s[k] = {};
+    s.flt = parseFlt(s.flt);
     if (!SPEEDS.includes(s.speed) || (s.speed === "5" && !s.spdAt)) s.speed = "10";
     const now = Date.now();
     const v = s.visit || {};
@@ -626,16 +628,15 @@
       if (!b) return;
       ui.mode = b.dataset.mode;
       if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; }
-      clearLikedHash();
       render();
     });
     window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
     $("#guideBtn")?.addEventListener("click", () => openGuide(false));
-    $("#likedBtn")?.addEventListener("click", () => { if (ui.likedOpen && !ui.openId) leaveLiked(); else goLiked(); });
     document.addEventListener("visibilitychange", () => { car.lastTs = 0; });
     $("#view").addEventListener("click", onClick);
+    $("#chips")?.addEventListener("click", onClick);
     $("#view").addEventListener("change", onChange);
     $("#view").addEventListener("pointerdown", onDown);
     $("#view").addEventListener("pointerup", onUp);
@@ -644,30 +645,15 @@
     $("#view").addEventListener("contextmenu", (e) => { if (e.target.closest(".car-card")) e.preventDefault(); });
   }
 
-  const LIKED_HASH = "#liked";
   function readHash() {
     const m = location.hash.match(/^#p=(\d+)/);
     ui.openId = m && BY[m[1]] ? m[1] : "";
-    if (ui.openId) return; // a detail opened from the liked list keeps the list underneath
-    if (location.hash === LIKED_HASH) ui.likedOpen = true;
-    else if (ui.likedOpen) { ui.likedOpen = false; ui.likedPushed = false; }
-  }
-  // #liked is the liked-only list; it is a hash route like #p=<id>, so it survives refresh and can be linked
-  function goLiked() {
-    if (ui.openId) { ui.openId = ""; history.replaceState(null, "", location.pathname + location.search); }
-    if (location.hash !== LIKED_HASH) { ui.likedPushed = true; location.hash = "liked"; return; }
-    ui.likedOpen = true;
-    render();
-  }
-  function leaveLiked() {
-    if (ui.likedPushed) { ui.likedPushed = false; history.back(); return; }
-    if (location.hash === LIKED_HASH) history.replaceState(null, "", location.pathname + location.search);
-    ui.likedOpen = false;
-    render();
-  }
-  function clearLikedHash() {
-    if (location.hash === LIKED_HASH) history.replaceState(null, "", location.pathname + location.search);
-    ui.likedOpen = false; ui.likedPushed = false;
+    // #liked is kept as a link: it means "liked only" in the board, where the posts read as a list
+    if (location.hash === "#liked") {
+      history.replaceState(null, "", location.pathname + location.search);
+      ui.openId = ""; ui.mode = "board";
+      S.flt = ["liked"]; S.fltAt = Date.now(); car.stick = ""; persist();
+    }
   }
   function openDetail(id) {
     car.holding = false;
@@ -682,16 +668,13 @@
 
   // ---------- render ----------
   function render() {
-    document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail", "is-liked");
+    document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
     if (ui.openId) document.body.classList.add("is-detail");
-    const likedView = ui.likedOpen && !ui.openId;
-    if (likedView) document.body.classList.add("is-liked");
-    document.querySelectorAll("#modebar button").forEach((b) => b.classList.toggle("on", b.dataset.mode === ui.mode && !likedView));
+    document.querySelectorAll("#modebar button").forEach((b) => b.classList.toggle("on", b.dataset.mode === ui.mode));
     moveTabInd();
-    updateLikedBtn();
+    updateChips();
     if (ui.openId) return renderDetail();
-    if (likedView) { setAmbient(""); return renderLiked(); }
     if (ui.mode !== "carousel") setAmbient("");
     if (ui.mode === "carousel") return renderCarousel();
     if (ui.mode === "catchup") return renderCatchup();
@@ -699,67 +682,9 @@
     return renderBoard();
   }
 
-  // ===== liked list (#liked): only the posts marked 관심 =====
-  // Like times live in the sync document (items[id].fts.interest), which every browser keeps, signed in or not.
-  function likedAt(id) {
-    const r = sync.doc && sync.doc.items && sync.doc.items[id];
-    const t = r && r.fts ? Number(r.fts.interest) || 0 : 0;
-    return t > 1 ? t : 0; // 1 is the legacy stamp for marks made before sync existed
-  }
-  function likedPosts() {
-    const posted = (p) => ms(p.posted_at) || 0;
-    return POSTS.filter((p) => S.liked[p.id]).sort((a, b) => (likedAt(b.id) - likedAt(a.id)) || (posted(b) - posted(a)));
-  }
-  function updateLikedBtn() {
-    const b = $("#likedBtn"); if (!b) return;
-    const n = likedPosts().length;
-    b.querySelector(".lb-n").textContent = String(n);
-    b.classList.toggle("on", ui.likedOpen && !ui.openId);
-    b.setAttribute("aria-label", `${L.likedList} (${n})`);
-    b.title = `${L.likedList} · ${L.likedOpen}`;
-    b.setAttribute("aria-pressed", String(ui.likedOpen && !ui.openId));
-  }
-  function likedWhen(ts) {
-    if (!ts) return "";
-    const d = new Date(ts + 9 * 3600 * 1000);
-    const mo = d.getUTCMonth() + 1, da = d.getUTCDate(), hh = String(d.getUTCHours()).padStart(2, "0"), mi = String(d.getUTCMinutes()).padStart(2, "0");
-    return LANG === "ko" ? `♥ ${mo}월 ${da}일 ${hh}:${mi}` : `♥ ${EN_MON[mo - 1]} ${da} ${hh}:${mi} KST`;
-  }
-  function renderLiked() {
-    const list = likedPosts();
-    const head = `<div class="lk-head">
-        <button class="ghost-btn lk-back" data-a="liked-back">${ICON.back}<span>${esc(L.likedToFeed)}</span></button>
-        <div class="lk-title"><h2>${ICON.heart}<span>${esc(L.likedList)}</span><b class="lk-count">${list.length}</b></h2>
-          ${list.length && list.some((p) => likedAt(p.id)) ? `<p class="lk-sub">${esc(L.likedOrder)}</p>` : ""}</div>
-      </div>`;
-    let body;
-    if (!list.length) {
-      body = `<div class="lk-empty glass"><div class="lk-empty-ico">${ICON.heart}</div><h3>${esc(L.likedEmptyH)}</h3><p>${esc(L.likedEmptyP)}</p>
-        <button class="ghost-btn" data-a="liked-back">${esc(L.likedToFeed)}</button></div>`;
-    } else {
-      body = `<div class="lk-list">${list.map((p) => {
-        const t = thumbImg(p), v = visual(p), at = likedAt(p.id);
-        return `<article class="lk-item glass" style="--acc:${acc(p)}">
-          <div class="lk-thumb ${t ? "" : "text-only"}" data-a="open-id" data-id="${p.id}">${t || `<span>${esc(title(p))}</span>`}${v && v.kind === "video" ? `<span class="lk-vid">${ICON.play}</span>` : ""}</div>
-          <div class="lk-body" data-a="open-id" data-id="${p.id}">
-            <div class="lk-meta"><span class="lk-who">@${esc(p.author_handle)}</span><span class="lk-date">${esc(kst(p))}</span>${at ? `<span class="lk-at">${esc(likedWhen(at))}</span>` : ""}${S.saved[p.id] ? `<em class="saved">${esc(L.savedTag)}</em>` : ""}</div>
-            <h3 class="lk-t">${esc(title(p))}</h3>
-            <p class="lk-g">${esc(cf(p, "gist"))}</p>
-          </div>
-          <div class="lk-acts">
-            <button class="ghost-btn" data-a="open-id" data-id="${p.id}">${ICON.expand}<span>${esc(L.likedDetail)}</span></button>
-            <a class="ghost-btn" href="${esc(p.url)}" target="_blank" rel="noopener">${ICON.ext}<span>${esc(L.xOriginal)}</span></a>
-            <button class="ghost-btn lk-unlike" data-a="liked-unlike" data-id="${p.id}" aria-label="${esc(L.likedUnlike)}">${ICON.heart}<span>${esc(L.likedUnlike)}</span></button>
-          </div>
-        </article>`;
-      }).join("")}</div>`;
-    }
-    $("#view").innerHTML = `<section class="liked-view">${head}${body}</section>`;
-  }
-
   // ===== carousel =====
   // carousel order: strong posts by score first, weak or promo-suspect ones at the end
-  const pool = () => POSTS.filter((p) => !S.saved[p.id] && !S.hidden[p.id]).sort((a, b) => (a.weak_signal - b.weak_signal) || byScore(a, b));
+  const pool = () => POSTS.filter((p) => (fActive() ? fMatch(p) : !S.saved[p.id] && !S.hidden[p.id])).sort((a, b) => (a.weak_signal - b.weak_signal) || byScore(a, b));
   function pick(list, fromId) {
     const fresh = list.filter((p) => !S.seen[p.id] && p.id !== fromId);
     if (fresh.length) return fresh[0].id;
@@ -771,26 +696,68 @@
     car.step = i + 1;
     return seq[i].id;
   }
-  const curPost = () => (car.curId && !S.saved[car.curId] && !S.hidden[car.curId] ? BY[car.curId] : null);
+  // ---- status filter (shared by carousel, catch-up and board) ----
+  const fActive = () => S.flt.length > 0;
+  // a hidden post shows only when Hidden is on; the other statuses match when any selected one applies
+  function fMatch(p, sel) {
+    sel = sel || S.flt;
+    if (S.hidden[p.id]) return sel.includes("hidden");
+    return (sel.includes("unseen") && !S.seen[p.id]) || (sel.includes("liked") && !!S.liked[p.id]) || (sel.includes("saved") && !!S.saved[p.id]);
+  }
+  // the post the open detail belongs to always stays in the list, so prev/next don't vanish when its mark changes there
+  const fShow = (p) => fMatch(p) || p.id === ui.openId;
+  function fCounts() {
+    const c = { unseen: 0, liked: 0, saved: 0, hidden: 0 };
+    for (const p of POSTS) {
+      if (S.hidden[p.id]) { c.hidden++; continue; }
+      if (!S.seen[p.id]) c.unseen++;
+      if (S.liked[p.id]) c.liked++;
+      if (S.saved[p.id]) c.saved++;
+    }
+    return c;
+  }
+  const fKeeps = (k) => S.flt.includes(k);
+  function setFilter(sel, fromUrl) {
+    S.flt = parseFlt(sel);
+    S.fltAt = Date.now();
+    persist();
+    car.stick = "";
+    if (ui.openId) return;
+    if (ui.mode === "carousel") {
+      if (!curPost()) car.curId = pick(pool(), "");
+      car.history = [];
+    }
+    render();
+  }
+  function toggleFilter(k) {
+    setFilter(S.flt.includes(k) ? S.flt.filter((x) => x !== k) : [...S.flt, k]);
+  }
+  function filterEmptyHTML() {
+    return `<div class="flt-empty glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.fltEmptyH)}</h3><p>${esc(L.fltEmptyP)}</p><button class="ghost-btn" data-a="flt-reset">${esc(L.fltReset)}</button></div>`;
+  }
+  const curPost = () => {
+    const p = car.curId ? BY[car.curId] : null;
+    if (!p) return null;
+    // with a filter on, the card on screen stays until the next advance even if the mark you just made no longer matches
+    if (fActive()) return fMatch(p) || car.stick === p.id ? p : null;
+    return !S.saved[p.id] && !S.hidden[p.id] ? p : null;
+  };
   const limit = () => Number(S.speed) * 1000;
-  const running = () => !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && !ui.likedOpen && document.visibilityState === "visible";
+  const running = () => !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   function chipsHTML() {
-    const pl = pool();
-    const unseen = pl.filter((p) => !S.seen[p.id]).length;
-    const liked = likedPosts().length;
-    const saved = POSTS.filter((p) => S.saved[p.id]).length;
-    const hidden = POSTS.filter((p) => S.hidden[p.id]).length;
-    return `<span class="chip"><i class="cdot new"></i>${esc(L.chipUnseen)} <b>${unseen}</b></span>` +
-      `<button class="chip btn like-chip" data-a="liked" title="${esc(L.likedOpen)}" aria-label="${esc(L.likedList)} (${liked})"><i class="cdot like"></i>${esc(L.likedList)} <b id="cLike">${liked}</b></button>` +
-      `<span class="chip" id="chipSave"><i class="cdot save"></i>${esc(L.chipSaved)} <b id="cSave">${saved}</b></span>` +
-      `<span class="chip"><i class="cdot hide"></i>${esc(L.chipHidden)} <b id="cHide">${hidden}</b></span>` +
-      `<button class="chip btn ${ui.settingsOpen ? "on" : ""}" data-a="settings" aria-label="${esc(L.settings)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>`;
+    const c = fCounts();
+    const ids = { unseen: "cNew", liked: "cLike", saved: "cSave", hidden: "cHide" };
+    const lab = { unseen: L.chipUnseen, liked: L.chipLiked, saved: L.chipSaved, hidden: L.chipHidden };
+    const toggles = FKEYS.map((k) => { const on = fKeeps(k);
+      return `<button type="button" class="fchip f-${k} ${on ? "on" : ""}" data-a="flt" data-k="${k}" aria-pressed="${on}" title="${esc(L.fltTitle(k))}"><i class="cdot ${k === "unseen" ? "new" : k === "liked" ? "like" : k === "saved" ? "save" : "hide"}"></i><span class="fl">${esc(lab[k])}</span><b id="${ids[k]}">${c[k]}</b></button>`; }).join("");
+    return `<div class="fgroup" role="group" aria-label="${esc(L.fltGroup)}">${toggles}</div>` +
+      (fActive() ? `<button type="button" class="fchip-reset" data-a="flt-reset" title="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "") +
+      (ui.mode === "carousel" ? `<button class="chip btn gear ${ui.settingsOpen ? "on" : ""}" data-a="settings" aria-label="${esc(L.settings)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>` : "");
   }
   function renderCarousel() {
     const v = $("#view");
-    v.innerHTML = `<div class="car-bar"><div class="chips" id="chips">${chipsHTML()}</div></div>
-      <div id="settings"></div>
+    v.innerHTML = `<div id="settings"></div>
       <div class="car-stage" id="stage"></div>
       <div class="lists" id="lists"></div>`;
     renderSettings();
@@ -856,8 +823,8 @@
         </div>
         <div class="car-actions">
           <div class="car-act" id="actLike"><button class="act like ${liked ? "on" : ""}" data-a="like">${ICON.heart}<span>${esc(L.like)}</span></button></div>
-          <div class="car-act" id="actSave"><button class="act save" data-a="save">${ICON.bookmark}<span>${esc(L.bookmark)}</span></button></div>
-          <div class="car-act" id="actHide"><button class="act hide" data-a="hide">${ICON.x}<span>${esc(L.nope)}</span></button></div>
+          <div class="car-act" id="actSave"><button class="act save ${S.saved[p.id] ? "on" : ""}" data-a="save">${ICON.bookmark}<span>${esc(L.bookmark)}</span></button></div>
+          <div class="car-act" id="actHide"><button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="hide">${ICON.x}<span>${esc(L.nope)}</span></button></div>
         </div>
       </div>
     </article>`;
@@ -867,8 +834,10 @@
     if (!st) return;
     let p = curPost();
     if (!p) { car.curId = pick(pool(), ""); p = curPost(); }
+    if (!p && fActive()) { setAmbient(""); car.stick = ""; st.innerHTML = filterEmptyHTML(); updateChips(); return; }
     if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p></div>`; return; }
     st.innerHTML = cardHTML(p, kind);
+    car.stick = p.id;
     car.elapsed = 0;
     if (!S.seen[p.id]) { S.seen[p.id] = true; persist(); }
     const v = visual(p);
@@ -898,13 +867,14 @@
       car.curId = id;
       renderCard("next");
       updateChips();
-    } else car.elapsed = 0;
+    } else if (fActive() && !id) { car.curId = ""; car.stick = ""; renderCard("next"); }
+    else car.elapsed = 0;
   }
   function goPrev() {
     if (car.exiting) return;
     while (car.history.length) {
       const id = car.history.pop();
-      if (BY[id] && !S.saved[id] && !S.hidden[id]) { car.curId = id; renderCard("prev"); return; }
+      if (BY[id] && (fActive() ? fMatch(BY[id]) : !S.saved[id] && !S.hidden[id])) { car.curId = id; renderCard("prev"); return; }
     }
     car.elapsed = 0;
   }
@@ -926,7 +896,6 @@
       setTimeout(() => b.remove(), 700);
     }
     updateChips(S.liked[p.id] ? "cLike" : "");
-    updateLikedBtn();
   }
   // show the current like state on the card, chips and badge without touching the media or the timer
   function refreshLikes() {
@@ -937,8 +906,23 @@
     if (btn) btn.classList.toggle("on", on);
     const badge = $("#likeBadge");
     if (badge) badge.innerHTML = on ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : "";
+    const sb = $("#actSave button"), hb = $("#actHide button");
+    if (sb) sb.classList.toggle("on", !!S.saved[p.id]);
+    if (hb) hb.classList.toggle("on", !!S.hidden[p.id]);
     updateChips();
-    updateLikedBtn();
+  }
+  // with a filter on, save and skip mark the card where it is (no slide-away, no jump); they toggle
+  function markInPlace(which) {
+    const p = curPost();
+    if (!p) return;
+    const on = which === "save" ? !S.saved[p.id] : !S.hidden[p.id];
+    if (which === "save") { if (on) { S.saved[p.id] = true; delete S.hidden[p.id]; } else delete S.saved[p.id]; }
+    else if (on) { S.hidden[p.id] = true; delete S.saved[p.id]; } else delete S.hidden[p.id];
+    car.stick = p.id;
+    persist();
+    refreshLikes();
+    renderLists();
+    toast(on ? (which === "save" ? L.toastSaved : L.toastHidden) : L.unmarked, false);
   }
   function restartAnim(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function removeCur(which) {
@@ -989,7 +973,7 @@
     hideToast();
     if (ui.mode === "carousel" && !ui.openId) {
       if (car.curId) car.history.push(car.curId);
-      car.curId = id;
+      car.curId = id; car.stick = id;
       renderCard("prev");
       updateChips();
       renderLists();
@@ -1025,7 +1009,8 @@
   function catchupData() {
     const prev = S.visit.previous;
     const fresh = prev ? POSTS.filter((p) => ms(p.first_seen_at) > prev) : POSTS.slice();
-    const list = fresh.length ? fresh : POSTS.slice();
+    let list = fresh.length ? fresh : POSTS.slice();
+    if (fActive()) list = POSTS.filter(fShow); // with a status filter on, pick from all time, not only what is new
     list.sort(byScore);
     const top = list.filter((p) => !p.promo_suspect).slice(0, 3);
     const topIds = new Set(top.map((p) => p.id));
@@ -1115,7 +1100,8 @@
     const d = catchupData();
     const saved = d.list.filter((p) => S.saved[p.id]).length;
     const skipped = d.list.filter((p) => S.hidden[p.id]).length;
-    const head = !d.prev ? L.dgFirst(d.list.length) : d.freshCount ? L.dgNew(ago(d.prev), d.freshCount) : L.dgNone(ago(d.prev));
+    const head = fActive() ? L.dgFiltered(d.list.length) : !d.prev ? L.dgFirst(d.list.length) : d.freshCount ? L.dgNew(ago(d.prev), d.freshCount) : L.dgNone(ago(d.prev));
+    if (fActive() && !d.list.length) { $("#view").innerHTML = filterEmptyHTML(); return; }
     if (d.filtered) {
       $("#view").innerHTML = catTabsHTML(d) + filteredViewHTML(d);
       centerActiveChip();
@@ -1124,7 +1110,7 @@
     $("#view").innerHTML = catTabsHTML(d) + `<section class="digest glass">
         <p class="eyebrow">${esc(L.digestEyebrow)}</p>
         <h2 class="dg-title">${head}</h2>
-        <p class="dg-sub">${d.prev ? esc(L.dgPrevVisit(fmtTs(d.prev))) : ""}${d.prev && !d.freshCount ? esc(L.dgNoNew) : ""}${esc(L.dgSorted)}</p>
+        <p class="dg-sub">${fActive() ? esc(L.dgFilteredSub) + " " : `${d.prev ? esc(L.dgPrevVisit(fmtTs(d.prev))) : ""}${d.prev && !d.freshCount ? esc(L.dgNoNew) : ""}`}${esc(L.dgSorted)}</p>
         <div class="dg-stats"><div><b data-count="${saved}">${saved}</b><span>${esc(L.dgSaved)}</span></div><div><b data-count="${skipped}">${skipped}</b><span>${esc(L.dgSkipped)}</span></div><div><b data-count="${d.list.length - saved - skipped}">${d.list.length - saved - skipped}</b><span>${esc(L.dgLeft)}</span></div></div>
       </section>
       <section class="sec"><div class="sec-h"><h2>${esc(L.top3)}</h2><p>${esc(L.top3Sub)}</p></div>
@@ -1217,7 +1203,7 @@
   // ===== board =====
   function boardList() {
     const b = ui.board;
-    const list = POSTS.filter((p) => (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
+    const list = POSTS.filter((p) => (!fActive() || fShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
     const key = (p) => (b.sort === "likes" ? p.metrics.likes : p.metrics.bookmarks);
     return list.sort((x, y) => (b.sort === "latest" ? (y.posted_at || "").localeCompare(x.posted_at || "") : key(y) - key(x)));
   }
@@ -1232,16 +1218,15 @@
         ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)]], b.sort)}
         <button class="ghost-btn" data-a="board-reset">${esc(L.reset)}</button></div>
       <p class="muted board-note">${esc(L.boardNote(shown.length, POSTS.filter((p) => S.saved[p.id]).length, POSTS.filter((p) => S.hidden[p.id]).length))}</p>
-      <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || `<p class="empty">${esc(L.boardEmpty)}</p>`}</div>`;
+      <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || (fActive() ? filterEmptyHTML() : `<p class="empty">${esc(L.boardEmpty)}</p>`)}</div>`;
   }
 
   // ===== detail =====
   function detailOrder() {
-    if (ui.likedOpen) return likedPosts().map((p) => p.id);
     if (ui.mode === "catchup") return catchupData().order;
     if (ui.mode === "community") return cpList().map((r) => r.p.id);
     if (ui.mode === "board") return boardList().map((p) => p.id);
-    return POSTS.slice().sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
+    return POSTS.filter((p) => !fActive() || fShow(p)).sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
   }
   // Desktop detail: two real columns (flex), so the left one stacks media (sticky) + links + replies without row gaps.
   // The original text goes under the main text on the right, or under the left column when the right would run much longer.
@@ -1337,9 +1322,6 @@
     switch (a) {
       case "zoom": e.stopPropagation(); { const z = el; openLightbox(z.dataset.id, Number(z.dataset.i) || 0); } break;
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
-      case "liked": goLiked(); break;
-      case "liked-back": leaveLiked(); break;
-      case "liked-unlike": delete S.liked[id]; persist(); render(); updateLikedBtn(); break;
       case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
       case "speed": S.speed = el.dataset.v; S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); break;
       case "prev": case "tap-prev": goPrev(); break;
@@ -1347,9 +1329,11 @@
       case "pause": car.paused = !car.paused; $("#pauseIco").innerHTML = car.paused ? ICON.play : ICON.pause; el.classList.toggle("paused", car.paused); break;
       case "open": case "tap-open": if (car.curId) openDetail(car.curId); break;
       case "like": toggleLike(); break;
-      case "save": removeCur("save"); break;
-      case "hide": removeCur("hide"); break;
-      case "restore": delete S.saved[id]; delete S.hidden[id]; persist(); renderLists(); updateChips(); if (!curPost()) { car.curId = id; renderCard("rise"); } break;
+      case "save": if (fActive() || S.saved[car.curId]) markInPlace("save"); else removeCur("save"); break;
+      case "hide": if (fActive() || S.hidden[car.curId]) markInPlace("hide"); else removeCur("hide"); break;
+      case "flt": toggleFilter(el.dataset.k); break;
+      case "flt-reset": setFilter([]); break;
+      case "restore": delete S.saved[id]; delete S.hidden[id]; persist(); renderLists(); updateChips(); if (!curPost()) { car.curId = id; car.stick = id; renderCard("rise"); } break;
       case "hidden-toggle": ui.hiddenOpen = !ui.hiddenOpen; renderLists(); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;
       case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); render(); break;
@@ -1408,7 +1392,6 @@
       else if (e.key === "ArrowRight") $("[data-a=d-next]")?.click();
       return;
     }
-    if (ui.likedOpen) { if (e.key === "Escape") leaveLiked(); return; }
     if (ui.mode !== "carousel") return;
     if (e.key === "ArrowRight") goNext();
     else if (e.key === "ArrowLeft") goPrev();
@@ -1768,7 +1751,7 @@
   const syncUI = { open: false, msg: "", msgKind: "", busy: false, provider: "", lastFocus: null };
 
   const explicitLang = () => { try { const s = localStorage.getItem(LANG_KEY); return s === "ko" || s === "en" ? s : undefined; } catch (e) { return undefined; } };
-  const flatView = () => ({ liked: S.liked, saved: S.saved, hidden: S.hidden, seen: S.seen, speed: S.speed, lang: explicitLang() });
+  const flatView = () => ({ liked: S.liked, saved: S.saved, hidden: S.hidden, seen: S.seen, speed: S.speed, lang: explicitLang(), filter: S.fltAt ? S.flt.join(",") : undefined });
   function saveSyncMeta() {
     try { localStorage.setItem(SYNC_KEY, JSON.stringify({ doc: sync.doc, lastSync: sync.lastSync })); } catch (e) { /* quota or private mode */ }
   }
@@ -1808,12 +1791,16 @@
     if (keys(S.seen) !== keys(v.seen)) S.seen = v.seen;
     const spdTs = ((merged.prefs || {}).fts || {}).speed || 0;
     if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); visible = true; hard = true; }
+    if (typeof v.filter === "string") {
+      const sel = parseFlt(v.filter);
+      if (sel.join(",") !== S.flt.join(",")) { S.flt = sel; S.fltAt = ((merged.prefs || {}).fts || {}).filter || Date.now(); car.stick = ""; visible = true; hard = true; }
+    }
     let langChanged = false;
     if ((v.lang === "ko" || v.lang === "en") && v.lang !== LANG) { langChanged = true; }
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     if (langChanged) setLang(v.lang);
     else if (visible && POSTS.length) {
-      if (car.curId && (S.saved[car.curId] || S.hidden[car.curId])) car.curId = pick(pool(), "");
+      if (car.curId && !curPost()) car.curId = pick(pool(), "");
       // when the card on screen is untouched, refresh marks in place: rebuilding it would restart its media and timer
       if (!hard && car.curId === was && ui.mode === "carousel" && !ui.openId && curPost() && $("#card")) { refreshLikes(); renderLists(); }
       else render();
@@ -2159,7 +2146,7 @@
   function guideSpecs(mobile) {
     const G = L.guide;
     const one = (sel) => $(sel);
-    const chipsEl = () => { const cs = [...document.querySelectorAll("#chips .chip:not(.btn)")].map(gRect).filter(Boolean); return cs.length ? gUnion(cs) : null; };
+    const chipsEl = () => { const cs = [...document.querySelectorAll("#chips .fchip")].map(gRect).filter(Boolean); return cs.length ? gUnion(cs) : null; };
     const mk = (key, boxes, note, o = {}) => ({ key, boxes: boxes.filter((b) => b.rect), note, ...o });
     const bx = (el, col, pad = 7) => ({ rect: el instanceof Element ? gRect(el) : el, col, pad });
     const btnBoxes = () => [bx(one("#actLike button"), "p", 4), bx(one("#actSave button"), "m", 4), bx(one("#actHide button"), "y", 4)];
@@ -2175,9 +2162,8 @@
       chipsRow: mk("chipsRow", [bx(chipsEl(), "p", 6), bx(one("#chips .chip.btn"), "y", 6)], G.chipsRow, { sides: ["below", "above"], mw: 360 }),
       sync: mk("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["left", "below"], mw: 440 }),
       lang: mk("lang", [bx(one("#langToggle"), "p", 6)], G.lang, { sides: ["right", "below"], mw: 240 }),
-      liked: mk("liked", [bx(one("#likedBtn"), "p", 6)], G.liked, { sides: ["below", "left"], mw: 280 }),
     };
-    const order = mobile ? ["tabs", "media", "actions", "chipsRow", "liked", "sync", "lang"] : ["sync", "lang", "tabs", "speed", "chips", "like", "save", "hide", "media"];
+    const order = mobile ? ["tabs", "media", "actions", "chipsRow", "sync", "lang"] : ["sync", "lang", "tabs", "speed", "chips", "like", "save", "hide", "media"];
     return order.map((k) => s[k]).filter((x) => x.boxes.length);
   }
 
@@ -2196,14 +2182,14 @@
 
   async function openGuide(auto) {
     if (guide.open || !POSTS.length) return;
-    if (auto && (ui.openId || ui.likedOpen || ui.mode !== "carousel" || lb.open || syncUI.open || shareUI.open)) return;
+    if (auto && (ui.openId || ui.mode !== "carousel" || lb.open || syncUI.open || shareUI.open)) return;
     guide.open = true; // pauses the carousel while fonts load
     try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) { /* ignore */ }
     guide.prevFocus = document.activeElement;
     if (shareUI.open) closeShare();
     let rerendered = false;
-    if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.likedOpen = false; ui.likedPushed = false; ui.mode = "carousel"; render(); rerendered = true; }
-    else if (ui.mode !== "carousel" || ui.likedOpen) { clearLikedHash(); ui.mode = "carousel"; render(); rerendered = true; }
+    if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.mode = "carousel"; render(); rerendered = true; }
+    else if (ui.mode !== "carousel") { ui.mode = "carousel"; render(); rerendered = true; }
     window.scrollTo(0, 0);
     await Promise.all([guideFonts(), rerendered ? new Promise((r) => setTimeout(r, 700)) : null]);
     if (!guide.open) return;
