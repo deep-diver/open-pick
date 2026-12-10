@@ -169,7 +169,7 @@
         tool: (l, s) => `Similar to ${l} posts you ${s === "saved" ? "saved" : "liked"}`,
         author: (l, s) => `More from @${l}, whose post you ${s === "saved" ? "saved" : "liked"}`,
         field: (l, s) => `You ${s === "saved" ? "saved" : "liked"} posts in “${l}”`,
-        explore: (l) => `Mixed in from “${l}” to keep things varied`,
+        explore: (l) => `Mixed in for variety: “${l}”`,
       },
       prev: "Previous", next: "Next", pause: "Pause",
       video: "Video", posted: (d) => `Posted ${d}`, postedKst: (d) => `Posted ${d}`,
