@@ -127,44 +127,14 @@ When you change one of these files, raise its `?v=` number in `x/index.html`. Ot
 
 ## Supabase setup (your own project)
 
-The migrations in `supabase/migrations/` create the email tables, the cron job and the community-picks function. They do **not** create `public.user_state`, the sync table, which was created before this folder existed.
+The migrations in `supabase/migrations/` create the sync table `public.user_state`, the community-picks function, the email tables and the cron job.
 
 1. **Create a project** at [supabase.com](https://supabase.com/) and turn on the GitHub and/or Google providers under Authentication. Add your site URL to the redirect URLs.
 
-2. **Create the sync table.** Run this in the SQL editor. It matches the live table:
-
-   ```sql
-   create table public.user_state (
-     user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
-     state jsonb not null default '{}'::jsonb,
-     updated_at timestamptz not null default now(),
-     constraint user_state_state_is_object check (jsonb_typeof(state) = 'object'),
-     constraint user_state_state_size check (pg_column_size(state) < 1048576)
-   );
-   alter table public.user_state enable row level security;
-   create policy user_state_select_own on public.user_state for select to authenticated
-     using ((select auth.uid()) = user_id);
-   create policy user_state_insert_own on public.user_state for insert to authenticated
-     with check ((select auth.uid()) = user_id);
-   create policy user_state_update_own on public.user_state for update to authenticated
-     using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
-   create policy user_state_delete_own on public.user_state for delete to authenticated
-     using ((select auth.uid()) = user_id);
-
-   create function public.user_state_touch() returns trigger
-   language plpgsql set search_path = '' as $$
-   begin
-     new.updated_at := now();
-     return new;
-   end;
-   $$;
-   create trigger user_state_touch_trg before update on public.user_state
-     for each row execute function public.user_state_touch();
-   ```
-
-   For live updates across devices, add `user_state` to the `supabase_realtime` publication (Database → Publications in the dashboard).
+2. **Create the sync table.** Apply `supabase/migrations/20261209060506_create_user_state.sql`. It creates `public.user_state` with its RLS policies, the `updated_at` trigger and the realtime publication entry, and it is safe to re-run on a database that already has the table.
 
 3. **Apply the migrations** in file-name order, with the Supabase CLI or in the SQL editor:
+   - `20261209060506_create_user_state.sql`: `public.user_state`, its RLS policies, the `updated_at` trigger and realtime (idempotent).
    - `20261209074742_community_pick_counts.sql`: `public.community_pick_counts()`.
    - `20261210050000_email_prefs.sql`: `public.email_prefs`, its RLS policies, the vault secret `digest_cron_secret` (generated in the database) and `public.digest_cron_ok()`.
    - `20261210060000_email_digest_cron.sql`: enables `pg_cron` and `pg_net` and schedules `openpick-daily-digest` at `0 23 * * *` (23:00 UTC = 08:00 KST).
