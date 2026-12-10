@@ -304,8 +304,10 @@
     const bar = $("#langToggle"); if (!bar) return;
     const on = bar.querySelector("button.on"), ind = bar.querySelector(".lang-ind");
     if (!on || !ind) return;
-    ind.style.width = on.offsetWidth + "px";
-    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+    // measure with rects: offsetLeft is rounded to whole pixels and drifts on fractional layouts (mobile DPR)
+    const br = bar.getBoundingClientRect(), orr = on.getBoundingClientRect();
+    ind.style.width = `${orr.width}px`;
+    ind.style.transform = `translateX(${orr.left - br.left - bar.clientLeft}px)`;
   }
   // ---------- next-update countdown ----------
   // New posts are collected at 00:00, 06:00, 12:00 and 18:00 KST (UTC+9, no DST). Always computed in KST.
@@ -350,7 +352,13 @@
 
   let LAST_UPD;
   function renderDataNote() {
-    $("#dataNote").textContent = L.dataNote(POSTS.length, LAST_UPD ? fmtTs(LAST_UPD) : "-");
+    const el = $("#dataNote"); if (!el) return;
+    const ts = LAST_UPD ? fmtTs(LAST_UPD) : "-";
+    const full = L.dataNote(POSTS.length, ts);
+    const i = full.indexOf(" · ");
+    // two parts so mid-width screens can drop "· updated …" (kept in the pill's tooltip)
+    el.innerHTML = i < 0 ? esc(full) : `<span class="ln-n">${esc(full.slice(0, i))}</span><span class="ln-u">${esc(full.slice(i))}</span>`;
+    const live = el.closest(".live"); if (live) live.title = full;
   }
   const REPO = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/";
   const DATA_URL = REPO + "posts.jsonl";
@@ -506,7 +514,7 @@
     const h = Math.max(min, Math.min(max, vh - top - (mobileQ.matches ? 12 : 28) - foot));
     st.style.setProperty("--stage-h", h + "px");
   }
-  window.addEventListener("resize", () => { refitCarousel(); moveTabInd(); });
+  window.addEventListener("resize", () => { refitCarousel(); moveTabInd(); moveLangInd(); });
   // ---------- carousel text: only whole lines ----------
   // The card is as tall as the rest of the viewport. When the title, gist and the blocks under them need more
   // room than that, the gist gives up lines first, then the blocks under the metrics (stack, links), and only

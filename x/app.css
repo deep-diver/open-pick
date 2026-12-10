@@ -994,3 +994,28 @@ body.is-detail .fbar, body.mode-community .fbar { display: none; }
   .hud-btn.ring { width: 40px; height: 40px; }
   .hud-btn .ic { width: 17px; height: 17px; }
 }
+
+/* ---------- header fit: no horizontal overflow from 320px up ---------- */
+/* mid widths: the "N posts · updated …" pill keeps only the count; the full text stays in its tooltip */
+.live { flex: none; }
+@media (max-width: 980px) { .live .ln-u { display: none; } }
+/* just above the 480px cutoff the shortened pill still does not fit next to the other header buttons */
+@media (max-width: 519px) { .live { display: none; } }
+/* 601-760px: the card is already stacked like a phone, so keep the coffee and Sync buttons icon-only */
+@media (min-width: 601px) and (max-width: 760px) {
+  .bmc-btn .bmc-t, #syncBtn .sb-t { display: none; }
+  .bmc-btn { padding: 0 10px; }
+  #syncBtn { padding: 0 10px; }
+  #syncBtn.in { padding: 0 5px; }
+}
+/* very narrow phones: tighten the top row so the language toggle is fully on screen */
+@media (max-width: 359px) {
+  .hero { padding-left: 10px; padding-right: 10px; }
+  .hero-top { gap: 6px; }
+  .brand { font-size: 15px; gap: 5px; }
+  .top-right { gap: 4px; }
+  #bmcBtn, #syncBtn { width: 30px; height: 32px; padding: 0; justify-content: center; }
+  .guide-btn { width: 30px; height: 30px; }
+  .lang { padding: 3px; }
+  .lang button { padding: 4px 7px; font-size: 11.5px; }
+}
