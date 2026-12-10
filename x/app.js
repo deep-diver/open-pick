@@ -2520,6 +2520,7 @@
         ${body}
         <p class="sm-msg ${esc(syncUI.msgKind)}" role="status" ${syncUI.msg ? "" : "hidden"}>${esc(syncUI.msg)}</p>
       </div>`;
+    if (window.__opPwa) window.__opPwa.decorateSyncModal(m); // pwa.js: install + push rows
   }
   function openSyncModal() {
     syncUI.open = true; syncUI.lastFocus = document.activeElement;

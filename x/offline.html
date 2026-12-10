@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#06060b" />
+<meta name="robots" content="noindex" />
+<title>open-pick · 오프라인</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #06060b; color: #f5f4fc; }
+  body { min-height: 100svh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+    background: radial-gradient(80% 50% at 50% 30%, #14142a 0%, #06060b 70%); }
+  main { text-align: center; max-width: 360px; }
+  .ring { width: 72px; height: 72px; margin: 0 auto 26px; border-radius: 50%; background: conic-gradient(from 0deg, #8f98ff, #ff5fa2, #ffbd4a, #34f5c5, #8f98ff);
+    -webkit-mask: radial-gradient(circle closest-side, transparent 52.6%, #000 53.4%); mask: radial-gradient(circle closest-side, transparent 52.6%, #000 53.4%);
+    box-shadow: 0 0 40px rgba(143, 152, 255, .5); animation: spin 9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  h1 { margin: 0 0 10px; font-size: 24px; letter-spacing: -.01em; }
+  p { margin: 0 0 26px; color: rgba(233, 231, 255, .74); line-height: 1.6; font-size: 16px; }
+  button { appearance: none; border: 0; border-radius: 999px; padding: 14px 26px; min-height: 48px; font: inherit; font-weight: 800; color: #0b0b12; background: #fff; cursor: pointer; }
+  button:active { transform: scale(.97); }
+  @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="ring" aria-hidden="true"></div>
+  <h1 id="h">인터넷에 연결되지 않았어</h1>
+  <p id="p">이 페이지는 아직 저장돼 있지 않아. 연결되면 다시 시도해줘.</p>
+  <button id="b" type="button">다시 시도</button>
+</main>
+<script>
+  (function () {
+    var lang = "ko";
+    try { var s = localStorage.getItem("openpick-x-lang"); if (s === "ko" || s === "en") lang = s; else if (!/^ko\b/i.test(navigator.language || "")) lang = "en"; } catch (e) {}
+    if (lang === "en") {
+      document.documentElement.lang = "en"; document.title = "open-pick · Offline";
+      document.getElementById("h").textContent = "You're offline";
+      document.getElementById("p").textContent = "This page isn't saved yet. Try again once you're connected.";
+      document.getElementById("b").textContent = "Try again";
+    }
+    document.getElementById("b").addEventListener("click", function () { location.reload(); });
+    window.addEventListener("online", function () { location.reload(); });
+  })();
+</script>
+</body>
+</html>
