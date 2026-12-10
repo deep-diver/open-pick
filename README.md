@@ -58,6 +58,8 @@ The app has four views: **Carousel**, **Catch up**, **Board** and **Community**.
 │   ├── migrations/             SQL migrations (email_prefs, digest cron, community picks)
 │   └── functions/
 │       ├── daily-digest/       Edge Function: builds and sends the daily update email
+│       ├── push-subscribe/     Edge Function: registers / removes Web Push subscriptions
+│       ├── push-notify/        Edge Function: sends "new posts" pushes (called by pg_cron)
 │       └── email-unsubscribe/  Edge Function: one-click opt-out / re-subscribe by token
 └── x/                          the site, served at https://openpick.dev/
     ├── index.html              app shell (Korean)
@@ -65,6 +67,8 @@ The app has four views: **Carousel**, **Catch up**, **Board** and **Community**.
     ├── app.js, app.css         app logic and styles
     ├── card.js                 post card rendering
     ├── sync-core.js            device-to-device merge logic for synced marks and prefs
+    ├── sw.js, pwa.js, pwa.css  service worker, install card, push opt-in
+    ├── manifest*.webmanifest, icons/, offline.html   PWA manifest, icon set, offline page
     ├── p/                      generated share pages, card images, manifest.json
     ├── privacy/, terms/        privacy policy and terms (Korean and English)
     ├── unsubscribe/            unsubscribe page for the daily email
@@ -186,6 +190,14 @@ const SB_KEY = "sb_publishable_..."; // public publishable key, safe to ship
 ```
 
 To use your own Supabase project, replace both values and raise `app.js?v=` in `x/index.html`. The publishable (anon) key is meant to be public: access is limited by row level security. Never put a service-role or secret key in the frontend. `x/unsubscribe/index.html` calls the `email-unsubscribe` function URL directly, so update that URL as well.
+
+## PWA and push notifications
+
+The site is an installable web app (`x/manifest.webmanifest`, `x/manifest-en.webmanifest`, icons in `x/icons/`, generated from the header logo by `node x/tools/pwa/gen-icons.mjs`).
+
+- **Service worker** (`x/sw.js`, served at `/sw.js`): precaches the shell, loads pages network-first (2.5 s, then the cached copy), serves `?v=` assets cache-first (each version has its own key, older ones are pruned), loads `posts.jsonl` network-first with the last copy as the offline fallback, and never touches Supabase requests. It has no per-deploy version, so a site deploy never needs to change it. `x/pwa.js` checks every 30 minutes (and when the app comes back to the foreground) whether `index.html` names newer assets and offers "update".
+- **Install card and Sync-dialog rows** live in `x/pwa.js` and `x/pwa.css`. `app.js` only calls `__opPwa.decorateSyncModal()` after it renders the Sync dialog.
+- **Web Push** (opt-in in the Sync dialog, no sign-in needed): `push-subscribe` stores subscriptions in `public.push_subscriptions`; `push-notify` runs from pg_cron at :20 and :50 past 12/18/00/06 KST and sends "새 사례 N개" only when posts were first collected after `push_state.watermark`. The VAPID key pair is created by `push-notify` (`{"action":"init"}`) and kept in Vault; only the public key is in `x/pwa.js` and `x/sw.js`. iOS needs the site added to the Home Screen first (16.4+).
 
 ## Deploy
 

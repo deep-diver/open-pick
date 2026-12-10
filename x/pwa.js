@@ -176,7 +176,7 @@
     if (cardKind === "inst") return;
     if (card && cardKind === "upd") return;
     if (pageBusy()) { setTimeout(offerUpdate, 8000); return; }
-    showCard("upd", '<div class="pwa-tx"><b>' + esc(t("updText")) + '</b></div><button type="button" class="pwa-go" data-pwa="upd-go">' + esc(t("updGo")) + '</button>');
+    showCard("upd", '<div class="pwa-tx"><b>' + esc(t("updText")) + '</b></div><button type="button" class="pwa-go" data-pwa="upd-go">' + esc(t("updGo")) + '</button><button type="button" class="pwa-x" data-pwa="upd-close" aria-label="' + esc(t("close")) + '">' + X_SVG + '</button>');
   }
   setInterval(function () {
     if (card && cardKind === "inst" && pageBusy()) closeCard(false); // never over a dialog or the viewer
@@ -273,6 +273,7 @@
     else if (k === "inst-go" || k === "inst-go-row") promptInstall();
     else if (k === "inst-close") dismissInstall();
     else if (k === "upd-go") location.reload();
+    else if (k === "upd-close") closeCard();
     else if (k === "ios-how") { var sm = doc.querySelector("#syncModal .sm-x"); if (sm) sm.click(); setTimeout(function () { if (!card || cardKind !== "inst") { var c = showInstall(); if (c) c.classList.add("from-row"); } }, 350); }
   });
 
