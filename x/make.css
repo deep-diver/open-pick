@@ -176,7 +176,7 @@ body.mk-on { overflow: hidden; }
 .mk-tile:active { transform: scale(.97); }
 .mk-ti { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--tc); background: color-mix(in srgb, var(--tc) 14%, transparent); }
 .mk-tiles.inline .mk-ti { width: 28px; height: 28px; border-radius: 8px; }
-.mk-tn { font-size: 15.5px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; min-width: 0; }
+.mk-tn { font-size: 15.5px; font-weight: 700; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: normal; word-break: keep-all; min-width: 0; }
 .mk-tc { font-family: var(--f-disp); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tc); min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center;
   background: color-mix(in srgb, var(--tc) 15%, transparent); }
 .mk-tile.zero { opacity: .42; }
@@ -295,4 +295,11 @@ body.mk-on { overflow: hidden; }
   body.mode-carousel .dock { padding: 0 2px; }
   body.mode-carousel .dock-in { gap: 3px; }
   body.mode-carousel .dock-find .dk-find { width: 36px; min-width: 36px; }
+}
+
+/* phones: the search pill and the countdown share one row; when the countdown text is long (EN, two-digit hours)
+   let it shrink and wrap at spaces instead of pushing the page wider than the screen */
+@media (max-width: 600px) {
+  .nu-row:has(.mk-findpill) .next-upd { white-space: normal; min-width: 0; flex: 0 1 auto; word-break: keep-all; overflow-wrap: normal; justify-content: flex-end; text-align: right; line-height: 1.3; }
+  .nu-row:has(.mk-findpill) .mk-findpill { flex: none; }
 }

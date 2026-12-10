@@ -1167,3 +1167,30 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .car-title { font-size: 18px; }
   .car-gist { font-size: 13.5px; }
 }
+
+/* ======================================================================
+   narrow phones (finishing pass)
+   ====================================================================== */
+/* hero stats: four equal columns on phones; Korean labels break only at spaces */
+.hstat span { word-break: keep-all; overflow-wrap: normal; }
+/* detail top bar: the back label and the "n / N" position stay on one line; on the narrowest phones the back
+   button keeps just its arrow (the label stays as its accessible name) */
+.dnav .ghost-btn, .dnav .pos { white-space: nowrap; }
+@media (max-width: 359px) {
+  .dnav { gap: 6px; padding: 6px; }
+  .dnav .ghost-btn { padding: 9px 11px; }
+  .dnav .ghost-btn[data-a=back] span { display: none; }
+}
+@media (min-width: 360px) and (max-width: 600px) {
+  .dnav .ghost-btn[data-a=back] span { display: inline; }
+}
+
+/* phones: the board's filter and sort segments wrap onto a second line instead of scrolling sideways, so every
+   option is visible and reachable at 320px */
+@media (max-width: 600px) {
+  .filters .seg { flex-wrap: wrap; overflow-x: visible; max-width: 100%; row-gap: 2px; }
+}
+
+/* Korean text breaks only between words (spaces), never inside a word: board/catch-up card summaries,
+   the detail page's post text and reply highlights, and the catch-up digest text */
+.bcard .gs, .orig, .rtxt, .sec-h p, .lists .muted, .cp-note { word-break: keep-all; overflow-wrap: break-word; }

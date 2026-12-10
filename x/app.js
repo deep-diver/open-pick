@@ -1690,7 +1690,7 @@
       ? `<section class="mag-sec">${(p.open_models || []).length ? `<h3 class="sec-label">${esc(L.refsModels)}</h3><div class="lchips wrap">${(p.open_models || []).map(modelChip).join("")}</div>` : ""}${(p.open_source_projects || []).length ? `<h3 class="sec-label" ${(p.open_models || []).length ? 'style="margin-top:16px"' : ""}>${esc(L.refsProjects)}</h3><div class="lchips wrap">${(p.open_source_projects || []).map(projectChip).join("")}</div>` : ""}</section>` : "";
     const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
     $("#view").innerHTML = `<nav class="dnav glass">
-        <button class="ghost-btn" data-a="back">${ICON.back}${esc(L.back)}</button>
+        <button class="ghost-btn" data-a="back" aria-label="${esc(L.back)}">${ICON.back}<span>${esc(L.back)}</span></button>
         <span class="pos">${i >= 0 ? `<b>${i + 1}</b> / ${order.length}` : ""}</span>
         <button class="ghost-btn" data-a="share">${SHARE_ICON}<span>${esc(L.shareLabel)}</span></button>
         <button class="ghost-btn" data-a="d-prev" ${i <= 0 ? "disabled" : ""}>${ICON.prev}<span>${esc(L.prev)}</span></button>
