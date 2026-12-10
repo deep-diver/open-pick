@@ -102,5 +102,28 @@
         }
       ]
     }
+  ],
+  "screenshots": [
+    {
+      "src": "/icons/shot-narrow-1.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Carousel"
+    },
+    {
+      "src": "/icons/shot-narrow-2.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Catch up"
+    },
+    {
+      "src": "/icons/shot-wide-1.jpg",
+      "sizes": "1280x720",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Desktop"
+    }
   ]
 }
