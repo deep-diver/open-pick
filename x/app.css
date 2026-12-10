@@ -1103,9 +1103,9 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
    ====================================================================== */
 @media (min-width: 1180px) and (not (any-pointer: coarse)) {
   :root { --rail-w: 172px; }
-  body { padding-left: var(--rail-w); }
-  .dock { left: 0; right: auto; top: 0; bottom: 0; width: var(--rail-w); padding: 16px 12px; align-items: center; }
-  .dock-in { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; width: 100%; max-height: 100%; flex-wrap: nowrap; }
+  /* the rail sits right beside the content column (left/top set by app.js: syncRail), not at the screen edge */
+  .dock { left: var(--rail-left, 12px); right: auto; top: var(--rail-top, 24px); bottom: auto; width: auto; padding: 0; align-items: flex-start; justify-content: flex-start; }
+  .dock-in { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; width: 100%; max-height: 100%; flex-wrap: nowrap; }
   .dock-pill { flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; border-radius: 26px; }
   .dock-filters { margin-top: 14px; position: relative; }
   .dock-filters::before { content: ""; position: absolute; left: 18px; right: 18px; top: -8px; height: 1px;

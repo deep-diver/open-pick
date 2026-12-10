@@ -918,9 +918,47 @@
   function syncDockH() {
     const d = $("#dock"), inn = d && d.querySelector(".dock-in");
     if (!inn) return;
-    if (railOn()) { document.documentElement.style.setProperty("--dock-h", "0px"); return; }
+    if (railOn()) { document.documentElement.style.setProperty("--dock-h", "0px"); syncRail(); return; }
     const bottom = parseFloat(getComputedStyle(d).bottom) || 0;
     document.documentElement.style.setProperty("--dock-h", Math.ceil(inn.getBoundingClientRect().height + bottom + 12) + "px");
+  }
+  // desktop rail: put it just left of the content column (small gap), top-aligned with the content and pinned while scrolling.
+  // when the free side margin is too small for the rail, the content shifts right by exactly what is missing, so the column stays centered on wide screens
+  const RAIL_GAP = 20, RAIL_EDGE = 12, RAIL_TOP = 24;
+  let railShift = 0;
+  function setShift(px) {
+    railShift = px;
+    for (const sel of [".hero", "main", ".site-foot"]) { const el = $(sel); if (el) { if (px > 0) el.style.marginLeft = px + "px"; else el.style.marginLeft = ""; } }
+  }
+  function syncRail() {
+    const dock = $("#dock"), inn = dock && dock.querySelector(".dock-in");
+    if (!inn) return;
+    const root = document.documentElement;
+    if (!railOn() || ui.openId) { // the detail view hides the rail, so the content goes back to its normal centered place
+      if (railShift) setShift(0);
+      root.style.removeProperty("--rail-left"); root.style.removeProperty("--rail-top");
+      return;
+    }
+    const kids = [...$("#view").children].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+    const stage = document.querySelector("#view .car-stage");
+    const content = stage || kids[0] || $("#view");
+    const cr = content.getBoundingClientRect();
+    // left edge: the leftmost of the view's blocks (they share the column), so the rail never overlaps a wider block
+    let left0 = cr.left;
+    for (const e of kids) left0 = Math.min(left0, e.getBoundingClientRect().left);
+    if (!cr.width) return;
+    const naturalLeft = left0 + window.scrollX - railShift;
+    const railW = Math.ceil(inn.getBoundingClientRect().width);
+    const shift = Math.ceil(Math.max(0, RAIL_EDGE + railW + RAIL_GAP - naturalLeft));
+    if (shift !== railShift) setShift(shift);
+    const left = Math.max(RAIL_EDGE, naturalLeft + shift - RAIL_GAP - railW);
+    root.style.setProperty("--rail-left", Math.round(left) + "px");
+    // top: level with the content column's top, never above RAIL_TOP, never below what fits the rail on screen
+    const colTop = cr.top + window.scrollY;
+    const railH = inn.getBoundingClientRect().height;
+    let top = Math.max(RAIL_TOP, colTop - window.scrollY);
+    top = Math.min(top, Math.max(RAIL_TOP, window.innerHeight - railH - 16));
+    root.style.setProperty("--rail-top", Math.round(top) + "px");
   }
   const dockTip = { hideTimer: 0, showTimer: 0, pressTimer: 0, pressed: false, swallowUntil: 0, sx: 0, sy: 0 };
   function showDockTip(btn) {
@@ -1011,7 +1049,7 @@
     dock.addEventListener("focusin", (e) => { const b = e.target.closest("[data-tip]"); if (b && b.matches(":focus-visible")) showDockTip(b); });
     dock.addEventListener("focusout", () => hideDockTip());
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#dock")) hideDockTip(true); }, true);
-    window.addEventListener("scroll", () => hideDockTip(true), { passive: true });
+    window.addEventListener("scroll", () => { hideDockTip(true); syncRail(); }, { passive: true });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDockTip(true); });
   }
   function renderCarousel() {
