@@ -813,7 +813,11 @@
     document.body.classList.add("ready");
     car.curId = pick(pool(), "");
     readHash();
+    // make.js (따라 만들기, search, browse by tool) reads the app through this
+    window.OPApp = { get posts() { return POSTS; }, get by() { return BY; }, get S() { return S; }, get lang() { return LANG; },
+      fMatch: (p) => fMatch(p), fActive: () => fActive(), visual, openDetail, rerender: () => render() };
     render();
+    if (window.OPMake) window.OPMake.init();
     requestAnimationFrame(tick);
     if (!guideSeen() && !ui.openId) setTimeout(() => { if (!guideSeen()) openGuide(true); }, 1100);
   }
@@ -886,6 +890,7 @@
     document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
     if (ui.openId) document.body.classList.add("is-detail");
+    if (window.OPMake) window.OPMake.onRender();
     document.querySelectorAll("#modebar button").forEach((b) => { const on = b.dataset.mode === ui.mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
     moveTabInd();
     updateChips();
@@ -964,7 +969,7 @@
     return !S.saved[p.id] && !S.hidden[p.id] ? p : null;
   };
   const limit = () => Number(S.speed) * 1000;
-  const running = () => !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !ui.settingsOpen && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !(window.OPMake && window.OPMake.isOpen()) && !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !ui.settingsOpen && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   // ---------- floating dock: view tabs + status filters ----------
   const dsvg = (body) => `<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
@@ -1192,7 +1197,7 @@
           <div class="st"><b data-count="${m.reposts || 0}">${num(m.reposts)}</b><span>${esc(L.reposts)}</span></div>
           ${asOfTag(p, "asof st-asof")}
         </div>
-        <div class="car-stack">${stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
+        <div class="car-stack">${(window.OPMake && window.OPMake.cardTools(p)) || stack.slice(0, 5).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
         ${(p.links || []).length ? `<div class="lchips">${linkChips(p, 4)}</div>` : ""}
         <div class="car-links-row">
           <button class="ghost-btn" data-a="open">${ICON.expand}${esc(L.detailBtn)}</button>
@@ -1698,6 +1703,7 @@
         <div class="mag-body">
           <div class="mag-main">
             <blockquote class="pull"><span class="sec-label">${esc(L.why)}</span><p>${esc(cf(p, "why"))}</p></blockquote>
+            ${window.OPMake ? window.OPMake.detailHTML(p) : ""}
             ${refsHTML}
             ${linksHTML}
             <section class="mag-sec">${postTextHTML(p)}
@@ -1714,7 +1720,7 @@
             </div>
             <div class="side-card glass">
               <h3 class="sec-label">${esc(L.toolsUsed)}</h3>
-              <div class="stack">${(p.stack || []).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>
+              ${(window.OPMake && window.OPMake.sideTools(p)) || `<div class="stack">${(p.stack || []).map((s) => `<span class="pill gray">${esc(s)}</span>`).join("")}</div>`}
             </div>
             <div class="side-card glass">
               <h3 class="sec-label">${esc(L.myMarks)}</h3>
@@ -1805,7 +1811,7 @@
   }
   function onCancel() { if (car.swipe) { car.swipe = null; car.holding = false; } }
   function onKey(e) {
-    if (guide.open) return;
+    if (guide.open || (window.OPMake && window.OPMake.isOpen())) return;
     if (syncUI.open || shareUI.open || lb.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
     if (ui.openId) {
