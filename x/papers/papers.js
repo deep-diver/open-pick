@@ -208,12 +208,36 @@
     return { items, noneStated: !items.length };
   }
   // split carousel (wide-and-short viewports): how many whole summary lines fit the room left in the text column
-  const SPLIT_Q = "(min-aspect-ratio: 4/3) and (max-height: 700px)";
+  // stacked (text band above the picture) or side-by-side split (text column | picture)? Whichever shows the pictures
+  // bigger in this card box, weighted by how long each picture is on screen. aspects: [[width/height, weight], ...]
+  function pickSplit(o) {
+    const fit = (w, h, a) => { if (!(w > 0) || !(h > 0) || !(a > 0)) return 0; const ww = Math.min(w, h * a); return ww * ww / a; };
+    let st = 0, sp = 0, tw = 0;
+    (o.aspects || []).forEach(([a, wt]) => {
+      if (!(wt > 0) || !(a > 0)) return;
+      st += wt * fit(o.W - 2 * o.padS, o.H - o.textH - o.padT - o.padB, a);
+      sp += wt * fit(o.W - o.infoW - 2 * o.padS, o.H - o.padT - o.padB, a);
+      tw += wt;
+    });
+    if (!tw) return { split: false, stacked: 0, side: 0 };
+    st /= tw; sp /= tw;
+    const roomy = o.H >= 230 && o.W - o.infoW >= 220; // the split needs a usable text column and picture column
+    return { split: roomy && sp > st * (1 + (o.bias == null ? 0.04 : o.bias)), stacked: Math.round(st), side: Math.round(sp) };
+  }
+  // text column width of the split: compact on tablets / foldables, a comfortable 360–420px on desktops
+  const infoWidth = (W) => Math.round(W < 1100 ? Math.max(236, Math.min(400, W * 0.38)) : Math.max(360, Math.min(420, W * 0.32)));
+  // typical picture shapes of a list: the concept illustration and the median Figure 1 aspect ratio
+  function listAspects(list, timers) {
+    const T2 = normTimers(timers), fa = [], ca = [];
+    (list || []).forEach((p) => { const m = mediaOf(p); if (m.concept && m.concept.w && m.concept.h) ca.push(m.concept.w / m.concept.h); if (m.fig1 && m.fig1.w && m.fig1.h) fa.push(m.fig1.w / m.fig1.h); });
+    const med = (a, d) => { if (!a.length) return d; const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
+    return [[med(ca, 4 / 3), T2.concept], [med(fa, 1.8), T2.fig1]];
+  }
   function sumLines(avail, lineH, max) {
     if (!(lineH > 0) || !(avail > 0)) return 0;
     return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
   }
-  const core = { sumLines, SPLIT_Q, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
+  const core = { sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -793,8 +817,18 @@
     const sx0 = car.querySelector('.pp-slide[data-off="0"] .pp-stx'); if (sx0) car.style.setProperty("--stx-h", Math.round(sx0.getBoundingClientRect().height) + "px");
     const stx = car.querySelector('.pp-slide[data-off="0"] .pp-stx');
     if (!stx) return;
-    const split = !!(root.matchMedia && root.matchMedia(SPLIT_Q).matches);
+    // measure the stacked text band (drop the split for a moment, same frame, nothing paints in between)
+    mode.classList.remove("pp-split", "pp-narrowpic");
+    const W = car.getBoundingClientRect().width, H = Math.max(wide ? 300 : 250, h);
+    const textH = stx.getBoundingClientRect().height;
+    const infoW = infoWidth(W);
+    const capR = root.innerHeight > 700 && root.innerWidth >= 600 ? (root.innerWidth >= 900 ? 68 : 58) : 18;
+    const pick = pickSplit({ W, H, textH, infoW, padS: 14, padT: capR, padB: 66, aspects: listAspects(carList(), st.timers) });
+    const split = pick.split;
+    car.style.setProperty("--pp-info", infoW + "px");
     mode.classList.toggle("pp-split", split);
+    mode.classList.toggle("pp-narrowpic", split && W - infoW < 470);
+    mode.dataset.pick = `${pick.stacked}/${pick.side}`;
     if (split) { fitSplitText(); return; }
     clearSplitText();
     if (h < 430) mode.classList.add("pp-short");
@@ -811,7 +845,7 @@
       const kids = [...stx.children].filter((k) => k !== sum && getComputedStyle(k).display !== "none");
       const used = kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * kids.length + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       const lh = parseFloat(getComputedStyle(sum).lineHeight) || 22;
-      const n = sumLines(stx.clientHeight - used - 6, lh, 8);
+      const n = sumLines(stx.clientHeight - used - 6, lh, 12);
       if (n < 1) sum.style.display = "none"; else sum.style.setProperty("-webkit-line-clamp", String(n));
       // still too tall (long title on a very short screen): the title gives up lines, the Details button always stays
       const title = stx.querySelector(".pp-stitle"); if (!title) return;

@@ -1185,7 +1185,8 @@
     const liked = !!S.liked[p.id];
     const stack = p.stack || [];
     const m = p.metrics || {};
-    return `<article class="car-card ${visual(p) ? "" : "textonly"} ${motionOK() && kind ? "car-in-" + kind : ""}" id="card" data-id="${p.id}" style="--acc:${acc(p)}">
+    const mar = visual(p) ? Number(vAR(p)) : 0; // media shape: wide media stack above the text on portrait-ish tablets
+    return `<article class="car-card ${visual(p) ? (mar >= 1.15 ? "m-wide" : "m-tall") : "textonly"} ${motionOK() && kind ? "car-in-" + kind : ""}" id="card" data-id="${p.id}" style="--acc:${acc(p)}${mar ? ";--mar:" + mar : ""}">
       ${mediaHTML(p)}
       <div class="car-text">
         <div class="car-meta"><span class="who-wrap"><span class="who">@${esc(p.author_handle)}</span><span class="when">${esc(L.posted(kst(p)))}</span></span>

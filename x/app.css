@@ -1325,7 +1325,7 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
    2) wide-and-short screens up to 760px wide (landscape phones) keep the side-by-side split instead of the
       phone stack, so the photo/video is not flattened into a thin strip and the buttons stay above the dock
    ====================================================================== */
-@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
   .hero { padding-top: 8px; }
   body.mode-carousel .hero-top, body.is-detail .hero-top { margin-bottom: 6px; }
   .hero-top { gap: 10px; }
@@ -1339,7 +1339,7 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   main { padding-top: 4px; }
   .car-stage > .car-card { border-radius: 22px; }
 }
-@media (max-width: 760px) and (min-aspect-ratio: 4/3) and (max-height: 700px) {
+@media (max-width: 760px) and (min-aspect-ratio: 6/5) and (max-height: 700px) {
   .car-stage > .car-card { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .car-stage > .car-card > .car-media { min-height: 0; height: 100%; }
   .car-stage > .car-card > .car-text { min-height: 0; height: 100%; padding: 12px 14px 10px; }
@@ -1354,7 +1354,7 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .hud-btn.ring { width: 44px; height: 44px; }
 }
 /* list / board / community views on short landscape screens: the page hero shrinks so posts start on the first screen */
-@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
   .hero .eyebrow { display: none; }
   .hero-main { padding: 8px 0 12px; gap: 12px; }
   .hero h1 { font-size: clamp(26px, 4.4vw, 38px); }
@@ -1362,4 +1362,23 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .hstat { padding: 8px 12px; border-radius: 14px; }
   .hstat b { font-size: 22px; }
   .hstat span { font-size: 12px; }
+}
+
+/* portrait-ish tablets and unfolded foldables (wider than 760px, about square or taller): a wide photo/video
+   (16:9 and the like) squeezed into a tall narrow left column leaves most of it empty, so the card stacks instead:
+   the media takes the full card width at its own shape (up to 58% of the card height), the text sits below.
+   Portrait and square media keep the side-by-side split, where the tall column suits them. */
+@media (min-width: 761px) and (max-aspect-ratio: 11/10) {
+  .car-stage { container-type: size; }
+  .car-stage > .car-card.m-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: min(calc(100cqw / var(--mar, 1.7778)), 58cqh) minmax(0, 1fr); }
+  .car-stage > .car-card.m-wide > .car-media { min-height: 0; }
+  .car-stage > .car-card.m-wide > .car-text { min-height: 0; padding: 18px 26px 18px; gap: 10px; }
+  .car-card.m-wide .car-title { font-size: 26px; -webkit-line-clamp: 2; }
+  .car-card.m-wide .car-gist { -webkit-line-clamp: 2; }
+  .car-card.m-wide .car-stats { display: flex; gap: 22px; padding: 6px 0; flex-wrap: nowrap; }
+  .car-card.m-wide .car-stats .st { display: flex; align-items: baseline; gap: 6px; }
+  .car-card.m-wide .car-stats .st b { font-size: 21px; display: inline; }
+  .car-card.m-wide .car-stats .st-asof { display: none; }
+  .car-card.m-wide .car-actions { gap: 10px; }
+  .car-card.m-wide .act { min-height: 50px; }
 }

@@ -198,6 +198,29 @@ t("split carousel: summary lines are whole lines that fit, capped, never negativ
   assert.strictEqual(P.sumLines(10, 24, 8), 0);
   assert.strictEqual(P.sumLines(-40, 24, 8), 0);
   assert.strictEqual(P.sumLines(100, 0, 8), 0);
-  assert.ok(/min-aspect-ratio/.test(P.SPLIT_Q) && /max-height/.test(P.SPLIT_Q));
+});
+t("pickSplit: split on landscape phones and short wide panes, stacked on portrait phones", () => {
+  const A = [[4 / 3, 5], [2.13, 15]], o = (W, H, textH) => ({ W, H, textH, infoW: P.infoWidth(W), padS: 14, padT: 54, padB: 66, aspects: A });
+  assert.strictEqual(P.pickSplit(o(624, 250, 200)).split, true);   // 667x375 landscape phone
+  assert.strictEqual(P.pickSplit(o(296, 330, 200)).split, false);  // 320x568 portrait phone
+  assert.strictEqual(P.pickSplit(o(366, 580, 220)).split, false);  // 390x844 portrait phone
+  assert.strictEqual(P.pickSplit(o(1158, 430, 150)).split, true);  // 1280x600 short desktop
+});
+t("pickSplit: a narrow figure favours the split, a very wide figure the stacked band on a square screen", () => {
+  const o = (a) => ({ W: 827, H: 690, textH: 150, infoW: P.infoWidth(827), padS: 14, padT: 54, padB: 66, aspects: [[a, 1]] });
+  assert.strictEqual(P.pickSplit(o(0.8)).split, true);
+  assert.strictEqual(P.pickSplit(o(3)).split, false);
+  const r = P.pickSplit(o(1.4)); assert.ok(r.stacked > 0 && r.side > 0);
+  assert.deepStrictEqual(P.pickSplit({ W: 800, H: 600, textH: 100, infoW: 300, padS: 0, padT: 0, padB: 0, aspects: [] }), { split: false, stacked: 0, side: 0 });
+});
+t("infoWidth: compact on tablets, 360-420px on desktops", () => {
+  assert.strictEqual(P.infoWidth(500), 236);
+  assert.strictEqual(P.infoWidth(827), Math.round(827 * 0.38));
+  assert.strictEqual(P.infoWidth(1158), 371);
+  assert.strictEqual(P.infoWidth(1600), 420);
+});
+t("listAspects: concept and median Figure 1 shape weighted by the timers", () => {
+  const A = P.listAspects([], { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(A, [[4 / 3, 5], [1.8, 15]]);
 });
 console.log(`papers: ${n} tests passed`);
