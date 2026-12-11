@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
   if (!key) { console.log("no key"); return json({ skipped: "no key", fresh: fresh.length, due: plan.length }); }
 
   let sent = 0, failed = 0;
+  const kstDate = new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10);
   for (const r of plan) {
     const u = await admin.auth.admin.getUserById(r.user_id);
     const to = u.data?.user?.email;
@@ -67,7 +68,7 @@ Deno.serve(async (req) => {
     const oneClick = `${FN_URL}?t=${encodeURIComponent(r.unsubscribe_token)}`;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `digest-${r.user_id}-${new Date(now).toISOString().slice(0, 10)}` },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `digest-${r.user_id}-${kstDate}` },
       body: JSON.stringify({
         from: FROM, to: [to], subject: mail.subject, html: mail.html, text: mail.text,
         ...(REPLY_TO ? { reply_to: REPLY_TO } : {}),
