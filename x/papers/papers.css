@@ -475,3 +475,12 @@ html.pp-lock { overflow: hidden; }
   .pp-car-mode .pp-ssum { display: none; }
   .pp-dcap { font-size: 13.5px; line-height: 1.3; padding: 5px 9px 6px; top: 7px; }
 }
+
+/* ---------- v8: concentric segmented toggle, gear backing on light pictures ---------- */
+/* outer pill: 4 px padding inside a 1 px border; inner pills get radius = outer radius − (padding + border) */
+.pp-car-mode .pp-cm { padding: 4px; gap: 2px; border-radius: 999px; }
+.pp-car-mode .pp-cm button { border-radius: 999px; }
+/* the gear is a .pp-cb, whose transparent background overrode the gear's own backing */
+.pp-cbar .pp-cb.pp-gear { background: rgba(14, 14, 26, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .16); color: #fff; }
+.pp-cbar .pp-cb.pp-gear:hover, .pp-cbar .pp-cb.pp-gear:focus-visible { background: rgba(14, 14, 26, .88); }
+.pp-cbar .pp-cb.pp-gear[aria-expanded="true"] { background: rgba(14, 14, 26, .92); color: #c9ccff; }
