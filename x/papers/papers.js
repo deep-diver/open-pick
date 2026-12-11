@@ -171,7 +171,43 @@
     const f = m.fig1 && isAsset(m.fig1.url, id) && typeof m.fig1.caption === "string" && m.fig1.caption ? m.fig1 : null;
     return { concept: c, fig1: f };
   }
-  const core = { interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
+  // step 9f fields: reproducibility badges, eval reality check, author-stated limitations (all optional per row)
+  const SCOPES = {
+    model: { ko: "모델 단독", en: "Model only", hko: "모델 자체(학습·가중치)를 바꿔서 얻은 점수야.", hen: "The score comes from changing the model itself (training or weights)." },
+    harness: { ko: "하네스 단독", en: "Harness only", hko: "모델은 그대로 두고 감싸는 하네스·프롬프트·도구를 바꾼 점수야.", hen: "The model is unchanged; the score comes from the harness, prompts or tools around it." },
+    both: { ko: "모델 + 하네스", en: "Model + harness", hko: "모델과 하네스를 함께 바꿔서, 점수는 시스템 전체 성능이야.", hen: "Both the model and the harness changed, so the score reflects the whole system." },
+    benchmark: { ko: "벤치마크", en: "Benchmark", hko: "새 벤치마크를 만들어 기존 모델들을 잰 논문이야.", hen: "The paper builds a benchmark and measures existing models on it." },
+    survey: { ko: "서베이", en: "Survey", hko: "새 실험 대신 기존 연구를 정리한 논문이야.", hen: "The paper reviews prior work rather than reporting a new headline experiment." },
+    study: { ko: "실증 연구", en: "Empirical study", hko: "기존 시스템이나 방법을 분석한 실증 연구야.", hen: "An empirical study that analyzes existing systems or methods." },
+  };
+  const str = (v) => (typeof v === "string" ? v.trim() : "");
+  const pgOk = (v) => (Number.isInteger(v) && v >= 1 ? v : null);
+  function normRepro(p) {
+    const r = p && p.repro; if (!r || typeof r !== "object") return null;
+    const items = [];
+    for (const k of ["code", "weights", "data"]) {
+      const v = r[k]; if (!v || (v.status !== "public" && v.status !== "promised")) continue;
+      const url = /^https:\/\/[^\s"'<>]+$/.test(str(v.url)) ? str(v.url) : "";
+      items.push({ k, status: v.status, url, page: pgOk(v.page) });
+    }
+    const ce = str(r.compute_en), ck = str(r.compute_ko);
+    const compute = ce && ck ? { en: ce, ko: ck, page: pgOk(r.compute_page) } : null;
+    const missing = ["code", "weights", "data"].filter((k) => !items.some((x) => x.k === k));
+    return { items, compute, missing };
+  }
+  function normEvalCheck(p) {
+    const e = p && p.eval_check; if (!e || !SCOPES[e.scope]) return null;
+    const he = str(e.headline_en), hk = str(e.headline_ko), se = str(e.setup_en), sk = str(e.setup_ko);
+    if (!he || !hk) return null;
+    return { scope: e.scope, label: { ko: SCOPES[e.scope].ko, en: SCOPES[e.scope].en }, hint: { ko: SCOPES[e.scope].hko, en: SCOPES[e.scope].hen },
+      headline: { en: he, ko: hk }, setup: se && sk ? { en: se, ko: sk } : null, pages: (Array.isArray(e.page) ? e.page : []).map(pgOk).filter(Boolean).slice(0, 4) };
+  }
+  function normLimits(p) {
+    const l = p && p.limitations; if (!l || typeof l !== "object") return null;
+    const items = (Array.isArray(l.items) ? l.items : []).map((x) => (x && str(x.en) && str(x.ko) ? { en: str(x.en), ko: str(x.ko), page: pgOk(x.page) } : null)).filter(Boolean).slice(0, 3);
+    return { items, noneStated: !items.length };
+  }
+  const core = { normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -201,6 +237,10 @@
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
       ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역", orig: "원문", qView: "번역·원문 보기", interp: "해석", cardOf: (i, n) => `${i} / ${n}`, prevC: "이전 근거", nextC: "다음 근거", cardsL: "근거 카드", goCard: (l) => `${l} 근거로 이동`, zoomC: "원문 조각 크게 보기", tapNext: "카드를 누르거나 밀어서 넘기기",
       evNote: "논문 PDF 페이지를 잘라 형광펜을 칠했어. 인용문은 PDF 원문 그대로야.",
+      rpT: "재현성·자원", rpK: { code: "코드", weights: "가중치", data: "데이터" }, rpPub: "공개", rpProm: "공개 예정", rpComp: "자원",
+      rpMiss: (ks) => `명시 없음: ${ks.join("·")}`, rpBadge: (k, s) => `${k} ${s}`,
+      ecT: "평가 조건 해부", ecHead: "헤드라인 숫자가 재는 것", ecSetup: "설정·조건", ecPages: "근거 쪽",
+      lmT: "저자가 인정한 한계", lmNone: "저자가 별도 한계 섹션을 명시하지 않았음", pgPill: (n) => `p.${n}`, pgOpen: (n) => `PDF ${n}쪽 열기`,
       spT: "근거 분포", spSub: (d, b, q) => `인용 ${q}개가 본문 ${b}쪽 가운데 ${d}쪽에서 나왔어`, spClaim: (d, q) => `이 문장의 근거 ${q}개 · ${d}개 쪽`,
       spG: { intro: "초록·서론", method: "방법", results: "실험·결과", disc: "논의·한계", other: "기타 본문" },
       partL: { abstract: "초록", intro: "서론", related: "관련 연구", method: "방법", results: "실험·결과", discussion: "논의·한계", other: "본문" },
@@ -227,6 +267,10 @@
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
       ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation", orig: "Original", qView: "Translation or original", interp: "Interpretation", cardOf: (i, n) => `${i} / ${n}`, prevC: "Previous evidence", nextC: "Next evidence", cardsL: "Evidence cards", goCard: (l) => `Go to evidence at ${l}`, zoomC: "Enlarge the page crop", tapNext: "Tap or swipe the card to flip",
       evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.",
+      rpT: "Reproducibility & resources", rpK: { code: "Code", weights: "Weights", data: "Data" }, rpPub: "public", rpProm: "promised", rpComp: "Compute",
+      rpMiss: (ks) => `Not stated: ${ks.join(", ").toLowerCase()}`, rpBadge: (k, s) => `${k} ${s}`,
+      ecT: "Eval Reality Check", ecHead: "What the headline number measures", ecSetup: "Setup & conditions", ecPages: "Pages",
+      lmT: "Author-Stated Limitations", lmNone: "No limitations section stated by the authors", pgPill: (n) => `p.${n}`, pgOpen: (n) => `Open PDF page ${n}`,
       spT: "Where the evidence comes from", spSub: (d, b, q) => `${q} quotes from ${d} of ${b} main-body pages`, spClaim: (d, q) => `${q} quotes for this sentence · ${d} pages`,
       spG: { intro: "Abstract · intro", method: "Method", results: "Experiments · results", disc: "Discussion · limits", other: "Other body text" },
       partL: { abstract: "Abstract", intro: "Introduction", related: "Related work", method: "Method", results: "Results", discussion: "Discussion", other: "Body" },
@@ -261,6 +305,11 @@
     code: svg('<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5"/>'), back: svg('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
     ext: svg('<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17.5 14v4.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1H10"/>'),
     doc: svg('<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>'), flask: svg('<path d="M9 3.5h6M10 3.5v5.2L5.2 17a2.4 2.4 0 0 0 2.1 3.5h9.4a2.4 2.4 0 0 0 2.1-3.5L14 8.7V3.5"/>'),
+    cube: svg('<path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5"/>'),
+    db: svg('<ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v11c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-11M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>'),
+    chip: svg('<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/>'),
+    scope: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
+    warn: svg('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>'),
     chev: svg('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
     play: svg('<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>'), pause: svg('<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
@@ -308,8 +357,49 @@
     return `<div class="pp-stats${big ? " big" : ""}">
       ${p.hf_upvotes ? `<span class="pp-st hf" title="${esc(t.hf)}">${IC.up}<b>${fmtN(p.hf_upvotes)}</b><small>${esc(t.hf)}</small></span>` : ""}
       ${xl ? `<span class="pp-st xl" title="${esc(t.xl)}">${IC.heart}<b>${fmtN(xl)}</b><small>${esc(t.xl)}</small></span>` : ""}
-      ${p.links && p.links.code ? `<span class="pp-st cd">${IC.code}<small>${esc(t.code)}</small></span>` : ""}
+      ${big && normRepro(p) ? "" : rpMini(p)}
     </div>`;
+  }
+  // list / carousel: subtle icons for what is public; falls back to the code link when a row has no repro field yet
+  function rpMini(p) {
+    const t = T(), r = normRepro(p);
+    if (!r) return p.links && p.links.code ? `<span class="pp-st cd">${IC.code}<small>${esc(t.code)}</small></span>` : "";
+    const ic = { code: IC.code, weights: IC.cube, data: IC.db };
+    const pub = r.items.filter((x) => x.status === "public");
+    return pub.map((x, i) => `<span class="pp-st rp ${x.k}${i ? " ico" : ""}" title="${esc(t.rpBadge(t.rpK[x.k], t.rpPub))}" aria-label="${esc(t.rpBadge(t.rpK[x.k], t.rpPub))}">${ic[x.k]}${i ? "" : `<small>${esc(t.rpK[x.k])}</small>`}</span>`).join("");
+  }
+  const pgPill = (p, n) => { const t = T(), u = pdfPage(p, n); return u ? `<a class="pp-pg" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(t.pgOpen(n))}">${esc(t.pgPill(n))}</a>` : `<span class="pp-pg">${esc(t.pgPill(n))}</span>`; };
+  function reproHTML(p) {
+    const t = T(), r = normRepro(p); if (!r) return "";
+    const ic = { code: IC.code, weights: IC.cube, data: IC.db };
+    const b = r.items.map((x) => {
+      const lab = esc(t.rpBadge(t.rpK[x.k], x.status === "public" ? t.rpPub : t.rpProm));
+      const href = x.url || (x.page ? pdfPage(p, x.page) : "");
+      const inner = `${ic[x.k]}<span>${lab}</span>${x.url ? IC.ext : x.page ? `<small>${esc(t.pgPill(x.page))}</small>` : ""}`;
+      return href ? `<a class="pp-rb ${x.status}" href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="pp-rb ${x.status}">${inner}</span>`;
+    });
+    if (r.compute) {
+      const u = r.compute.page ? pdfPage(p, r.compute.page) : "";
+      const inner = `${IC.chip}<span>${esc(t.rpComp)} · ${esc(r.compute[LANG])}</span>${r.compute.page ? `<small>${esc(t.pgPill(r.compute.page))}</small>` : ""}`;
+      b.push(u ? `<a class="pp-rb comp" href="${esc(u)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="pp-rb comp">${inner}</span>`);
+    }
+    if (r.missing.length) b.push(`<span class="pp-rb miss">${esc(t.rpMiss(r.missing.map((k) => t.rpK[k])))}</span>`);
+    return `<div class="pp-rbs" role="list" aria-label="${esc(t.rpT)}">${b.map((x) => x.replace(/^<(a|span) /, '<$1 role="listitem" ')).join("")}</div>`;
+  }
+  function evalHTML(p) {
+    const t = T(), e = normEvalCheck(p); if (!e) return "";
+    return `<section class="pp-sec pp-ec"><h2>${IC.scope}${esc(t.ecT)}</h2>
+      <div class="pp-ecard">
+        <div class="pp-scope s-${e.scope}"><span class="pp-spill">${esc(e.label[LANG])}</span><p>${esc(e.hint[LANG])}</p></div>
+        <div class="pp-erow"><h3>${esc(t.ecHead)}</h3><p class="pp-ehead">${esc(e.headline[LANG])}</p></div>
+        ${e.setup ? `<div class="pp-erow"><h3>${esc(t.ecSetup)}</h3><p>${esc(e.setup[LANG])}</p></div>` : ""}
+        ${e.pages.length ? `<div class="pp-epg"><span>${esc(t.ecPages)}</span>${e.pages.map((n) => pgPill(p, n)).join("")}</div>` : ""}
+      </div></section>`;
+  }
+  function limitsHTML(p) {
+    const t = T(), l = normLimits(p); if (!l) return "";
+    return `<section class="pp-sec pp-lm"><h2>${IC.warn}${esc(t.lmT)}</h2>
+      ${l.noneStated ? `<p class="pp-lmnone">${esc(t.lmNone)}</p>` : `<ul class="pp-lms">${l.items.map((x) => `<li><p>${esc(x[LANG])}</p>${x.page ? pgPill(p, x.page) : ""}</li>`).join("")}</ul>`}</section>`;
   }
   function byline(p) {
     const t = T();
@@ -483,9 +573,12 @@
         <p class="pp-by big"><span>${esc(t.authors(p.authors, p.author_count || p.authors.length))}</span>${affs ? `<span class="pp-aff">${esc(affs)}${p.affiliation_source === "hf_org" ? ` <small>(${esc(t.hfOrg)})</small>` : ""}</span>` : ""}</p>
         <div class="pp-tags wrap">${tags}</div>
         ${statsHTML(p, true)}
+        ${reproHTML(p)}
         <section class="pp-sec"><h2>${esc(t.summary)}</h2><p class="pp-lead">${lead}</p></section>
         ${kp ? `<section class="pp-sec"><h2>${esc(t.kp)}</h2><ol class="pp-kp">${kp}</ol></section>` : ""}
         ${spreadHTML(p, cl)}
+        ${evalHTML(p)}
+        ${limitsHTML(p)}
         ${figsHTML(p)}
         ${cl.length ? `<p class="pp-note pp-dnote">${IC.ev}<span>${esc(t.note)}</span></p>` : ""}
         ${links ? `<section class="pp-sec"><h2>${esc(t.links)}</h2><div class="pp-lks">${links}</div></section>` : ""}

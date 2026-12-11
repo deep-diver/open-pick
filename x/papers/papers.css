@@ -566,3 +566,48 @@ html.pp-lock { overflow: hidden; }
 .pp-fq-orig { display: none; }
 .pp-deck.pp-show-orig .pp-fq-orig { display: block; }
 .pp-deck.pp-show-orig .pp-fq-tr { display: none; }
+
+/* v10: reproducibility badges, eval reality check, author-stated limitations */
+.pp-st.rp .pp-i { color: #7ff0d0; }
+.pp-st.rp.weights .pp-i { color: #ffcf7a; }
+.pp-st.rp.data .pp-i { color: #b7bcff; }
+.pp-st.rp.ico { padding: 0 9px; }
+@media (max-width: 640px) { .pp-st.rp small { display: inline; } }
+.pp-sfoot .pp-st.rp small { display: none; }
+.pp-sfoot .pp-st.rp { padding: 0 9px; }
+.pp-rbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+.pp-rb { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; max-width: 100%; padding: 6px 13px; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.3;
+  color: var(--ink); text-decoration: none; background: rgba(127, 240, 208, .08); border: 1px solid rgba(127, 240, 208, .32); overflow-wrap: anywhere; word-break: keep-all; }
+.pp-rb .pp-i { flex: none; width: 17px; height: 17px; color: #7ff0d0; }
+.pp-rb small { font-size: 12.5px; font-weight: 600; color: var(--ink3); }
+a.pp-rb:hover { border-color: rgba(127, 240, 208, .7); }
+.pp-rb.promised { background: transparent; border-style: dashed; border-color: rgba(255, 207, 122, .55); color: var(--ink2); }
+.pp-rb.promised .pp-i { color: #ffcf7a; }
+.pp-rb.comp { background: rgba(183, 188, 255, .08); border-color: rgba(183, 188, 255, .32); }
+.pp-rb.comp .pp-i { color: #b7bcff; }
+.pp-rb.miss { background: transparent; border-color: var(--line); color: var(--ink3); font-weight: 500; }
+.pp-ec h2 .pp-i, .pp-lm h2 .pp-i { width: 18px; height: 18px; flex: none; }
+.pp-ecard { display: grid; gap: 18px; padding: 20px; border-radius: var(--r-md); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.pp-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pp-scope p { margin: 0; flex: 1 1 220px; font-size: 16px; line-height: 1.5; color: var(--ink2); word-break: keep-all; }
+.pp-spill { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; font-family: var(--f-disp); font-size: 16px; font-weight: 800; color: #0b0b12; background: #7ff0d0; }
+.s-model .pp-spill { background: #b7bcff; } .s-harness .pp-spill { background: #7ff0d0; } .s-both .pp-spill { background: linear-gradient(135deg, #b7bcff, #7ff0d0); }
+.s-benchmark .pp-spill { background: #ffcf7a; } .s-survey .pp-spill, .s-study .pp-spill { background: #f5a3c7; }
+.pp-erow h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--ink3); letter-spacing: .01em; }
+body[data-lang="en"] .pp-erow h3 { font-family: var(--f-mono); font-size: 12.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.pp-erow p { margin: 0; font-size: 17px; line-height: 1.6; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.pp-erow p.pp-ehead { font-size: clamp(18px, 2vw, 20px); font-weight: 600; }
+.pp-epg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--ink3); }
+.pp-pg { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 999px; font-family: var(--f-mono); font-size: 13px; font-weight: 600; color: var(--ink2); text-decoration: none; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); white-space: nowrap; }
+a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
+.pp-lms { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.pp-lms li { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: var(--r-md); background: rgba(255, 207, 122, .05); border: 1px solid rgba(255, 207, 122, .22); }
+.pp-lms li p { margin: 0; flex: 1; min-width: 0; font-size: 17px; line-height: 1.55; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.pp-lms li .pp-pg { flex: none; margin-top: 1px; }
+.pp-lmnone { margin: 0; padding: 14px 16px; border-radius: var(--r-md); border: 1px dashed var(--line2); font-size: 16px; color: var(--ink2); line-height: 1.5; }
+@media (max-width: 480px) {
+  .pp-ecard { padding: 16px 14px; gap: 15px; }
+  .pp-erow p { font-size: 16px; } .pp-erow p.pp-ehead { font-size: 17px; }
+  .pp-lms li { flex-direction: column; gap: 8px; padding: 13px 14px; } .pp-lms li p { font-size: 16px; }
+  .pp-rb { font-size: 14px; min-height: 36px; padding: 5px 11px; }
+}

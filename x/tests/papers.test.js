@@ -163,4 +163,32 @@ t("flashcard deck: next/prev loop around, depth counts cards behind the front on
   assert.deepStrictEqual([0, 1, 2, 3].map((i) => P.deckDepth(i, 2, 4)), [2, 3, 0, 1]);
   assert.strictEqual(P.deckDepth(0, 0, 0), 0);
 });
+t("repro badges: public/promised kept, bad status and non-https URLs dropped, compute needs both languages, missing listed", () => {
+  const r = P.normRepro({ repro: { code: { status: "public", url: "https://github.com/a/b", page: 1 }, weights: { status: "promised", url: "javascript:alert(1)" },
+    data: { status: "maybe", url: "https://x.y" }, compute_en: " 8x H100 ", compute_ko: "H100 8장", compute_page: 0 } });
+  assert.deepStrictEqual(r.items, [{ k: "code", status: "public", url: "https://github.com/a/b", page: 1 }, { k: "weights", status: "promised", url: "", page: null }]);
+  assert.deepStrictEqual(r.compute, { en: "8x H100", ko: "H100 8장", page: null });
+  assert.deepStrictEqual(r.missing, ["data"]);
+  assert.strictEqual(P.normRepro({ repro: { compute_en: "x" } }).compute, null);
+  assert.deepStrictEqual(P.normRepro({ repro: {} }), { items: [], compute: null, missing: ["code", "weights", "data"] });
+  assert.strictEqual(P.normRepro({}), null); assert.strictEqual(P.normRepro(null), null);
+});
+t("eval reality check: scope enum with KO/EN label, headline required, setup optional, pages are positive ints", () => {
+  const e = P.normEvalCheck({ eval_check: { scope: "both", headline_en: " Score in harness H. ", headline_ko: "하네스 H 점수야.", setup_en: "3 seeds", setup_ko: "시드 3개", page: [7, "8", 0, 9] } });
+  assert.strictEqual(e.scope, "both"); assert.deepStrictEqual(e.label, { ko: "모델 + 하네스", en: "Model + harness" });
+  assert.deepStrictEqual(e.headline, { en: "Score in harness H.", ko: "하네스 H 점수야." }); assert.deepStrictEqual(e.setup, { en: "3 seeds", ko: "시드 3개" });
+  assert.deepStrictEqual(e.pages, [7, 9]);
+  assert.strictEqual(P.normEvalCheck({ eval_check: { scope: "vibes", headline_en: "a", headline_ko: "b" } }), null);
+  assert.strictEqual(P.normEvalCheck({ eval_check: { scope: "model", headline_en: "a", headline_ko: " " } }), null);
+  assert.strictEqual(P.normEvalCheck({ eval_check: { scope: "study", headline_en: "a", headline_ko: "b" } }).setup, null);
+  assert.deepStrictEqual(Object.keys(P.SCOPES), ["model", "harness", "both", "benchmark", "survey", "study"]);
+  for (const k in P.SCOPES) assert.ok(P.SCOPES[k].ko && P.SCOPES[k].en && P.SCOPES[k].hko && P.SCOPES[k].hen);
+});
+t("author-stated limitations: up to 3 bilingual items with optional page; empty list means none stated; absent field is null", () => {
+  const l = P.normLimits({ limitations: { items: [{ en: "One run.", ko: "한 번만 돌렸어.", page: 10 }, { en: "No KO", page: 3 }, { en: "b", ko: "나", page: -1 }, { en: "c", ko: "다" }, { en: "d", ko: "라" }] } });
+  assert.deepStrictEqual(l.items, [{ en: "One run.", ko: "한 번만 돌렸어.", page: 10 }, { en: "b", ko: "나", page: null }, { en: "c", ko: "다", page: null }]);
+  assert.strictEqual(l.noneStated, false);
+  assert.deepStrictEqual(P.normLimits({ limitations: { items: [], none_stated: true } }), { items: [], noneStated: true });
+  assert.strictEqual(P.normLimits({}), null);
+});
 console.log(`papers: ${n} tests passed`);
