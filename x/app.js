@@ -2335,6 +2335,31 @@
     if (sync.status === "error") return L.syError;
     return sync.lastSync ? L.syDone(new Date(sync.lastSync).toLocaleTimeString(LANG === "ko" ? "ko-KR" : "en-US", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" })) : L.syDoneNow;
   }
+  // Reconcile an element's children with new HTML, touching only what differs. Nodes that stay equal are never
+  // replaced, so scroll position, touch momentum, focus, running animations and loaded images all survive an update.
+  function morphAttrs(a, b) {
+    for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  }
+  function morphKids(a, b) {
+    const ac = a.childNodes, bc = b.childNodes;
+    for (let i = 0; i < bc.length; i++) {
+      const x = ac[i], y = bc[i];
+      if (!x) { a.appendChild(y.cloneNode(true)); continue; }
+      if (x.isEqualNode(y)) continue;
+      if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { a.replaceChild(y.cloneNode(true), x); continue; }
+      if (x.nodeType === 1) { morphAttrs(x, y); morphKids(x, y); }
+      else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+    }
+    while (a.childNodes.length > bc.length) a.removeChild(a.lastChild);
+  }
+  function morphInto(el, html, prep) {
+    if (!el.firstChild) { el.innerHTML = html; if (prep) prep(el); return; }
+    const t = document.createElement(el.nodeName === "BUTTON" ? "button" : "div");
+    t.innerHTML = html;
+    if (prep) prep(t);
+    morphKids(el, t);
+  }
   function renderSyncBtn() {
     const b = $("#syncBtn"); if (!b) return;
     const av = avatarOf(sync.user);
@@ -2343,11 +2368,11 @@
     b.title = statusText();
     const pvOn = sync.user && Flags.isAdmin() && Flags.master();
     b.classList.toggle("pv-on", !!pvOn);
-    b.innerHTML = `${sync.user && av ? `<img class="sb-av" alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : SYNC_ICON}<span class="sb-t">${esc(L.syncLabel)}</span>${sync.user ? `<i class="sdot sd-${sync.status === "local" ? "ok" : sync.status}" aria-hidden="true"></i>` : ""}${pvOn ? `<span class="pv-pip" aria-hidden="true">P</span>` : ""}`;
+    morphInto(b, `${sync.user && av ? `<img class="sb-av" alt="" referrerpolicy="no-referrer" src="${esc(av)}">` : SYNC_ICON}<span class="sb-t">${esc(L.syncLabel)}</span>${sync.user ? `<i class="sdot sd-${sync.status === "local" ? "ok" : sync.status}" aria-hidden="true"></i>` : ""}${pvOn ? `<span class="pv-pip" aria-hidden="true">P</span>` : ""}`);
   }
   function setStatus(s, err) {
     sync.status = s; sync.err = err || "";
-    renderSyncBtn();
+    renderSyncBtn(); // both only patch what changed
     if (syncUI.open) renderSyncModal();
   }
 
@@ -2479,7 +2504,7 @@
       mail.row = undefined; mail.asked = false;
       setStatus("syncing");
       startRealtime();
-      syncCycle();
+      syncCycle(true);
       loadMailPref();
       checkAdmin(user.id);
     } else if (!user && was) {
@@ -2498,7 +2523,10 @@
       const uid = sync.user.id;
       let t = 0;
       sync.channel = sync.client.channel("user_state_" + uid)
-        .on("postgres_changes", { event: "*", schema: "public", table: "user_state", filter: "user_id=eq." + uid }, () => { clearTimeout(t); t = setTimeout(syncCycle, 400); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "user_state", filter: "user_id=eq." + uid }, (pl) => {
+          if (Core.isEcho && Core.isEcho(pl, sync.doc)) return; // the row already equals this device's document (our own write, or a no-op from elsewhere): nothing to pull
+          clearTimeout(t); t = setTimeout(syncCycle, 400);
+        })
         .subscribe();
     } catch (e) { sync.channel = null; }
   }
@@ -2512,13 +2540,16 @@
     clearTimeout(sync.pushTimer);
     sync.pushTimer = setTimeout(syncCycle, ms);
   }
-  async function syncCycle() {
+  // show = true when the user asked (Sync now, first sign-in): the status goes to "syncing" right away.
+  // Background cycles stay quiet: the status only changes when something is really uploaded, or when it fails.
+  async function syncCycle(show) {
+    show = show === true;
     if (!sync.client || !sync.user) return;
     if (sync.busy) { sync.again = true; return; }
     if (!navigator.onLine) { setStatus("offline"); return; }
     sync.busy = true;
     clearTimeout(sync.pushTimer); clearTimeout(sync.retryTimer);
-    setStatus("syncing");
+    if (show) setStatus("syncing");
     try {
       let pushedDoc = null;
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -2528,6 +2559,7 @@
         const merged = Core.prune(Core.merge(sync.doc, row ? row.state : null), Date.now());
         adoptDoc(merged); // no await between merge and adopt, so local edits are never lost
         if (row && Core.same(merged, row.state)) { pushedDoc = merged; break; }
+        setStatus("syncing"); // a real upload follows
         let res;
         if (!row) res = await sync.client.from("user_state").insert({ state: merged }).select("updated_at");
         else res = await sync.client.from("user_state").update({ state: merged }).eq("user_id", sync.user.id).eq("updated_at", row.updated_at).select("updated_at");
@@ -2605,7 +2637,7 @@
       if (a.dataset.sy === "login") signIn("github");
       else if (a.dataset.sy === "login-google") signIn("google");
       else if (a.dataset.sy === "logout") signOut();
-      else if (a.dataset.sy === "now") { sync.lastPull = Date.now(); syncCycle(); }
+      else if (a.dataset.sy === "now") { sync.lastPull = Date.now(); syncCycle(true); }
       else if (a.dataset.sy === "ml-check") { mail.check = !mail.check; a.setAttribute("aria-checked", String(mail.check)); a.classList.toggle("on", mail.check); }
       else if (a.dataset.sy === "ml-ok") closeSyncModal(mail.check);
       else if (a.dataset.sy === "ml-toggle") setMailOpt(!(mail.row && mail.row.opted_in));
@@ -2617,9 +2649,9 @@
   }
   const PREVIEW_ICON = svg('<path d="M9 3.5h6M10 3.5v5.2L5.2 17a2.4 2.4 0 0 0 2.1 3.5h9.4a2.4 2.4 0 0 0 2.1-3.5L14 8.7V3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 14.5h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
   const MAIL_ICON = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none"/><path d="m4 7 8 6 8-6" fill="none"/></svg>`;
-  function renderMailAsk(m) {
+  function mailAskHTML() {
     const email = sync.user && sync.user.email;
-    m.innerHTML = `<div class="sm-back"></div>
+    return `<div class="sm-back"></div>
       <div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="smTitle">
         <button class="sm-x" data-sy="close" aria-label="${esc(L.close)}">${ICON.x}</button>
         <div class="sm-orb ml" aria-hidden="true"><i></i>${MAIL_ICON}</div>
@@ -2640,32 +2672,15 @@
       <button class="ml-row pv-master" role="switch" aria-checked="${m}" data-sy="pv-master"><span class="ml-rt"><b>${esc(L.pvMaster)}</b><small>${esc(L.pvMasterSub)}</small></span><span class="ml-sw" aria-hidden="true"><i></i></span></button>
       ${rows || `<p class="pv-none">${esc(L.pvNone)}</p>`}${Flags.on("papers") ? `<a class="pv-link" href="/papers/">${esc(L.ppOpen)}<span aria-hidden="true">→</span></a>` : ""}</div>`;
   }
-  // the dialog is rebuilt with innerHTML, which drops the scroll position of .sm-card and the focused control;
-  // background updates (sync status, mail prefs, admin check) used to throw a scrolled dialog back to the top
-  function keepModalView(m, build) {
-    const before = m.querySelector(".sm-card");
-    const top = before ? before.scrollTop : 0;
-    const ae = document.activeElement;
-    let sel = null;
-    if (before && ae && ae !== document.body && m.contains(ae)) {
-      for (const at of ["data-sy", "data-pwa", "data-flag"]) if (ae.hasAttribute(at)) { sel = (sel || "") + `[${at}="${CSS.escape(ae.getAttribute(at))}"]`; }
-      if (!sel && ae.classList.length) sel = "." + [...ae.classList].map((c) => CSS.escape(c)).join(".");
-    }
-    build();
-    const card = m.querySelector(".sm-card");
-    if (!card) return;
-    if (sel && !m.contains(document.activeElement)) {
-      const f = m.querySelector(sel);
-      if (f && !f.disabled && f.focus) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
-    }
-    if (top) card.scrollTop = top;
-  }
+  // The dialog is patched in place (morphInto), never rebuilt: background updates (sync status, mail prefs, admin check,
+  // flag toggles, push rows) change only the nodes that differ, so the scroll container keeps its scroll, momentum and focus.
   function renderSyncModal() {
     const m = ensureModal();
-    keepModalView(m, () => buildSyncModal(m));
+    morphInto(m, syncModalHTML(), (root) => { if (window.__opPwa && syncUI.mode !== "mail") window.__opPwa.decorateSyncModal(root); }); // pwa.js: install + push rows
   }
-  function buildSyncModal(m) {
-    if (syncUI.mode === "mail" && sync.user) return renderMailAsk(m);
+  window.__opSyncRender = () => { if (syncUI.open) renderSyncModal(); };
+  function syncModalHTML() {
+    if (syncUI.mode === "mail" && sync.user) return mailAskHTML();
     const u = sync.user, av = avatarOf(u);
     const rows = [[ICON.heart, L.syRow1], [ICON.bookmark, L.syRow2], [SYNC_ICON, L.syRow3]].map(([ic, tx]) => `<li><span class="sm-ic">${ic}</span><span>${esc(tx)}</span></li>`).join("");
     const body = u
@@ -2678,7 +2693,7 @@
       : `<div class="sm-logins"><button class="sm-gh" data-sy="login" ${syncUI.busy ? "disabled" : ""}>${GH_ICON}<span>${esc(syncUI.busy && syncUI.provider === "github" ? L.syWait : L.syLogin)}</span></button>
         <button class="sm-gh" data-sy="login-google" ${syncUI.busy ? "disabled" : ""}>${GOOGLE_ICON}<span>${esc(syncUI.busy && syncUI.provider === "google" ? L.syWait : L.syLoginGoogle)}</span></button></div>
         <p class="sm-note">${esc(L.syPrivacy)}</p>`;
-    m.innerHTML = `<div class="sm-back"></div>
+    return `<div class="sm-back"></div>
       <div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="smTitle">
         <button class="sm-x" data-sy="close" aria-label="${esc(L.close)}">${ICON.x}</button>
         <div class="sm-orb" aria-hidden="true"><i></i>${SYNC_ICON}</div>
@@ -2688,15 +2703,14 @@
         ${body}
         <p class="sm-msg ${esc(syncUI.msgKind)}" role="status" ${syncUI.msg ? "" : "hidden"}>${esc(syncUI.msg)}</p>
       </div>`;
-    if (window.__opPwa) window.__opPwa.decorateSyncModal(m); // pwa.js: install + push rows
   }
   function openSyncModal() {
     syncUI.open = true; syncUI.lastFocus = document.activeElement;
     car.holding = false;
     renderSyncModal();
     const m = ensureModal();
-    const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0; // a fresh open starts at the top
     m.hidden = false;
+    const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0; // a fresh open starts at the top (the card itself is kept between opens)
     document.body.classList.add("sm-open");
     requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".ml-check, .sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
     // start loading the library right away so the login click is instant

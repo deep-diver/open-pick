@@ -267,6 +267,8 @@
     anchor.parentNode.insertBefore(wrap, anchor);
   }
   function refreshRows() {
+    // the app patches the open dialog in place (no rebuild, so the scroll position stays); it calls decorate() on the new markup itself
+    if (window.__opSyncRender) { window.__opSyncRender(); return; }
     var m = doc.getElementById("syncModal"); if (!m) return;
     var old = m.querySelector("[data-pwa-wrap]"); if (old) old.remove();
     if (!m.hidden) decorate(m);

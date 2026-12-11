@@ -188,6 +188,8 @@
     ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}"
     : JSON.stringify(v);
   const same = (a, b) => stable(normalize(a)) === stable(normalize(b));
+  // a realtime payload whose new row already equals this device's document needs no pull and no write
+  const isEcho = (payload, doc) => !!(payload && payload.new && payload.new.state && doc && same(payload.new.state, doc));
 
-  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same };
+  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same, isEcho };
 });

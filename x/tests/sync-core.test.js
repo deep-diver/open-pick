@@ -159,4 +159,34 @@ test("reco pref: off/on syncs last-write-wins and an untouched device never writ
   assert.strictEqual(S.project(C.doc).reco, "off");
   assert.strictEqual(S.project({ prefs: { reco: 1, fts: {} } }).reco, undefined);
 });
+test("same(): key order, missing vs false/0 fields and undefined do not make two equal documents differ", () => {
+  const A = device(); A.mark({ liked: { 1: true, 22: true }, seen: { 3: true } }, 100); A.mark({ speed: "10", lang: "ko" }, 200);
+  const rev = (o) => Array.isArray(o) ? o.map(rev) : (o && typeof o === "object") ? Object.fromEntries(Object.keys(o).reverse().map((k) => [k, rev(o[k])])) : o;
+  assert.ok(S.same(A.doc, rev(A.doc)));
+  assert.ok(S.same(A.doc, JSON.parse(JSON.stringify(rev(A.doc)))));
+  // a record with explicit false flags equals one that leaves them out; undefined keys are ignored
+  const x = { version: 1, items: { 5: { interest: true, ts: 9, fts: { interest: 9 } } }, prefs: {} };
+  const y = { version: 1, items: { 5: { interest: true, bookmark: false, hidden: false, seen: false, ts: 9, fts: { interest: 9, bookmark: 0, hidden: 0, seen: 0 }, extra: undefined } }, prefs: { ts: 0, fts: {} } };
+  assert.ok(S.same(x, y));
+  // but a real difference still shows
+  assert.ok(!S.same(x, { version: 1, items: { 5: { interest: false, ts: 10, fts: { interest: 10 } } }, prefs: {} }));
+  assert.ok(!S.same(A.doc, S.emptyDoc()));
+  assert.ok(S.same(null, S.emptyDoc()));
+});
+test("merge of a jsonb-reordered server row with the local doc is already equal to the row (no rewrite)", () => {
+  const A = device(); A.mark({ liked: { 7: true, 1500: true, 2: true }, saved: { 9: true }, seen: { 7: true, 31: true } }, 100);
+  const byLen = (o) => Array.isArray(o) ? o.map(byLen) : (o && typeof o === "object") ? Object.fromEntries(Object.keys(o).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).map((k) => [k, byLen(o[k])])) : o;
+  const row = byLen(A.doc);
+  assert.ok(S.same(S.prune(S.merge(A.doc, row), 200), row));
+});
+test("isEcho(): a realtime row equal to the local doc is skipped, a different one is not", () => {
+  const A = device(); A.mark({ liked: { 4: true } }, 100);
+  const rev = (o) => Array.isArray(o) ? o.map(rev) : (o && typeof o === "object") ? Object.fromEntries(Object.keys(o).reverse().map((k) => [k, rev(o[k])])) : o;
+  assert.strictEqual(S.isEcho({ new: { state: rev(A.doc) } }, A.doc), true);
+  const B = device(); B.mark({ liked: { 4: true, 5: true } }, 300);
+  assert.strictEqual(S.isEcho({ new: { state: B.doc } }, A.doc), false);
+  assert.strictEqual(S.isEcho({}, A.doc), false);
+  assert.strictEqual(S.isEcho({ new: {} }, A.doc), false);
+  assert.strictEqual(S.isEcho(null, A.doc), false);
+});
 console.log(`\n${n} tests passed`);
