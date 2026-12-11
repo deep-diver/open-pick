@@ -953,6 +953,17 @@ html.gd-lock { overflow: hidden; scrollbar-gutter: stable; }
   .next-upd .nu-ico { width: 14px; height: 14px; }
 }
 
+/* preview "papers" shortcut (only for admins with the flag on): a small pill beside the countdown */
+.pp-entry { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px; border-radius: 999px; text-decoration: none; pointer-events: auto; flex: none;
+  font-size: 12.5px; font-weight: 700; color: var(--ink); background: rgba(143, 152, 255, .14); border: 1px solid rgba(143, 152, 255, .45); white-space: nowrap; transition: background .2s, border-color .2s; }
+.pp-entry:hover { background: rgba(143, 152, 255, .24); border-color: rgba(143, 152, 255, .7); }
+.pp-entry .pp-e-ic { width: 14px; height: 14px; flex: none; }
+.pp-entry .pp-e-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
+@media (min-width: 1150px) { .pp-entry { height: 32px; font-size: 13.5px; margin-left: auto; margin-right: 0; } .pp-entry + .next-upd { margin-left: 8px; } }
+.nu-row .mk-findpill + .pp-entry { margin-left: auto; }
+.pv-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: 14px; text-decoration: none; font-weight: 700; color: var(--ink); background: rgba(143, 152, 255, .14); border: 1px solid rgba(143, 152, 255, .4); }
+.pv-link:hover { background: rgba(143, 152, 255, .22); }
+
 /* ---------- mobile: smaller carousel control bar (expand · prev · pause ring · next) ---------- */
 /* Buttons stay 40px tap targets; the bar shrinks through padding, gaps and the larger pause ring (48 -> 40). */
 @media (max-width: 600px) {

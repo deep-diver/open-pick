@@ -37,6 +37,13 @@
       ko: "프리뷰 표시 데모", en: "Preview marker demo",
       desc_ko: "화면 위쪽에 작은 PREVIEW 표시를 띄워. 켜졌는지 확인용이야.",
       desc_en: "Shows a small PREVIEW tab at the top edge, to check that the switch works."
+    },
+    // Papers page (/papers): agentic AI research papers from Hugging Face Daily Papers, arXiv and X
+    "papers": {
+      stage: "preview",
+      ko: "논문 페이지", en: "Papers page",
+      desc_ko: "/papers 에서 에이전틱 AI 연구 논문을 모아 봐. 홈 위쪽에 바로가기가 생겨.",
+      desc_en: "Agentic AI research papers at /papers, with a shortcut at the top of the home page."
     }
   };
 
