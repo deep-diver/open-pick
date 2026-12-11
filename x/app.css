@@ -1364,21 +1364,10 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .hstat span { font-size: 12px; }
 }
 
-/* portrait-ish tablets and unfolded foldables (wider than 760px, about square or taller): a wide photo/video
-   (16:9 and the like) squeezed into a tall narrow left column leaves most of it empty, so the card stacks instead:
-   the media takes the full card width at its own shape (up to 58% of the card height), the text sits below.
-   Portrait and square media keep the side-by-side split, where the tall column suits them. */
+/* portrait-ish tablets and unfolded foldables (wider than 760px, about square or taller): the card stays
+   side-by-side like on desktop, but does not stretch to the full stage height, so the media column is not a tall
+   narrow tube. The card gets a balanced height and is centred in the stage above the dock. */
 @media (min-width: 761px) and (max-aspect-ratio: 11/10) {
-  .car-stage { container-type: size; }
-  .car-stage > .car-card.m-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: min(calc(100cqw / var(--mar, 1.7778)), 58cqh) minmax(0, 1fr); }
-  .car-stage > .car-card.m-wide > .car-media { min-height: 0; }
-  .car-stage > .car-card.m-wide > .car-text { min-height: 0; padding: 18px 26px 18px; gap: 10px; }
-  .car-card.m-wide .car-title { font-size: 26px; -webkit-line-clamp: 2; }
-  .car-card.m-wide .car-gist { -webkit-line-clamp: 2; }
-  .car-card.m-wide .car-stats { display: flex; gap: 22px; padding: 6px 0; flex-wrap: nowrap; }
-  .car-card.m-wide .car-stats .st { display: flex; align-items: baseline; gap: 6px; }
-  .car-card.m-wide .car-stats .st b { font-size: 21px; display: inline; }
-  .car-card.m-wide .car-stats .st-asof { display: none; }
-  .car-card.m-wide .car-actions { gap: 10px; }
-  .car-card.m-wide .act { min-height: 50px; }
+  /* centred with auto margins, so the slide transitions (which animate transform) are untouched */
+  .car-stage > .car-card { inset: 0; margin-block: auto; height: min(100%, 560px, 68dvh); grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr); }
 }
