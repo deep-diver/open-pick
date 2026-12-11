@@ -299,3 +299,40 @@ html.pp-lock { overflow: hidden; }
 .pp-flab small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pp-sfoot .pp-st.cd small { display: none; }
 @media (max-width: 400px) { .pp-flab small { display: none; } }
+
+/* carousel fits the first screen: compact head, stage = remaining viewport height (set by fitCar), Details pinned at the slide bottom */
+.pp-view.pp-car-mode .pp-head { margin: 0 0 10px; }
+.pp-view.pp-car-mode .pp-head .eyebrow, .pp-view.pp-car-mode .pp-sub { display: none; }
+.pp-view.pp-car-mode .pp-head h1 { font-size: clamp(24px, 3.4vw, 34px); margin: 2px 0 0; }
+.pp-view.pp-car-mode .pp-ctl { gap: 10px; margin-bottom: 12px; }
+.pp-view.pp-car-mode .pp-note { display: none; }
+.pp-car-mode .pp-stage { height: var(--stage-h, 420px); }
+.pp-car-mode .pp-slide { grid-template-rows: minmax(0, 1fr) auto; }
+.pp-car-mode .pp-stx { overflow: hidden; }
+.pp-car-mode .pp-sfoot { flex-shrink: 0; }
+.pp-car-mode .pp-ssum { -webkit-line-clamp: 3; }
+.pp-car-mode .pp-stitle { -webkit-line-clamp: 2; }
+.pp-car-mode .pp-cbar { margin-top: 10px; }
+@media (max-width: 899px) {
+  .pp-car-mode .pp-stx { gap: 7px; padding: 12px 15px 12px; }
+  .pp-car-mode .pp-cb { width: 42px; height: 42px; }
+}
+.pp-car-mode.pp-short .pp-ssum { -webkit-line-clamp: 2; }
+.pp-car-mode.pp-short .pp-stitle { -webkit-line-clamp: 2; font-size: 18.5px; }
+.pp-car-mode.pp-tiny .pp-ssum { display: none; }
+@media (min-width: 900px) {
+  .pp-car-mode .pp-stage { height: var(--stage-h, 420px); }
+  .pp-car-mode .pp-slide { grid-template-rows: none; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .pp-car-mode .pp-stx { padding: 26px 28px 20px; gap: 12px; }
+  .pp-car-mode.pp-short .pp-ssum { -webkit-line-clamp: 4; }
+  .pp-car-mode:not(.pp-short) .pp-ssum { -webkit-line-clamp: 5; }
+}
+.pp-stx .pp-top time { white-space: nowrap; }
+@media (max-height: 700px) {
+  .pp-view.pp-car-mode .pp-head { margin-bottom: 8px; }
+  .pp-view.pp-car-mode .pp-head h1 { font-size: 22px; flex-wrap: nowrap; }
+  .pp-view.pp-car-mode .pp-ctl { margin-bottom: 8px; gap: 8px; }
+  .pp-car-mode .pp-sort button { padding: 7px 12px; font-size: 14.5px; }
+  .pp-car-mode .pp-chip { height: 34px; }
+  .pp-hero .hero-top { margin-bottom: 10px; }
+}

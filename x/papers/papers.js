@@ -388,7 +388,7 @@
     const p = id && st.rows ? st.rows.find((r) => r.id === id) : null;
     const changed = id !== st.lastDetail;
     if (changed) st.absOpen = false;
-    view.innerHTML = `<div class="pp-view">${p ? detailHTML(p) : listHTML()}</div>`;
+    view.innerHTML = `<div class="pp-view${!p && st.rows && st.view === "car" ? " pp-car-mode" : ""}">${p ? detailHTML(p) : listHTML()}</div>`;
     if (changed && (p || !id)) {
       if (p) root.scrollTo(0, 0);
       else if (st.lastDetail) root.scrollTo(0, st.listScroll || 0);
@@ -463,7 +463,25 @@
   const DUR = 8000, HOLD = 320;
   const car = { el: null, raf: 0, last: 0, elapsed: 0, held: false, drag: null, busy: false, visible: true, io: null };
   function carList() { return st.view === "car" && !openId() ? cur() : []; }
+  // size the stage so the slide (with its Details button) and the control bar end above the fold
+  function fitCar() {
+    const car = document.querySelector(".pp-car"), mode = document.querySelector(".pp-view.pp-car-mode");
+    if (!car || !mode) return;
+    const vh = root.innerHeight, top = car.getBoundingClientRect().top + root.scrollY;
+    const bar = car.querySelector(".pp-cbar");
+    const barH = bar ? bar.getBoundingClientRect().height + 10 : 0;
+    const wide = root.innerWidth >= 900;
+    const h = Math.round(vh - top - barH - 12);
+    car.style.setProperty("--stage-h", Math.max(wide ? 300 : 250, h) + "px");
+    mode.classList.remove("pp-short", "pp-tiny");
+    const stx = car.querySelector('.pp-slide[data-off="0"] .pp-stx');
+    if (!stx) return;
+    if (!wide && h < 430) mode.classList.add("pp-short");
+    if (!wide && h < 330) mode.classList.add("pp-tiny");
+    if (wide && h < 380) mode.classList.add("pp-short");
+  }
   function mountCar() {
+    fitCar();
     const stage = document.getElementById("ppStage");
     if (car.io) { car.io.disconnect(); car.io = null; }
     car.el = stage; car.busy = false; car.drag = null; car.held = false;
@@ -662,7 +680,8 @@
       else if (e.key === "ArrowLeft") document.querySelector('.pp-pn a[data-dir="prev"]')?.click();
       else if (e.key === "ArrowRight") document.querySelector('.pp-pn a[data-dir="next"]')?.click();
     });
-    root.addEventListener("resize", moveLangPill);
+    root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitCar());
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }
   function start() {
