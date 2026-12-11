@@ -295,7 +295,7 @@
       setLabel: "Timing settings", setTitle: "Time per picture", secs: (n) => `${n} s`, setLess: (l) => `Show ${l} for less time`, setMore: (l) => `Show ${l} for more time`, setReset: "Defaults", setDone: "Done",
       figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
-      ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation", orig: "Original", qView: "Translation or original", interp: "Interpretation", cardOf: (i, n) => `${i} / ${n}`, prevC: "Previous evidence", nextC: "Next evidence", cardsL: "Evidence cards", goCard: (l) => `Go to evidence at ${l}`, zoomC: "Enlarge the page crop", tapNext: "Tap or swipe the card to flip",
+      ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation", orig: "Original", qView: "Translation or original", interp: "Interpretation", cardOf: (i, n) => `${i} / ${n}`, prevC: "Previous evidence", nextC: "Next evidence", cardsL: "Evidence cards", goCard: (l) => `Go to evidence at ${l}`, zoomC: "Enlarge the page crop", tapNext: "Tap or swipe the card to see the next one",
       evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.",
       rpT: "Reproducibility & resources", rpK: { code: "Code", weights: "Weights", data: "Data" }, rpPub: "public", rpProm: "promised", rpComp: "Compute",
       rpMiss: (ks) => `Not stated: ${ks.join(", ").toLowerCase()}`, rpBadge: (k, s) => `${k} ${s}`,
@@ -709,13 +709,12 @@
     </section>`, "pp-ev", from);
     if (ovl) mountDeck(ovl.el.querySelector(".pp-deck"));
   }
-  // ---------- evidence flashcards: the front card lifts, flips and tucks to the back; prev reverses it ----------
-  const FLIP_MS = 420;
+  // ---------- evidence cards: switching to another card is a plain 150 ms crossfade ----------
   let deck = null;
   function mountDeck(el) {
     if (!el) { deck = null; return; }
     const cards = Array.from(el.querySelectorAll(".pp-fc")), n = cards.length;
-    deck = { el, cards, n, cur: 0, timer: 0 };
+    deck = { el, cards, n, cur: 0 };
     layDeck();
     const stack = el.querySelector(".pp-fstack");
     el.addEventListener("click", (e) => {
@@ -750,21 +749,11 @@
     const cnt = d.el.querySelector(".pp-fcount b"); if (cnt) cnt.textContent = String(d.cur + 1);
     d.el.querySelectorAll("[data-fj]").forEach((b) => { const on = +b.dataset.fj === d.cur; b.setAttribute("aria-selected", on ? "true" : "false"); b.classList.toggle("on", on); });
   }
-  function deckGo(dir) { if (deck && deck.n > 1) deckTo(deckStep(deck.cur, deck.n, dir), dir); }
-  function deckTo(j, dirIn) {
+  function deckGo(dir) { if (deck && deck.n > 1) deckTo(deckStep(deck.cur, deck.n, dir)); }
+  function deckTo(j) {
     const d = deck; if (!d || d.n < 2 || j === d.cur) return;
-    const dir = dirIn || (j > d.cur ? 1 : -1);
-    // a press during a flip finishes the running one at once, then starts the next
-    clearTimeout(d.timer);
-    d.cards.forEach((c) => c.classList.remove("out", "in"));
-    const old = d.cards[d.cur], nw = d.cards[j];
+    // a press during a crossfade simply retargets it to the newly chosen card
     d.cur = j; layDeck();
-    if (!reduced()) {
-      void old.offsetWidth;
-      if (dir > 0) old.classList.add("out"); else nw.classList.add("in");
-      d.el.classList.add("busy");
-      d.timer = setTimeout(() => { d.cards.forEach((c) => c.classList.remove("out", "in")); d.el.classList.remove("busy"); }, FLIP_MS + 20);
-    }
     const sc = d.el.closest(".pp-pbody"), top = d.el.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
     if (sc && top < 0) sc.scrollBy({ top: top - 8, behavior: reduced() ? "auto" : "smooth" });
   }
