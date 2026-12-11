@@ -802,3 +802,20 @@ a.ps-ckr:hover { border-color: var(--line2); }
 }
 /* keep Details beside the reproducibility pills even when the pills wrap */
 @media (max-width: 959px) { .ps-hbot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+
+/* poster prototype: one-line telegraphic summary under the title */
+.ps-oneliner { margin: 0 0 10px; display: flex; align-items: baseline; gap: 10px; font-size: clamp(17px, 1.55vw, 21px); line-height: 1.4; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.ps-oneliner::before { content: ""; flex: none; width: 4px; align-self: stretch; min-height: 1.1em; margin: 3px 0; border-radius: 2px; background: linear-gradient(180deg, #7ff0d0, #8f98ff); }
+@media (max-width: 959px) { .ps-oneliner { font-size: 17.5px; margin-bottom: 8px; } }
+@media (max-width: 599px) { .ps-oneliner { font-size: 16px; gap: 8px; margin-bottom: 8px; } }
+@media (min-width: 600px) and (max-width: 959px) { .ps-oneliner { font-size: 16.5px; } }
+
+/* poster: per-section 근거 / Evidence button (replaces the header 자세히 / Details button) */
+.ps-sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.ps-sh .ps-h { margin: 0; min-width: 0; }
+.ps-evb { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14.5px; font-weight: 700; color: #dfe2ff; background: rgba(143, 152, 255, .12); border: 1px solid rgba(143, 152, 255, .34); transition: background .15s, border-color .15s; }
+.ps-evb:hover { background: rgba(143, 152, 255, .24); border-color: rgba(143, 152, 255, .6); }
+.ps-evb .pp-i { width: 16px; height: 16px; }
+.ps-evb b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; font-size: 12.5px; color: #0b0b12; background: #dfe2ff; }
+.ps-evclaim { margin: 0; }
+@media (max-width: 599px) { .ps-evb { height: 32px; padding: 0 10px; font-size: 14px; } .ps-sh { gap: 8px; } .ps-sh .ps-h { font-size: 18px; } }

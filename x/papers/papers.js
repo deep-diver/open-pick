@@ -533,7 +533,7 @@
   const posterOn = () => st.view === "car" && !!posterPaper();
   const PS = {
     ko: {
-      proto: "포스터 프로토타입", cnt: "1 / 1",
+      proto: "포스터 프로토타입", evAria: (ti, n) => `${ti} 근거 ${n}개 보기`, evSec: (n, ti) => `${["①", "②", "③", "④"][n - 1]} ${ti}의 근거`, evLim: "저자가 밝힌 한계", oneliner: "실제 연구 과제 80개 · 최대 12시간 자율 개선으로 AI 연구 에이전트의 자기개선 능력 측정", cnt: "1 / 1",
       steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"],
       titles: ["핵심 아이디어 & 벤치마크 구성", "핵심 주장", "평가 현실 체크 & 상위 6개 시스템", "한계 & 재현성"],
       guides: ["전체 보기 · 섹션을 누르거나 ←/→ 로 ①~④를 차례로 짚어봐",
@@ -552,7 +552,7 @@
       rpT: "재현성 체크", rpYes: "공개", rpNo: "명시 없음", rpComp: "롤아웃 1,520회, 회당 ≤12h", rpCompShort: "1,520회 · 회당 ≤12h",
     },
     en: {
-      proto: "Poster prototype", cnt: "1 / 1",
+      proto: "Poster prototype", evAria: (ti, n) => `Show ${n} pieces of evidence for ${ti}`, evSec: (n, ti) => `Evidence for ${["①", "②", "③", "④"][n - 1]} ${ti}`, evLim: "Author-stated limitation", oneliner: "80 real research tasks · up to 12 h each · tests how well AI agents improve research", cnt: "1 / 1",
       steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"],
       titles: ["Core Idea & Benchmark", "Key Claims", "Eval Reality Check & Top 6 Systems", "Limitations & Reproducibility"],
       guides: ["Overview · tap a section or use ←/→ to walk through ①–④",
@@ -575,9 +575,70 @@
   const pgLink = (p, n, label) => { const u = pdfPage(p, n); const l = label || T().pgPill(n); return u ? `<a class="ps-pg" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(T().pgOpen(n))}">${esc(l)}</a>` : `<span class="ps-pg">${esc(l)}</span>`; };
   function psSecHead(n) {
     const s = pst();
-    return `<h3 class="ps-h"><span class="ps-n" aria-hidden="true">${["①", "②", "③", "④"][n - 1]}</span><span>${esc(s.titles[n - 1])}</span></h3>`;
+    const cnt = psEvCount(n), t = T();
+    return `<div class="ps-sh"><h3 class="ps-h"><span class="ps-n" aria-hidden="true">${["①", "②", "③", "④"][n - 1]}</span><span>${esc(s.titles[n - 1])}</span></h3>
+      <button type="button" class="ps-evb" data-pp="psev" data-s="${n}" aria-haspopup="dialog" aria-label="${esc(s.evAria(s.titles[n - 1], cnt))}">${IC.ev}<span>${esc(t.ev)}</span>${cnt ? `<b>${cnt}</b>` : ""}</button></div>`;
   }
   const psSec = (n, inner) => `<section class="ps-sec ps-s${n}" data-ps-sec="${n}" data-step="${n}" aria-label="${esc(pst().titles[n - 1])}">${psSecHead(n)}${inner}</section>`;
+  // poster evidence: each section's 근거 button opens the existing evidence viewer (150 ms crossfade deck) with that section's items
+  const PS_EV = {
+    1: ["s0", "s1", "k1"], // ① setup: 80 tasks / 6 domains / 35 public · 45 private, the 12 h + hidden-input protocol, four review stages
+    2: ["k0", "k1", "k2"], // ② the three key claims
+    3: ["s2", "k2", "k0"], // ③ results: best 48.7/100, hidden-input drop, the 0/60/100 scale
+  };
+  // ④ limitations: no crops in the dataset, so two verbatim crops of p.20 ("Limitations and Future Work") ship with the site
+  const PS_LIM = [
+    { page: 20, section: "§6", secTitle: "Conclusion", part: "discussion", img: "/papers/evidence/2612.12838/lim0.webp", w: 937, h: 207,
+      quote: "To keep the cost of 1,520 rollouts manageable, our setting caps each rollout at 12 hours and gives each task one agent in a fixed container. This setting bounds how hard the problems of RSI-Exam 1.0 can be, since every task must allow a meaningful improvement within these limits.",
+      ko: "1,520회 롤아웃 비용을 감당할 수 있게 하려고, 우리 설정은 각 롤아웃을 12시간으로 제한하고 과제마다 고정된 컨테이너 하나에 에이전트 하나를 둔다. 모든 과제가 이 제한 안에서 의미 있는 개선이 가능해야 하므로, 이 설정은 RSI-Exam 1.0 문제가 얼마나 어려울 수 있는지를 제한한다.",
+      rects: [[0.3331, 0.2648, 0.9806, 0.3736], [0.0194, 0.3842, 0.9806, 0.4943], [0.0194, 0.5055, 0.9806, 0.6143], [0.0194, 0.6242, 0.1392, 0.7352]], interp: null, claim: 0 },
+    { page: 20, section: "§6", secTitle: "Conclusion", part: "discussion", img: "/papers/evidence/2612.12838/lim1.webp", w: 937, h: 183,
+      quote: "In addition, we evaluate each model in one harness, which is the coding agent of its vendor, or Claude Code for the nine models whose vendor does not provide one. A score therefore describes a pairing of a model and a harness, and how well the two fit together affects the score.",
+      ko: "게다가 우리는 각 모델을 하나의 하네스에서 평가한다. 그 하네스는 해당 회사의 코딩 에이전트이고, 회사가 코딩 에이전트를 제공하지 않는 9개 모델은 Claude Code다. 따라서 점수는 모델과 하네스의 조합을 나타내며, 둘이 얼마나 잘 맞는지도 점수에 영향을 준다.",
+      rects: [[0.1488, 0.3005, 0.9806, 0.4265], [0.0188, 0.4376, 0.9806, 0.5629], [0.0194, 0.5743, 0.9527, 0.6995]], interp: null, claim: 1 },
+  ];
+  function psEvidence(p, n) {
+    if (n === 4) { const lm = normLimits(p); return { items: PS_LIM.map((e) => Object.assign({}, e)), claims: lm ? lm.items.map((x, i) => ({ type: "l", en: x.en, ko: x.ko, i })) : [] }; }
+    const cl = claimsOf(p), items = [], claims = [], seen = new Set();
+    for (const k of PS_EV[n] || []) {
+      const c = cl.find((x) => x.key === k); if (!c) continue;
+      const ci = claims.push(c) - 1;
+      for (const e of c.evidence) { const id = e.img; if (seen.has(id)) continue; seen.add(id); items.push(Object.assign({}, e, { claim: ci, ctype: c.type, ctext: { en: c.en, ko: c.ko } })); }
+    }
+    return { items, claims };
+  }
+  const psEvCount = (n) => { const p = posterPaper(); return p ? psEvidence(p, n).items.length : 0; };
+  function openPosterEvidence(n, from) {
+    const p = posterPaper(); if (!p || !(n >= 1 && n <= 4)) return;
+    const t = T(), s = pst(), ev = psEvidence(p, n), items = ev.items, cnt = items.length, multi = cnt > 1;
+    if (!cnt) return;
+    const cards = items.map((e, i) => {
+      const pdf = pdfPage(p, e.page);
+      const rects = e.rects.map((r) => `<i style="left:${(r[0] * 100).toFixed(2)}%;top:${(r[1] * 100).toFixed(2)}%;width:${((r[2] - r[0]) * 100).toFixed(2)}%;height:${((r[3] - r[1]) * 100).toFixed(2)}%"></i>`).join("");
+      const it = e.interp ? e.interp[LANG] : "";
+      const cl = n === 4 ? (ev.claims[e.claim] ? ev.claims[e.claim][LANG] : "") : (e.ctext ? e.ctext[LANG] : "");
+      const cll = n === 4 ? s.evLim : (e.ctype ? t.evClaim(e.ctype) : "");
+      return `<article class="pp-fc" data-i="${i}" aria-roledescription="card" aria-label="${esc(t.cardOf(i + 1, cnt))}"${i ? ' aria-hidden="true"' : ""}>
+        ${cl ? `<div class="pp-evc ps-evclaim"><small>${esc(cll)}</small><p>${esc(cl)}</p></div>` : ""}
+        <div class="pp-evm"><span class="pp-evpt" style="--c:var(--g-${PGROUP[e.part] || "other"})">${esc(t.partL[e.part] || t.partL.other)}</span><span class="pp-evl">${esc(evLabel(Object.assign({}, e, { secTitle: "" }), LANG))}${e.secTitle && e.section !== "Abstract" ? ` <span class="pp-evst">${esc(e.secTitle)}</span>` : ""}</span>${multi ? `<span class="pp-fcn">${esc(t.cardOf(i + 1, cnt))}</span>` : ""}</div>
+        ${it ? `<div class="pp-fci"><span class="pp-fcil">${esc(t.interp)}</span><p>${esc(it)}</p></div>` : ""}
+        <button type="button" class="pp-evimg" data-fz="${i}" aria-label="${esc(t.zoomC)}" style="aspect-ratio:${e.w} / ${e.h}"><img src="${esc(e.img)}" alt="" width="${e.w}" height="${e.h}" decoding="async"><span class="pp-evr" aria-hidden="true">${rects}</span><span class="pp-fzi" aria-hidden="true">${IC.zoom}</span></button>
+        ${LANG === "ko" && e.ko ? `<div class="pp-fqt"><div class="pp-fqs" role="group" aria-label="${esc(t.qView)}"><button type="button" data-fq="tr" aria-pressed="true">${esc(t.tr)}</button><button type="button" data-fq="orig" aria-pressed="false">${esc(t.orig)}</button></div>
+          <p class="pp-evko pp-fq-tr">${esc(e.ko)}</p><blockquote class="pp-evq pp-fq-orig" lang="en">${esc(showQuote(e.quote))}</blockquote></div>`
+        : `<blockquote class="pp-evq" lang="en">${esc(showQuote(e.quote))}</blockquote>`}
+        ${pdf ? `<a class="pp-fcpdf" href="${esc(pdf)}" target="_blank" rel="noopener">${esc(t.evPdf(e.page))}${IC.ext}</a>` : ""}
+      </article>`;
+    }).join("");
+    const pills = multi ? `<div class="pp-fpills" role="tablist" aria-label="${esc(t.cardsL)}">${items.map((e, i) => `<button type="button" role="tab" data-fj="${i}" aria-selected="${i ? "false" : "true"}" aria-label="${esc(t.goCard(evLabel(e, LANG)))}"><b>${i + 1}</b>p.${e.page}${e.section && e.section !== "Abstract" ? ` <small>${esc(e.section)}</small>` : e.section === "Abstract" ? ` <small>${esc(LANG === "ko" ? "초록" : "Abs.")}</small>` : ""}</button>`).join("")}</div>` : "";
+    const ctl = multi ? `<div class="pp-fctl"><button type="button" class="pp-fb" data-fs="-1" aria-label="${esc(t.prevC)}">${IC.back}</button><span class="pp-fcount" aria-live="polite"><b>1</b> / ${cnt}</span><button type="button" class="pp-fb" data-fs="1" aria-label="${esc(t.nextC)}">${IC.chev}</button></div><p class="pp-fhint">${esc(t.tapNext)}</p>` : "";
+    openOverlay(`<section class="pp-panel pp-evpanel ps-evpanel" role="dialog" aria-modal="true" aria-labelledby="ppEvT" data-sec="${n}">
+      <header class="pp-ph"><p class="pp-eyb" id="ppEvT">${IC.ev}${esc(s.evSec(n, s.titles[n - 1]))}</p><button type="button" class="pp-x-btn" data-close="1" aria-label="${esc(t.close)}">${IC.x}</button></header>
+      <div class="pp-pbody">
+        <div class="pp-deck${multi ? " multi" : " single"}" data-n="${cnt}" style="--n:${cnt}">${pills}<div class="pp-fstack" tabindex="${multi ? 0 : -1}">${cards}</div>${ctl}</div>
+        <p class="pp-evn">${esc(t.evNote)}</p></div>
+    </section>`, "pp-ev", from);
+    if (ovl) { mountDeck(ovl.el.querySelector(".pp-deck")); ovl.lang = LANG; ovl.poster = { n, from }; }
+  }
   function posterHTML(p) {
     const t = T(), s = pst(), P = POSTER, href = `#paper=${encodeURIComponent(p.id)}`;
     const ec = normEvalCheck(p), lm = normLimits(p), rp = normRepro(p);
@@ -652,8 +713,9 @@
             <div class="ps-htop"><span class="ps-scope">${IC.scope}<span>${esc(ec ? ec.label[LANG] : t.tag)}</span></span><span class="ps-proto">${esc(s.proto)}</span>
               <span class="ps-id">arXiv ${esc(p.id)} · ${esc(p.published)}</span></div>
             <h2 class="ps-title"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
+            <p class="ps-oneliner"><span>${esc(s.oneliner)}</span></p>
             <p class="ps-by"><span>${esc(t.authors(p.authors, p.author_count || p.authors.length))}</span>${affs ? `<span class="ps-aff">${esc(affs)}</span>` : ""}</p>
-            <div class="ps-hbot"><div class="ps-rps">${pills.join("")}</div><a class="ps-go pp-go" href="${href}"><span>${esc(t.details)}</span>${IC.chev}</a></div>
+            <div class="ps-hbot"><div class="ps-rps">${pills.join("")}</div></div>
           </header>
           <div class="ps-grid">${s1}${s2}${s3}${s4}</div>
         </article>
@@ -1120,6 +1182,12 @@
     if (l !== "ko" && l !== "en") return;
     LANG = l; try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* ignore */ }
     applyLang(); render();
+    // poster evidence modal: re-open it in the new language, on the same card
+    if (ovl && ovl.poster && ovl.lang !== LANG) {
+      const pe = ovl.poster, cur = deck ? deck.cur : 0, back = ovl.back;
+      openPosterEvidence(pe.n, back && document.contains(back) ? back : document.querySelector(`.ps-evb[data-s="${pe.n}"]`));
+      if (cur && deck) deckTo(cur);
+    }
   }
   function wire() {
     const view = $view();
@@ -1133,6 +1201,7 @@
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
       else if (a === "psstep") { psGo(+el.dataset.s); }
+      else if (a === "psev") { e.stopPropagation(); openPosterEvidence(+el.dataset.s, el); }
       else if (a === "psmove") { psMove(+el.dataset.d); }
       else if (a === "cmedia") { setMedia(el.dataset.v === "concept" ? "concept" : "fig1"); }
       else if (a === "czoom") { if (performance.now() - car.swipedAt < 400) return; const p = centerP(); if (p) openZoom(p, el.dataset.m === "concept" ? "concept" : "fig1", el); }
