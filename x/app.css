@@ -1295,3 +1295,26 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 @media (prefers-reduced-motion: reduce) {
   .car-slide-in-next, .car-slide-out-next, .car-slide-in-prev, .car-slide-out-prev { animation: none !important; }
 }
+
+/* ======================================================================
+   carousel v2: vertical cover transition
+   Next (→, next, swipe left, autoplay): the current card sinks down (moves down, scales down a little, fades) while the
+   next card comes in from above on top of it and covers it.
+   Previous (←, prev, swipe right): the current card rises up and fades while the previous card rises up from below into place.
+   Transform and opacity only, ~0.46 s, overlapping, so the stage is never blank. The stage clips only while a transition runs,
+   so the card shadow is untouched at rest. Reduced motion: a simple crossfade.
+   ====================================================================== */
+.car-stage.car-anim { overflow: hidden; }
+.car-stage > .car-leaving { z-index: 1; }
+.car-stage > .car-leaving.car-leave-prev { z-index: 3; }
+.car-stage > .car-card:not(.car-leaving) { z-index: 2; }
+@keyframes car-cover-in { from { transform: translate3d(0, -100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes car-rise-in { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+.car-cover-in { animation: car-cover-in .46s cubic-bezier(.25, .9, .3, 1) both; }
+.car-rise-in { animation: car-rise-in .46s cubic-bezier(.25, .9, .3, 1) both; }
+.car-cover-in, .car-rise-in, .car-leaving { will-change: transform, opacity; backface-visibility: hidden; }
+.car-slide-in-next, .car-slide-in-prev { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .car-cover-in, .car-rise-in { animation: car-fade-in .3s ease both; }
+}
+@keyframes car-fade-in { from { opacity: 0; } to { opacity: 1; } }

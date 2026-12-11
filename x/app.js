@@ -1215,6 +1215,7 @@
       </div>
     </article>`;
   }
+  function old0(st) { return st.querySelector(":scope > #card"); }
   function renderCard(kind) {
     const st = $("#stage");
     if (!st) return;
@@ -1223,7 +1224,7 @@
     if (!p && fActive()) {
       setAmbient(""); car.stick = "";
       const oldCard = st.querySelector(":scope > .car-card:not(.car-leaving)");
-      if (oldCard && motionOK() && (kind === "next" || kind === "prev")) retireCard(oldCard, kind);
+      if (oldCard && (kind === "next" || kind === "prev")) retireCard(oldCard, kind);
       else if (oldCard) oldCard.remove();
       st.querySelectorAll(":scope > .empty-state").forEach((n) => n.remove());
       st.insertAdjacentHTML("beforeend", filterEmptyHTML());
@@ -1234,14 +1235,15 @@
     recoShown(p);
     // next / prev: the old card stays on the stage and slides out while the new one slides in beside it (transform only),
     // so the stage is never empty between two cards. Anything else replaces the card in place.
-    const slide = (kind === "next" || kind === "prev") && motionOK();
+    const slide = (kind === "next" || kind === "prev") && !!old0(st);
     const old = st.querySelector(":scope > #card");
     if (slide && old) retireCard(old, kind);
     else st.querySelectorAll(":scope > .car-card, :scope > .empty-state").forEach((n) => n.remove());
     const tpl = document.createElement("template");
     tpl.innerHTML = cardHTML(p, slide && old ? "" : kind);
     const fresh = tpl.content.firstElementChild;
-    if (slide && old) fresh.classList.add(kind === "prev" ? "car-slide-in-prev" : "car-slide-in-next");
+    if (slide && old) fresh.classList.add(kind === "prev" ? "car-rise-in" : "car-cover-in");
+    if (slide && old) { st.classList.add("car-anim"); clearTimeout(car.animT); car.animT = setTimeout(() => { if (!st.querySelector(":scope > .car-leaving")) st.classList.remove("car-anim"); }, SLIDE_MS + 320); }
     st.appendChild(fresh);
     renderSettings();
     car.stick = p.id;
@@ -1266,14 +1268,24 @@
     const exited = old.classList.contains("car-exit-save") || old.classList.contains("car-exit-hide");
     // where the card is right now (it may still be sliding in from a quick second tap): continue from there, no snap
     const from = getComputedStyle(old).transform;
-    old.classList.remove("car-in-next", "car-in-prev", "car-in-rise", "car-slide-in-next", "car-slide-in-prev");
+    const fromOp = getComputedStyle(old).opacity;
+    old.classList.remove("car-in-next", "car-in-prev", "car-in-rise", "car-slide-in-next", "car-slide-in-prev", "car-cover-in", "car-rise-in");
+    old.getAnimations().forEach((a) => { try { a.cancel(); } catch (e) { /* ignore */ } });
     old.classList.add("car-leaving");
+    old.classList.toggle("car-leave-prev", kind === "prev");
     if (!exited) {
-      const to = kind === "prev" ? "translate3d(100%, 0, 0)" : "translate3d(-100%, 0, 0)";
-      const start = from && from !== "none" ? from : "translate3d(0, 0, 0)";
-      // the rest of the way takes proportionally less time, so the speed matches a full slide
-      const moved = (() => { try { return Math.abs(new DOMMatrixReadOnly(start).m41) / Math.max(1, old.offsetWidth); } catch (e) { return 0; } })();
-      old.animate([{ transform: start }, { transform: to }], { duration: Math.round(SLIDE_MS * Math.max(0.35, 1 - moved)), easing: "cubic-bezier(.25, .9, .3, 1)", fill: "forwards" });
+      const cs = getComputedStyle(old);
+      let start = { transform: "none", opacity: 1 };
+      if (from && from !== "none") start.transform = from;
+      const op = parseFloat(fromOp); if (isFinite(op)) start.opacity = op;
+      // continue from where the card is (it may still be moving in from a quick second press), no snap
+      let moved = 0;
+      try { const m = new DOMMatrixReadOnly(start.transform === "none" ? undefined : start.transform); moved = Math.abs(m.m42) / Math.max(1, old.offsetHeight); } catch (e) { moved = 0; }
+      const dur = Math.round(SLIDE_MS * Math.max(0.35, 1 - moved));
+      const ease = "cubic-bezier(.25, .9, .3, 1)";
+      if (!motionOK()) old.animate([{ opacity: start.opacity }, { opacity: 0 }], { duration: 300, easing: "ease", fill: "forwards" });
+      else if (kind === "prev") old.animate([start, { transform: "translate3d(0, -100%, 0)", opacity: 0 }], { duration: dur, easing: ease, fill: "forwards" });
+      else old.animate([start, { transform: "translate3d(0, 14%, 0) scale(.94)", opacity: 0 }], { duration: dur, easing: ease, fill: "forwards" });
     }
     old.setAttribute("aria-hidden", "true");
     old.inert = true;

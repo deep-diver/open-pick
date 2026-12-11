@@ -117,12 +117,26 @@
       && typeof t.en === "string" && t.en.trim() && typeof t.ko === "string" && t.ko.trim())
       .slice(0, 4).map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, s: t.s, en: t.en.trim().slice(0, 48), ko: t.ko.trim().slice(0, 40) }));
   }
-  // carousel rotation per slide: concept illustration 3 s, then Figure 1 10 s (one picture alone stays 10 s)
-  const ROT = { concept: 3000, fig1: 10000 };
-  function rotPlan(m) {
+  // one line per picture saying what the picture as a whole shows (doodles.caption.<kind> = {en, ko})
+  function captionOf(p, which) {
+    const c = p && p.doodles && p.doodles.caption && p.doodles.caption[which];
+    if (!c || typeof c !== "object") return null;
+    const en = typeof c.en === "string" ? c.en.trim() : "", ko = typeof c.ko === "string" ? c.ko.trim() : "";
+    return en || ko ? { en: (en || ko).slice(0, 260), ko: (ko || en).slice(0, 180) } : null;
+  }
+  // carousel rotation per slide: concept illustration 5 s, then Figure 1 15 s by default; adjustable 2-30 s per picture
+  const ROT = { concept: 5000, fig1: 15000 };
+  const ROT_LIM = { min: 2, max: 30 };
+  function normTimers(v) { // seconds per picture, clamped to 2-30; anything unreadable falls back to the default
+    let o = v; if (typeof o === "string") { try { o = JSON.parse(o); } catch (e) { o = null; } }
+    const one = (k) => { const n = o && typeof o === "object" ? Number(o[k]) : NaN; return isFinite(n) && n > 0 ? Math.min(ROT_LIM.max, Math.max(ROT_LIM.min, Math.round(n))) : ROT[k] / 1000; };
+    return { concept: one("concept"), fig1: one("fig1") };
+  }
+  function rotPlan(m, timers) {
+    const T2 = normTimers(timers), MS = { concept: T2.concept * 1000, fig1: T2.fig1 * 1000 };
     const seq = []; if (m.concept) seq.push("concept"); if (m.fig1) seq.push("fig1");
-    if (!seq.length) return { seq: [], total: ROT.fig1, at: () => "" };
-    const dur = seq.length === 1 ? [ROT.fig1] : seq.map((k) => ROT[k]);
+    if (!seq.length) return { seq: [], total: MS.fig1, at: () => "" };
+    const dur = seq.map((k) => MS[k]);
     const total = dur.reduce((a, b) => a + b, 0);
     const starts = dur.map((_, i) => dur.slice(0, i).reduce((a, b) => a + b, 0));
     return { seq, total, starts, at: (ms) => { let k = seq[0]; for (let i = 0; i < seq.length; i++) if (ms >= starts[i]) k = seq[i]; return k; }, start: (k) => starts[Math.max(0, seq.indexOf(k))] || 0 };
@@ -149,7 +163,7 @@
     const f = m.fig1 && isAsset(m.fig1.url, id) && typeof m.fig1.caption === "string" && m.fig1.caption ? m.fig1 : null;
     return { concept: c, fig1: f };
   }
-  const core = { parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS };
+  const core = { parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -173,7 +187,8 @@
       hfOrg: "HF 조직", published: "arXiv 공개", openX: "X에서 보기", fromHF: "HF Daily", fromX: "X 발굴",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "프로젝트", note: "요약 문장과 핵심 포인트마다 논문 PDF의 원문 근거를 달았어. 근거를 못 찾은 주장은 고쳐 쓰거나 뺐어.",
       viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", details: "자세히 보기", play: "자동 넘김 재생", pause: "자동 넘김 멈춤", prevS: "이전", nextS: "다음",
-      held: "누르는 동안 멈춤", mConcept: "개념 일러스트", mFig1: "Figure 1", mediaLabel: "그림",
+      held: "누르는 동안 멈춤", mConcept: "개념 일러스트", mFig1: "Figure 1", mConceptS: "개념", mFig1S: "Fig 1", mediaLabel: "그림",
+      setLabel: "넘김 시간 설정", setTitle: "그림별 표시 시간", secs: (n) => `${n}초`, setLess: (l) => `${l} 시간 줄이기`, setMore: (l) => `${l} 시간 늘리기`, setReset: "기본값", setDone: "완료",
       figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
       ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역",
@@ -198,7 +213,8 @@
       hfOrg: "HF org", published: "On arXiv", openX: "View on X", fromHF: "HF Daily", fromX: "Found on X",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "Project", note: "Every summary sentence and key point links to its source text in the paper's PDF. Claims we couldn't ground were rewritten or dropped.",
       viewList: "List", viewCar: "Carousel", viewLabel: "View", details: "Details", play: "Play auto-advance", pause: "Pause auto-advance", prevS: "Previous", nextS: "Next",
-      held: "Paused while held", mConcept: "Concept illustration", mFig1: "Figure 1", mediaLabel: "Figure",
+      held: "Paused while held", mConcept: "Concept illustration", mFig1: "Figure 1", mConceptS: "Illust.", mFig1S: "Fig 1", mediaLabel: "Figure",
+      setLabel: "Timing settings", setTitle: "Time per picture", secs: (n) => `${n} s`, setLess: (l) => `Show ${l} for less time`, setMore: (l) => `Show ${l} for more time`, setReset: "Defaults", setDone: "Done",
       figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
       ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation",
@@ -241,14 +257,16 @@
     play: svg('<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>'), pause: svg('<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
     ev: svg('<path d="M4 5.5h10M4 10h7"/><path d="M13.5 13.5l2.2-6.5 6 6-6.5 2.2z" fill="currentColor" stroke-width="1.2"/><path d="M4 14.5h5M4 19h11"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V20a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H20a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'),
     list: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'), car: svg('<rect x="6" y="5" width="12" height="14" rx="2.5"/><path d="M2.5 8v8M21.5 8v8"/>'),
   };
   // gate: "wait" (checking the session), "open" (admin + flag), "soon" (everyone else)
-  const VIEW_KEY = "openpick-papers-view";
+  const VIEW_KEY = "openpick-papers-view", TIMER_KEY = "openpick-papers-timers";
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
-    view: savedView, ci: 0, paused: reduced(), carMedia: "concept" };
+    view: savedView, ci: 0, paused: reduced(), carMedia: "concept",
+    timers: (() => { try { return normTimers(localStorage.getItem(TIMER_KEY)); } catch (e) { return normTimers(null); } })(), setOpen: false };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -319,9 +337,10 @@
     const x = mediaOf(p)[which]; if (!x) return "";
     const isF = which === "fig1";
     const alt = isF ? x.caption.slice(0, 200) : ((x.alt || {})[LANG] || "");
-    return `<div class="pp-ml${isF ? " light" : ""}${on ? " on" : ""}" data-m="${which}"${on ? "" : ' aria-hidden="true"'}><img src="${esc(x.url)}" alt="${esc(alt)}" decoding="async" draggable="false" width="${+x.w || (isF ? 800 : 1152)}" height="${+x.h || (isF ? 500 : 864)}"><div class="pp-dd" aria-hidden="true"></div></div>`;
+    const cap = captionOf(p, which);
+    return `<div class="pp-ml${isF ? " light" : ""}${on ? " on" : ""}" data-m="${which}"${on ? "" : ' aria-hidden="true"'}><img src="${esc(x.url)}" alt="${esc(alt)}" decoding="async" draggable="false" width="${+x.w || (isF ? 800 : 1152)}" height="${+x.h || (isF ? 500 : 864)}">${cap ? `<p class="pp-dcap" lang="${LANG}">${esc(cap[LANG])}</p>` : ""}<div class="pp-dd" aria-hidden="true"></div></div>`;
   }
-  const phaseOf = (p, off) => { const pl = rotPlan(mediaOf(p)); return off === 0 && pl.seq.indexOf(st.carMedia) >= 0 ? st.carMedia : pl.seq[0] || ""; };
+  const phaseOf = (p, off) => { const pl = rotPlan(mediaOf(p), st.timers); return off === 0 && pl.seq.indexOf(st.carMedia) >= 0 ? st.carMedia : pl.seq[0] || ""; };
   function slideMedia(p, k) {
     const m = mediaOf(p);
     if (!m.concept && !m.fig1) return `<div class="pp-sm pp-sm-none"><p>${esc(p.title)}</p></div>`;
@@ -334,13 +353,29 @@
     const href = `#paper=${encodeURIComponent(p.id)}`, k = phaseOf(p, off);
     const badge = badgeHTML(k);
     return `<article class="pp-slide glass" data-off="${off}" data-id="${esc(p.id)}" aria-hidden="${off !== 0}"${off ? " inert" : ""}>
-      ${slideMedia(p, k)}
       <div class="pp-stx">
         <div class="pp-top">${badge}<time>${esc(fmtDate(p.published))}</time><span class="pp-tags">${tags}</span></div>
         <h2 class="pp-stitle"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
         <p class="pp-ssum">${esc((p.summary || {})[LANG] || "")}</p>
         <div class="pp-sfoot">${statsHTML(p)}<a class="pp-sgo pp-go" href="${href}"><span>${esc(t.details)}</span>${IC.chev}</a></div>
-      </div></article>`;
+      </div>
+      ${slideMedia(p, k)}</article>`;
+  }
+  function setHTML() {
+    const t = T(), tm = st.timers;
+    const row = (k, lab) => `<div class="pp-setrow"><span id="ppSetL_${k}">${esc(lab)}</span>
+        <div class="pp-step" role="group" aria-labelledby="ppSetL_${k}">
+          <button type="button" data-pp="tstep" data-k="${k}" data-d="-1" aria-label="${esc(t.setLess(lab))}"${tm[k] <= ROT_LIM.min ? " disabled" : ""}>−</button>
+          <output data-tout="${k}" aria-live="polite">${esc(t.secs(tm[k]))}</output>
+          <button type="button" data-pp="tstep" data-k="${k}" data-d="1" aria-label="${esc(t.setMore(lab))}"${tm[k] >= ROT_LIM.max ? " disabled" : ""}>+</button>
+        </div>
+        <input type="range" min="${ROT_LIM.min}" max="${ROT_LIM.max}" step="1" value="${tm[k]}" data-timer="${k}" aria-labelledby="ppSetL_${k}" aria-valuetext="${esc(t.secs(tm[k]))}">
+      </div>`;
+    return `<div class="pp-set" id="ppSet" role="dialog" aria-label="${esc(t.setLabel)}"${st.setOpen ? "" : " hidden"}>
+        <p class="pp-seth">${esc(t.setTitle)}</p>
+        ${row("concept", t.mConcept)}${row("fig1", t.mFig1)}
+        <div class="pp-setf"><button type="button" class="pp-setr" data-pp="treset">${esc(t.setReset)}</button><button type="button" class="pp-setc" data-pp="setclose">${esc(t.setDone)}</button></div>
+      </div>`;
   }
   function carHTML(list) {
     const t = T(), n = list.length;
@@ -355,7 +390,6 @@
         <button type="button" class="pp-side l" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}">${IC.back}</button>
         <button type="button" class="pp-side r" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}">${IC.chev}</button>
         <span class="pp-held" aria-hidden="true">${IC.pause}${esc(t.held)}</span>
-      </div>
       <div class="pp-cbar">
         <div class="pp-cnav">
           <button type="button" class="pp-cb" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}">${IC.back}</button>
@@ -363,8 +397,16 @@
           <button type="button" class="pp-cb" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}">${IC.chev}</button>
           <span class="pp-cnt2" id="ppCnt" aria-live="polite"><b>${st.ci + 1}</b> / ${n}</span>
         </div>
-        ${anyFig ? `<div class="seg pp-sort pp-cm" role="group" aria-label="${esc(t.mediaLabel)}">${[["concept", t.mConcept], ["fig1", t.mFig1]].map(([k, l]) => `<button type="button" data-pp="cmedia" data-v="${k}" class="${st.carMedia === k ? "on" : ""}" aria-pressed="${st.carMedia === k}">${esc(l)}</button>`).join("")}</div>` : ""}
-      </div></section>`;
+        <div class="pp-cright">
+          ${anyFig ? `<div class="seg pp-sort pp-cm" role="group" aria-label="${esc(t.mediaLabel)}">${[["concept", t.mConcept], ["fig1", t.mFig1]].map(([k, l]) => `<button type="button" data-pp="cmedia" data-v="${k}" class="${st.carMedia === k ? "on" : ""}" aria-pressed="${st.carMedia === k}"><span class="pp-cmf">${esc(l)}</span><span class="pp-cms" aria-hidden="true">${esc(k === "concept" ? t.mConceptS : t.mFig1S)}</span></button>`).join("")}</div>` : ""}
+          <div class="pp-setwrap">
+            <button type="button" class="pp-cb pp-gear" data-pp="set" aria-label="${esc(t.setLabel)}" aria-expanded="${st.setOpen}" aria-controls="ppSet">${IC.gear}</button>
+            ${setHTML()}
+          </div>
+        </div>
+      </div>
+      </div>
+    </section>`;
   }
   // ---------- detail: figures + claims with evidence ----------
   function figsHTML(p) {
@@ -553,12 +595,13 @@
     const car = document.querySelector(".pp-car"), mode = document.querySelector(".pp-view.pp-car-mode");
     if (!car || !mode) return;
     const vh = root.innerHeight, top = car.getBoundingClientRect().top + root.scrollY;
-    const bar = car.querySelector(".pp-cbar");
-    const barH = bar ? bar.getBoundingClientRect().height + 10 : 0;
+    const barH = 0; // the controls overlay the picture
     const wide = root.innerWidth >= 900;
-    const h = Math.round(vh - top - barH - 12);
+    const padB = parseFloat(getComputedStyle(mode).paddingBottom) || 0;
+    const h = Math.round(vh - top - barH - 12 - padB);
     car.style.setProperty("--stage-h", Math.max(wide ? 300 : 250, h) + "px");
     mode.classList.remove("pp-short", "pp-tiny");
+    const sx0 = car.querySelector('.pp-slide[data-off="0"] .pp-stx'); if (sx0) car.style.setProperty("--stx-h", Math.round(sx0.getBoundingClientRect().height) + "px");
     const stx = car.querySelector('.pp-slide[data-off="0"] .pp-stx');
     if (!stx) return;
     if (h < 430) mode.classList.add("pp-short");
@@ -571,7 +614,7 @@
     car.el = stage; car.busy = false; car.drag = null; car.held = false;
     if (!stage) { cancelAnimationFrame(car.raf); car.raf = 0; return; }
     placeSlides(0, false);
-    const p0 = centerP(); if (p0) { const pl = rotPlan(mediaOf(p0)); if (pl.seq.indexOf(st.carMedia) < 0) st.carMedia = pl.seq[0] || "concept"; car.elapsed = Math.min(car.elapsed, pl.total - 1); syncTick(p0); requestAnimationFrame(() => setPhase(st.carMedia, { redraw: true })); }
+    const p0 = centerP(); if (p0) { const pl = rotPlan(mediaOf(p0), st.timers); if (pl.seq.indexOf(st.carMedia) < 0) st.carMedia = pl.seq[0] || "concept"; car.elapsed = Math.min(car.elapsed, pl.total - 1); syncTick(p0); requestAnimationFrame(() => setPhase(st.carMedia, { redraw: true })); }
     if ("IntersectionObserver" in root) { car.io = new IntersectionObserver((es) => { car.visible = es[0].intersectionRatio > 0.45; }, { threshold: [0, 0.45, 1] }); car.io.observe(stage); }
     warm();
     car.last = performance.now();
@@ -581,7 +624,7 @@
   const centerP = () => { const l = carList(); return l.length ? l[((st.ci % l.length) + l.length) % l.length] : null; };
   function syncTick(p) {
     const b = document.getElementById("ppTick"); if (!b) return;
-    const pl = rotPlan(mediaOf(p)); const s = pl.seq.length > 1 ? pl.starts[1] / pl.total : 0;
+    const pl = rotPlan(mediaOf(p), st.timers); const s = pl.seq.length > 1 ? pl.starts[1] / pl.total : 0;
     b.style.display = s ? "" : "none"; b.style.left = (s * 100).toFixed(2) + "%";
   }
   function setPhase(k, opts) {
@@ -591,7 +634,7 @@
     sl.querySelectorAll(".pp-ml").forEach((l) => {
       const on = l.dataset.m === k;
       l.classList.toggle("on", on); if (on) l.removeAttribute("aria-hidden"); else l.setAttribute("aria-hidden", "true");
-      if (!on) { const dd = l.querySelector(".pp-dd"); if (dd) setTimeout(() => { if (!l.classList.contains("on")) dd.innerHTML = ""; }, 700); }
+      if (!on) { const dd = l.querySelector(".pp-dd"); if (dd) setTimeout(() => { if (!l.classList.contains("on")) { dd.innerHTML = ""; l.classList.remove("dd-on"); } }, 700); }
     });
     const b = sl.querySelector("[data-badge]"); if (b) b.outerHTML = badgeHTML(k);
     document.querySelectorAll(".pp-cm button").forEach((x) => { const on = x.dataset.v === k; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
@@ -613,14 +656,18 @@
   function drawDoodles(layer, p, animate) {
     const dd = layer.querySelector(".pp-dd"), img = layer.querySelector("img"); if (!dd || !img) return;
     const which = layer.dataset.m, notes = doodlesOf(p, which);
-    dd.innerHTML = ""; dd.classList.toggle("anim", !!animate);
+    dd.innerHTML = ""; dd.classList.toggle("anim", !!animate); layer.classList.remove("dd-on");
     const L = layer.getBoundingClientRect(), R = img.getBoundingClientRect();
-    if (!notes.length || L.width < 120 || !R.width) return;
+    if ((!notes.length && !layer.querySelector(".pp-dcap")) || L.width < 120 || !R.width) return;
+    layer.classList.add("dd-on");
+    let capB = 0; const cap = layer.querySelector(".pp-dcap");
+    if (cap) { capB = cap.getBoundingClientRect().bottom - L.top; }
+    const reserve = ctlReserve(layer);
     const a = (+img.getAttribute("width") || 4) / (+img.getAttribute("height") || 3);
     let w = R.width, h = R.height; if (w / h > a) w = h * a; else h = w / a;
     const ox = R.left - L.left + (R.width - w) / 2, oy = R.top - L.top + (R.height - h) / 2, W = L.width, H = L.height;
     const use = notes.slice(0, W < 340 ? 2 : W < 560 ? 3 : 4); // authored in priority order
-    const fs = Math.round(Math.max(15, Math.min(22, W / 28)));
+    const fs = W < 300 ? 13 : Math.round(Math.max(15, Math.min(22, W / 28)));
     const sw = Math.max(2.2, Math.min(3.6, W / 240));
     const fig = which === "fig1", gap = fig ? 0.85 : 0.42, lead = fig ? 0.35 : 0.2;
     const T0 = use.map((n) => ({ x: ox + n.x * w, y: oy + n.y * h, w: Math.max(6, n.w * w), h: Math.max(6, n.h * h) }));
@@ -629,19 +676,19 @@
       const el = document.createElement("span"); el.className = "pp-ddl"; el.style.fontSize = fs + "px"; el.style.maxWidth = Math.round(Math.min(W * 0.46, 300)) + "px";
       el.style.setProperty("--d", (lead + i * gap + 0.45).toFixed(2) + "s"); el.textContent = LANG === "ko" ? n.ko : n.en; dd.appendChild(el); return el;
     });
-    const placed = [], top = 18;
+    const placed = [], top = Math.max(18, capB ? capB + 8 : 0);
     const img0 = { x: ox, y: oy, w, h };
     use.forEach((n, i) => {
       const el = labs[i], lw = el.offsetWidth + 1, lh = el.offsetHeight + 1, t = T0[i];
       const cx = t.x + t.w / 2, cy = t.y + t.h / 2, cands = [];
       const add = (x, y, bonus) => {
-        const x2 = Math.max(4, Math.min(W - lw - 4, x)), y2 = Math.max(top, Math.min(H - lh - 4, y));
+        const x2 = Math.max(4, Math.min(W - lw - 4, x)), y2 = Math.max(top, Math.min(H - lh - 4 - reserve, y));
         cands.push({ x: x2, y: y2, w: lw, h: lh, b: (bonus || 0) + (Math.abs(x2 - x) + Math.abs(y2 - y)) * 0.4 });
       };
       add(cx - lw / 2, t.y - lh - 9); add(cx - lw / 2, t.y + t.h + 9); add(t.x + t.w + 10, cy - lh / 2); add(t.x - lw - 10, cy - lh / 2);
       add(t.x, t.y - lh - 9); add(t.x + t.w - lw, t.y + t.h + 9);
       if (oy - top >= lh + 4) add(cx - lw / 2, top + (oy - top - lh) / 2, -12);
-      if (H - oy - h >= lh + 6) add(cx - lw / 2, oy + h + (H - oy - h - lh) / 2, -12);
+      if (H - reserve - oy - h >= lh + 6) add(cx - lw / 2, oy + h + (H - reserve - oy - h - lh) / 2, -12);
       if (ox >= lw + 8) add((ox - lw) / 2, cy - lh / 2, -12);
       if (W - ox - w >= lw + 8) add(ox + w + (W - ox - w - lw) / 2, cy - lh / 2, -12);
       if (t.w > lw + 16 && t.h > lh + 16) add(t.x + 8, t.y + 8, 6);
@@ -657,6 +704,55 @@
       }
       placed.push(best);
       el.style.left = best.x.toFixed(1) + "px"; el.style.top = best.y.toFixed(1) + "px";
+    });
+    // on a short picture a label can end up reaching into the controls (e.g. it wraps after the web font loads):
+    // try a slightly narrower max-width? no - move it up as far as the caption allows, and hide it only if it still overlaps
+    if (reserve > 0) labs.forEach((el) => {
+      let r = el.getBoundingClientRect(); const lim = L.bottom - reserve + 4;
+      // a wrapped label: let it use one line if that fits the picture width
+      const wrappedNow = r.height > parseFloat(getComputedStyle(el).fontSize) * 1.8;
+      const meNow = () => { const q = el.getBoundingClientRect(); return { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }; };
+      const overlapsOther = () => labs.some((o) => { if (o === el || o.style.visibility === "hidden") return false; const q = o.getBoundingClientRect(); return ov(meNow(), { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }); });
+      if ((r.bottom > lim + 0.5 || (el.style.whiteSpace === "nowrap" && overlapsOther())) && wrappedNow) {
+        const mw = el.style.maxWidth; el.style.maxWidth = "none"; el.style.whiteSpace = "nowrap";
+        if (el.getBoundingClientRect().width > W - 8) { el.style.maxWidth = mw; el.style.whiteSpace = ""; }
+        else { const w2 = el.getBoundingClientRect().width; let x = parseFloat(el.style.left); x = Math.max(4, Math.min(W - w2 - 4, x)); el.style.left = x.toFixed(1) + "px"; }
+        r = el.getBoundingClientRect();
+        // keep clear of the other labels: if the one-line label now touches another label, shift it up or down within the free band
+        const me = { x: r.left - L.left, y: r.top - L.top, w: r.width, h: r.height };
+        const others = labs.filter((o) => o !== el && o.style.visibility !== "hidden").map((o) => { const q = o.getBoundingClientRect(); return { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }; });
+        const box = (o) => { const q = o.getBoundingClientRect(); return { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }; };
+        const live = () => labs.filter((o) => o !== el && o.style.visibility !== "hidden").map(box);
+        const hits = (c) => live().some((q) => ov({ x: c.x - 3, y: c.y - 3, w: c.w + 6, h: c.h + 6 }, q));
+        if (hits(me)) {
+          // or move the other label down into free space above the controls
+          for (const o of labs) {
+            if (o === el || o.style.visibility === "hidden") continue;
+            const q = o.getBoundingClientRect(), ob = { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height };
+            if (!ov({ x: me.x - 3, y: me.y - 3, w: me.w + 6, h: me.h + 6 }, ob)) continue;
+            let ny = me.y + me.h + 6;
+            if (ny + ob.h > lim + 6 && ny + ob.h <= L.height - reserve + 10) ny = L.height - reserve + 10 - ob.h; // use the 8 px gap above the controls
+            if (ny + ob.h > lim + 6 || ny < ob.y) continue;
+            const rest = labs.filter((z) => z !== o && z !== el && z.style.visibility !== "hidden").map(box).filter((z) => ov({ x: ob.x - 3, y: ny - 3, w: ob.w + 6, h: ob.h + 6 }, z));
+            if (rest.length || ov({ x: ob.x, y: ny, w: ob.w, h: ob.h }, me)) continue;
+            o.style.top = (parseFloat(o.style.top) + (ny - ob.y)).toFixed(1) + "px";
+          }
+        }
+        if (hits({ x: el.getBoundingClientRect().left - L.left, y: el.getBoundingClientRect().top - L.top, w: me.w, h: me.h })) {
+          for (const dy of [-1]) for (let k = 4; k <= 80; k += 4) {
+            const y = me.y + dy * k;
+            if (y < top - 2 || y + me.h > lim) continue;
+            if (!hits({ x: me.x, y, w: me.w, h: me.h })) { el.style.top = y.toFixed(1) + "px"; k = 999; dy = 0; break; }
+          }
+        }
+        r = el.getBoundingClientRect();
+      }
+      if (r.bottom > lim + 0.5) {
+        const y = parseFloat(el.style.top) - (r.bottom - lim);
+        const clash = placed.some((q, k) => labs[k] !== el && ov({ x: parseFloat(el.style.left), y, w: r.width, h: r.height }, q));
+        if (y >= top - 2 && !clash) el.style.top = y.toFixed(1) + "px";
+        const r2 = el.getBoundingClientRect(); if (r2.bottom > L.bottom - reserve + 9) el.style.visibility = "hidden";
+      }
     });
     // strokes: rough circle, wavy underline or arrow, each drawn once like a pen stroke
     const P = [];
@@ -705,12 +801,56 @@
     });
     dd.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${f(W)} ${f(H)}" width="${f(W)}" height="${f(H)}" fill="none" stroke-linecap="round" stroke-linejoin="round">${P.join("")}</svg>`);
   }
+  // height at the bottom of the picture kept free of doodle labels: the overlaid control groups (and the settings popover)
+  function ctlReserve(layer) {
+    const stage = layer.closest(".pp-stage"), bar = stage && stage.querySelector(".pp-cbar"); if (!bar) return 0;
+    const L = layer.getBoundingClientRect(); let top = L.bottom;
+    bar.querySelectorAll(".pp-cnav, .pp-cright").forEach((g) => { const r = g.getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); });
+    const set = stage.querySelector(".pp-set"); if (set && !set.hidden) { const r = set.getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
+    return Math.max(0, Math.min(L.height * 0.4, L.bottom - top + 8));
+  }
   let ddT = 0;
   function redrawDoodles() { clearTimeout(ddT); ddT = setTimeout(() => { const p = centerP(), l = document.querySelector('.pp-slide[data-off="0"] .pp-ml.on'); if (p && l) drawDoodles(l, p, false); }, 140); }
-  function placeSlides(dx, anim) {
+  // slide transitions (vertical cover):
+  //  next (→, next button, swipe left, auto-advance): the current slide sinks down (moves down, scales down a little, fades)
+  //    while the next slide comes in from above on top of it and covers it.
+  //  previous (←, prev button, swipe right): the current slide rises up and fades while the previous slide rises from below into place.
+  //  Transform and opacity only, ~0.46 s. Reduced motion: a simple crossfade. A press during a transition finishes it first.
+  const TR_MS = 460, TR_EASE = "cubic-bezier(.25,.9,.3,1)";
+  const slideAt = (o) => document.querySelector(`#ppTrack .pp-slide[data-off="${o}"]`);
+  function clearSlideStyles() {
+    document.querySelectorAll("#ppTrack .pp-slide").forEach((s) => { s.getAnimations().forEach((a) => a.cancel()); s.style.transform = ""; s.style.opacity = ""; s.style.zIndex = ""; s.style.visibility = ""; s.classList.remove("pp-moving"); });
+  }
+  function placeSlides(dx, anim) { // kept for callers that reset the track; slides are stacked, so only a drag offset applies
     const tr = document.getElementById("ppTrack"); if (!tr) return;
-    tr.style.transition = anim && !reduced() ? "transform .46s cubic-bezier(.22,.8,.24,1)" : "none";
-    tr.style.transform = `translate3d(${dx}px,0,0)`;
+    tr.style.transform = "none";
+    const c = slideAt(0); if (!c || car.busy) return;
+    c.style.transition = anim && !reduced() ? "transform .3s ease" : "none";
+    c.style.transform = dx ? `translate3d(${Math.round(dx * 0.25)}px,0,0)` : "";
+  }
+  function runTransition(d, finish) {
+    const cur = slideAt(0), nxt = slideAt(d);
+    if (!cur || !nxt) { finish(); return; }
+    const H = cur.offsetHeight || 600;
+    cur.getAnimations().forEach((a) => a.cancel()); cur.style.transition = "none"; cur.style.transform = "";
+    nxt.style.visibility = "visible"; nxt.classList.add("pp-moving"); cur.classList.add("pp-moving");
+    let a1, a2;
+    if (reduced()) {
+      cur.style.zIndex = "1"; nxt.style.zIndex = "2";
+      a1 = cur.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: "ease", fill: "forwards" });
+      a2 = nxt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease", fill: "forwards" });
+    } else if (d > 0) {
+      cur.style.zIndex = "1"; nxt.style.zIndex = "3";
+      a1 = cur.animate([{ transform: "translate3d(0,0,0) scale(1)", opacity: 1 }, { transform: `translate3d(0,${Math.round(H * 0.14)}px,0) scale(.94)`, opacity: 0 }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
+      a2 = nxt.animate([{ transform: "translate3d(0,-100%,0)" }, { transform: "translate3d(0,0,0)" }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
+    } else {
+      cur.style.zIndex = "3"; nxt.style.zIndex = "2";
+      a1 = cur.animate([{ transform: "translate3d(0,0,0)", opacity: 1 }, { transform: "translate3d(0,-100%,0)", opacity: 0 }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
+      a2 = nxt.animate([{ transform: "translate3d(0,100%,0)" }, { transform: "translate3d(0,0,0)" }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
+    }
+    let ok = false;
+    const end = () => { if (ok) return; ok = true; finish(); };
+    a2.finished.then(end, end); setTimeout(end, TR_MS + 250);
   }
   function tick(now) {
     car.raf = 0;
@@ -726,9 +866,12 @@
   }
   function gapPx() { const tr = document.getElementById("ppTrack"); return tr ? tr.clientWidth + (parseFloat(getComputedStyle(tr).getPropertyValue("--gap")) || 16) : 0; }
   function step(d) {
-    const list = carList(); if (list.length < 2 || car.busy) return;
+    const list = carList(); if (list.length < 2) return;
+    if (car.busy) { // rapid repeated presses: finish the running transition now, then start this one
+      if (car.pendingFinish) { const f = car.pendingFinish; car.pendingFinish = null; f(); }
+      if (car.busy) return;
+    }
     car.busy = true; car.elapsed = 0;
-    const w = gapPx();
     const finish = () => {
       const tr = document.getElementById("ppTrack"); if (!tr) { car.busy = false; return; }
       st.ci = ((st.ci + d) % list.length + list.length) % list.length;
@@ -737,17 +880,15 @@
       tr.querySelectorAll(".pp-slide").forEach((s) => { const o = +s.dataset.off - d; s.dataset.off = o; s.setAttribute("aria-hidden", String(o !== 0)); if (o) s.setAttribute("inert", ""); else s.removeAttribute("inert"); });
       const tmp = document.createElement("div"); tmp.innerHTML = slideHTML(list[((st.ci + d) % list.length + list.length) % list.length], d);
       tr.appendChild(tmp.firstElementChild);
-      placeSlides(0, false);
+      clearSlideStyles();
       const cnt = document.getElementById("ppCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${list.length}`;
-      const np = list[st.ci], k0 = rotPlan(mediaOf(np)).seq[0] || "concept";
+      const np = list[st.ci], k0 = rotPlan(mediaOf(np), st.timers).seq[0] || "concept";
       car.elapsed = 0; st.carMedia = k0; syncTick(np); setPhase(k0, { redraw: true });
       warm(); car.busy = false;
     };
-    if (reduced()) { finish(); return; }
-    placeSlides(-d * w, true);
-    const tr = document.getElementById("ppTrack"); let ok = false;
-    const end = () => { if (ok) return; ok = true; finish(); };
-    tr.addEventListener("transitionend", end, { once: true }); setTimeout(end, 600);
+    car.pendingFinish = finish;
+    const wrapped = () => { if (car.pendingFinish !== finish) return; car.pendingFinish = null; finish(); };
+    runTransition(d, wrapped);
   }
   function warm() { // preload both pictures of the next two slides
     const list = carList(); if (list.length < 2) return;
@@ -760,7 +901,7 @@
   function wireCar(view) {
     let holdT = 0, longPressed = false;
     view.addEventListener("pointerdown", (e) => {
-      const stage = e.target.closest("#ppStage"); if (!stage || e.button > 0 || e.target.closest(".pp-side")) return;
+      const stage = e.target.closest("#ppStage"); if (!stage || e.button > 0 || e.target.closest(".pp-side, .pp-cbar, .pp-set, input")) return;
       longPressed = false;
       car.drag = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
       clearTimeout(holdT);
@@ -852,6 +993,41 @@
     LANG = l; try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* ignore */ }
     applyLang(); render();
   }
+  function saveTimers() { try { localStorage.setItem(TIMER_KEY, JSON.stringify(st.timers)); } catch (e) { /* ignore */ } }
+  function toggleSet(open, refocus) {
+    st.setOpen = open; const box = document.getElementById("ppSet"), g = document.querySelector(".pp-gear");
+    if (box) box.hidden = !open; if (g) g.setAttribute("aria-expanded", String(open));
+    if (open && box) { const f = box.querySelector("input, button"); if (f) f.focus({ preventScroll: true }); }
+    else if (refocus && g) g.focus({ preventScroll: true });
+    redrawDoodles();
+  }
+  function syncSet() {
+    const t = T();
+    for (const k of ["concept", "fig1"]) {
+      const v = st.timers[k];
+      document.querySelectorAll(`[data-tout="${k}"]`).forEach((o) => { o.textContent = t.secs(v); });
+      document.querySelectorAll(`input[data-timer="${k}"]`).forEach((i) => { if (+i.value !== v) i.value = v; i.setAttribute("aria-valuetext", t.secs(v)); });
+      document.querySelectorAll(`[data-pp="tstep"][data-k="${k}"]`).forEach((b) => { b.disabled = +b.dataset.d < 0 ? v <= ROT_LIM.min : v >= ROT_LIM.max; });
+    }
+  }
+  function setTimer(k, v) {
+    if (k !== "concept" && k !== "fig1") return;
+    st.timers = normTimers(Object.assign({}, st.timers, { [k]: v })); saveTimers(); syncSet(); applyTimers();
+  }
+  // new durations apply at once: keep the position inside the current picture's phase (as a fraction), redraw the progress marker
+  function applyTimers() {
+    const p = centerP(); if (!p) return;
+    const pl = rotPlan(mediaOf(p), st.timers);
+    if (car.prevPlan && pl.seq.length) {
+      const k = pl.seq.indexOf(st.carMedia) >= 0 ? st.carMedia : pl.seq[0];
+      const oi = Math.max(0, car.prevPlan.seq.indexOf(k)), ni = pl.seq.indexOf(k);
+      const od = (car.prevPlan.starts[oi + 1] != null ? car.prevPlan.starts[oi + 1] : car.prevPlan.total) - car.prevPlan.starts[oi];
+      const nd = (pl.starts[ni + 1] != null ? pl.starts[ni + 1] : pl.total) - pl.starts[ni];
+      const frac = od > 0 ? Math.max(0, Math.min(0.999, (car.elapsed - car.prevPlan.starts[oi]) / od)) : 0;
+      car.elapsed = pl.starts[ni] + frac * nd;
+    }
+    car.prevPlan = pl; syncTick(p);
+  }
   function wire() {
     const view = $view();
     view.addEventListener("click", (e) => {
@@ -864,9 +1040,12 @@
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } car.elapsed = 0; render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
       else if (a === "cplay") { setPaused(!st.paused); }
+      else if (a === "set" || a === "setclose") { toggleSet(a === "set" ? !st.setOpen : false, a === "setclose"); }
+      else if (a === "tstep") { setTimer(el.dataset.k, st.timers[el.dataset.k] + (+el.dataset.d)); }
+      else if (a === "treset") { st.timers = normTimers(null); saveTimers(); syncSet(); applyTimers(); }
       else if (a === "cmedia") { // jump to that picture; the slide's clock restarts from the start of its phase
         const k = el.dataset.v === "fig1" ? "fig1" : "concept", p = centerP();
-        if (p) { const pl = rotPlan(mediaOf(p)); if (pl.seq.indexOf(k) >= 0) { car.elapsed = pl.start(k); setPhase(k, { redraw: true }); } }
+        if (p) { const pl = rotPlan(mediaOf(p), st.timers); if (pl.seq.indexOf(k) >= 0) { car.elapsed = pl.start(k); setPhase(k, { redraw: true }); } }
       }
       else if (a === "ev" || a === "zoom") {
         const p = st.rows && st.rows.find((r) => r.id === openId()); if (!p) return;
@@ -880,6 +1059,8 @@
         e.preventDefault(); history.replaceState(history.state, "", el.getAttribute("href")); render();
       }
     });
+    view.addEventListener("input", (e) => { const i = e.target.closest && e.target.closest("input[data-timer]"); if (i) setTimer(i.dataset.timer, +i.value); });
+    document.addEventListener("pointerdown", (e) => { if (st.setOpen && !e.target.closest(".pp-setwrap")) toggleSet(false); }, true);
     // leaving the list for a paper: remember the scroll and that Back can return to it
     wireCar(view);
     view.addEventListener("click", (e) => {
@@ -890,6 +1071,7 @@
     document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", (e) => {
       if (ovl) { if (e.key === "Escape") { e.preventDefault(); closeOverlay(); } return; }
+      if (st.setOpen && e.key === "Escape") { e.preventDefault(); toggleSet(false, true); return; }
       if (e.target.closest("input, textarea, select")) return;
       if (!openId() && st.view === "car" && car.el) {
         if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);

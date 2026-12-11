@@ -382,3 +382,96 @@ html.pp-lock { overflow: hidden; }
   .pp-hero .hero-top { margin-bottom: 10px; }
 }
 @media (max-width: 360px) { .pp-flab { flex-wrap: wrap; } }
+
+/* ---------- v7: text panel above the picture, controls overlaid inside the picture, caption line, dimmed picture, timing settings ---------- */
+.pp-slide { grid-template-rows: minmax(0, 1fr) var(--mh); }
+.pp-slide > .pp-stx { order: 1; }
+.pp-slide > .pp-sm { order: 2; }
+.pp-car-mode .pp-slide { grid-template-rows: auto minmax(0, 1fr); }
+@media (min-width: 900px) { .pp-car-mode .pp-slide { grid-template-rows: auto minmax(0, 1fr); } }
+.pp-car-mode .pp-stx { border-bottom: 1px solid var(--line); }
+/* room at the bottom of the picture for the overlaid controls */
+.pp-car .pp-ml img { inset: 0 0 64px; height: calc(100% - 64px); }
+.pp-car .pp-sm.light img, .pp-car .pp-ml.light img { inset: 22px 12px 66px; width: calc(100% - 24px); height: calc(100% - 88px); }
+@media (min-width: 900px) { .pp-car-mode .pp-sm.light img, .pp-car-mode .pp-ml.light img { inset: 18px 18px 66px; width: calc(100% - 36px); height: calc(100% - 84px); } }
+/* progress line sits on the top edge of the picture */
+.pp-car .pp-prog { top: var(--stx-h, 0px); }
+/* dim the picture a little while the doodles and the caption are shown */
+.pp-ml::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .6s ease; background: rgba(5, 5, 12, .22); }
+.pp-ml.light::after { background: rgba(255, 255, 255, .24); }
+.pp-ml.dd-on::after { opacity: 1; }
+.pp-dcap { position: absolute; z-index: 3; left: 50%; top: 10px; transform: translateX(-50%); margin: 0; max-width: calc(100% - 24px); width: max-content; box-sizing: border-box; padding: 7px 14px 8px; border-radius: 12px; font-size: 16.5px; font-weight: 700; line-height: 1.35; text-align: center; word-break: keep-all; overflow-wrap: anywhere; color: #f4f5ff; background: rgba(12, 12, 24, .8); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .6); pointer-events: none; transition: opacity .45s ease .1s; }
+.pp-ml.light .pp-dcap { color: #14152a; background: rgba(255, 255, 255, .9); border-color: rgba(20, 21, 42, .16); }
+.pp-ml:not(.dd-on) .pp-dcap { opacity: 0; }
+@media (min-width: 900px) { .pp-dcap { font-size: 19px; top: 12px; padding: 8px 18px 9px; max-width: min(calc(100% - 48px), 980px); } }
+@media (max-width: 360px) { .pp-dcap { font-size: 15px; padding: 6px 10px 7px; } }
+/* control groups overlaid inside the picture, lifted off the bottom edge, semi-transparent */
+.pp-cbar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 7; margin: 0; display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 8px; pointer-events: none; }
+.pp-cbar > * { pointer-events: auto; }
+.pp-cnav, .pp-cm, .pp-gear { background: rgba(14, 14, 26, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .16); transition: background .2s, opacity .2s; }
+.pp-cnav { padding: 3px 8px 3px 3px; border-radius: 999px; }
+.pp-cnav:hover, .pp-cnav:focus-within, .pp-cm:hover, .pp-cm:focus-within, .pp-gear:hover, .pp-gear:focus-visible { background: rgba(14, 14, 26, .88); }
+.pp-cbar .pp-cb { width: 42px; height: 42px; background: transparent; border-color: transparent; color: #fff; }
+.pp-cbar .pp-cb:hover { background: rgba(255, 255, 255, .16); }
+.pp-cbar .pp-cb.pp-pp { color: #0b0b12; background: rgba(255, 255, 255, .92); }
+.pp-cbar .pp-cnt2 { color: rgba(255, 255, 255, .78); font-size: 14px; margin-left: 4px; }
+.pp-cbar .pp-cnt2 b { color: #fff; font-size: 16px; }
+.pp-cright { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+.pp-cm { border-radius: 999px; padding: 3px; }
+.pp-cm button { min-height: 40px; color: rgba(255, 255, 255, .86); }
+.pp-cm button.on { color: #0b0b12; }
+.pp-gear { border-radius: 50%; width: 44px; height: 44px; }
+.pp-gear .pp-i { width: 21px; height: 21px; }
+.pp-gear[aria-expanded="true"] { background: rgba(14, 14, 26, .92); color: #c9ccff; }
+.pp-setwrap { position: relative; display: flex; }
+.pp-set { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 9; width: min(320px, calc(100vw - 2 * var(--pad) - 28px)); box-sizing: border-box; padding: 14px 16px 12px; border-radius: 16px; color: var(--ink); background: rgba(16, 16, 30, .94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .8); }
+.pp-set[hidden] { display: none; }
+.pp-seth { margin: 0 0 10px; font-size: 16px; font-weight: 800; }
+.pp-setrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 6px 0; }
+.pp-setrow > span { font-size: 15px; font-weight: 700; color: var(--ink2); }
+.pp-step { display: inline-flex; align-items: center; gap: 4px; }
+.pp-step button { width: 40px; height: 40px; border-radius: 12px; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid var(--line); }
+.pp-step button:disabled { opacity: .35; cursor: default; }
+.pp-step output { min-width: 48px; text-align: center; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.pp-setrow input[type="range"] { grid-column: 1 / -1; width: 100%; height: 32px; margin: 0; accent-color: var(--pp-acc); cursor: pointer; }
+.pp-setf { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.pp-setf button { min-height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; border: 1px solid var(--line); }
+.pp-setr { color: var(--ink); background: rgba(255, 255, 255, .07); }
+.pp-setc { color: #0b0b12; background: #fff; }
+@media (max-width: 600px) {
+  .pp-cbar { left: 8px; right: 8px; bottom: 10px; gap: 6px; }
+  .pp-cbar .pp-cb { width: 40px; height: 40px; }
+  .pp-cbar .pp-cnt2 { display: none; }
+  .pp-cnav { padding: 2px; gap: 2px; }
+  .pp-cright { gap: 6px; }
+  .pp-cm button { font-size: 13.5px; padding: 6px 10px; }
+  .pp-gear { width: 42px; height: 42px; }
+}
+@media (max-width: 360px) { .pp-cm button { font-size: 12.5px; padding: 6px 8px; } }
+@media (prefers-reduced-motion: reduce) { .pp-ml::after, .pp-dcap { transition: none; } }
+
+/* ---------- v7: vertical cover transition between slides ---------- */
+.pp-slide[data-off="-1"], .pp-slide[data-off="1"] { transform: none; visibility: hidden; }
+.pp-slide[data-off="0"] { z-index: 2; }
+.pp-slide.pp-moving { will-change: transform, opacity; }
+
+/* narrow pictures: the picture toggle uses short labels so both control groups and the gear fit on one row */
+.pp-cms { display: none; }
+@media (max-width: 480px) { .pp-cm .pp-cmf { display: none; } .pp-cm .pp-cms { display: inline; } .pp-car-mode .pp-cm button { padding: 6px 12px; } }
+@media (max-width: 360px) {
+  .pp-cbar { gap: 4px; }
+  .pp-cnav { padding: 2px; gap: 0; }
+  .pp-cright { gap: 4px; }
+  .pp-cm { padding: 2px; }
+  .pp-car-mode .pp-cm button { padding: 6px 6px; font-size: 12.5px; min-width: 40px; }
+  .pp-gear { width: 40px; height: 40px; }
+}
+
+/* ---------- v7: small phones (≤360 px wide): keep the picture tall enough for the caption, doodle labels and the overlaid controls ---------- */
+@media (max-width: 360px) {
+  .pp-car-mode .pp-segs { flex-wrap: nowrap; }
+  .pp-car-mode .pp-segs .pp-sort button { padding-left: 10px; padding-right: 10px; }
+  .pp-car-mode .pp-stx { padding-top: 10px; padding-bottom: 9px; }
+  .pp-car-mode .pp-ssum { display: none; }
+  .pp-dcap { font-size: 13.5px; line-height: 1.3; padding: 5px 9px 6px; top: 7px; }
+}

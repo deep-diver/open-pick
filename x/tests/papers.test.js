@@ -116,12 +116,30 @@ t("doodle notes: normalised boxes, known shapes, EN+KO labels, at most four per 
   assert.strictEqual(d.length, 4); assert.deepStrictEqual(d.map((x) => x.s), ["c", "a", "u", "c"]);
   assert.deepStrictEqual(P.doodlesOf(p, "fig1"), []); assert.deepStrictEqual(P.doodlesOf({}, "concept"), []);
 });
-t("rotation: concept 3 s then Figure 1 10 s; a single picture stays 10 s", () => {
+t("rotation: concept 5 s then Figure 1 15 s by default; a single picture uses its own time", () => {
   const both = P.rotPlan({ concept: {}, fig1: {} });
-  assert.strictEqual(both.total, 13000); assert.strictEqual(both.at(0), "concept"); assert.strictEqual(both.at(2999), "concept"); assert.strictEqual(both.at(3000), "fig1");
-  assert.strictEqual(both.start("fig1"), 3000); assert.strictEqual(both.start("concept"), 0);
+  assert.strictEqual(both.total, 20000); assert.strictEqual(both.at(0), "concept"); assert.strictEqual(both.at(4999), "concept"); assert.strictEqual(both.at(5000), "fig1");
+  assert.strictEqual(both.start("fig1"), 5000); assert.strictEqual(both.start("concept"), 0);
   const one = P.rotPlan({ concept: null, fig1: {} });
-  assert.strictEqual(one.total, 10000); assert.strictEqual(one.at(5000), "fig1");
+  assert.strictEqual(one.total, 15000); assert.strictEqual(one.at(5000), "fig1");
+  assert.strictEqual(P.rotPlan({ concept: {}, fig1: null }).total, 5000);
   assert.strictEqual(P.rotPlan({}).seq.length, 0);
+});
+t("timer setting: custom seconds per picture, clamped to 2-30 s, bad values fall back to the defaults", () => {
+  assert.deepStrictEqual(P.normTimers(null), { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(P.normTimers('{"concept":8,"fig1":20}'), { concept: 8, fig1: 20 });
+  assert.deepStrictEqual(P.normTimers({ concept: 1, fig1: 99 }), { concept: 2, fig1: 30 });
+  assert.deepStrictEqual(P.normTimers({ concept: "x", fig1: -3 }), { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(P.normTimers("{broken"), { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(P.normTimers({ concept: 7.4 }), { concept: 7, fig1: 15 });
+  const pl = P.rotPlan({ concept: {}, fig1: {} }, { concept: 3, fig1: 30 });
+  assert.strictEqual(pl.total, 33000); assert.strictEqual(pl.at(2999), "concept"); assert.strictEqual(pl.at(3000), "fig1"); assert.strictEqual(pl.start("fig1"), 3000);
+  assert.deepStrictEqual(P.ROT_LIM, { min: 2, max: 30 });
+});
+t("picture captions: EN+KO line per picture, missing text falls back, absent caption is null", () => {
+  const p = { doodles: { caption: { concept: { en: "This illustration shows A.", ko: "이 그림은 A를 보여줘." }, fig1: { en: "This figure shows B." } } } };
+  assert.deepStrictEqual(P.captionOf(p, "concept"), { en: "This illustration shows A.", ko: "이 그림은 A를 보여줘." });
+  assert.deepStrictEqual(P.captionOf(p, "fig1"), { en: "This figure shows B.", ko: "This figure shows B." });
+  assert.strictEqual(P.captionOf({}, "concept"), null); assert.strictEqual(P.captionOf({ doodles: { caption: { concept: { en: " " } } } }, "concept"), null);
 });
 console.log(`papers: ${n} tests passed`);
