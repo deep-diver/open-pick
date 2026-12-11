@@ -181,7 +181,13 @@
     return d;
   }
 
-  const same = (a, b) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+  // compare by content, not by key order: the server stores state as jsonb, which reorders object keys,
+  // so a plain JSON.stringify comparison called an unchanged document "different" and rewrote it on every cycle
+  // (each write came back through realtime and started the next cycle: an endless "syncing / synced" loop)
+  const stable = (v) => (v && typeof v === "object" && !Array.isArray(v))
+    ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}"
+    : JSON.stringify(v);
+  const same = (a, b) => stable(normalize(a)) === stable(normalize(b));
 
   return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same };
 });

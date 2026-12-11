@@ -2640,8 +2640,31 @@
       <button class="ml-row pv-master" role="switch" aria-checked="${m}" data-sy="pv-master"><span class="ml-rt"><b>${esc(L.pvMaster)}</b><small>${esc(L.pvMasterSub)}</small></span><span class="ml-sw" aria-hidden="true"><i></i></span></button>
       ${rows || `<p class="pv-none">${esc(L.pvNone)}</p>`}${Flags.on("papers") ? `<a class="pv-link" href="/papers/">${esc(L.ppOpen)}<span aria-hidden="true">→</span></a>` : ""}</div>`;
   }
+  // the dialog is rebuilt with innerHTML, which drops the scroll position of .sm-card and the focused control;
+  // background updates (sync status, mail prefs, admin check) used to throw a scrolled dialog back to the top
+  function keepModalView(m, build) {
+    const before = m.querySelector(".sm-card");
+    const top = before ? before.scrollTop : 0;
+    const ae = document.activeElement;
+    let sel = null;
+    if (before && ae && ae !== document.body && m.contains(ae)) {
+      for (const at of ["data-sy", "data-pwa", "data-flag"]) if (ae.hasAttribute(at)) { sel = (sel || "") + `[${at}="${CSS.escape(ae.getAttribute(at))}"]`; }
+      if (!sel && ae.classList.length) sel = "." + [...ae.classList].map((c) => CSS.escape(c)).join(".");
+    }
+    build();
+    const card = m.querySelector(".sm-card");
+    if (!card) return;
+    if (sel && !m.contains(document.activeElement)) {
+      const f = m.querySelector(sel);
+      if (f && !f.disabled && f.focus) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    }
+    if (top) card.scrollTop = top;
+  }
   function renderSyncModal() {
     const m = ensureModal();
+    keepModalView(m, () => buildSyncModal(m));
+  }
+  function buildSyncModal(m) {
     if (syncUI.mode === "mail" && sync.user) return renderMailAsk(m);
     const u = sync.user, av = avatarOf(u);
     const rows = [[ICON.heart, L.syRow1], [ICON.bookmark, L.syRow2], [SYNC_ICON, L.syRow3]].map(([ic, tx]) => `<li><span class="sm-ic">${ic}</span><span>${esc(tx)}</span></li>`).join("");
@@ -2672,6 +2695,7 @@
     car.holding = false;
     renderSyncModal();
     const m = ensureModal();
+    const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0; // a fresh open starts at the top
     m.hidden = false;
     document.body.classList.add("sm-open");
     requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".ml-check, .sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
