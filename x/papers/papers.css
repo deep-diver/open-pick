@@ -27,6 +27,7 @@
 .pp-soon-a { margin: -12px 0 24px; font-size: 14.5px; line-height: 1.55; color: var(--warn); word-break: keep-all; max-width: 420px; }
 @media (max-width: 600px) { .pp-home { height: 32px; font-size: 13.5px; padding: 0 12px 0 7px; } }
 
+.pp-view, .pp-ovl { --g-intro: #8f98ff; --g-method: #5fe3c0; --g-results: #ffbf5e; --g-disc: #ff8fb8; --g-other: #a3a8bd; }
 .pp-view { --pp-bleed: var(--pad); --pp-acc: #8f98ff; --pp-hf: #ffcf4d; --pp-x: #ff6fae; padding-bottom: 12px; }
 .pp-i { width: 18px; height: 18px; flex: none; display: block; }
 
@@ -170,7 +171,22 @@ body[data-lang="en"] .pp-sec h2, body[data-lang="en"] .pp-abs-h { font-family: v
 .pp-sm { position: relative; overflow: hidden; background: #0e0e18; min-height: 0; }
 .pp-sm img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .pp-sm.light { background: #f6f6fa; }
-.pp-sm.light img { inset: 24px 12px 12px; width: calc(100% - 24px); height: calc(100% - 36px); }
+.pp-sm.light img, .pp-ml.light img { inset: 24px 12px 12px; width: calc(100% - 24px); height: calc(100% - 36px); }
+/* the two pictures of a slide crossfade (concept 3 s → Figure 1 10 s) */
+.pp-ml { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; background: #0e0e18; --ink: #ffd166; --halo: rgba(6, 6, 14, .6); --lab: #ffe7a6; --lbg: rgba(10, 10, 22, .84); --lbd: rgba(255, 209, 102, .45); }
+.pp-ml.on { opacity: 1; z-index: 1; }
+.pp-ml.light { background: #f6f6fa; --ink: #e0115f; --halo: rgba(255, 255, 255, .9); --lab: #b5003f; --lbg: rgba(255, 251, 238, .96); --lbd: rgba(224, 17, 95, .4); }
+/* doodle layer: hand-drawn marks and handwritten labels over the picture */
+.pp-dd { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.pp-dd svg { position: absolute; inset: 0; overflow: visible; }
+.pp-dd path { stroke: var(--ink); stroke-dasharray: 1; stroke-dashoffset: 0; }
+.pp-dd path.h { stroke: var(--halo); }
+.pp-dd.anim path { stroke-dashoffset: 1; animation: ppDraw .62s cubic-bezier(.55, .1, .3, 1) var(--d) forwards; }
+@keyframes ppDraw { to { stroke-dashoffset: 0; } }
+.pp-ddl { position: absolute; left: 0; top: 0; font-family: "Gaegu", "Pretendard Variable", cursive; font-weight: 700; line-height: 1.08; letter-spacing: .01em; color: var(--lab); background: var(--lbg); border: 1.5px solid var(--lbd); padding: .12em .5em .2em; border-radius: .55em .75em .6em .8em; transform: rotate(-1.4deg); box-shadow: 0 3px 12px -4px rgba(0, 0, 0, .45); word-break: keep-all; overflow-wrap: anywhere; white-space: normal; }
+.pp-dd.anim .pp-ddl { opacity: 0; animation: ppLab .42s ease var(--d) forwards; }
+@keyframes ppLab { from { opacity: 0; transform: translateY(5px) rotate(-1.4deg) scale(.94); } to { opacity: 1; transform: rotate(-1.4deg); } }
+.pp-prog b { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .85); border-radius: 2px; }
 .pp-sm-none { display: grid; place-items: center; }
 .pp-sm-none { padding: 28px; background: radial-gradient(120% 90% at 20% 10%, rgba(143, 152, 255, .35), transparent 60%), #0a0a12; }
 .pp-sm-none p { margin: 0; font-family: var(--f-disp); font-weight: 800; font-size: 26px; line-height: 1.15; text-align: center; }
@@ -239,6 +255,29 @@ body[data-lang="en"] .pp-sec h2, body[data-lang="en"] .pp-abs-h { font-family: v
 .pp-evb { display: inline-flex; align-items: center; gap: 4px; vertical-align: 2px; height: 26px; padding: 0 9px 0 7px; margin: 0 2px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; line-height: 1; color: #2a1d00; background: #ffe25c; border: 0; box-shadow: 0 4px 14px -6px rgba(255, 226, 92, .8); transition: transform .2s var(--spring); white-space: nowrap; }
 .pp-evb:hover { transform: translateY(-1px) scale(1.04); }
 .pp-evb .pp-i { width: 14px; height: 14px; }
+.pp-evpg b { font-weight: 800; }
+.pp-evpg b + b::before { content: "·"; margin: 0 3px; font-weight: 700; opacity: .7; }
+.pp-evpg em { font-style: normal; margin-left: 4px; opacity: .8; }
+/* evidence spread map: one cell per main-body page */
+.pp-spsub { margin: 0 0 12px; font-size: 17px; line-height: 1.5; color: var(--ink2); }
+.pp-strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; height: 34px; }
+.pp-strip i { border-radius: 4px; background: rgba(255, 255, 255, .09); }
+.pp-strip i.dim { background: rgba(255, 255, 255, .22); }
+.pp-sticks { position: relative; height: 22px; margin-top: 4px; font-size: 14px; color: var(--ink3); }
+.pp-sticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.pp-sticks span:first-child { transform: none; left: 0 !important; }
+.pp-sticks span:last-child:not(:first-child) { transform: none; left: auto !important; right: 0; }
+.pp-spleg { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 16px; color: var(--ink2); }
+.pp-spleg li { display: inline-flex; align-items: center; gap: 7px; }
+.pp-spleg i { width: 14px; height: 14px; border-radius: 4px; }
+.pp-spleg b { color: var(--ink); font-weight: 800; }
+.pp-evmap { display: flex; flex-direction: column; gap: 8px; }
+.pp-evmap p { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink2); }
+.pp-evmap .pp-strip { height: 22px; }
+.pp-evpt { font-size: 14px; font-weight: 800; padding: 4px 10px; border-radius: 8px; color: #10111a; background: var(--c); }
+.pp-evm .pp-evpt + .pp-evl { margin-right: auto; }
+.pp-evl { line-height: 1.35; overflow-wrap: anywhere; }
+.pp-evst { font-family: var(--f-sans); font-weight: 700; font-size: 15px; letter-spacing: 0; }
 .pp-kp li .pp-evb { margin-left: 4px; }
 .pp-dnote { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
 .pp-dnote .pp-i { width: 16px; height: 16px; color: #ffe25c; margin-top: 2px; }
@@ -286,6 +325,9 @@ html.pp-lock { overflow: hidden; }
   .pp-evc p { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .pp-ml { transition: none; }
+  .pp-dd.anim path { animation: none; stroke-dashoffset: 0; }
+  .pp-dd.anim .pp-ddl { animation: none; opacity: 1; }
   .pp-card, .pp-card:hover { transition: none; transform: none; } .pp-skel i { animation: none; }
   .pp-panel, .pp-evp, .pp-evimg, .pp-evr i, .pp-ovl-bg, .pp-held { transition: none !important; }
   .pp-panel, .pp-evp, .pp-evr i { transform: none !important; }
@@ -327,7 +369,7 @@ html.pp-lock { overflow: hidden; }
   .pp-car-mode .pp-stitle { grid-area: title; font-size: 24px; -webkit-line-clamp: 1; }
   .pp-car-mode .pp-ssum { grid-area: sum; -webkit-line-clamp: 2; font-size: 16.5px; }
   .pp-car-mode .pp-sfoot { grid-area: foot; margin: 0; gap: 18px; }
-  .pp-car-mode .pp-sm.light img { inset: 18px 18px 12px; width: calc(100% - 36px); height: calc(100% - 30px); }
+  .pp-car-mode .pp-sm.light img, .pp-car-mode .pp-ml.light img { inset: 18px 18px 12px; width: calc(100% - 36px); height: calc(100% - 30px); }
 
 }
 .pp-stx .pp-top time { white-space: nowrap; }
@@ -339,3 +381,4 @@ html.pp-lock { overflow: hidden; }
   .pp-car-mode .pp-chip { height: 34px; }
   .pp-hero .hero-top { margin-bottom: 10px; }
 }
+@media (max-width: 360px) { .pp-flab { flex-wrap: wrap; } }

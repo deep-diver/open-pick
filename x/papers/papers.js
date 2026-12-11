@@ -84,7 +84,48 @@
     const page = Number(e.page), w = Number(e.w), h = Number(e.h);
     if (!(page >= 1) || page % 1 || !(w > 0) || !(h > 0) || !isAsset(e.img, id)) return null;
     return { quote: e.quote.trim(), ko: typeof e.ko === "string" ? e.ko.trim() : "", page, section: typeof e.section === "string" ? e.section : "",
+      part: PARTS.indexOf(e.part) >= 0 ? e.part : "other", secTitle: typeof e.sec_title === "string" ? e.sec_title.trim().slice(0, 80) : "",
       img: e.img, w, h, rects: (Array.isArray(e.rects) ? e.rects : []).filter(okRect) };
+  }
+  // where in the paper a quote comes from (section role, from the section titles) and the four groups the spread map shows
+  const PARTS = ["abstract", "intro", "related", "method", "results", "discussion", "other"];
+  const PGROUP = { abstract: "intro", intro: "intro", method: "method", results: "results", discussion: "disc", related: "other", other: "other" };
+  const PG_ORDER = ["intro", "method", "results", "disc", "other"];
+  // evidence spread over the main body: one entry per cited page with its groups; body = main-body page count
+  function evSpread(p, claims) {
+    const cl = claims || claimsOf(p), pages = {}, groups = {};
+    let quotes = 0, maxPage = 0;
+    for (const c of cl) for (const e of c.evidence) {
+      quotes++; maxPage = Math.max(maxPage, e.page);
+      const g = PGROUP[e.part] || "other";
+      const q = pages[e.page] || (pages[e.page] = { page: e.page, groups: [], n: 0 });
+      q.n++; if (q.groups.indexOf(g) < 0) q.groups.push(g);
+      groups[g] = (groups[g] || 0) + 1;
+    }
+    const bp = Number(p && p.body_pages);
+    const body = Math.max(maxPage, bp >= 1 && bp <= 120 && bp % 1 === 0 ? bp : 0);
+    const list = Object.keys(pages).map(Number).sort((a, b) => a - b).map((k) => pages[k]);
+    return { body, pages: list, distinct: list.length, quotes, groups };
+  }
+  const claimPages = (c) => c.evidence.map((e) => e.page).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  // doodle notes drawn over the concept illustration / Figure 1: normalised boxes on the image, short EN/KO labels
+  const DSHAPES = ["c", "u", "a"];
+  const okN = (v) => typeof v === "number" && v >= 0 && v <= 1;
+  function doodlesOf(p, which) {
+    const d = p && p.doodles && Array.isArray(p.doodles[which]) ? p.doodles[which] : [];
+    return d.filter((t) => t && okN(t.x) && okN(t.y) && okN(t.w) && okN(t.h) && t.x + t.w <= 1.001 && t.y + t.h <= 1.001 && DSHAPES.indexOf(t.s) >= 0
+      && typeof t.en === "string" && t.en.trim() && typeof t.ko === "string" && t.ko.trim())
+      .slice(0, 4).map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, s: t.s, en: t.en.trim().slice(0, 48), ko: t.ko.trim().slice(0, 40) }));
+  }
+  // carousel rotation per slide: concept illustration 3 s, then Figure 1 10 s (one picture alone stays 10 s)
+  const ROT = { concept: 3000, fig1: 10000 };
+  function rotPlan(m) {
+    const seq = []; if (m.concept) seq.push("concept"); if (m.fig1) seq.push("fig1");
+    if (!seq.length) return { seq: [], total: ROT.fig1, at: () => "" };
+    const dur = seq.length === 1 ? [ROT.fig1] : seq.map((k) => ROT[k]);
+    const total = dur.reduce((a, b) => a + b, 0);
+    const starts = dur.map((_, i) => dur.slice(0, i).reduce((a, b) => a + b, 0));
+    return { seq, total, starts, at: (ms) => { let k = seq[0]; for (let i = 0; i < seq.length; i++) if (ms >= starts[i]) k = seq[i]; return k; }, start: (k) => starts[Math.max(0, seq.indexOf(k))] || 0 };
   }
   // claims = the summary sentences (s0, s1…) and key points (k0, k1…), each with at least one verbatim PDF quote
   function claimsOf(p) {
@@ -97,7 +138,7 @@
     }
     return out;
   }
-  const evLabel = (e, lang) => { const s = e.section === "Abstract" ? (lang === "en" ? "Abstract" : "초록") : e.section; return `p. ${e.page}${s ? ` · ${s}` : ""}`; };
+  const evLabel = (e, lang) => { const s = e.section === "Abstract" ? (lang === "en" ? "Abstract" : "초록") : e.section; const tt = e.secTitle && e.section !== "Abstract" ? ` ${e.secTitle}` : ""; return `p. ${e.page}${s ? ` · ${s}${tt}` : ""}`; };
   const pdfPage = (p, page) => { const u = (p && p.links && p.links.pdf) || ""; return /^https:\/\/arxiv\.org\/pdf\/[\w.\-]+$/.test(u) && page >= 1 ? `${u}#page=${page}` : ""; };
   // a quote that starts mid-sentence gets a leading ellipsis
   const showQuote = (q) => { const s = String(q || "").trim(); return /^[a-z]/.test(s) ? "…" + s : s; };
@@ -108,7 +149,7 @@
     const f = m.fig1 && isAsset(m.fig1.url, id) && typeof m.fig1.caption === "string" && m.fig1.caption ? m.fig1 : null;
     return { concept: c, fig1: f };
   }
-  const core = { parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET };
+  const core = { parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -136,7 +177,11 @@
       figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
       ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역",
-      evNote: "논문 PDF 페이지를 잘라 형광펜을 칠했어. 인용문은 PDF 원문 그대로야.", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
+      evNote: "논문 PDF 페이지를 잘라 형광펜을 칠했어. 인용문은 PDF 원문 그대로야.",
+      spT: "근거 분포", spSub: (d, b, q) => `인용 ${q}개가 본문 ${b}쪽 가운데 ${d}쪽에서 나왔어`, spClaim: (d, q) => `이 문장의 근거 ${q}개 · ${d}개 쪽`,
+      spG: { intro: "초록·서론", method: "방법", results: "실험·결과", disc: "논의·한계", other: "기타 본문" },
+      partL: { abstract: "초록", intro: "서론", related: "관련 연구", method: "방법", results: "실험·결과", discussion: "논의·한계", other: "본문" },
+      pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", ddNote: "손글씨 메모는 그림의 각 부분이 무엇인지 짚어 줘.", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
       soonT: "준비 중이야", soonP: "에이전틱 AI 연구 논문을 모아 보는 페이지를 만들고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
       soonAdmin: "관리자 계정이야. 홈의 동기화 창 > 프리뷰 기능에서 마스터 스위치와 ‘논문 페이지’를 켜면 보여.",
@@ -157,7 +202,11 @@
       figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
       ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation",
-      evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
+      evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.",
+      spT: "Where the evidence comes from", spSub: (d, b, q) => `${q} quotes from ${d} of ${b} main-body pages`, spClaim: (d, q) => `${q} quotes for this sentence · ${d} pages`,
+      spG: { intro: "Abstract · intro", method: "Method", results: "Experiments · results", disc: "Discussion · limits", other: "Other body text" },
+      partL: { abstract: "Abstract", intro: "Introduction", related: "Related work", method: "Method", results: "Results", discussion: "Discussion", other: "Body" },
+      pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", ddNote: "Handwritten notes point out what each part of the picture shows.", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
       soonT: "Coming soon", soonP: "We're building a page that collects agentic AI research papers. It will open here when it's ready.", soonBtn: "Back to open-pick",
       soonAdmin: "You're an admin. Turn on the master switch and “Papers page” under Sync > Preview features on the home page to see it.",
@@ -265,21 +314,27 @@
   }
   // ---------- carousel ----------
   const firstAuthor = (p) => T().etal(String((p.authors || [])[0] || "").split(" ").slice(-1)[0] || "?");
-  function slideMedia(p) {
-    const t = T(), m = mediaOf(p);
-    const useFig = (st.carMedia === "fig1" && m.fig1) || !m.concept;
-    if (useFig && m.fig1) return `<div class="pp-sm light"><img src="${esc(m.fig1.url)}" alt="${esc(m.fig1.caption.slice(0, 200))}" decoding="async" draggable="false" width="${+m.fig1.w || 800}" height="${+m.fig1.h || 500}"></div>`;
-    if (m.concept) return `<div class="pp-sm"><img src="${esc(m.concept.url)}" alt="${esc((m.concept.alt || {})[LANG] || "")}" decoding="async" draggable="false" width="${+m.concept.w || 1152}" height="${+m.concept.h || 864}"></div>`;
-    return `<div class="pp-sm pp-sm-none"><p>${esc(p.title)}</p></div>`;
+  // both pictures sit stacked in the slide and crossfade; each has its own doodle layer
+  function layerHTML(p, which, on) {
+    const x = mediaOf(p)[which]; if (!x) return "";
+    const isF = which === "fig1";
+    const alt = isF ? x.caption.slice(0, 200) : ((x.alt || {})[LANG] || "");
+    return `<div class="pp-ml${isF ? " light" : ""}${on ? " on" : ""}" data-m="${which}"${on ? "" : ' aria-hidden="true"'}><img src="${esc(x.url)}" alt="${esc(alt)}" decoding="async" draggable="false" width="${+x.w || (isF ? 800 : 1152)}" height="${+x.h || (isF ? 500 : 864)}"><div class="pp-dd" aria-hidden="true"></div></div>`;
   }
+  const phaseOf = (p, off) => { const pl = rotPlan(mediaOf(p)); return off === 0 && pl.seq.indexOf(st.carMedia) >= 0 ? st.carMedia : pl.seq[0] || ""; };
+  function slideMedia(p, k) {
+    const m = mediaOf(p);
+    if (!m.concept && !m.fig1) return `<div class="pp-sm pp-sm-none"><p>${esc(p.title)}</p></div>`;
+    return `<div class="pp-sm">${layerHTML(p, "concept", k === "concept")}${layerHTML(p, "fig1", k === "fig1")}</div>`;
+  }
+  const badgeHTML = (k) => { const t = T(); return k === "fig1" ? `<span class="pp-badge f" data-badge>${esc(t.fig1Lab)}</span>` : k === "concept" ? `<span class="pp-badge c" data-badge>${esc(t.conceptLab)}</span>` : ""; };
   function slideHTML(p, off) {
     const t = T();
     const tags = p.subtags.slice(0, 2).map((x) => `<span class="pp-t">${esc(tagLabel(x, LANG))}</span>`).join("");
-    const href = `#paper=${encodeURIComponent(p.id)}`, m = mediaOf(p);
-    const isFig = ((st.carMedia === "fig1" && m.fig1) || !m.concept) && m.fig1;
-    const badge = isFig ? `<span class="pp-badge f">${esc(t.fig1Lab)}</span>` : m.concept ? `<span class="pp-badge c">${esc(t.conceptLab)}</span>` : "";
+    const href = `#paper=${encodeURIComponent(p.id)}`, k = phaseOf(p, off);
+    const badge = badgeHTML(k);
     return `<article class="pp-slide glass" data-off="${off}" data-id="${esc(p.id)}" aria-hidden="${off !== 0}"${off ? " inert" : ""}>
-      ${slideMedia(p)}
+      ${slideMedia(p, k)}
       <div class="pp-stx">
         <div class="pp-top">${badge}<time>${esc(fmtDate(p.published))}</time><span class="pp-tags">${tags}</span></div>
         <h2 class="pp-stitle"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
@@ -295,7 +350,7 @@
     const anyFig = list.some((p) => mediaOf(p).fig1);
     return `<section class="pp-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
       <div class="pp-stage" id="ppStage" tabindex="0">
-        <div class="pp-prog" aria-hidden="true"><i id="ppProg"></i></div>
+        <div class="pp-prog" aria-hidden="true"><i id="ppProg"></i><b id="ppTick"></b></div>
         <div class="pp-clip"><div class="pp-track" id="ppTrack">${slides}</div></div>
         <button type="button" class="pp-side l" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}">${IC.back}</button>
         <button type="button" class="pp-side r" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}">${IC.chev}</button>
@@ -324,8 +379,30 @@
     return `<section class="pp-sec"><h2>${esc(t.figs)}</h2><div class="pp-figs${c && f ? " two" : ""}">${c}${f}</div></section>`;
   }
   function evChip(c) {
-    const t = T(), e = c.evidence[0];
-    return `<button type="button" class="pp-evb" data-pp="ev" data-k="${esc(c.key)}" aria-label="${esc(t.evBtn(evLabel(e, LANG)))}">${IC.ev}<span>p.${e.page}</span></button>`;
+    const t = T(), pg = claimPages(c);
+    const shown = pg.length > 4 ? pg.slice(0, 3) : pg;
+    const lab = c.evidence.map((e) => evLabel(e, LANG)).join("; ");
+    return `<button type="button" class="pp-evb${pg.length > 1 ? " multi" : ""}" data-pp="ev" data-k="${esc(c.key)}" aria-label="${esc(t.evBtn(lab))}">${IC.ev}<span class="pp-evpg">p.${shown.map((n) => `<b>${n}</b>`).join("")}${pg.length > shown.length ? `<em>+${pg.length - shown.length}</em>` : ""}</span></button>`;
+  }
+  // spread map: one cell per main-body page, coloured by the part of the paper each cited page belongs to
+  function stripHTML(sp, only) {
+    const t = T(), on = only ? new Set(only) : null, by = {};
+    for (const q of sp.pages) by[q.page] = q;
+    const cells = [];
+    for (let n = 1; n <= sp.body; n++) {
+      const q = by[n], hit = q && (!on || on.has(n));
+      const gs = q ? q.groups.slice().sort((a, b) => PG_ORDER.indexOf(a) - PG_ORDER.indexOf(b)) : [];
+      const bg = hit ? (gs.length > 1 ? `background:linear-gradient(180deg,${gs.map((g, i) => `var(--g-${g}) ${(i * 100 / gs.length).toFixed(0)}% ${((i + 1) * 100 / gs.length).toFixed(0)}%`).join(",")})` : `background:var(--g-${gs[0]})`) : "";
+      cells.push(`<i class="${hit ? "on" : q ? "dim" : ""}"${bg ? ` style="${bg}"` : ""} title="${esc(hit ? t.spPage(n, gs.map((g) => t.spG[g]).join(", ")) : t.pageN(n))}"></i>`);
+    }
+    const ticks = [1, Math.round((sp.body + 1) / 2), sp.body].filter((v, i, a) => a.indexOf(v) === i && v >= 1);
+    return `<div class="pp-strip" style="--n:${sp.body};gap:${sp.body > 36 ? 1 : sp.body > 20 ? 2 : 3}px" role="img" aria-label="${esc(sp.pages.filter((q) => !on || on.has(q.page)).map((q) => t.spPage(q.page, q.groups.map((g) => t.spG[g]).join(", "))).join("; "))}">${cells.join("")}</div>
+      <div class="pp-sticks" aria-hidden="true">${ticks.map((v) => `<span style="left:${((v - 0.5) / sp.body * 100).toFixed(2)}%">${esc(t.pageN(v))}</span>`).join("")}</div>`;
+  }
+  function spreadHTML(p, cl) {
+    const t = T(), sp = evSpread(p, cl); if (!sp.quotes || !sp.body) return "";
+    const leg = PG_ORDER.filter((g) => sp.groups[g]).map((g) => `<li><i style="background:var(--g-${g})"></i>${esc(t.spG[g])}<b>${sp.groups[g]}</b></li>`).join("");
+    return `<section class="pp-sec pp-spread"><h2>${esc(t.spT)}</h2><p class="pp-spsub">${esc(t.spSub(sp.distinct, sp.body, sp.quotes))}</p>${stripHTML(sp)}<ul class="pp-spleg">${leg}</ul></section>`;
   }
   function linkBtn(href, label, icon) { const u = safeUrl(href); return u ? `<a class="pp-lk" href="${esc(u)}" target="_blank" rel="noopener">${icon}${esc(label)}</a>` : ""; }
   function xpostHTML(x) {
@@ -358,6 +435,7 @@
         ${statsHTML(p, true)}
         <section class="pp-sec"><h2>${esc(t.summary)}</h2><p class="pp-lead">${lead}</p></section>
         ${kp ? `<section class="pp-sec"><h2>${esc(t.kp)}</h2><ol class="pp-kp">${kp}</ol></section>` : ""}
+        ${spreadHTML(p, cl)}
         ${figsHTML(p)}
         ${cl.length ? `<p class="pp-note pp-dnote">${IC.ev}<span>${esc(t.note)}</span></p>` : ""}
         ${links ? `<section class="pp-sec"><h2>${esc(t.links)}</h2><div class="pp-lks">${links}</div></section>` : ""}
@@ -437,7 +515,7 @@
       const pdf = pdfPage(p, e.page);
       const rects = e.rects.map((r) => `<i style="left:${(r[0] * 100).toFixed(2)}%;top:${(r[1] * 100).toFixed(2)}%;width:${((r[2] - r[0]) * 100).toFixed(2)}%;height:${((r[3] - r[1]) * 100).toFixed(2)}%"></i>`).join("");
       return `<div class="pp-evp" style="--d:${i}">
-        <div class="pp-evm"><span class="pp-evl">${esc(evLabel(e, LANG))}</span>${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(t.evPdf(e.page))}${IC.ext}</a>` : ""}</div>
+        <div class="pp-evm"><span class="pp-evpt" style="--c:var(--g-${PGROUP[e.part] || "other"})">${esc(t.partL[e.part] || t.partL.other)}</span><span class="pp-evl">${esc(evLabel(Object.assign({}, e, { secTitle: "" }), LANG))}${e.secTitle && e.section !== "Abstract" ? ` <span class="pp-evst">${esc(e.secTitle)}</span>` : ""}</span>${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(t.evPdf(e.page))}${IC.ext}</a>` : ""}</div>
         <div class="pp-evimg" style="aspect-ratio:${e.w} / ${e.h}"><img src="${esc(e.img)}" alt="" width="${e.w}" height="${e.h}" decoding="async"><span class="pp-evr" aria-hidden="true">${rects}</span></div>
         <blockquote class="pp-evq" lang="en">${esc(showQuote(e.quote))}</blockquote>
         ${LANG === "ko" && e.ko ? `<p class="pp-evko"><span class="pp-tr">${esc(t.tr)}</span>${esc(e.ko)}</p>` : ""}
@@ -445,8 +523,14 @@
     }).join("");
     openOverlay(`<section class="pp-panel pp-evpanel" role="dialog" aria-modal="true" aria-labelledby="ppEvT">
       <header class="pp-ph"><p class="pp-eyb" id="ppEvT">${IC.ev}${esc(t.evT)}</p><button type="button" class="pp-x-btn" data-close="1" aria-label="${esc(t.close)}">${IC.x}</button></header>
-      <div class="pp-pbody"><div class="pp-evc"><small>${esc(t.evClaim(c.type))}</small><p>${esc(c[LANG])}</p></div>${parts}<p class="pp-evn">${esc(t.evNote)}</p></div>
+      <div class="pp-pbody"><div class="pp-evc"><small>${esc(t.evClaim(c.type))}</small><p>${esc(c[LANG])}</p></div>${evMini(p, c)}${parts}<p class="pp-evn">${esc(t.evNote)}</p></div>
     </section>`, "pp-ev", from);
+  }
+  function evMini(p, c) {
+    const t = T(), sp = evSpread(p, [c]), all = evSpread(p);
+    if (!sp.body) return "";
+    sp.body = Math.max(sp.body, all.body);
+    return `<div class="pp-evmap"><p>${esc(t.spClaim(sp.distinct, sp.quotes))}</p>${stripHTML(sp)}</div>`;
   }
   function openZoom(p, which, from) {
     const t = T(), m = mediaOf(p);
@@ -487,11 +571,142 @@
     car.el = stage; car.busy = false; car.drag = null; car.held = false;
     if (!stage) { cancelAnimationFrame(car.raf); car.raf = 0; return; }
     placeSlides(0, false);
+    const p0 = centerP(); if (p0) { const pl = rotPlan(mediaOf(p0)); if (pl.seq.indexOf(st.carMedia) < 0) st.carMedia = pl.seq[0] || "concept"; car.elapsed = Math.min(car.elapsed, pl.total - 1); syncTick(p0); requestAnimationFrame(() => setPhase(st.carMedia, { redraw: true })); }
     if ("IntersectionObserver" in root) { car.io = new IntersectionObserver((es) => { car.visible = es[0].intersectionRatio > 0.45; }, { threshold: [0, 0.45, 1] }); car.io.observe(stage); }
     warm();
     car.last = performance.now();
     if (!car.raf) car.raf = requestAnimationFrame(tick);
   }
+  // ---------- rotation inside a slide (concept 3 s → Figure 1 10 s) and the doodle layer ----------
+  const centerP = () => { const l = carList(); return l.length ? l[((st.ci % l.length) + l.length) % l.length] : null; };
+  function syncTick(p) {
+    const b = document.getElementById("ppTick"); if (!b) return;
+    const pl = rotPlan(mediaOf(p)); const s = pl.seq.length > 1 ? pl.starts[1] / pl.total : 0;
+    b.style.display = s ? "" : "none"; b.style.left = (s * 100).toFixed(2) + "%";
+  }
+  function setPhase(k, opts) {
+    const o = opts || {}, p = centerP(); if (!p) return;
+    const sl = document.querySelector('.pp-slide[data-off="0"]'); if (!sl) return;
+    const changed = st.carMedia !== k; st.carMedia = k;
+    sl.querySelectorAll(".pp-ml").forEach((l) => {
+      const on = l.dataset.m === k;
+      l.classList.toggle("on", on); if (on) l.removeAttribute("aria-hidden"); else l.setAttribute("aria-hidden", "true");
+      if (!on) { const dd = l.querySelector(".pp-dd"); if (dd) setTimeout(() => { if (!l.classList.contains("on")) dd.innerHTML = ""; }, 700); }
+    });
+    const b = sl.querySelector("[data-badge]"); if (b) b.outerHTML = badgeHTML(k);
+    document.querySelectorAll(".pp-cm button").forEach((x) => { const on = x.dataset.v === k; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
+    const cur = sl.querySelector(`.pp-ml[data-m="${k}"]`);
+    const anim = o.animate !== false && !reduced();
+    if (cur && (changed || o.redraw)) whenFont(() => { if (cur.classList.contains("on") && document.contains(cur)) drawDoodles(cur, p, anim); });
+  }
+  // labels are measured for placement, so wait (briefly) for the handwriting font
+  let ddFont = null;
+  function whenFont(fn) {
+    const d = document.fonts;
+    if (!d || !d.load) return fn();
+    try { if (d.check('700 16px "Gaegu"', "가A")) return fn(); } catch (e) { return fn(); }
+    if (!ddFont) ddFont = Promise.race([d.load('700 16px "Gaegu"', "가A").catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+    ddFont.then(fn);
+  }
+  const ddSeed = (i, j) => { const x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  function drawDoodles(layer, p, animate) {
+    const dd = layer.querySelector(".pp-dd"), img = layer.querySelector("img"); if (!dd || !img) return;
+    const which = layer.dataset.m, notes = doodlesOf(p, which);
+    dd.innerHTML = ""; dd.classList.toggle("anim", !!animate);
+    const L = layer.getBoundingClientRect(), R = img.getBoundingClientRect();
+    if (!notes.length || L.width < 120 || !R.width) return;
+    const a = (+img.getAttribute("width") || 4) / (+img.getAttribute("height") || 3);
+    let w = R.width, h = R.height; if (w / h > a) w = h * a; else h = w / a;
+    const ox = R.left - L.left + (R.width - w) / 2, oy = R.top - L.top + (R.height - h) / 2, W = L.width, H = L.height;
+    const use = notes.slice(0, W < 340 ? 2 : W < 560 ? 3 : 4); // authored in priority order
+    const fs = Math.round(Math.max(15, Math.min(22, W / 28)));
+    const sw = Math.max(2.2, Math.min(3.6, W / 240));
+    const fig = which === "fig1", gap = fig ? 0.85 : 0.42, lead = fig ? 0.35 : 0.2;
+    const T0 = use.map((n) => ({ x: ox + n.x * w, y: oy + n.y * h, w: Math.max(6, n.w * w), h: Math.max(6, n.h * h) }));
+    // labels: measure, then pick the spot near the target that covers the least (letterbox bands first, never other labels)
+    const labs = use.map((n, i) => {
+      const el = document.createElement("span"); el.className = "pp-ddl"; el.style.fontSize = fs + "px"; el.style.maxWidth = Math.round(Math.min(W * 0.46, 300)) + "px";
+      el.style.setProperty("--d", (lead + i * gap + 0.45).toFixed(2) + "s"); el.textContent = LANG === "ko" ? n.ko : n.en; dd.appendChild(el); return el;
+    });
+    const placed = [], top = 18;
+    const img0 = { x: ox, y: oy, w, h };
+    use.forEach((n, i) => {
+      const el = labs[i], lw = el.offsetWidth + 1, lh = el.offsetHeight + 1, t = T0[i];
+      const cx = t.x + t.w / 2, cy = t.y + t.h / 2, cands = [];
+      const add = (x, y, bonus) => {
+        const x2 = Math.max(4, Math.min(W - lw - 4, x)), y2 = Math.max(top, Math.min(H - lh - 4, y));
+        cands.push({ x: x2, y: y2, w: lw, h: lh, b: (bonus || 0) + (Math.abs(x2 - x) + Math.abs(y2 - y)) * 0.4 });
+      };
+      add(cx - lw / 2, t.y - lh - 9); add(cx - lw / 2, t.y + t.h + 9); add(t.x + t.w + 10, cy - lh / 2); add(t.x - lw - 10, cy - lh / 2);
+      add(t.x, t.y - lh - 9); add(t.x + t.w - lw, t.y + t.h + 9);
+      if (oy - top >= lh + 4) add(cx - lw / 2, top + (oy - top - lh) / 2, -12);
+      if (H - oy - h >= lh + 6) add(cx - lw / 2, oy + h + (H - oy - h - lh) / 2, -12);
+      if (ox >= lw + 8) add((ox - lw) / 2, cy - lh / 2, -12);
+      if (W - ox - w >= lw + 8) add(ox + w + (W - ox - w - lw) / 2, cy - lh / 2, -12);
+      if (t.w > lw + 16 && t.h > lh + 16) add(t.x + 8, t.y + 8, 6);
+      let best = null;
+      for (const c of cands) {
+        let sc = c.b;
+        for (const q of placed) sc += ov(c, q) * 12 + (ov({ x: c.x - 6, y: c.y - 6, w: c.w + 12, h: c.h + 12 }, q) ? 400 : 0);
+        T0.forEach((o, j) => { sc += ov(c, o) * (j === i ? 0.5 : 1.6) / 10; });
+        sc += ov(c, img0) * 0.12 / 10;
+        const dx = Math.max(0, t.x - (c.x + c.w), c.x - (t.x + t.w)), dy = Math.max(0, t.y - (c.y + c.h), c.y - (t.y + t.h));
+        sc += Math.hypot(dx, dy) * 0.9;
+        if (!best || sc < best.sc) best = Object.assign({ sc }, c);
+      }
+      placed.push(best);
+      el.style.left = best.x.toFixed(1) + "px"; el.style.top = best.y.toFixed(1) + "px";
+    });
+    // strokes: rough circle, wavy underline or arrow, each drawn once like a pen stroke
+    const P = [];
+    const path = (d, i, k, extra) => {
+      const delay = (lead + i * gap + k * 0.18).toFixed(2);
+      P.push(`<path d="${d}" class="h" style="--d:${delay}s;stroke-width:${(sw + 3).toFixed(1)}px" pathLength="1"/><path d="${d}" style="--d:${delay}s;stroke-width:${sw.toFixed(1)}px" pathLength="1"${extra || ""}/>`);
+    };
+    const f = (v) => v.toFixed(1);
+    use.forEach((n, i) => {
+      const t = T0[i], lb = placed[i], j = (k) => (ddSeed(i + 1, k) - 0.5);
+      if (n.s === "c") {
+        const pad = Math.max(5, sw * 2), rx = t.w / 2 + pad, ry = t.h / 2 + pad, cx = t.x + t.w / 2, cy = t.y + t.h / 2;
+        const a0 = -2.2 + j(1) * 0.6, pts = [];
+        for (let k = 0; k <= 26; k++) { const th = a0 + (k / 24) * Math.PI * 2 * 1.04, r = 1 + j(k + 3) * 0.05; pts.push([cx + Math.cos(th) * rx * r, cy + Math.sin(th) * ry * r]); }
+        path("M" + pts.map((q) => f(q[0]) + " " + f(q[1])).join(" L"), i, 0);
+      } else if (n.s === "u" && t.h > t.w * 1.6) { // tall region: a wavy bracket down its left side instead of an underline
+        const x = Math.max(3, t.x - Math.max(4, sw * 2)), y0 = t.y, y1 = t.y + t.h, seg = Math.max(2, Math.round(t.h / 26));
+        let d = `M${f(x + j(2) * 2)} ${f(y0)}`;
+        for (let k = 1; k <= seg; k++) { const y = y0 + (y1 - y0) * k / seg; d += ` Q${f(x + (k % 2 ? 3.2 : -3.2))} ${f(y - (y1 - y0) / seg / 2)} ${f(x + j(k + 4) * 1.6)} ${f(y)}`; }
+        path(d, i, 0);
+      } else if (n.s === "u") {
+        const y = Math.min(H - 4, t.y + t.h + Math.max(3, sw * 1.5)), x0 = t.x, x1 = t.x + t.w, seg = Math.max(2, Math.round(t.w / 26));
+        let d = `M${f(x0)} ${f(y + j(2) * 2)}`;
+        for (let k = 1; k <= seg; k++) { const x = x0 + (x1 - x0) * k / seg; d += ` Q${f(x - (x1 - x0) / seg / 2)} ${f(y + (k % 2 ? 3.2 : -3.2))} ${f(x)} ${f(y + j(k + 4) * 1.6)}`; }
+        path(d, i, 0);
+        if (t.w > 60) path(`M${f(x0 + t.w * 0.08)} ${f(y + sw * 2.2)} L${f(x1 - t.w * 0.05)} ${f(y + sw * 1.6 + j(9) * 2)}`, i, 1);
+      }
+      // connector from the label to its mark (always for arrows; for circles and underlines when the label sits away)
+      const lc = { x: lb.x + lb.w / 2, y: lb.y + lb.h / 2 };
+      const gx = Math.max(0, t.x - (lb.x + lb.w), lb.x - (t.x + t.w)), gy = Math.max(0, t.y - (lb.y + lb.h), lb.y - (t.y + t.h));
+      if (n.s === "a" || Math.hypot(gx, gy) > 16) {
+        const tx = Math.max(t.x, Math.min(t.x + t.w, lc.x)), ty = Math.max(t.y, Math.min(t.y + t.h, lc.y));
+        const ex = n.s === "a" ? t.x + t.w / 2 + (tx - (t.x + t.w / 2)) * 0.55 : tx, ey = n.s === "a" ? t.y + t.h / 2 + (ty - (t.y + t.h / 2)) * 0.55 : ty;
+        const sx = Math.max(lb.x, Math.min(lb.x + lb.w, ex)), sy = Math.max(lb.y, Math.min(lb.y + lb.h, ey));
+        const sx2 = sx + (sx === lb.x ? -4 : sx === lb.x + lb.w ? 4 : 0), sy2 = sy + (sy === lb.y ? -4 : sy === lb.y + lb.h ? 4 : 0);
+        const len = Math.hypot(ex - sx2, ey - sy2);
+        if (len > 10) {
+          const mx = (sx2 + ex) / 2 + (ey - sy2) * 0.18, my = (sy2 + ey) / 2 - (ex - sx2) * 0.18;
+          path(`M${f(sx2)} ${f(sy2)} Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}`, i, n.s === "a" ? 0 : 1);
+          if (n.s === "a") {
+            const an = Math.atan2(ey - my, ex - mx), hl = Math.max(9, sw * 4);
+            path(`M${f(ex - Math.cos(an - 0.5) * hl)} ${f(ey - Math.sin(an - 0.5) * hl)} L${f(ex)} ${f(ey)} L${f(ex - Math.cos(an + 0.5) * hl)} ${f(ey - Math.sin(an + 0.5) * hl)}`, i, 1.6);
+          }
+        }
+      }
+    });
+    dd.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${f(W)} ${f(H)}" width="${f(W)}" height="${f(H)}" fill="none" stroke-linecap="round" stroke-linejoin="round">${P.join("")}</svg>`);
+  }
+  let ddT = 0;
+  function redrawDoodles() { clearTimeout(ddT); ddT = setTimeout(() => { const p = centerP(), l = document.querySelector('.pp-slide[data-off="0"] .pp-ml.on'); if (p && l) drawDoodles(l, p, false); }, 140); }
   function placeSlides(dx, anim) {
     const tr = document.getElementById("ppTrack"); if (!tr) return;
     tr.style.transition = anim && !reduced() ? "transform .46s cubic-bezier(.22,.8,.24,1)" : "none";
@@ -503,8 +718,10 @@
     const dt = Math.min(100, now - car.last); car.last = now;
     const running = !st.paused && !car.held && !car.drag && !car.busy && car.visible && document.visibilityState !== "hidden" && !ovl;
     if (running) car.elapsed += dt;
-    const bar = document.getElementById("ppProg"); if (bar) bar.style.transform = `scaleX(${Math.min(1, car.elapsed / DUR).toFixed(4)})`;
-    if (car.elapsed >= DUR) { car.elapsed = 0; step(1); }
+    const p = centerP(), pl = p ? rotPlan(mediaOf(p)) : null, total = pl ? pl.total : DUR;
+    if (pl && !car.busy) { const k = pl.at(car.elapsed); if (k && k !== st.carMedia) setPhase(k); }
+    const bar = document.getElementById("ppProg"); if (bar) bar.style.transform = `scaleX(${Math.min(1, car.elapsed / total).toFixed(4)})`;
+    if (car.elapsed >= total) { car.elapsed = 0; step(1); }
     car.raf = requestAnimationFrame(tick);
   }
   function gapPx() { const tr = document.getElementById("ppTrack"); return tr ? tr.clientWidth + (parseFloat(getComputedStyle(tr).getPropertyValue("--gap")) || 16) : 0; }
@@ -522,6 +739,8 @@
       tr.appendChild(tmp.firstElementChild);
       placeSlides(0, false);
       const cnt = document.getElementById("ppCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${list.length}`;
+      const np = list[st.ci], k0 = rotPlan(mediaOf(np)).seq[0] || "concept";
+      car.elapsed = 0; st.carMedia = k0; syncTick(np); setPhase(k0, { redraw: true });
       warm(); car.busy = false;
     };
     if (reduced()) { finish(); return; }
@@ -530,10 +749,9 @@
     const end = () => { if (ok) return; ok = true; finish(); };
     tr.addEventListener("transitionend", end, { once: true }); setTimeout(end, 600);
   }
-  function warm() { // preload the slide after next
-    const list = carList(); if (list.length < 3) return;
-    const p = list[(st.ci + 2) % list.length], m = mediaOf(p);
-    const u = st.carMedia === "fig1" && m.fig1 ? m.fig1.url : m.concept ? m.concept.url : ""; if (u) { const i = new Image(); i.src = u; }
+  function warm() { // preload both pictures of the next two slides
+    const list = carList(); if (list.length < 2) return;
+    [1, 2].forEach((k) => { const m = mediaOf(list[(st.ci + k) % list.length]); [m.concept, m.fig1].forEach((x) => { if (x) { const i = new Image(); i.src = x.url; } }); });
   }
   function setPaused(v) {
     st.paused = v; const b = document.querySelector(".pp-pp"); if (!b) return;
@@ -646,7 +864,10 @@
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } car.elapsed = 0; render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
       else if (a === "cplay") { setPaused(!st.paused); }
-      else if (a === "cmedia") { st.carMedia = el.dataset.v === "fig1" ? "fig1" : "concept"; render(); }
+      else if (a === "cmedia") { // jump to that picture; the slide's clock restarts from the start of its phase
+        const k = el.dataset.v === "fig1" ? "fig1" : "concept", p = centerP();
+        if (p) { const pl = rotPlan(mediaOf(p)); if (pl.seq.indexOf(k) >= 0) { car.elapsed = pl.start(k); setPhase(k, { redraw: true }); } }
+      }
       else if (a === "ev" || a === "zoom") {
         const p = st.rows && st.rows.find((r) => r.id === openId()); if (!p) return;
         if (a === "ev") openEvidence(p, el.dataset.k, el); else openZoom(p, el.dataset.z, el);
@@ -680,8 +901,8 @@
       else if (e.key === "ArrowLeft") document.querySelector('.pp-pn a[data-dir="prev"]')?.click();
       else if (e.key === "ArrowRight") document.querySelector('.pp-pn a[data-dir="next"]')?.click();
     });
-    root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitCar());
+    root.addEventListener("resize", () => { moveLangPill(); fitCar(); redrawDoodles(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); redrawDoodles(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }
   function start() {

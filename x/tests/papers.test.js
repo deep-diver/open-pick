@@ -92,4 +92,36 @@ t("concept illustration label says it is AI-generated, in KO and EN", () => {
   assert.ok(src.includes('conceptLab: "Concept illustration (AI-generated)"'));
   assert.ok(!src.includes("concept.en.svg") && !src.includes(".concept[LANG]"));
 });
+t("evidence keeps its section role and title; spread map counts distinct main-body pages per part", () => {
+  const e = P.normEvidence(ev({ part: "results", sec_title: "Main results" }), "2612.00001");
+  assert.strictEqual(e.part, "results"); assert.strictEqual(e.secTitle, "Main results");
+  assert.strictEqual(P.normEvidence(ev({ part: "bogus" }), "2612.00001").part, "other");
+  assert.strictEqual(P.evLabel({ page: 5, section: "§4", secTitle: "Results" }, "en"), "p. 5 · §4 Results");
+  const p = Object.assign(paper([
+    { key: "s0", type: "s", en: "a", ko: "a", evidence: [ev({ page: 1, section: "Abstract", part: "abstract" }), ev({ page: 6, part: "results" })] },
+    { key: "k0", type: "k", en: "b", ko: "b", evidence: [ev({ page: 2, part: "intro" }), ev({ page: 6, part: "method" }), ev({ page: 9, part: "discussion" })] },
+  ]), { body_pages: 12 });
+  const sp = P.evSpread(p);
+  assert.strictEqual(sp.body, 12); assert.strictEqual(sp.distinct, 4); assert.strictEqual(sp.quotes, 5);
+  assert.deepStrictEqual(sp.pages.map((q) => q.page), [1, 2, 6, 9]);
+  assert.deepStrictEqual(sp.pages[2].groups.sort(), ["method", "results"]);
+  assert.strictEqual(sp.groups.intro, 2); assert.strictEqual(sp.groups.disc, 1);
+  assert.strictEqual(P.evSpread(Object.assign({}, p, { body_pages: 3 })).body, 9); // never shorter than the last cited page
+  assert.deepStrictEqual(P.claimPages(P.claimsOf(p)[1]), [2, 6, 9]);
+});
+t("doodle notes: normalised boxes, known shapes, EN+KO labels, at most four per picture", () => {
+  const n = (o) => Object.assign({ x: 0.1, y: 0.2, w: 0.3, h: 0.2, s: "c", en: "Label", ko: "라벨" }, o);
+  const p = { doodles: { concept: [n(), n({ x: 0.9, w: 0.3 }), n({ s: "z" }), n({ ko: " " }), n({ y: -0.1 }), n({ s: "a" }), n({ s: "u" }), n(), n()], fig1: "x" } };
+  const d = P.doodlesOf(p, "concept");
+  assert.strictEqual(d.length, 4); assert.deepStrictEqual(d.map((x) => x.s), ["c", "a", "u", "c"]);
+  assert.deepStrictEqual(P.doodlesOf(p, "fig1"), []); assert.deepStrictEqual(P.doodlesOf({}, "concept"), []);
+});
+t("rotation: concept 3 s then Figure 1 10 s; a single picture stays 10 s", () => {
+  const both = P.rotPlan({ concept: {}, fig1: {} });
+  assert.strictEqual(both.total, 13000); assert.strictEqual(both.at(0), "concept"); assert.strictEqual(both.at(2999), "concept"); assert.strictEqual(both.at(3000), "fig1");
+  assert.strictEqual(both.start("fig1"), 3000); assert.strictEqual(both.start("concept"), 0);
+  const one = P.rotPlan({ concept: null, fig1: {} });
+  assert.strictEqual(one.total, 10000); assert.strictEqual(one.at(5000), "fig1");
+  assert.strictEqual(P.rotPlan({}).seq.length, 0);
+});
 console.log(`papers: ${n} tests passed`);
