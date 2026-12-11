@@ -40,4 +40,46 @@ t("papers is a preview flag: off for non-admins, on for admin + master", () => {
   Flags.setFlag("papers", false); assert.strictEqual(Flags.on("papers"), false);
   Flags._reset();
 });
+// ---- evidence / Figure 1 / concept data shape ----
+const A = P.ASSET + "2612.00001/";
+const ev = (o) => Object.assign({ quote: "We introduce X, a benchmark.", ko: "X를 소개한다.", page: 3, section: "§1", img: A + "ev_s0_0.webp", w: 900, h: 240, rects: [[0.03, 0.35, 0.97, 0.45]] }, o);
+const paper = (claims, media) => ({ id: "2612.00001", links: { pdf: "https://arxiv.org/pdf/2612.00001" }, claims, media });
+t("claims keep only well-formed claims with at least one valid evidence part", () => {
+  const p = paper([
+    { key: "s0", type: "s", en: "X is a benchmark.", ko: "X는 벤치마크야.", evidence: [ev()] },
+    { key: "s1", type: "s", en: "No evidence.", ko: "근거 없음", evidence: [] },
+    { key: "k0", type: "s", en: "type/key mismatch", ko: "", evidence: [ev()] },
+    { key: "k1", type: "k", en: "Bad parts dropped", ko: "", evidence: [ev({ page: 0 }), ev({ img: "https://evil.example/x.webp" }), ev({ quote: " " }), ev({ w: 0 }), ev({ page: 2.5 }), ev({ page: 7, rects: [[0.5, 0.1, 0.2, 0.3], [0, 0, 1, 1], [0, 0, 1.2, 1], "x"] })] },
+    { key: "zz", type: "k", en: "bad key", ko: "", evidence: [ev()] },
+    null,
+  ]);
+  const c = P.claimsOf(p);
+  assert.deepStrictEqual(c.map((x) => x.key), ["s0", "k1"]);
+  assert.strictEqual(c[1].ko, "Bad parts dropped"); // falls back to English
+  assert.strictEqual(c[1].evidence.length, 1); assert.strictEqual(c[1].evidence[0].page, 7);
+  assert.deepStrictEqual(c[1].evidence[0].rects, [[0, 0, 1, 1]]); // inverted / out-of-range / junk rects removed
+  assert.deepStrictEqual(P.claimsOf({ id: "x" }), []); assert.deepStrictEqual(P.claimsOf(null), []);
+});
+t("evidence assets must sit in this paper's own asset folder", () => {
+  assert.strictEqual(P.normEvidence(ev({ img: P.ASSET + "2612.99999/ev_s0_0.webp" }), "2612.00001"), null);
+  assert.strictEqual(P.normEvidence(ev({ img: A + 'x".webp' }), "2612.00001"), null);
+  assert.ok(P.normEvidence(ev(), "2612.00001"));
+});
+t("evidence label, PDF page link and quote display", () => {
+  assert.strictEqual(P.evLabel({ page: 3, section: "§4.2" }, "ko"), "p. 3 · §4.2");
+  assert.strictEqual(P.evLabel({ page: 1, section: "Abstract" }, "ko"), "p. 1 · 초록");
+  assert.strictEqual(P.evLabel({ page: 1, section: "Abstract" }, "en"), "p. 1 · Abstract");
+  assert.strictEqual(P.evLabel({ page: 9, section: "" }, "en"), "p. 9");
+  assert.strictEqual(P.pdfPage(paper([]), 4), "https://arxiv.org/pdf/2612.00001#page=4");
+  assert.strictEqual(P.pdfPage({ links: { pdf: "javascript:alert(1)" } }, 4), "");
+  assert.strictEqual(P.pdfPage(paper([]), 0), "");
+  assert.strictEqual(P.showQuote("and so on."), "…and so on."); assert.strictEqual(P.showQuote("We show."), "We show.");
+});
+t("media: concept needs both languages, Figure 1 needs a caption; foreign URLs are ignored", () => {
+  const ok = P.mediaOf(paper([], { concept: { en: A + "concept.en.svg", ko: A + "concept.ko.svg", alt: { en: "a", ko: "b" } }, fig1: { url: A + "fig1.webp", caption: "Figure 1: x", w: 10, h: 5 } }));
+  assert.ok(ok.concept && ok.fig1);
+  const bad = P.mediaOf(paper([], { concept: { en: A + "concept.en.svg" }, fig1: { url: "https://elsewhere.example/f.webp", caption: "Figure 1" } }));
+  assert.strictEqual(bad.concept, null); assert.strictEqual(bad.fig1, null);
+  assert.deepStrictEqual(P.mediaOf({ id: "x" }), { concept: null, fig1: null });
+});
 console.log(`papers: ${n} tests passed`);
