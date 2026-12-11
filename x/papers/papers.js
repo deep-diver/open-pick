@@ -221,7 +221,7 @@
     });
     if (!tw) return { split: false, stacked: 0, side: 0 };
     st /= tw; sp /= tw;
-    const roomy = o.H >= 230 && o.W - o.infoW >= 220; // the split needs a usable text column and picture column
+    const roomy = o.H >= (o.minH || 230) && o.W - o.infoW >= 220; // the split needs a usable text column and picture column
     return { split: roomy && sp > st * (1 + (o.bias == null ? 0.04 : o.bias)), stacked: Math.round(st), side: Math.round(sp) };
   }
   // text column width of the split: compact on tablets / foldables, a comfortable 360–420px on desktops
@@ -260,9 +260,8 @@
       kp: "핵심 포인트", abs: "초록 (원문)", links: "링크", xposts: "X에서 나온 이야기", noX: "아직 눈에 띄는 X 글이 없어.",
       hfOrg: "HF 조직", published: "arXiv 공개", openX: "X에서 보기", fromHF: "HF Daily", fromX: "X 발굴",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "프로젝트", note: "요약 문장과 핵심 포인트마다 논문 PDF의 원문 근거를 달았어. 근거를 못 찾은 주장은 고쳐 쓰거나 뺐어.",
-      viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", details: "자세히 보기", play: "자동 넘김 재생", pause: "자동 넘김 멈춤", prevS: "이전", nextS: "다음",
-      held: "누르는 동안 멈춤", mConcept: "개념 일러스트", mFig1: "Figure 1", mConceptS: "개념", mFig1S: "Fig 1", mediaLabel: "그림",
-      setLabel: "넘김 시간 설정", setTitle: "그림별 표시 시간", secs: (n) => `${n}초`, setLess: (l) => `${l} 시간 줄이기`, setMore: (l) => `${l} 시간 늘리기`, setReset: "기본값", setDone: "완료",
+      viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", details: "자세히", prevS: "이전", nextS: "다음",
+      mConcept: "개념 일러스트", mFig1: "Figure 1", mConceptS: "컨셉", mFig1S: "Fig 1", mediaLabel: "그림",
       figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
       ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역", orig: "원문", qView: "번역·원문 보기", interp: "해석", cardOf: (i, n) => `${i} / ${n}`, prevC: "이전 근거", nextC: "다음 근거", cardsL: "근거 카드", goCard: (l) => `${l} 근거로 이동`, zoomC: "원문 조각 크게 보기", tapNext: "카드를 누르거나 밀어서 넘기기",
@@ -274,7 +273,7 @@
       spT: "근거 분포", spSub: (d, b, q) => `인용 ${q}개가 본문 ${b}쪽 가운데 ${d}쪽에서 나왔어`, spClaim: (d, q) => `이 문장의 근거 ${q}개 · ${d}개 쪽`,
       spG: { intro: "초록·서론", method: "방법", results: "실험·결과", disc: "논의·한계", other: "기타 본문" },
       partL: { abstract: "초록", intro: "서론", related: "관련 연구", method: "방법", results: "실험·결과", discussion: "논의·한계", other: "본문" },
-      pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", ddNote: "손글씨 메모는 그림의 각 부분이 무엇인지 짚어 줘.", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
+      pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
       soonT: "준비 중이야", soonP: "에이전틱 AI 연구 논문을 모아 보는 페이지를 만들고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
       soonAdmin: "관리자 계정이야. 홈의 동기화 창 > 프리뷰 기능에서 마스터 스위치와 ‘논문 페이지’를 켜면 보여.",
@@ -290,9 +289,8 @@
       kp: "Key points", abs: "Abstract (original)", links: "Links", xposts: "What people said on X", noX: "No notable X posts yet.",
       hfOrg: "HF org", published: "On arXiv", openX: "View on X", fromHF: "HF Daily", fromX: "Found on X",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "Project", note: "Every summary sentence and key point links to its source text in the paper's PDF. Claims we couldn't ground were rewritten or dropped.",
-      viewList: "List", viewCar: "Carousel", viewLabel: "View", details: "Details", play: "Play auto-advance", pause: "Pause auto-advance", prevS: "Previous", nextS: "Next",
-      held: "Paused while held", mConcept: "Concept illustration", mFig1: "Figure 1", mConceptS: "Illust.", mFig1S: "Fig 1", mediaLabel: "Figure",
-      setLabel: "Timing settings", setTitle: "Time per picture", secs: (n) => `${n} s`, setLess: (l) => `Show ${l} for less time`, setMore: (l) => `Show ${l} for more time`, setReset: "Defaults", setDone: "Done",
+      viewList: "List", viewCar: "Carousel", viewLabel: "View", details: "Details", prevS: "Previous", nextS: "Next",
+      mConcept: "Concept illustration", mFig1: "Figure 1", mConceptS: "Concept", mFig1S: "Fig 1", mediaLabel: "Figure",
       figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
       ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation", orig: "Original", qView: "Translation or original", interp: "Interpretation", cardOf: (i, n) => `${i} / ${n}`, prevC: "Previous evidence", nextC: "Next evidence", cardsL: "Evidence cards", goCard: (l) => `Go to evidence at ${l}`, zoomC: "Enlarge the page crop", tapNext: "Tap or swipe the card to see the next one",
@@ -304,7 +302,7 @@
       spT: "Where the evidence comes from", spSub: (d, b, q) => `${q} quotes from ${d} of ${b} main-body pages`, spClaim: (d, q) => `${q} quotes for this sentence · ${d} pages`,
       spG: { intro: "Abstract · intro", method: "Method", results: "Experiments · results", disc: "Discussion · limits", other: "Other body text" },
       partL: { abstract: "Abstract", intro: "Introduction", related: "Related work", method: "Method", results: "Results", discussion: "Discussion", other: "Body" },
-      pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", ddNote: "Handwritten notes point out what each part of the picture shows.", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
+      pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
       soonT: "Coming soon", soonP: "We're building a page that collects agentic AI research papers. It will open here when it's ready.", soonBtn: "Back to open-pick",
       soonAdmin: "You're an admin. Turn on the master switch and “Papers page” under Sync > Preview features on the home page to see it.",
@@ -341,19 +339,16 @@
     scope: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
     warn: svg('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>'),
     chev: svg('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
-    play: svg('<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>'), pause: svg('<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="3"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
     ev: svg('<path d="M4 5.5h10M4 10h7"/><path d="M13.5 13.5l2.2-6.5 6 6-6.5 2.2z" fill="currentColor" stroke-width="1.2"/><path d="M4 14.5h5M4 19h11"/>'),
-    gear: svg('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.6a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V20a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H20a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>'),
     list: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'), car: svg('<rect x="6" y="5" width="12" height="14" rx="2.5"/><path d="M2.5 8v8M21.5 8v8"/>'),
   };
   // gate: "wait" (checking the session), "open" (admin + flag), "soon" (everyone else)
-  const VIEW_KEY = "openpick-papers-view", TIMER_KEY = "openpick-papers-timers";
+  const VIEW_KEY = "openpick-papers-view";
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
-    view: savedView, ci: 0, paused: reduced(), carMedia: "concept",
-    timers: (() => { try { return normTimers(localStorage.getItem(TIMER_KEY)); } catch (e) { return normTimers(null); } })(), setOpen: false };
+    view: savedView, ci: 0, carMedia: "fig1" };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -461,78 +456,56 @@
   // ---------- carousel ----------
   const firstAuthor = (p) => T().etal(String((p.authors || [])[0] || "").split(" ").slice(-1)[0] || "?");
   // both pictures sit stacked in the slide and crossfade; each has its own doodle layer
-  function layerHTML(p, which, on) {
-    const x = mediaOf(p)[which]; if (!x) return "";
-    const isF = which === "fig1";
+  // ---------- carousel: one paper per screen, browsed by hand ----------
+  const mod = (i, n) => ((i % n) + n) % n;
+  const defMedia = (p) => { const m = mediaOf(p); return m.fig1 ? "fig1" : m.concept ? "concept" : ""; };
+  // first one or two affiliations, each cut at a word boundary; "+N" for the rest
+  function affShort(p) {
+    const a = (p && Array.isArray(p.affiliations) ? p.affiliations : []).map(str).filter(Boolean);
+    const cut = (s) => (s.length > 40 ? s.slice(0, 40).replace(/\s+\S*$/, "") + "…" : s);
+    return a.length ? cut(a[0]) + (a[1] ? ` · ${cut(a[1])}` : "") + (a.length > 2 ? ` +${a.length - 2}` : "") : "";
+  }
+  function figHTML(p, k, on) {
+    const x = mediaOf(p)[k]; if (!x) return "";
+    const isF = k === "fig1", t = T();
     const alt = isF ? x.caption.slice(0, 200) : ((x.alt || {})[LANG] || "");
-    const cap = captionOf(p, which);
-    return `<div class="pp-ml${isF ? " light" : ""}${on ? " on" : ""}" data-m="${which}"${on ? "" : ' aria-hidden="true"'}><img src="${esc(x.url)}" alt="${esc(alt)}" decoding="async" draggable="false" width="${+x.w || (isF ? 800 : 1152)}" height="${+x.h || (isF ? 500 : 864)}">${cap ? `<p class="pp-dcap" lang="${LANG}">${esc(cap[LANG])}</p>` : ""}<div class="pp-dd" aria-hidden="true"></div></div>`;
+    return `<button type="button" class="dk-fig${on ? " on" : ""}" data-pp="czoom" data-m="${k}" aria-label="${esc(`${t.enlarge} · ${isF ? t.fig1Lab : t.conceptLab}`)}"${on ? "" : ' aria-hidden="true" tabindex="-1"'}><img src="${esc(x.url)}" alt="${esc(alt)}" decoding="async" draggable="false" width="${+x.w || (isF ? 800 : 1152)}" height="${+x.h || (isF ? 500 : 864)}"></button>`;
   }
-  const phaseOf = (p, off) => { const pl = rotPlan(mediaOf(p), st.timers); return off === 0 && pl.seq.indexOf(st.carMedia) >= 0 ? st.carMedia : pl.seq[0] || ""; };
-  function slideMedia(p, k) {
+  function mediaHTML(p, k) {
     const m = mediaOf(p);
-    if (!m.concept && !m.fig1) return `<div class="pp-sm pp-sm-none"><p>${esc(p.title)}</p></div>`;
-    return `<div class="pp-sm">${layerHTML(p, "concept", k === "concept")}${layerHTML(p, "fig1", k === "fig1")}</div>`;
+    if (!m.concept && !m.fig1) return `<div class="dk-media dk-none"><p>${esc(p.title)}</p></div>`;
+    return `<div class="dk-media${k === "fig1" ? " light" : ""}">${figHTML(p, "fig1", k === "fig1")}${figHTML(p, "concept", k === "concept")}</div>`;
   }
-  const badgeHTML = (k) => { const t = T(); return k === "fig1" ? `<span class="pp-badge f" data-badge>${esc(t.fig1Lab)}</span>` : k === "concept" ? `<span class="pp-badge c" data-badge>${esc(t.conceptLab)}</span>` : ""; };
-  function slideHTML(p, off) {
+  // text band: date · affiliation · eval scope · tags, title, summary, stats + Details
+  function textHTML(p) {
+    const t = T(), href = `#paper=${encodeURIComponent(p.id)}`, ec = normEvalCheck(p), aff = affShort(p);
+    const tags = (p.subtags || []).slice(0, 2).map((x) => `<span class="pp-t">${esc(tagLabel(x, LANG))}</span>`).join("");
+    return `<div class="dk-text">
+        <div class="dk-top"><time>${esc(fmtDate(p.published))}</time>${aff ? `<span class="dk-aff" title="${esc((p.affiliations || []).join(" · "))}">${esc(aff)}</span>` : ""}${ec ? `<span class="dk-scope" title="${esc(ec.hint[LANG])}">${IC.scope}<span>${esc(ec.label[LANG])}</span></span>` : ""}${tags ? `<span class="pp-tags">${tags}</span>` : ""}</div>
+        <h2 class="dk-title"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
+        <p class="dk-sum">${esc((p.summary || {})[LANG] || "")}</p>
+        <div class="dk-foot">${statsHTML(p)}<a class="dk-go pp-go" href="${href}"><span>${esc(t.details)}</span>${IC.chev}</a></div>
+      </div>`;
+  }
+  const slideHTML = (p, k) => `<article class="dk-card glass" data-id="${esc(p.id)}" role="group" aria-roledescription="slide">${mediaHTML(p, k)}${textHTML(p)}</article>`;
+  function togHTML(p, k) {
+    const m = mediaOf(p); if (!(m.fig1 && m.concept)) return "";
     const t = T();
-    const tags = p.subtags.slice(0, 2).map((x) => `<span class="pp-t">${esc(tagLabel(x, LANG))}</span>`).join("");
-    const href = `#paper=${encodeURIComponent(p.id)}`, k = phaseOf(p, off);
-    const badge = badgeHTML(k);
-    return `<article class="pp-slide glass" data-off="${off}" data-id="${esc(p.id)}" aria-hidden="${off !== 0}"${off ? " inert" : ""}>
-      <div class="pp-stx">
-        <div class="pp-top">${badge}<time>${esc(fmtDate(p.published))}</time><span class="pp-tags">${tags}</span></div>
-        <h2 class="pp-stitle"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
-        <p class="pp-ssum">${esc((p.summary || {})[LANG] || "")}</p>
-        <div class="pp-sfoot">${statsHTML(p)}<a class="pp-sgo pp-go" href="${href}"><span>${esc(t.details)}</span>${IC.chev}</a></div>
-      </div>
-      ${slideMedia(p, k)}</article>`;
-  }
-  function setHTML() {
-    const t = T(), tm = st.timers;
-    const row = (k, lab) => `<div class="pp-setrow"><span id="ppSetL_${k}">${esc(lab)}</span>
-        <div class="pp-step" role="group" aria-labelledby="ppSetL_${k}">
-          <button type="button" data-pp="tstep" data-k="${k}" data-d="-1" aria-label="${esc(t.setLess(lab))}"${tm[k] <= ROT_LIM.min ? " disabled" : ""}>−</button>
-          <output data-tout="${k}" aria-live="polite">${esc(t.secs(tm[k]))}</output>
-          <button type="button" data-pp="tstep" data-k="${k}" data-d="1" aria-label="${esc(t.setMore(lab))}"${tm[k] >= ROT_LIM.max ? " disabled" : ""}>+</button>
-        </div>
-        <input type="range" min="${ROT_LIM.min}" max="${ROT_LIM.max}" step="1" value="${tm[k]}" data-timer="${k}" aria-labelledby="ppSetL_${k}" aria-valuetext="${esc(t.secs(tm[k]))}">
-      </div>`;
-    return `<div class="pp-set" id="ppSet" role="dialog" aria-label="${esc(t.setLabel)}"${st.setOpen ? "" : " hidden"}>
-        <p class="pp-seth">${esc(t.setTitle)}</p>
-        ${row("concept", t.mConcept)}${row("fig1", t.mFig1)}
-        <div class="pp-setf"><button type="button" class="pp-setr" data-pp="treset">${esc(t.setReset)}</button><button type="button" class="pp-setc" data-pp="setclose">${esc(t.setDone)}</button></div>
-      </div>`;
+    return `<div class="dk-seg" role="group" aria-label="${esc(t.mediaLabel)}">${[["fig1", t.mFig1S, t.fig1Lab], ["concept", t.mConceptS, t.conceptLab]].map(([v, l, ti]) => `<button type="button" data-pp="cmedia" data-v="${v}" class="${k === v ? "on" : ""}" aria-pressed="${k === v}" title="${esc(ti)}">${esc(l)}</button>`).join("")}</div>`;
   }
   function carHTML(list) {
     const t = T(), n = list.length;
-    st.ci = ((st.ci % n) + n) % n;
-    const at = (k) => list[((st.ci + k) % n + n) % n];
-    const slides = n > 1 ? [-1, 0, 1].map((k) => slideHTML(at(k), k)).join("") : slideHTML(at(0), 0);
-    const anyFig = list.some((p) => mediaOf(p).fig1);
+    st.ci = mod(st.ci, n);
+    const p = list[st.ci];
+    if (!mediaOf(p)[st.carMedia]) st.carMedia = defMedia(p);
     return `<section class="pp-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
-      <div class="pp-stage" id="ppStage" tabindex="0">
-        <div class="pp-prog" aria-hidden="true"><i id="ppProg"></i><b id="ppTick"></b></div>
-        <div class="pp-clip"><div class="pp-track" id="ppTrack">${slides}</div></div>
-        <button type="button" class="pp-side l" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}">${IC.back}</button>
-        <button type="button" class="pp-side r" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}">${IC.chev}</button>
-        <span class="pp-held" aria-hidden="true">${IC.pause}${esc(t.held)}</span>
-      <div class="pp-cbar">
-        <div class="pp-cnav">
-          <button type="button" class="pp-cb" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}">${IC.back}</button>
-          <button type="button" class="pp-cb pp-pp" data-pp="cplay" aria-label="${esc(st.paused ? t.play : t.pause)}" aria-pressed="${!st.paused}">${st.paused ? IC.play : IC.pause}</button>
-          <button type="button" class="pp-cb" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}">${IC.chev}</button>
-          <span class="pp-cnt2" id="ppCnt" aria-live="polite"><b>${st.ci + 1}</b> / ${n}</span>
-        </div>
-        <div class="pp-cright">
-          ${anyFig ? `<div class="seg pp-sort pp-cm" role="group" aria-label="${esc(t.mediaLabel)}">${[["concept", t.mConcept], ["fig1", t.mFig1]].map(([k, l]) => `<button type="button" data-pp="cmedia" data-v="${k}" class="${st.carMedia === k ? "on" : ""}" aria-pressed="${st.carMedia === k}"><span class="pp-cmf">${esc(l)}</span><span class="pp-cms" aria-hidden="true">${esc(k === "concept" ? t.mConceptS : t.mFig1S)}</span></button>`).join("")}</div>` : ""}
-          <div class="pp-setwrap">
-            <button type="button" class="pp-cb pp-gear" data-pp="set" aria-label="${esc(t.setLabel)}" aria-expanded="${st.setOpen}" aria-controls="ppSet">${IC.gear}</button>
-            ${setHTML()}
-          </div>
-        </div>
-      </div>
+      <div class="dk-stage" id="dkStage">${slideHTML(p, st.carMedia)}</div>
+      <div class="dk-bar">
+        <button type="button" class="dk-nav" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}"${n < 2 ? " disabled" : ""}>${IC.back}</button>
+        <span class="dk-cnt" id="dkCnt" aria-live="polite"><b>${st.ci + 1}</b> / ${n}</span>
+        <span class="dk-track" id="dkTrack" aria-hidden="true"><i style="width:${(((st.ci + 1) / n) * 100).toFixed(2)}%"></i></span>
+        <button type="button" class="dk-nav" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}"${n < 2 ? " disabled" : ""}>${IC.chev}</button>
+        <div class="dk-tog" id="dkTog">${togHTML(p, st.carMedia)}</div>
       </div>
     </section>`;
   }
@@ -788,396 +761,131 @@
     </section>`, "pp-lb", from);
   }
 
-  // ---------- carousel controller: swipe, tap, auto-advance, long-press pause; transform-only motion ----------
-  const DUR = 8000, HOLD = 320;
-  const car = { el: null, raf: 0, last: 0, elapsed: 0, held: false, drag: null, busy: false, visible: true, io: null };
-  function carList() { return st.view === "car" && !openId() ? cur() : []; }
-  // size the stage so the slide (with its Details button) and the control bar end above the fold
+  // ---------- carousel controller: buttons, ← →, horizontal swipe; nothing moves by itself, slides change with a plain 150 ms crossfade ----------
+  const car = { el: null, fading: false, swipedAt: 0 };
+  const FIG_FIRST = { concept: 2, fig1: 30 }; // layout weighs the picture shape of Figure 1 far above the concept art
+  const carList = () => (st.view === "car" && !openId() ? cur() : []);
+  const centerP = () => { const l = carList(); return l.length ? l[mod(st.ci, l.length)] : null; };
+  // tallest text band of the list at this width: the stacked/split choice must not change from slide to slide
+  function measureText(sec, W, list) {
+    const box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true"); box.style.cssText = `position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;width:${Math.round(W)}px`;
+    box.innerHTML = list.slice(0, 80).map(textHTML).join("");
+    sec.appendChild(box);
+    let h = 0; box.querySelectorAll(".dk-text").forEach((x) => { h = Math.max(h, x.getBoundingClientRect().height); });
+    box.remove();
+    return h;
+  }
+  // the card fills what is left of the screen above the control bar; stacked or side-by-side, whichever shows the picture bigger
   function fitCar() {
-    const car = document.querySelector(".pp-car"), mode = document.querySelector(".pp-view.pp-car-mode");
-    if (!car || !mode) return;
-    const vh = root.innerHeight, top = car.getBoundingClientRect().top + root.scrollY;
-    const barH = 0; // the controls overlay the picture
+    const sec = document.querySelector(".pp-car"), mode = document.querySelector(".pp-view.pp-car-mode");
+    if (!sec || !mode) return;
+    const list = carList(); if (!list.length) return;
     const wide = root.innerWidth >= 900;
+    const vh = root.innerHeight, top = sec.getBoundingClientRect().top + root.scrollY;
+    const bar = sec.querySelector(".dk-bar"), barH = (bar ? bar.offsetHeight : 46) + 10;
     const padB = parseFloat(getComputedStyle(mode).paddingBottom) || 0;
-    const h = Math.round(vh - top - barH - 12 - padB);
-    car.style.setProperty("--stage-h", Math.max(wide ? 300 : 250, h) + "px");
-    mode.classList.remove("pp-short", "pp-tiny");
-    const sx0 = car.querySelector('.pp-slide[data-off="0"] .pp-stx'); if (sx0) car.style.setProperty("--stx-h", Math.round(sx0.getBoundingClientRect().height) + "px");
-    const stx = car.querySelector('.pp-slide[data-off="0"] .pp-stx');
-    if (!stx) return;
-    // measure the stacked text band (drop the split for a moment, same frame, nothing paints in between)
-    mode.classList.remove("pp-split", "pp-narrowpic");
-    const W = car.getBoundingClientRect().width, H = Math.max(wide ? 300 : 250, h);
-    const textH = stx.getBoundingClientRect().height;
-    const infoW = infoWidth(W);
-    const capR = root.innerHeight > 639 && root.innerWidth >= 600 ? (root.innerWidth >= 900 ? 68 : 58) : 18;
-    const pick = pickSplit({ W, H, textH, infoW, padS: 14, padT: capR, padB: 66, aspects: listAspects(carList(), st.timers) });
-    const split = pick.split;
-    car.style.setProperty("--pp-info", infoW + "px");
-    mode.classList.toggle("pp-split", split);
-    mode.classList.toggle("pp-narrowpic", split && W - infoW < 470);
-    mode.dataset.pick = `${pick.stacked}/${pick.side}`;
-    if (split) { fitSplitText(); return; }
+    const minH = vh <= 480 ? 180 : wide ? 300 : 250;
+    const H = Math.max(minH, Math.round(vh - top - 4 - padB - barH));
+    sec.style.setProperty("--card-h", H + "px");
+    sec.classList.remove("dk-split", "dk-short", "dk-tiny", "dk-low");
+    const W = sec.getBoundingClientRect().width, infoW = infoWidth(W);
+    const pick = pickSplit({ W, H, textH: measureText(sec, W, list), infoW, bias: 0.12, minH: Math.min(230, minH), padS: 14, padT: 10, padB: 10, aspects: listAspects(list, FIG_FIRST) });
+    sec.style.setProperty("--dk-info", infoW + "px");
+    sec.classList.toggle("dk-split", pick.split);
+    sec.dataset.pick = `${pick.stacked}/${pick.side}`;
+    if (pick.split) { sec.classList.toggle("dk-low", H < 270); fitSplitText(); return; }
     clearSplitText();
-    if (h < 430) mode.classList.add("pp-short");
-    if (!wide && h < 330) mode.classList.add("pp-tiny");
+    if (H < 430) sec.classList.add("dk-short");
+    if (!wide && H < 330) sec.classList.add("dk-tiny");
   }
   // split layout: the summary takes the whole lines that fit between the title and the Details button (ellipsis on the last)
-  function clearSplitText() { document.querySelectorAll("#ppTrack .pp-ssum, #ppTrack .pp-stitle").forEach((s) => { s.style.removeProperty("-webkit-line-clamp"); s.style.removeProperty("display"); }); }
+  function clearSplitText() { document.querySelectorAll("#dkStage .dk-sum, #dkStage .dk-title").forEach((s) => { s.style.removeProperty("-webkit-line-clamp"); s.style.removeProperty("display"); }); }
   function fitSplitText() {
-    const mode = document.querySelector(".pp-view.pp-car-mode.pp-split"); if (!mode) return;
-    document.querySelectorAll("#ppTrack .pp-stx").forEach((stx) => {
-      const sum = stx.querySelector(".pp-ssum"); if (!sum || !sum.textContent.trim()) return;
+    if (!document.querySelector(".pp-car.dk-split")) return;
+    document.querySelectorAll("#dkStage .dk-text").forEach((tx) => {
+      const sum = tx.querySelector(".dk-sum"); if (!sum || !sum.textContent.trim()) return;
+      const title = tx.querySelector(".dk-title");
       sum.style.removeProperty("display"); sum.style.setProperty("-webkit-line-clamp", "1");
-      const cs = getComputedStyle(stx), gap = parseFloat(cs.rowGap) || 0;
-      const kids = [...stx.children].filter((k) => k !== sum && getComputedStyle(k).display !== "none");
+      if (title) title.style.removeProperty("-webkit-line-clamp");
+      const cs = getComputedStyle(tx), gap = parseFloat(cs.rowGap) || 0;
+      const kids = [...tx.children].filter((k) => k !== sum && getComputedStyle(k).display !== "none");
       const used = kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * kids.length + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       const lh = parseFloat(getComputedStyle(sum).lineHeight) || 22;
-      const n = sumLines(stx.clientHeight - used - 6, lh, 12);
+      const n = sumLines(tx.clientHeight - used - 6, lh, 12);
       if (n < 1) sum.style.display = "none"; else sum.style.setProperty("-webkit-line-clamp", String(n));
       // still too tall (long title on a very short screen): the title gives up lines, the Details button always stays
-      const title = stx.querySelector(".pp-stitle"); if (!title) return;
-      title.style.removeProperty("-webkit-line-clamp");
-      for (let k = 2; k >= 1 && stx.scrollHeight > stx.clientHeight + 1; k--) title.style.setProperty("-webkit-line-clamp", String(k));
+      if (!title) return;
+      for (let k = 2; k >= 1 && tx.scrollHeight > tx.clientHeight + 1; k--) title.style.setProperty("-webkit-line-clamp", String(k));
     });
+  }
+  function warm() { // preload the pictures of the neighbouring papers
+    const list = carList(); if (list.length < 2) return;
+    [-1, 1, 2].forEach((k) => { const m = mediaOf(list[mod(st.ci + k, list.length)]); [m.fig1, m.concept].forEach((x) => { if (x) { const i = new Image(); i.src = x.url; } }); });
   }
   function mountCar() {
-    fitCar();
-    const stage = document.getElementById("ppStage");
-    if (car.io) { car.io.disconnect(); car.io = null; }
-    car.el = stage; car.busy = false; car.drag = null; car.held = false;
-    if (!stage) { cancelAnimationFrame(car.raf); car.raf = 0; return; }
-    placeSlides(0, false);
-    const p0 = centerP(); if (p0) { const pl = rotPlan(mediaOf(p0), st.timers); if (pl.seq.indexOf(st.carMedia) < 0) st.carMedia = pl.seq[0] || "concept"; car.elapsed = Math.min(car.elapsed, pl.total - 1); syncTick(p0); requestAnimationFrame(() => setPhase(st.carMedia, { redraw: true })); }
-    if ("IntersectionObserver" in root) { car.io = new IntersectionObserver((es) => { car.visible = es[0].intersectionRatio > 0.45; }, { threshold: [0, 0.45, 1] }); car.io.observe(stage); }
-    warm();
-    car.last = performance.now();
-    if (!car.raf) car.raf = requestAnimationFrame(tick);
+    car.el = document.getElementById("dkStage"); car.fading = false;
+    if (!car.el) return;
+    fitCar(); warm();
   }
-  // ---------- rotation inside a slide (concept 3 s → Figure 1 10 s) and the doodle layer ----------
-  const centerP = () => { const l = carList(); return l.length ? l[((st.ci % l.length) + l.length) % l.length] : null; };
-  function syncTick(p) {
-    const b = document.getElementById("ppTick"); if (!b) return;
-    const pl = rotPlan(mediaOf(p), st.timers); const s = pl.seq.length > 1 ? pl.starts[1] / pl.total : 0;
-    b.style.display = s ? "" : "none"; b.style.left = (s * 100).toFixed(2) + "%";
+  // paint the current paper into the stage and refresh counter, progress track and picture toggle
+  function paintNow() {
+    const list = carList(), stage = document.getElementById("dkStage"); if (!stage || !list.length) return;
+    const n = list.length; st.ci = mod(st.ci, n);
+    const p = list[st.ci];
+    if (!mediaOf(p)[st.carMedia]) st.carMedia = defMedia(p);
+    stage.innerHTML = slideHTML(p, st.carMedia);
+    const cnt = document.getElementById("dkCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${n}`;
+    const tr = document.querySelector("#dkTrack i"); if (tr) tr.style.width = (((st.ci + 1) / n) * 100).toFixed(2) + "%";
+    const tg = document.getElementById("dkTog"); if (tg) tg.innerHTML = togHTML(p, st.carMedia);
+    fitSplitText(); warm();
   }
-  function setPhase(k, opts) {
-    const o = opts || {}, p = centerP(); if (!p) return;
-    const sl = document.querySelector('.pp-slide[data-off="0"]'); if (!sl) return;
-    const changed = st.carMedia !== k; st.carMedia = k;
-    sl.querySelectorAll(".pp-ml").forEach((l) => {
-      const on = l.dataset.m === k;
-      l.classList.toggle("on", on); if (on) l.removeAttribute("aria-hidden"); else l.setAttribute("aria-hidden", "true");
-      if (!on) { const dd = l.querySelector(".pp-dd"); if (dd) setTimeout(() => { if (!l.classList.contains("on")) { dd.innerHTML = ""; l.classList.remove("dd-on"); } }, 700); }
-    });
-    const b = sl.querySelector("[data-badge]"); if (b) b.outerHTML = badgeHTML(k);
-    document.querySelectorAll(".pp-cm button").forEach((x) => { const on = x.dataset.v === k; x.classList.toggle("on", on); x.setAttribute("aria-pressed", String(on)); });
-    const cur = sl.querySelector(`.pp-ml[data-m="${k}"]`);
-    const anim = o.animate !== false && !reduced();
-    if (cur && (changed || o.redraw)) whenFont(() => { if (cur.classList.contains("on") && document.contains(cur)) drawDoodles(cur, p, anim); });
-  }
-  // labels are measured for placement, so wait (briefly) for the handwriting font
-  let ddFont = null;
-  function whenFont(fn) {
-    const d = document.fonts;
-    if (!d || !d.load) return fn();
-    try { if (d.check('700 16px "Gaegu"', "가A")) return fn(); } catch (e) { return fn(); }
-    if (!ddFont) ddFont = Promise.race([d.load('700 16px "Gaegu"', "가A").catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
-    ddFont.then(fn);
-  }
-  const ddSeed = (i, j) => { const x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return x - Math.floor(x); };
-  const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  function drawDoodles(layer, p, animate) {
-    const dd = layer.querySelector(".pp-dd"), img = layer.querySelector("img"); if (!dd || !img) return;
-    const which = layer.dataset.m, notes = doodlesOf(p, which);
-    dd.innerHTML = ""; dd.classList.toggle("anim", !!animate); layer.classList.remove("dd-on");
-    const L = layer.getBoundingClientRect(), R = img.getBoundingClientRect();
-    if ((!notes.length && !layer.querySelector(".pp-dcap")) || L.width < 120 || !R.width) return;
-    layer.classList.add("dd-on");
-    let capB = 0; const cap = layer.querySelector(".pp-dcap");
-    if (cap) { capB = cap.getBoundingClientRect().bottom - L.top; }
-    const reserve = ctlReserve(layer);
-    const a = (+img.getAttribute("width") || 4) / (+img.getAttribute("height") || 3);
-    let w = R.width, h = R.height; if (w / h > a) w = h * a; else h = w / a;
-    const ox = R.left - L.left + (R.width - w) / 2, oy = R.top - L.top + (R.height - h) / 2, W = L.width, H = L.height;
-    const use = notes.slice(0, W < 340 ? 2 : W < 560 ? 3 : 4); // authored in priority order
-    const fs = W < 300 ? 13 : Math.round(Math.max(15, Math.min(22, W / 28)));
-    const sw = Math.max(2.2, Math.min(3.6, W / 240));
-    const fig = which === "fig1", gap = fig ? 0.85 : 0.42, lead = fig ? 0.35 : 0.2;
-    const T0 = use.map((n) => ({ x: ox + n.x * w, y: oy + n.y * h, w: Math.max(6, n.w * w), h: Math.max(6, n.h * h) }));
-    // labels: measure, then pick the spot near the target that covers the least (letterbox bands first, never other labels)
-    const labs = use.map((n, i) => {
-      const el = document.createElement("span"); el.className = "pp-ddl"; el.style.fontSize = fs + "px"; el.style.maxWidth = Math.round(Math.min(W * 0.46, 300)) + "px";
-      el.style.setProperty("--d", (lead + i * gap + 0.45).toFixed(2) + "s"); el.textContent = LANG === "ko" ? n.ko : n.en; dd.appendChild(el); return el;
-    });
-    const placed = [], top = Math.max(18, capB ? capB + 8 : 0);
-    const img0 = { x: ox, y: oy, w, h };
-    use.forEach((n, i) => {
-      const el = labs[i], lw = el.offsetWidth + 1, lh = el.offsetHeight + 1, t = T0[i];
-      const cx = t.x + t.w / 2, cy = t.y + t.h / 2, cands = [];
-      const add = (x, y, bonus) => {
-        const x2 = Math.max(4, Math.min(W - lw - 4, x)), y2 = Math.max(top, Math.min(H - lh - 4 - reserve, y));
-        cands.push({ x: x2, y: y2, w: lw, h: lh, b: (bonus || 0) + (Math.abs(x2 - x) + Math.abs(y2 - y)) * 0.4 });
-      };
-      add(cx - lw / 2, t.y - lh - 9); add(cx - lw / 2, t.y + t.h + 9); add(t.x + t.w + 10, cy - lh / 2); add(t.x - lw - 10, cy - lh / 2);
-      add(t.x, t.y - lh - 9); add(t.x + t.w - lw, t.y + t.h + 9);
-      if (oy - top >= lh + 4) add(cx - lw / 2, top + (oy - top - lh) / 2, -12);
-      if (H - reserve - oy - h >= lh + 6) add(cx - lw / 2, oy + h + (H - reserve - oy - h - lh) / 2, -12);
-      if (ox >= lw + 8) add((ox - lw) / 2, cy - lh / 2, -12);
-      if (W - ox - w >= lw + 8) add(ox + w + (W - ox - w - lw) / 2, cy - lh / 2, -12);
-      if (t.w > lw + 16 && t.h > lh + 16) add(t.x + 8, t.y + 8, 6);
-      let best = null;
-      for (const c of cands) {
-        let sc = c.b;
-        for (const q of placed) sc += ov(c, q) * 12 + (ov({ x: c.x - 6, y: c.y - 6, w: c.w + 12, h: c.h + 12 }, q) ? 400 : 0);
-        T0.forEach((o, j) => { sc += ov(c, o) * (j === i ? 0.5 : 1.6) / 10; });
-        sc += ov(c, img0) * 0.12 / 10;
-        const dx = Math.max(0, t.x - (c.x + c.w), c.x - (t.x + t.w)), dy = Math.max(0, t.y - (c.y + c.h), c.y - (t.y + t.h));
-        sc += Math.hypot(dx, dy) * 0.9;
-        if (!best || sc < best.sc) best = Object.assign({ sc }, c);
-      }
-      placed.push(best);
-      el.style.left = best.x.toFixed(1) + "px"; el.style.top = best.y.toFixed(1) + "px";
-    });
-    // on a short picture a label can end up reaching into the controls (e.g. it wraps after the web font loads):
-    // try a slightly narrower max-width? no - move it up as far as the caption allows, and hide it only if it still overlaps
-    if (reserve > 0) labs.forEach((el) => {
-      let r = el.getBoundingClientRect(); const lim = L.bottom - reserve + 4;
-      // a wrapped label: let it use one line if that fits the picture width
-      const wrappedNow = r.height > parseFloat(getComputedStyle(el).fontSize) * 1.8;
-      const meNow = () => { const q = el.getBoundingClientRect(); return { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }; };
-      const overlapsOther = () => labs.some((o) => { if (o === el || o.style.visibility === "hidden") return false; const q = o.getBoundingClientRect(); return ov(meNow(), { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }); });
-      if ((r.bottom > lim + 0.5 || (el.style.whiteSpace === "nowrap" && overlapsOther())) && wrappedNow) {
-        const mw = el.style.maxWidth; el.style.maxWidth = "none"; el.style.whiteSpace = "nowrap";
-        if (el.getBoundingClientRect().width > W - 8) { el.style.maxWidth = mw; el.style.whiteSpace = ""; }
-        else { const w2 = el.getBoundingClientRect().width; let x = parseFloat(el.style.left); x = Math.max(4, Math.min(W - w2 - 4, x)); el.style.left = x.toFixed(1) + "px"; }
-        r = el.getBoundingClientRect();
-        // keep clear of the other labels: if the one-line label now touches another label, shift it up or down within the free band
-        const me = { x: r.left - L.left, y: r.top - L.top, w: r.width, h: r.height };
-        const others = labs.filter((o) => o !== el && o.style.visibility !== "hidden").map((o) => { const q = o.getBoundingClientRect(); return { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }; });
-        const box = (o) => { const q = o.getBoundingClientRect(); return { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height }; };
-        const live = () => labs.filter((o) => o !== el && o.style.visibility !== "hidden").map(box);
-        const hits = (c) => live().some((q) => ov({ x: c.x - 3, y: c.y - 3, w: c.w + 6, h: c.h + 6 }, q));
-        if (hits(me)) {
-          // or move the other label down into free space above the controls
-          for (const o of labs) {
-            if (o === el || o.style.visibility === "hidden") continue;
-            const q = o.getBoundingClientRect(), ob = { x: q.left - L.left, y: q.top - L.top, w: q.width, h: q.height };
-            if (!ov({ x: me.x - 3, y: me.y - 3, w: me.w + 6, h: me.h + 6 }, ob)) continue;
-            let ny = me.y + me.h + 6;
-            if (ny + ob.h > lim + 6 && ny + ob.h <= L.height - reserve + 10) ny = L.height - reserve + 10 - ob.h; // use the 8 px gap above the controls
-            if (ny + ob.h > lim + 6 || ny < ob.y) continue;
-            const rest = labs.filter((z) => z !== o && z !== el && z.style.visibility !== "hidden").map(box).filter((z) => ov({ x: ob.x - 3, y: ny - 3, w: ob.w + 6, h: ob.h + 6 }, z));
-            if (rest.length || ov({ x: ob.x, y: ny, w: ob.w, h: ob.h }, me)) continue;
-            o.style.top = (parseFloat(o.style.top) + (ny - ob.y)).toFixed(1) + "px";
-          }
-        }
-        if (hits({ x: el.getBoundingClientRect().left - L.left, y: el.getBoundingClientRect().top - L.top, w: me.w, h: me.h })) {
-          for (const dy of [-1]) for (let k = 4; k <= 80; k += 4) {
-            const y = me.y + dy * k;
-            if (y < top - 2 || y + me.h > lim) continue;
-            if (!hits({ x: me.x, y, w: me.w, h: me.h })) { el.style.top = y.toFixed(1) + "px"; k = 999; dy = 0; break; }
-          }
-        }
-        r = el.getBoundingClientRect();
-      }
-      if (r.bottom > lim + 0.5) {
-        const y = parseFloat(el.style.top) - (r.bottom - lim);
-        const clash = placed.some((q, k) => labs[k] !== el && ov({ x: parseFloat(el.style.left), y, w: r.width, h: r.height }, q));
-        if (y >= top - 2 && !clash) el.style.top = y.toFixed(1) + "px";
-        const r2 = el.getBoundingClientRect(); if (r2.bottom > L.bottom - reserve + 9) el.style.visibility = "hidden";
-      }
-    });
-    // strokes: rough circle, wavy underline or arrow, each drawn once like a pen stroke
-    const P = [];
-    const path = (d, i, k, extra) => {
-      const delay = (lead + i * gap + k * 0.18).toFixed(2);
-      P.push(`<path d="${d}" class="h" style="--d:${delay}s;stroke-width:${(sw + 3).toFixed(1)}px" pathLength="1"/><path d="${d}" style="--d:${delay}s;stroke-width:${sw.toFixed(1)}px" pathLength="1"${extra || ""}/>`);
+  // out 75 ms, swap, in 75 ms; presses during the fade only move the target, the swap shows the latest
+  function show() {
+    const stage = document.getElementById("dkStage"); if (!stage) return;
+    if (reduced() || !stage.animate) { paintNow(); return; }
+    if (car.fading) return;
+    car.fading = true;
+    const out = stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 75, easing: "ease-in", fill: "forwards" });
+    let done = false;
+    const swap = () => {
+      if (done) return; done = true;
+      paintNow(); out.cancel(); car.fading = false;
+      const s2 = document.getElementById("dkStage"); if (s2 && s2.animate) s2.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 75, easing: "ease-out" });
     };
-    const f = (v) => v.toFixed(1);
-    use.forEach((n, i) => {
-      const t = T0[i], lb = placed[i], j = (k) => (ddSeed(i + 1, k) - 0.5);
-      if (n.s === "c") {
-        const pad = Math.max(5, sw * 2), rx = t.w / 2 + pad, ry = t.h / 2 + pad, cx = t.x + t.w / 2, cy = t.y + t.h / 2;
-        const a0 = -2.2 + j(1) * 0.6, pts = [];
-        for (let k = 0; k <= 26; k++) { const th = a0 + (k / 24) * Math.PI * 2 * 1.04, r = 1 + j(k + 3) * 0.05; pts.push([cx + Math.cos(th) * rx * r, cy + Math.sin(th) * ry * r]); }
-        path("M" + pts.map((q) => f(q[0]) + " " + f(q[1])).join(" L"), i, 0);
-      } else if (n.s === "u" && t.h > t.w * 1.6) { // tall region: a wavy bracket down its left side instead of an underline
-        const x = Math.max(3, t.x - Math.max(4, sw * 2)), y0 = t.y, y1 = t.y + t.h, seg = Math.max(2, Math.round(t.h / 26));
-        let d = `M${f(x + j(2) * 2)} ${f(y0)}`;
-        for (let k = 1; k <= seg; k++) { const y = y0 + (y1 - y0) * k / seg; d += ` Q${f(x + (k % 2 ? 3.2 : -3.2))} ${f(y - (y1 - y0) / seg / 2)} ${f(x + j(k + 4) * 1.6)} ${f(y)}`; }
-        path(d, i, 0);
-      } else if (n.s === "u") {
-        const y = Math.min(H - 4, t.y + t.h + Math.max(3, sw * 1.5)), x0 = t.x, x1 = t.x + t.w, seg = Math.max(2, Math.round(t.w / 26));
-        let d = `M${f(x0)} ${f(y + j(2) * 2)}`;
-        for (let k = 1; k <= seg; k++) { const x = x0 + (x1 - x0) * k / seg; d += ` Q${f(x - (x1 - x0) / seg / 2)} ${f(y + (k % 2 ? 3.2 : -3.2))} ${f(x)} ${f(y + j(k + 4) * 1.6)}`; }
-        path(d, i, 0);
-        if (t.w > 60) path(`M${f(x0 + t.w * 0.08)} ${f(y + sw * 2.2)} L${f(x1 - t.w * 0.05)} ${f(y + sw * 1.6 + j(9) * 2)}`, i, 1);
-      }
-      // connector from the label to its mark (always for arrows; for circles and underlines when the label sits away)
-      const lc = { x: lb.x + lb.w / 2, y: lb.y + lb.h / 2 };
-      const gx = Math.max(0, t.x - (lb.x + lb.w), lb.x - (t.x + t.w)), gy = Math.max(0, t.y - (lb.y + lb.h), lb.y - (t.y + t.h));
-      if (n.s === "a" || Math.hypot(gx, gy) > 16) {
-        const tx = Math.max(t.x, Math.min(t.x + t.w, lc.x)), ty = Math.max(t.y, Math.min(t.y + t.h, lc.y));
-        const ex = n.s === "a" ? t.x + t.w / 2 + (tx - (t.x + t.w / 2)) * 0.55 : tx, ey = n.s === "a" ? t.y + t.h / 2 + (ty - (t.y + t.h / 2)) * 0.55 : ty;
-        const sx = Math.max(lb.x, Math.min(lb.x + lb.w, ex)), sy = Math.max(lb.y, Math.min(lb.y + lb.h, ey));
-        const sx2 = sx + (sx === lb.x ? -4 : sx === lb.x + lb.w ? 4 : 0), sy2 = sy + (sy === lb.y ? -4 : sy === lb.y + lb.h ? 4 : 0);
-        const len = Math.hypot(ex - sx2, ey - sy2);
-        if (len > 10) {
-          const mx = (sx2 + ex) / 2 + (ey - sy2) * 0.18, my = (sy2 + ey) / 2 - (ex - sx2) * 0.18;
-          path(`M${f(sx2)} ${f(sy2)} Q${f(mx)} ${f(my)} ${f(ex)} ${f(ey)}`, i, n.s === "a" ? 0 : 1);
-          if (n.s === "a") {
-            const an = Math.atan2(ey - my, ex - mx), hl = Math.max(9, sw * 4);
-            path(`M${f(ex - Math.cos(an - 0.5) * hl)} ${f(ey - Math.sin(an - 0.5) * hl)} L${f(ex)} ${f(ey)} L${f(ex - Math.cos(an + 0.5) * hl)} ${f(ey - Math.sin(an + 0.5) * hl)}`, i, 1.6);
-          }
-        }
-      }
-    });
-    dd.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${f(W)} ${f(H)}" width="${f(W)}" height="${f(H)}" fill="none" stroke-linecap="round" stroke-linejoin="round">${P.join("")}</svg>`);
+    out.finished.then(swap, swap); setTimeout(swap, 400);
   }
-  // height at the bottom of the picture kept free of doodle labels: the overlaid control groups (and the settings popover)
-  function ctlReserve(layer) {
-    const stage = layer.closest(".pp-stage"), bar = stage && stage.querySelector(".pp-cbar"); if (!bar) return 0;
-    const L = layer.getBoundingClientRect(); let top = L.bottom;
-    bar.querySelectorAll(".pp-cnav, .pp-cright").forEach((g) => { const r = g.getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); });
-    const set = stage.querySelector(".pp-set"); if (set && !set.hidden) { const r = set.getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
-    return Math.max(0, Math.min(L.height * 0.4, L.bottom - top + 8));
-  }
-  let ddT = 0;
-  function redrawDoodles() { clearTimeout(ddT); ddT = setTimeout(() => { const p = centerP(), l = document.querySelector('.pp-slide[data-off="0"] .pp-ml.on'); if (p && l) drawDoodles(l, p, false); }, 140); }
-  // slide transitions (vertical cover):
-  //  next (→, next button, swipe left, auto-advance): the current slide sinks down (moves down, scales down a little, fades)
-  //    while the next slide comes in from above on top of it and covers it.
-  //  previous (←, prev button, swipe right): the current slide rises up and fades while the previous slide rises from below into place.
-  //  Transform and opacity only, ~0.46 s. Reduced motion: a simple crossfade. A press during a transition finishes it first.
-  const TR_MS = 460, TR_EASE = "cubic-bezier(.25,.9,.3,1)";
-  const slideAt = (o) => document.querySelector(`#ppTrack .pp-slide[data-off="${o}"]`);
-  function clearSlideStyles() {
-    document.querySelectorAll("#ppTrack .pp-slide").forEach((s) => { s.getAnimations().forEach((a) => a.cancel()); s.style.transform = ""; s.style.opacity = ""; s.style.zIndex = ""; s.style.visibility = ""; s.classList.remove("pp-moving"); });
-  }
-  function placeSlides(dx, anim) { // kept for callers that reset the track; slides are stacked, so only a drag offset applies
-    const tr = document.getElementById("ppTrack"); if (!tr) return;
-    tr.style.transform = "none";
-    const c = slideAt(0); if (!c || car.busy) return;
-    c.style.transition = anim && !reduced() ? "transform .3s ease" : "none";
-    c.style.transform = dx ? `translate3d(${Math.round(dx * 0.25)}px,0,0)` : "";
-  }
-  function runTransition(d, finish) {
-    const cur = slideAt(0), nxt = slideAt(d);
-    if (!cur || !nxt) { finish(); return; }
-    const H = cur.offsetHeight || 600;
-    cur.getAnimations().forEach((a) => a.cancel()); cur.style.transition = "none"; cur.style.transform = "";
-    nxt.style.visibility = "visible"; nxt.classList.add("pp-moving"); cur.classList.add("pp-moving");
-    let a1, a2;
-    if (reduced()) {
-      cur.style.zIndex = "1"; nxt.style.zIndex = "2";
-      a1 = cur.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: "ease", fill: "forwards" });
-      a2 = nxt.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease", fill: "forwards" });
-    } else if (d > 0) {
-      cur.style.zIndex = "1"; nxt.style.zIndex = "3";
-      a1 = cur.animate([{ transform: "translate3d(0,0,0) scale(1)", opacity: 1 }, { transform: `translate3d(0,${Math.round(H * 0.14)}px,0) scale(.94)`, opacity: 0 }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
-      a2 = nxt.animate([{ transform: "translate3d(0,-100%,0)" }, { transform: "translate3d(0,0,0)" }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
-    } else {
-      cur.style.zIndex = "3"; nxt.style.zIndex = "2";
-      a1 = cur.animate([{ transform: "translate3d(0,0,0)", opacity: 1 }, { transform: "translate3d(0,-100%,0)", opacity: 0 }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
-      a2 = nxt.animate([{ transform: "translate3d(0,100%,0)" }, { transform: "translate3d(0,0,0)" }], { duration: TR_MS, easing: TR_EASE, fill: "forwards" });
-    }
-    let ok = false;
-    const end = () => { if (ok) return; ok = true; finish(); };
-    a2.finished.then(end, end); setTimeout(end, TR_MS + 250);
-  }
-  function tick(now) {
-    car.raf = 0;
-    if (!car.el || !document.contains(car.el)) return;
-    const dt = Math.min(100, now - car.last); car.last = now;
-    const running = !st.paused && !car.held && !car.drag && !car.busy && car.visible && document.visibilityState !== "hidden" && !ovl;
-    if (running) car.elapsed += dt;
-    const p = centerP(), pl = p ? rotPlan(mediaOf(p)) : null, total = pl ? pl.total : DUR;
-    if (pl && !car.busy) { const k = pl.at(car.elapsed); if (k && k !== st.carMedia) setPhase(k); }
-    const bar = document.getElementById("ppProg"); if (bar) bar.style.transform = `scaleX(${Math.min(1, car.elapsed / total).toFixed(4)})`;
-    if (car.elapsed >= total) { car.elapsed = 0; step(1); }
-    car.raf = requestAnimationFrame(tick);
-  }
-  function gapPx() { const tr = document.getElementById("ppTrack"); return tr ? tr.clientWidth + (parseFloat(getComputedStyle(tr).getPropertyValue("--gap")) || 16) : 0; }
   function step(d) {
     const list = carList(); if (list.length < 2) return;
-    if (car.busy) { // rapid repeated presses: finish the running transition now, then start this one
-      if (car.pendingFinish) { const f = car.pendingFinish; car.pendingFinish = null; f(); }
-      if (car.busy) return;
-    }
-    car.busy = true; car.elapsed = 0;
-    const finish = () => {
-      const tr = document.getElementById("ppTrack"); if (!tr) { car.busy = false; return; }
-      st.ci = ((st.ci + d) % list.length + list.length) % list.length;
-      // reuse the two slides that stay; only the far one is rebuilt, so nothing reloads or jumps
-      const old = tr.querySelector(`.pp-slide[data-off="${-d}"]`); if (old) old.remove();
-      tr.querySelectorAll(".pp-slide").forEach((s) => { const o = +s.dataset.off - d; s.dataset.off = o; s.setAttribute("aria-hidden", String(o !== 0)); if (o) s.setAttribute("inert", ""); else s.removeAttribute("inert"); });
-      const tmp = document.createElement("div"); tmp.innerHTML = slideHTML(list[((st.ci + d) % list.length + list.length) % list.length], d);
-      tr.appendChild(tmp.firstElementChild);
-      clearSlideStyles();
-      fitSplitText();
-      const cnt = document.getElementById("ppCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${list.length}`;
-      const np = list[st.ci], k0 = rotPlan(mediaOf(np), st.timers).seq[0] || "concept";
-      car.elapsed = 0; st.carMedia = k0; syncTick(np); setPhase(k0, { redraw: true });
-      warm(); car.busy = false;
-    };
-    car.pendingFinish = finish;
-    const wrapped = () => { if (car.pendingFinish !== finish) return; car.pendingFinish = null; finish(); };
-    runTransition(d, wrapped);
+    st.ci = mod(st.ci + d, list.length);
+    st.carMedia = defMedia(list[st.ci]); // every paper opens on Figure 1 (concept art only when there is none)
+    const cnt = document.getElementById("dkCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${list.length}`;
+    const tr = document.querySelector("#dkTrack i"); if (tr) tr.style.width = (((st.ci + 1) / list.length) * 100).toFixed(2) + "%";
+    show();
   }
-  function warm() { // preload both pictures of the next two slides
-    const list = carList(); if (list.length < 2) return;
-    [1, 2].forEach((k) => { const m = mediaOf(list[(st.ci + k) % list.length]); [m.concept, m.fig1].forEach((x) => { if (x) { const i = new Image(); i.src = x.url; } }); });
+  function setMedia(k) {
+    const p = centerP(); if (!p || !mediaOf(p)[k]) return;
+    st.carMedia = k;
+    const sec = document.querySelector(".pp-car"); if (!sec) return;
+    sec.querySelectorAll(".dk-fig").forEach((b) => { const on = b.dataset.m === k; b.classList.toggle("on", on); if (on) { b.removeAttribute("aria-hidden"); b.removeAttribute("tabindex"); } else { b.setAttribute("aria-hidden", "true"); b.tabIndex = -1; } });
+    const md = sec.querySelector(".dk-media"); if (md) md.classList.toggle("light", k === "fig1");
+    sec.querySelectorAll(".dk-seg button").forEach((b) => { const on = b.dataset.v === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
   }
-  function setPaused(v) {
-    st.paused = v; const b = document.querySelector(".pp-pp"); if (!b) return;
-    b.innerHTML = v ? IC.play : IC.pause; b.setAttribute("aria-pressed", String(!v)); b.setAttribute("aria-label", v ? T().play : T().pause);
-  }
+  // horizontal swipe on the card (touch / pen); a swipe never counts as a tap on the picture
   function wireCar(view) {
-    let holdT = 0, longPressed = false;
+    let d = null;
     view.addEventListener("pointerdown", (e) => {
-      const stage = e.target.closest("#ppStage"); if (!stage || e.button > 0 || e.target.closest(".pp-side, .pp-cbar, .pp-set, input")) return;
-      longPressed = false;
-      car.drag = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
-      clearTimeout(holdT);
-      holdT = setTimeout(() => { if (car.drag && !car.drag.on) { car.held = longPressed = true; stage.classList.add("held"); } }, HOLD);
-    });
-    view.addEventListener("pointermove", (e) => {
-      const d = car.drag; if (!d || d.id !== e.pointerId || car.busy) return;
-      const dx = e.clientX - d.x, dy = e.clientY - d.y;
-      if (!d.on) {
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { car.drag = null; clearTimeout(holdT); return; } // vertical scroll wins
-        if (Math.abs(dx) < 8) return;
-        d.on = true; clearTimeout(holdT);
-      }
-      d.dx = dx; placeSlides(dx, false);
+      const stage = e.target.closest && e.target.closest("#dkStage");
+      if (!stage || e.pointerType === "mouse" || (e.button != null && e.button > 0)) { d = null; return; }
+      d = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     const up = (e) => {
-      clearTimeout(holdT);
-      const d = car.drag; car.drag = null;
-      if (car.held) { car.held = false; car.el && car.el.classList.remove("held"); }
-      if (!d || !d.on) return;
-      const w = gapPx();
-      if (Math.abs(d.dx) > Math.min(90, w * 0.18)) {
-        const dir = d.dx < 0 ? 1 : -1;
-        // continue from where the finger left the track
-        car.busy = false; step(dir);
-      } else placeSlides(0, true);
-      longPressed = true; // a drag is not a tap
-      setTimeout(() => { longPressed = false; }, 0);
+      const s = d; d = null;
+      if (!s || s.id !== e.pointerId || e.type === "pointercancel") return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { car.swipedAt = performance.now(); step(dx < 0 ? 1 : -1); }
     };
-    view.addEventListener("pointerup", up); view.addEventListener("pointercancel", up);
-    view.addEventListener("click", (e) => {
-      if (!e.target.closest("#ppStage")) return;
-      if (longPressed) { e.preventDefault(); e.stopPropagation(); longPressed = false; return; }
-      const sm = e.target.closest(".pp-slide .pp-sm");
-      if (sm && !e.target.closest("a, button")) { // tap the picture: left third back, right third forward, middle pause/play
-        const r = sm.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
-        if (fx < 0.33) step(-1); else if (fx > 0.67) step(1); else setPaused(!st.paused);
-      }
-    }, true);
-    view.addEventListener("contextmenu", (e) => { if (e.target.closest("#ppStage")) e.preventDefault(); });
+    view.addEventListener("pointerup", up); view.addEventListener("pointercancel", () => { d = null; });
   }
   function setGate(g) { if (st.gate === g) return; st.gate = g; render(); }
   function decide() { setGate(Flags && Flags.on("papers") ? "open" : "soon"); }
@@ -1229,41 +937,6 @@
     LANG = l; try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* ignore */ }
     applyLang(); render();
   }
-  function saveTimers() { try { localStorage.setItem(TIMER_KEY, JSON.stringify(st.timers)); } catch (e) { /* ignore */ } }
-  function toggleSet(open, refocus) {
-    st.setOpen = open; const box = document.getElementById("ppSet"), g = document.querySelector(".pp-gear");
-    if (box) box.hidden = !open; if (g) g.setAttribute("aria-expanded", String(open));
-    if (open && box) { const f = box.querySelector("input, button"); if (f) f.focus({ preventScroll: true }); }
-    else if (refocus && g) g.focus({ preventScroll: true });
-    redrawDoodles();
-  }
-  function syncSet() {
-    const t = T();
-    for (const k of ["concept", "fig1"]) {
-      const v = st.timers[k];
-      document.querySelectorAll(`[data-tout="${k}"]`).forEach((o) => { o.textContent = t.secs(v); });
-      document.querySelectorAll(`input[data-timer="${k}"]`).forEach((i) => { if (+i.value !== v) i.value = v; i.setAttribute("aria-valuetext", t.secs(v)); });
-      document.querySelectorAll(`[data-pp="tstep"][data-k="${k}"]`).forEach((b) => { b.disabled = +b.dataset.d < 0 ? v <= ROT_LIM.min : v >= ROT_LIM.max; });
-    }
-  }
-  function setTimer(k, v) {
-    if (k !== "concept" && k !== "fig1") return;
-    st.timers = normTimers(Object.assign({}, st.timers, { [k]: v })); saveTimers(); syncSet(); applyTimers();
-  }
-  // new durations apply at once: keep the position inside the current picture's phase (as a fraction), redraw the progress marker
-  function applyTimers() {
-    const p = centerP(); if (!p) return;
-    const pl = rotPlan(mediaOf(p), st.timers);
-    if (car.prevPlan && pl.seq.length) {
-      const k = pl.seq.indexOf(st.carMedia) >= 0 ? st.carMedia : pl.seq[0];
-      const oi = Math.max(0, car.prevPlan.seq.indexOf(k)), ni = pl.seq.indexOf(k);
-      const od = (car.prevPlan.starts[oi + 1] != null ? car.prevPlan.starts[oi + 1] : car.prevPlan.total) - car.prevPlan.starts[oi];
-      const nd = (pl.starts[ni + 1] != null ? pl.starts[ni + 1] : pl.total) - pl.starts[ni];
-      const frac = od > 0 ? Math.max(0, Math.min(0.999, (car.elapsed - car.prevPlan.starts[oi]) / od)) : 0;
-      car.elapsed = pl.starts[ni] + frac * nd;
-    }
-    car.prevPlan = pl; syncTick(p);
-  }
   function wire() {
     const view = $view();
     view.addEventListener("click", (e) => {
@@ -1273,16 +946,10 @@
       else if (a === "grp") { st.grp = el.dataset.v; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "abs") { st.absOpen = !st.absOpen; render(); }
-      else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } car.elapsed = 0; render(); }
+      else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
-      else if (a === "cplay") { setPaused(!st.paused); }
-      else if (a === "set" || a === "setclose") { toggleSet(a === "set" ? !st.setOpen : false, a === "setclose"); }
-      else if (a === "tstep") { setTimer(el.dataset.k, st.timers[el.dataset.k] + (+el.dataset.d)); }
-      else if (a === "treset") { st.timers = normTimers(null); saveTimers(); syncSet(); applyTimers(); }
-      else if (a === "cmedia") { // jump to that picture; the slide's clock restarts from the start of its phase
-        const k = el.dataset.v === "fig1" ? "fig1" : "concept", p = centerP();
-        if (p) { const pl = rotPlan(mediaOf(p), st.timers); if (pl.seq.indexOf(k) >= 0) { car.elapsed = pl.start(k); setPhase(k, { redraw: true }); } }
-      }
+      else if (a === "cmedia") { setMedia(el.dataset.v === "concept" ? "concept" : "fig1"); }
+      else if (a === "czoom") { if (performance.now() - car.swipedAt < 400) return; const p = centerP(); if (p) openZoom(p, el.dataset.m === "concept" ? "concept" : "fig1", el); }
       else if (a === "ev" || a === "zoom") {
         const p = st.rows && st.rows.find((r) => r.id === openId()); if (!p) return;
         if (a === "ev") openEvidence(p, el.dataset.k, el); else openZoom(p, el.dataset.z, el);
@@ -1295,11 +962,10 @@
         e.preventDefault(); history.replaceState(history.state, "", el.getAttribute("href")); render();
       }
     });
-    view.addEventListener("input", (e) => { const i = e.target.closest && e.target.closest("input[data-timer]"); if (i) setTimer(i.dataset.timer, +i.value); });
-    document.addEventListener("pointerdown", (e) => { if (st.setOpen && !e.target.closest(".pp-setwrap")) toggleSet(false); }, true);
     // leaving the list for a paper: remember the scroll and that Back can return to it
     wireCar(view);
     view.addEventListener("click", (e) => {
+      if (e.target.closest("#dkStage") && performance.now() - car.swipedAt < 400) { e.preventDefault(); e.stopPropagation(); return; }
       const a = e.target.closest("a.pp-hit, a.pp-go"); if (!a) return;
       st.listScroll = root.scrollY; st.fromList = true;
     }, true);
@@ -1315,11 +981,10 @@
         }
         return;
       }
-      if (st.setOpen && e.key === "Escape") { e.preventDefault(); toggleSet(false, true); return; }
       if (e.target.closest("input, textarea, select")) return;
       if (!openId() && st.view === "car" && car.el) {
+        if (e.altKey || e.metaKey || e.ctrlKey) return;
         if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
-        else if (e.key === " " && e.target === car.el) { e.preventDefault(); setPaused(!st.paused); }
         return;
       }
       if (!openId()) return;
@@ -1327,8 +992,8 @@
       else if (e.key === "ArrowLeft") document.querySelector('.pp-pn a[data-dir="prev"]')?.click();
       else if (e.key === "ArrowRight") document.querySelector('.pp-pn a[data-dir="next"]')?.click();
     });
-    root.addEventListener("resize", () => { moveLangPill(); fitCar(); redrawDoodles(); });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); redrawDoodles(); });
+    root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }
   function start() {

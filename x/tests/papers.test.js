@@ -223,4 +223,14 @@ t("listAspects: concept and median Figure 1 shape weighted by the timers", () =>
   const A = P.listAspects([], { concept: 5, fig1: 15 });
   assert.deepStrictEqual(A, [[4 / 3, 5], [1.8, 15]]);
 });
+t("pickSplit: minH lets a very short landscape screen still split (default needs 230px)", () => {
+  const o = { W: 844, H: 196, textH: 150, infoW: 320, padS: 14, padT: 10, padB: 10, aspects: [[1.8, 1]] };
+  assert.strictEqual(P.pickSplit(o).split, false);
+  assert.strictEqual(P.pickSplit(Object.assign({ minH: 180 }, o)).split, true);
+});
+t("carousel is manual: no auto-advance, timer bar, timing popover or doodle overlay left in the page script", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  for (const k of ["requestAnimationFrame(tick", "ppProg", "pp-prog", "pp-set", "pp-dd", "pp-dcap", "setPaused", "TIMER_KEY"]) assert.ok(!src.includes(k), k);
+  assert.ok(src.includes("defMedia") && src.includes('class="dk-bar"'));
+});
 console.log(`papers: ${n} tests passed`);
