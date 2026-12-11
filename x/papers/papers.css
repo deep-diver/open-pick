@@ -208,12 +208,10 @@ body[data-lang="en"] .pp-sec h2, body[data-lang="en"] .pp-abs-h { font-family: v
 @media (min-width: 900px) {
   .pp-car { --mh: 100%; }
   .pp-stage { height: clamp(440px, 64vh, 580px); }
-  .pp-slide { grid-template-rows: none; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  .pp-stx { padding: 34px 30px 24px; gap: 14px; }
+  .pp-stx { padding: 18px 28px 16px; gap: 8px; }
   .pp-stitle { font-size: clamp(24px, 2.2vw, 32px); -webkit-line-clamp: 4; }
   .pp-ssum { font-size: 17.5px; line-height: 1.62; -webkit-line-clamp: 6; }
-  .pp-held { top: 50%; left: 28%; }
-  .pp-prog { right: auto; width: calc(55.5% - 36px); }
+
   .pp-side { display: grid; place-items: center; position: absolute; top: 50%; z-index: 6; width: 48px; height: 48px; margin-top: -24px; border-radius: 50%; cursor: pointer; color: var(--ink); background: rgba(14, 14, 24, .8); border: 1px solid var(--line2); }
   .pp-side.l { left: -24px; } .pp-side.r { right: -24px; }
 }
@@ -322,10 +320,15 @@ html.pp-lock { overflow: hidden; }
 .pp-car-mode.pp-tiny .pp-ssum { display: none; }
 @media (min-width: 900px) {
   .pp-car-mode .pp-stage { height: var(--stage-h, 420px); }
-  .pp-car-mode .pp-slide { grid-template-rows: none; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  .pp-car-mode .pp-stx { padding: 26px 28px 20px; gap: 12px; }
-  .pp-car-mode.pp-short .pp-ssum { -webkit-line-clamp: 4; }
-  .pp-car-mode:not(.pp-short) .pp-ssum { -webkit-line-clamp: 5; }
+  /* stacked like phones: wide figure on top across the full width, text below in one compact band */
+  .pp-car-mode .pp-slide { grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: none; }
+  .pp-car-mode .pp-stx { padding: 14px 28px 14px; gap: 6px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "title foot" "sum foot"; align-items: center; column-gap: 28px; }
+  .pp-car-mode .pp-stx .pp-top { grid-area: top; }
+  .pp-car-mode .pp-stitle { grid-area: title; font-size: 24px; -webkit-line-clamp: 1; }
+  .pp-car-mode .pp-ssum { grid-area: sum; -webkit-line-clamp: 2; font-size: 16.5px; }
+  .pp-car-mode .pp-sfoot { grid-area: foot; margin: 0; gap: 18px; }
+  .pp-car-mode .pp-sm.light img { inset: 18px 18px 12px; width: calc(100% - 36px); height: calc(100% - 30px); }
+
 }
 .pp-stx .pp-top time { white-space: nowrap; }
 @media (max-height: 700px) {

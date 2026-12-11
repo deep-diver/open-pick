@@ -476,9 +476,8 @@
     mode.classList.remove("pp-short", "pp-tiny");
     const stx = car.querySelector('.pp-slide[data-off="0"] .pp-stx');
     if (!stx) return;
-    if (!wide && h < 430) mode.classList.add("pp-short");
+    if (h < 430) mode.classList.add("pp-short");
     if (!wide && h < 330) mode.classList.add("pp-tiny");
-    if (wide && h < 380) mode.classList.add("pp-short");
   }
   function mountCar() {
     fitCar();
