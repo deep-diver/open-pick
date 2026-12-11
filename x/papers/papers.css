@@ -657,16 +657,16 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
 .pp-view.pp-split.pp-narrowpic .pp-cbar .pp-cb.pp-gear { width: 40px; height: 40px; }
 
 /* the caption line gets its own band above the picture, so it never covers the diagram (tall enough screens only; on shorter ones the picture keeps the height) */
-@media (min-height: 701px) and (min-width: 600px) {
+@media (min-height: 640px) and (min-width: 600px) {
   .pp-view .pp-car .pp-ml:has(> .pp-dcap) img:not(#x) { top: 58px; height: calc(100% - 58px - 66px); }
   .pp-view.pp-split .pp-dcap { top: 16px; }
 }
-@media (min-height: 701px) and (min-width: 900px) {
+@media (min-height: 640px) and (min-width: 900px) {
   .pp-view .pp-car .pp-ml:has(> .pp-dcap) img:not(#x) { top: 68px; height: calc(100% - 68px - 68px); }
 }
 
 /* stacked layout on tablets / unfolded foldables (760–899px): one compact text band (title + summary | stats + Details) */
-@media (min-width: 760px) and (max-width: 899px) {
+@media (min-width: 600px) and (max-width: 899px) {
   .pp-view.pp-car-mode:not(.pp-split) .pp-stx { padding: 12px 20px 12px; gap: 6px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "title foot" "sum foot"; align-items: center; column-gap: 20px; }
   .pp-view.pp-car-mode:not(.pp-split) .pp-stx .pp-top { grid-area: top; }
   .pp-view.pp-car-mode:not(.pp-split) .pp-stitle { grid-area: title; font-size: 21px; -webkit-line-clamp: 1; }
@@ -675,9 +675,9 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
   .pp-view.pp-car-mode:not(.pp-split) .pp-sfoot .pp-st small { display: none; }
 }
 
-/* top chrome on wide screens (≥760px): page title and the view/sort toggles share the first row, the filter chips
+/* top chrome on wide screens (≥600px): page title and the view/sort toggles share the first row, the filter chips
    scroll sideways on the second row (≥1100px: all three on one row), so the card gets the height */
-@media (min-width: 760px) {
+@media (min-width: 600px) {
   .pp-view.pp-car-mode { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 8px; align-items: center; }
   .pp-view.pp-car-mode > * { grid-column: 1 / -1; min-width: 0; }
   .pp-view.pp-car-mode > .pp-car { width: 100%; margin-top: 4px; }
@@ -699,7 +699,7 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
 }
 
 /* landscape phones / short small screens: compact header, title hidden (the brand already says Papers), one control row */
-@media (min-aspect-ratio: 6/5) and (max-height: 560px) and (max-width: 759px) {
+@media (min-aspect-ratio: 6/5) and (max-height: 560px) and (max-width: 599px) {
   .pp-hero { padding-bottom: 0; }
   .pp-hero .hero-top, .pp-hero .hero-top:not(#x) { margin-bottom: 6px; }
   .pp-home { height: 32px; font-size: 13.5px; padding: 0 12px 0 7px; }
@@ -718,7 +718,7 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
   .pp-view.pp-split .pp-sgo { height: 40px; }
   .pp-view.pp-split .pp-sfoot { gap: 8px; }
 }
-@media (max-height: 560px) and (min-width: 760px), (max-height: 700px) and (min-width: 760px) and (max-width: 899px) {
+@media (max-height: 560px) and (min-width: 600px), (max-height: 700px) and (min-width: 760px) and (max-width: 899px) {
   .pp-hero .hero-top, .pp-hero .hero-top:not(#x) { margin-bottom: 6px; }
   /* short wide screens: the title goes (the brand says Papers), toggles and chips share one row */
   .pp-view.pp-car-mode, .pp-view.pp-car-mode:not(#x) { grid-template-columns: auto minmax(0, 1fr); }
@@ -743,4 +743,14 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
   .pp-view .pp-head h1 { font-size: 28px; margin: 0 0 6px; }
   .pp-view .pp-sub { font-size: 15px; }
   .pp-view .pp-ctl { margin-bottom: 12px; gap: 10px; }
+}
+
+/* Galaxy Z Fold-class unfolded screens (600–759px wide): the title row and toggles stay on one row, so they are tighter */
+@media (min-width: 600px) and (max-width: 759px) {
+  .pp-view.pp-car-mode { column-gap: 10px; }
+  .pp-view.pp-car-mode .pp-head h1, .pp-view.pp-car-mode .pp-head h1:not(#x) { font-size: 19px; gap: 6px; }
+  .pp-view.pp-car-mode .pp-head .pp-tag { display: none; }
+  .pp-view.pp-car-mode .pp-ctl .pp-sort button, .pp-view.pp-car-mode .pp-ctl .pp-sort button:not(#x) { padding: 6px 10px; font-size: 14px; }
+  .pp-view.pp-car-mode .pp-vw .pp-i { display: none; }
+  .pp-view.pp-car-mode .pp-segs { gap: 6px; }
 }

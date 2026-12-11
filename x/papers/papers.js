@@ -822,7 +822,7 @@
     const W = car.getBoundingClientRect().width, H = Math.max(wide ? 300 : 250, h);
     const textH = stx.getBoundingClientRect().height;
     const infoW = infoWidth(W);
-    const capR = root.innerHeight > 700 && root.innerWidth >= 600 ? (root.innerWidth >= 900 ? 68 : 58) : 18;
+    const capR = root.innerHeight > 639 && root.innerWidth >= 600 ? (root.innerWidth >= 900 ? 68 : 58) : 18;
     const pick = pickSplit({ W, H, textH, infoW, padS: 14, padT: capR, padB: 66, aspects: listAspects(carList(), st.timers) });
     const split = pick.split;
     car.style.setProperty("--pp-info", infoW + "px");

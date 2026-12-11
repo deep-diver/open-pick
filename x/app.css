@@ -1364,10 +1364,35 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .hstat span { font-size: 12px; }
 }
 
-/* portrait-ish tablets and unfolded foldables (wider than 760px, about square or taller): the card stays
-   side-by-side like on desktop, but does not stretch to the full stage height, so the media column is not a tall
-   narrow tube. The card gets a balanced height and is centred in the stage above the dock. */
-@media (min-width: 761px) and (max-aspect-ratio: 11/10) {
+/* portrait-ish tablets and unfolded foldables (600px and wider, about square or taller; Galaxy Z Fold 7 unfolded is
+   ~650-740px wide): the card stays side-by-side like on desktop (not the phone stack), but does not stretch to the full
+   stage height, so the media column is not a tall narrow tube. It gets a balanced height and is centred above the dock. */
+@media (min-width: 600px) and (max-aspect-ratio: 11/10) {
   /* centred with auto margins, so the slide transitions (which animate transform) are untouched */
-  .car-stage > .car-card { inset: 0; margin-block: auto; height: min(100%, 560px, 68dvh); grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr); }
+  .car-stage > .car-card { inset: 0; margin-block: auto; height: min(100%, 560px, 72dvh); }
+}
+@media (min-width: 761px) and (max-aspect-ratio: 11/10) {
+  .car-stage > .car-card { height: min(100%, 560px, 68dvh); grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr); }
+}
+/* 600-760px wide, not tall and narrow (portrait phones keep the stack): side-by-side with a ~54/46 split */
+@media (min-width: 600px) and (max-width: 760px) and (min-aspect-ratio: 4/5) {
+  .car-stage > .car-card { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); border-radius: 24px; }
+  .car-stage > .car-card > .car-media { min-height: 0; height: 100%; }
+  .car-stage > .car-card > .car-text { min-height: 0; height: 100%; padding: 14px 16px 14px; gap: 8px; }
+  .car-card.textonly .car-text .car-title { display: -webkit-box; }
+  .car-media.text-only { padding: 24px 20px 76px; }
+  .car-media .to { font-size: 26px; }
+  .car-text .car-title { font-size: 22px; -webkit-line-clamp: 3; }
+  .car-text .car-gist { font-size: 15px; -webkit-line-clamp: 4; }
+  .car-text .car-actions { margin-top: auto; gap: 6px; }
+  .car-text .car-actions .act { min-height: 46px; padding-left: 4px; padding-right: 4px; font-size: 14.5px; gap: 5px; }
+  .car-text .car-actions .act .ic { width: 17px; height: 17px; }
+  .car-text .lchip { max-width: 100%; font-size: 13px; padding: 5px 10px; }
+  .media-tags { max-width: calc(100% - 90px); }
+  /* stats: number over its label, so Korean labels never break one syllable per line; the "as of" line is dropped */
+  .car-text .car-stats { display: flex; flex-wrap: nowrap; gap: 18px; padding: 6px 0; }
+  .car-text .car-stats .st { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+  .car-text .car-stats .st b { font-size: 21px; }
+  .car-text .car-stats .st span { font-size: 12px; white-space: nowrap; word-break: keep-all; }
+  .car-text .car-stats .st-asof { display: none; }
 }
