@@ -1318,3 +1318,48 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .car-cover-in, .car-rise-in { animation: car-fade-in .3s ease both; }
 }
 @keyframes car-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ======================================================================
+   aspect-ratio adaptive layout (landscape phones, foldables, short wide panes)
+   1) short screens: the header chrome gets compact so it does not swallow the viewport
+   2) wide-and-short screens up to 760px wide (landscape phones) keep the side-by-side split instead of the
+      phone stack, so the photo/video is not flattened into a thin strip and the buttons stay above the dock
+   ====================================================================== */
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  .hero { padding-top: 8px; }
+  body.mode-carousel .hero-top, body.is-detail .hero-top { margin-bottom: 6px; }
+  .hero-top { gap: 10px; }
+  .brand { font-size: 18px; }
+  .logo { width: 26px; height: 26px; } .logo i { inset: 6px; }
+  .bmc-btn, .sync-btn, .guide-btn { height: 34px; }
+  .guide-btn { width: 34px; }
+  .lang { padding: 3px; }
+  .lang button { padding: 4px 10px; font-size: 12.5px; }
+  .live { padding: 5px 11px; font-size: 12.5px; }
+  main { padding-top: 4px; }
+  .car-stage > .car-card { border-radius: 22px; }
+}
+@media (max-width: 760px) and (min-aspect-ratio: 4/3) and (max-height: 700px) {
+  .car-stage > .car-card { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .car-stage > .car-card > .car-media { min-height: 0; height: 100%; }
+  .car-stage > .car-card > .car-text { min-height: 0; height: 100%; padding: 12px 14px 10px; }
+  .car-card.textonly .car-text .car-title { display: -webkit-box; }
+  .car-media.text-only { padding: 20px 18px 70px; }
+  .car-media .to { font-size: 24px; }
+  .car-text .car-actions { margin-top: auto; gap: 6px; }
+  .car-text .car-actions .act { min-height: 42px; padding-left: 6px; padding-right: 6px; font-size: 14.5px; gap: 6px; }
+  .media-tags { max-width: calc(100% - 90px); }
+  .car-hud { bottom: 10px; gap: 2px; padding: 4px; }
+  .hud-btn { width: 38px; height: 38px; }
+  .hud-btn.ring { width: 44px; height: 44px; }
+}
+/* list / board / community views on short landscape screens: the page hero shrinks so posts start on the first screen */
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  .hero .eyebrow { display: none; }
+  .hero-main { padding: 8px 0 12px; gap: 12px; }
+  .hero h1 { font-size: clamp(26px, 4.4vw, 38px); }
+  .desc { margin-top: 8px; }
+  .hstat { padding: 8px 12px; border-radius: 14px; }
+  .hstat b { font-size: 22px; }
+  .hstat span { font-size: 12px; }
+}

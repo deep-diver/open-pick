@@ -611,3 +611,101 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
   .pp-lms li { flex-direction: column; gap: 8px; padding: 13px 14px; } .pp-lms li p { font-size: 16px; }
   .pp-rb { font-size: 14px; min-height: 36px; padding: 5px 11px; }
 }
+
+/* ---------- v11: aspect-ratio adaptive carousel (landscape phones, foldables, short wide panes) ----------
+   wide-and-short viewports: the slide becomes a side-by-side split (text + Details on the left, the picture with its
+   doodles, caption and overlaid controls on the right), so the picture uses the full stage height instead of being
+   flattened under the text band. The query is mirrored by SPLIT_Q in papers.js. */
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) {
+  .pp-car-mode .pp-car { --pp-info: clamp(236px, 37%, 440px); }
+  .pp-car-mode .pp-slide, .pp-car-mode .pp-slide:not(#x) { grid-template-columns: var(--pp-info) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .pp-car-mode .pp-stx, .pp-car-mode .pp-stx:not(#x) { display: flex; flex-direction: column; grid-template-areas: none; grid-template-columns: none; align-items: stretch; gap: 8px; padding: 16px 18px 14px; border-bottom: 0; border-right: 1px solid var(--line); min-height: 0; }
+  .pp-car-mode .pp-stx .pp-top { flex-wrap: nowrap; overflow: hidden; }
+  .pp-car-mode .pp-stitle, .pp-car-mode.pp-short .pp-stitle { font-size: 21px; -webkit-line-clamp: 3; }
+  .pp-car-mode .pp-ssum, .pp-car-mode.pp-short .pp-ssum, .pp-car-mode.pp-tiny .pp-ssum { -webkit-line-clamp: 4; font-size: 15.5px; line-height: 1.5; }
+  .pp-car-mode .pp-sfoot { margin-top: auto; flex-direction: column; align-items: stretch; gap: 10px; }
+  .pp-car-mode .pp-sfoot .pp-stats { flex-wrap: wrap; row-gap: 6px; max-height: 70px; }
+  .pp-car-mode .pp-sgo { justify-content: center; height: 44px; }
+  .pp-car-mode .pp-sm { grid-row: 1; grid-column: 2; }
+  .pp-car .pp-prog { top: 8px; left: calc(var(--pp-info) + 16px); right: 16px; }
+  .pp-car-mode .pp-cbar { left: calc(var(--pp-info) + 10px); right: 10px; bottom: 10px; }
+  .pp-dcap { top: 20px; }
+  .pp-car-mode .pp-side { display: none; }
+  .pp-car-mode .pp-cbar .pp-cnt2 { display: none; }
+  .pp-car .pp-ml img { inset: 14px 0 62px; height: calc(100% - 76px); }
+  .pp-car .pp-sm.light img, .pp-car .pp-ml.light img, .pp-car-mode .pp-sm.light img, .pp-car-mode .pp-ml.light img { inset: 16px 14px 64px; width: calc(100% - 28px); height: calc(100% - 80px); }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) and (min-width: 1100px) {
+  .pp-car-mode .pp-stx, .pp-car-mode .pp-stx:not(#x) { padding: 22px 26px 18px; gap: 10px; }
+  .pp-car-mode .pp-stitle, .pp-car-mode.pp-short .pp-stitle { font-size: 24px; }
+  .pp-car-mode .pp-ssum, .pp-car-mode.pp-short .pp-ssum, .pp-car-mode.pp-tiny .pp-ssum { font-size: 16.5px; }
+  .pp-car-mode .pp-cbar .pp-cnt2 { display: inline; }
+}
+/* short wide screens (≥900px): page title, view/sort toggles and filter chips share one row; chips scroll sideways */
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) and (min-width: 900px) {
+  .pp-view.pp-car-mode { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-items: center; }
+  .pp-view.pp-car-mode > * { grid-column: 1 / -1; min-width: 0; }
+  .pp-view.pp-car-mode > .pp-car { width: 100%; }
+  .pp-view.pp-car-mode > .pp-head { grid-column: 1; margin: 0 0 10px; }
+  .pp-view.pp-car-mode > .pp-ctl { grid-column: 2; flex-direction: row; align-items: center; margin: 0 0 10px; }
+  .pp-view.pp-car-mode .pp-head h1 { font-size: 22px; white-space: nowrap; }
+  .pp-view.pp-car-mode .pp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; padding: 2px 0; }
+  .pp-view.pp-car-mode .pp-chips::-webkit-scrollbar { display: none; }
+  .pp-view.pp-car-mode .pp-chip { flex: none; }
+}
+/* landscape phones (very short): compact header, title hidden (the brand already says Papers), one control row */
+@media (min-aspect-ratio: 4/3) and (max-height: 520px) {
+  .pp-hero { padding-bottom: 0; }
+  .pp-hero .hero-top, .pp-hero .hero-top:not(#x) { margin-bottom: 6px; }
+  .pp-home { height: 32px; font-size: 13.5px; padding: 0 12px 0 7px; }
+  .pp-view.pp-car-mode .pp-ctl { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pp-view.pp-car-mode .pp-segs { flex-wrap: nowrap; gap: 6px; }
+  .pp-car-mode .pp-ctl .pp-sort button, .pp-car-mode .pp-ctl .pp-sort button:not(#x) { padding: 6px 11px; font-size: 14px; }
+  .pp-car-mode .pp-chip { height: 32px; }
+  .pp-view.pp-car-mode .pp-chips { flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
+  .pp-car-mode .pp-stx, .pp-car-mode .pp-stx:not(#x) { padding: 12px 14px 12px; gap: 6px; }
+  .pp-car-mode .pp-stitle, .pp-car-mode.pp-short .pp-stitle { font-size: 18.5px; }
+  .pp-car-mode .pp-ssum, .pp-car-mode.pp-short .pp-ssum, .pp-car-mode.pp-tiny .pp-ssum { font-size: 14.5px; }
+  .pp-car-mode .pp-sgo { height: 40px; }
+  .pp-car-mode .pp-sfoot { gap: 8px; }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 520px) and (max-width: 899px) {
+  .pp-view.pp-car-mode > .pp-head { display: none; }
+}
+/* split on narrow screens: the picture column is narrower than the phone portrait width, so the picture toggle uses its short labels */
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) and (max-width: 899px) {
+  .pp-car-mode .pp-cm .pp-cmf { display: none; }
+  .pp-car-mode .pp-cm .pp-cms { display: inline; }
+  .pp-car-mode .pp-cbar { gap: 6px; }
+  .pp-car-mode .pp-cbar .pp-cb { width: 40px; height: 40px; }
+  .pp-car-mode .pp-cnav { padding: 2px; }
+  .pp-car-mode .pp-cright { gap: 6px; }
+  .pp-car-mode .pp-cm button, .pp-car-mode .pp-cm button:not(#x) { padding: 6px 11px; font-size: 13.5px; min-height: 38px; }
+  .pp-car-mode .pp-cbar .pp-cb.pp-gear { width: 40px; height: 40px; }
+}
+/* short landscape screens: the evidence / figure panels use nearly the whole height (they scroll inside) */
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  .pp-ovl { padding: 8px 12px; }
+  .pp-panel { max-height: calc(100dvh - 16px); width: min(820px, 100%); }
+  .pp-ph { padding: 8px 10px 8px 16px; }
+  .pp-x-btn { width: 38px; height: 38px; }
+  .pp-pbody { padding: 12px 16px 16px; gap: 12px; }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) {
+  .pp-car-mode .pp-stx .pp-badge { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) and (max-width: 899px) {
+  .pp-car-mode .pp-sfoot .pp-stats { flex-wrap: nowrap; max-height: none; }
+  .pp-car-mode .pp-sfoot .pp-st small { display: none; }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 700px) {
+  .pp-car-mode .pp-stx .pp-top .pp-tags { flex: 1 1 0; min-width: 0; }
+}
+/* list view on short landscape screens: smaller page head so the first cards are on the first screen */
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  .pp-view .pp-head { margin: 0 0 12px; }
+  .pp-view .pp-head .eyebrow { display: none; }
+  .pp-view .pp-head h1 { font-size: 28px; margin: 0 0 6px; }
+  .pp-view .pp-sub { font-size: 15px; }
+  .pp-view .pp-ctl { margin-bottom: 12px; gap: 10px; }
+}

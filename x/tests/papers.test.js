@@ -191,4 +191,13 @@ t("author-stated limitations: up to 3 bilingual items with optional page; empty 
   assert.deepStrictEqual(P.normLimits({ limitations: { items: [], none_stated: true } }), { items: [], noneStated: true });
   assert.strictEqual(P.normLimits({}), null);
 });
+t("split carousel: summary lines are whole lines that fit, capped, never negative", () => {
+  assert.strictEqual(P.sumLines(100, 24, 8), 4);
+  assert.strictEqual(P.sumLines(95.6, 24, 8), 4);
+  assert.strictEqual(P.sumLines(500, 24, 8), 8);
+  assert.strictEqual(P.sumLines(10, 24, 8), 0);
+  assert.strictEqual(P.sumLines(-40, 24, 8), 0);
+  assert.strictEqual(P.sumLines(100, 0, 8), 0);
+  assert.ok(/min-aspect-ratio/.test(P.SPLIT_Q) && /max-height/.test(P.SPLIT_Q));
+});
 console.log(`papers: ${n} tests passed`);

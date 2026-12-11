@@ -207,7 +207,13 @@
     const items = (Array.isArray(l.items) ? l.items : []).map((x) => (x && str(x.en) && str(x.ko) ? { en: str(x.en), ko: str(x.ko), page: pgOk(x.page) } : null)).filter(Boolean).slice(0, 3);
     return { items, noneStated: !items.length };
   }
-  const core = { normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
+  // split carousel (wide-and-short viewports): how many whole summary lines fit the room left in the text column
+  const SPLIT_Q = "(min-aspect-ratio: 4/3) and (max-height: 700px)";
+  function sumLines(avail, lineH, max) {
+    if (!(lineH > 0) || !(avail > 0)) return 0;
+    return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
+  }
+  const core = { sumLines, SPLIT_Q, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -787,8 +793,31 @@
     const sx0 = car.querySelector('.pp-slide[data-off="0"] .pp-stx'); if (sx0) car.style.setProperty("--stx-h", Math.round(sx0.getBoundingClientRect().height) + "px");
     const stx = car.querySelector('.pp-slide[data-off="0"] .pp-stx');
     if (!stx) return;
+    const split = !!(root.matchMedia && root.matchMedia(SPLIT_Q).matches);
+    mode.classList.toggle("pp-split", split);
+    if (split) { fitSplitText(); return; }
+    clearSplitText();
     if (h < 430) mode.classList.add("pp-short");
     if (!wide && h < 330) mode.classList.add("pp-tiny");
+  }
+  // split layout: the summary takes the whole lines that fit between the title and the Details button (ellipsis on the last)
+  function clearSplitText() { document.querySelectorAll("#ppTrack .pp-ssum, #ppTrack .pp-stitle").forEach((s) => { s.style.removeProperty("-webkit-line-clamp"); s.style.removeProperty("display"); }); }
+  function fitSplitText() {
+    const mode = document.querySelector(".pp-view.pp-car-mode.pp-split"); if (!mode) return;
+    document.querySelectorAll("#ppTrack .pp-stx").forEach((stx) => {
+      const sum = stx.querySelector(".pp-ssum"); if (!sum || !sum.textContent.trim()) return;
+      sum.style.removeProperty("display"); sum.style.setProperty("-webkit-line-clamp", "1");
+      const cs = getComputedStyle(stx), gap = parseFloat(cs.rowGap) || 0;
+      const kids = [...stx.children].filter((k) => k !== sum && getComputedStyle(k).display !== "none");
+      const used = kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * kids.length + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const lh = parseFloat(getComputedStyle(sum).lineHeight) || 22;
+      const n = sumLines(stx.clientHeight - used - 6, lh, 8);
+      if (n < 1) sum.style.display = "none"; else sum.style.setProperty("-webkit-line-clamp", String(n));
+      // still too tall (long title on a very short screen): the title gives up lines, the Details button always stays
+      const title = stx.querySelector(".pp-stitle"); if (!title) return;
+      title.style.removeProperty("-webkit-line-clamp");
+      for (let k = 2; k >= 1 && stx.scrollHeight > stx.clientHeight + 1; k--) title.style.setProperty("-webkit-line-clamp", String(k));
+    });
   }
   function mountCar() {
     fitCar();
@@ -1064,6 +1093,7 @@
       const tmp = document.createElement("div"); tmp.innerHTML = slideHTML(list[((st.ci + d) % list.length + list.length) % list.length], d);
       tr.appendChild(tmp.firstElementChild);
       clearSlideStyles();
+      fitSplitText();
       const cnt = document.getElementById("ppCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${list.length}`;
       const np = list[st.ci], k0 = rotPlan(mediaOf(np), st.timers).seq[0] || "concept";
       car.elapsed = 0; st.carMedia = k0; syncTick(np); setPhase(k0, { redraw: true });
