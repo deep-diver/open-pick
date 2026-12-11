@@ -103,7 +103,8 @@
   const showQuote = (q) => { const s = String(q || "").trim(); return /^[a-z]/.test(s) ? "…" + s : s; };
   function mediaOf(p) {
     const m = (p && p.media) || {}, id = p && p.id;
-    const c = m.concept && isAsset(m.concept.en, id) && isAsset(m.concept.ko, id) ? m.concept : null;
+    // generated concept illustration (concept.webp); the older SVG concept sketches are kept in the dataset but no longer shown
+    const c = m.concept_img && isAsset(m.concept_img.url, id) && String(m.concept_img.url).endsWith("/concept.webp") ? m.concept_img : null;
     const f = m.fig1 && isAsset(m.fig1.url, id) && typeof m.fig1.caption === "string" && m.fig1.caption ? m.fig1 : null;
     return { concept: c, fig1: f };
   }
@@ -131,8 +132,8 @@
       hfOrg: "HF 조직", published: "arXiv 공개", openX: "X에서 보기", fromHF: "HF Daily", fromX: "X 발굴",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "프로젝트", note: "요약 문장과 핵심 포인트마다 논문 PDF의 원문 근거를 달았어. 근거를 못 찾은 주장은 고쳐 쓰거나 뺐어.",
       viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", details: "자세히 보기", play: "자동 넘김 재생", pause: "자동 넘김 멈춤", prevS: "이전", nextS: "다음",
-      held: "누르는 동안 멈춤", mConcept: "개념도", mFig1: "Figure 1", mediaLabel: "그림",
-      figs: "그림으로 보기", conceptLab: "개념도", conceptBy: "open-pick이 논문을 읽고 직접 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
+      held: "누르는 동안 멈춤", mConcept: "개념 일러스트", mFig1: "Figure 1", mediaLabel: "그림",
+      figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
       ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역",
       evNote: "논문 PDF 페이지를 잘라 형광펜을 칠했어. 인용문은 PDF 원문 그대로야.", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
@@ -152,8 +153,8 @@
       hfOrg: "HF org", published: "On arXiv", openX: "View on X", fromHF: "HF Daily", fromX: "Found on X",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "Project", note: "Every summary sentence and key point links to its source text in the paper's PDF. Claims we couldn't ground were rewritten or dropped.",
       viewList: "List", viewCar: "Carousel", viewLabel: "View", details: "Details", play: "Play auto-advance", pause: "Pause auto-advance", prevS: "Previous", nextS: "Next",
-      held: "Paused while held", mConcept: "Concept", mFig1: "Figure 1", mediaLabel: "Figure",
-      figs: "Figures", conceptLab: "Concept sketch", conceptBy: "Drawn by open-pick from the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
+      held: "Paused while held", mConcept: "Concept illustration", mFig1: "Figure 1", mediaLabel: "Figure",
+      figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
       ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation",
       evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
@@ -268,7 +269,7 @@
     const t = T(), m = mediaOf(p);
     const useFig = (st.carMedia === "fig1" && m.fig1) || !m.concept;
     if (useFig && m.fig1) return `<div class="pp-sm light"><img src="${esc(m.fig1.url)}" alt="${esc(m.fig1.caption.slice(0, 200))}" decoding="async" draggable="false" width="${+m.fig1.w || 800}" height="${+m.fig1.h || 500}"></div>`;
-    if (m.concept) return `<div class="pp-sm"><img src="${esc(m.concept[LANG])}" alt="${esc((m.concept.alt || {})[LANG] || "")}" decoding="async" draggable="false" width="400" height="300"></div>`;
+    if (m.concept) return `<div class="pp-sm"><img src="${esc(m.concept.url)}" alt="${esc((m.concept.alt || {})[LANG] || "")}" decoding="async" draggable="false" width="${+m.concept.w || 1152}" height="${+m.concept.h || 864}"></div>`;
     return `<div class="pp-sm pp-sm-none"><p>${esc(p.title)}</p></div>`;
   }
   function slideHTML(p, off) {
@@ -315,7 +316,7 @@
     const t = T(), m = mediaOf(p);
     if (!m.concept && !m.fig1) return "";
     const c = m.concept ? `<figure class="pp-fig"><figcaption class="pp-flab"><span class="pp-badge c">${esc(t.conceptLab)}</span><small>${esc(t.conceptBy)}</small><button type="button" class="pp-zt" data-pp="zoom" data-z="concept">${IC.zoom}${esc(t.enlarge)}</button></figcaption>
-      <button type="button" class="pp-fimg" data-pp="zoom" data-z="concept" aria-label="${esc(t.enlarge)}: ${esc(t.conceptLab)}"><img src="${esc(m.concept[LANG])}" alt="${esc((m.concept.alt || {})[LANG] || "")}" loading="lazy" decoding="async" width="400" height="300"></button></figure>` : "";
+      <button type="button" class="pp-fimg" data-pp="zoom" data-z="concept" aria-label="${esc(t.enlarge)}: ${esc(t.conceptLab)}"><img src="${esc(m.concept.url)}" alt="${esc((m.concept.alt || {})[LANG] || "")}" loading="lazy" decoding="async" width="${+m.concept.w || 1152}" height="${+m.concept.h || 864}"></button></figure>` : "";
     const f = m.fig1 ? `<figure class="pp-fig"><figcaption class="pp-flab"><span class="pp-badge f">${esc(t.fig1Lab)}</span><small>${esc(t.fig1By)}</small><button type="button" class="pp-zt" data-pp="zoom" data-z="fig1">${IC.zoom}${esc(t.enlarge)}</button></figcaption>
       <button type="button" class="pp-fimg light" data-pp="zoom" data-z="fig1" aria-label="${esc(t.enlarge)}: ${esc(t.fig1Lab)}"><img src="${esc(m.fig1.url)}" alt="${esc(m.fig1.caption.slice(0, 300))}" loading="lazy" decoding="async" width="${+m.fig1.w || 800}" height="${+m.fig1.h || 500}"></button>
       <p class="pp-fcap" lang="en">${esc(m.fig1.caption)}</p>
@@ -450,7 +451,7 @@
   function openZoom(p, which, from) {
     const t = T(), m = mediaOf(p);
     const isFig = which === "fig1" && m.fig1; if (!isFig && !m.concept) return;
-    const src = isFig ? m.fig1.url : m.concept[LANG];
+    const src = isFig ? m.fig1.url : m.concept.url;
     const cap = isFig ? `<p class="pp-fcap" lang="en">${esc(m.fig1.caption)}</p><p class="pp-credit">${esc(t.credit(firstAuthor(p), p.id))} · <a href="${esc(safeUrl(m.fig1.source_url) || (p.links || {}).arxiv || "")}" target="_blank" rel="noopener">${esc(t.openPaper)}${IC.ext}</a></p>`
       : `<p class="pp-credit">${esc(t.conceptBy)}</p>`;
     openOverlay(`<section class="pp-panel pp-lbpanel" role="dialog" aria-modal="true" aria-label="${esc(isFig ? t.fig1Lab : t.conceptLab)}">
@@ -532,7 +533,7 @@
   function warm() { // preload the slide after next
     const list = carList(); if (list.length < 3) return;
     const p = list[(st.ci + 2) % list.length], m = mediaOf(p);
-    const u = st.carMedia === "fig1" && m.fig1 ? m.fig1.url : m.concept ? m.concept[LANG] : ""; if (u) { const i = new Image(); i.src = u; }
+    const u = st.carMedia === "fig1" && m.fig1 ? m.fig1.url : m.concept ? m.concept.url : ""; if (u) { const i = new Image(); i.src = u; }
   }
   function setPaused(v) {
     st.paused = v; const b = document.querySelector(".pp-pp"); if (!b) return;

@@ -75,11 +75,21 @@ t("evidence label, PDF page link and quote display", () => {
   assert.strictEqual(P.pdfPage(paper([]), 0), "");
   assert.strictEqual(P.showQuote("and so on."), "…and so on."); assert.strictEqual(P.showQuote("We show."), "We show.");
 });
-t("media: concept needs both languages, Figure 1 needs a caption; foreign URLs are ignored", () => {
-  const ok = P.mediaOf(paper([], { concept: { en: A + "concept.en.svg", ko: A + "concept.ko.svg", alt: { en: "a", ko: "b" } }, fig1: { url: A + "fig1.webp", caption: "Figure 1: x", w: 10, h: 5 } }));
-  assert.ok(ok.concept && ok.fig1);
-  const bad = P.mediaOf(paper([], { concept: { en: A + "concept.en.svg" }, fig1: { url: "https://elsewhere.example/f.webp", caption: "Figure 1" } }));
+t("media: generated concept illustration must be the paper's own concept.webp; legacy SVG sketches are not shown; Figure 1 needs a caption; foreign URLs are ignored", () => {
+  const ok = P.mediaOf(paper([], { concept_img: { url: A + "concept.webp", w: 1152, h: 864, alt: { en: "a", ko: "b" } }, concept: { en: A + "concept.en.svg", ko: A + "concept.ko.svg" }, fig1: { url: A + "fig1.webp", caption: "Figure 1: x", w: 10, h: 5 } }));
+  assert.ok(ok.concept && ok.fig1); assert.strictEqual(ok.concept.url, A + "concept.webp");
+  const legacy = P.mediaOf(paper([], { concept: { en: A + "concept.en.svg", ko: A + "concept.ko.svg", alt: { en: "a", ko: "b" } } }));
+  assert.strictEqual(legacy.concept, null);
+  const bad = P.mediaOf(paper([], { concept_img: { url: "https://elsewhere.example/concept.webp" }, fig1: { url: "https://elsewhere.example/f.webp", caption: "Figure 1" } }));
   assert.strictEqual(bad.concept, null); assert.strictEqual(bad.fig1, null);
+  const other = P.mediaOf(paper([], { concept_img: { url: P.ASSET + "2612.99999/concept.webp" } }));
+  assert.strictEqual(other.concept, null);
   assert.deepStrictEqual(P.mediaOf({ id: "x" }), { concept: null, fig1: null });
+});
+t("concept illustration label says it is AI-generated, in KO and EN", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  assert.ok(src.includes('conceptLab: "개념 일러스트 (AI 생성)"'));
+  assert.ok(src.includes('conceptLab: "Concept illustration (AI-generated)"'));
+  assert.ok(!src.includes("concept.en.svg") && !src.includes(".concept[LANG]"));
 });
 console.log(`papers: ${n} tests passed`);
