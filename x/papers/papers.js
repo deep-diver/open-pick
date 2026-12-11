@@ -348,7 +348,7 @@
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
-    view: savedView, ci: 0, carMedia: "fig1" };
+    view: savedView, ci: 0, carMedia: "fig1", ps: 0 };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -450,7 +450,7 @@
     }
     const list = cur();
     return `${headHTML(st.rows.length)}${controlsHTML(st.rows)}
-      ${!list.length ? `<div class="pp-empty glass"><p>${esc(t.none)}</p></div>` : st.view === "car" ? carHTML(list) : `<div class="pp-grid">${list.map(cardHTML).join("")}</div>`}
+      ${posterOn() ? posterHTML(posterPaper()) : !list.length ? `<div class="pp-empty glass"><p>${esc(t.none)}</p></div>` : st.view === "car" ? carHTML(list) : `<div class="pp-grid">${list.map(cardHTML).join("")}</div>`}
       <p class="pp-note">${esc(t.note)}</p>`;
   }
   // ---------- carousel ----------
@@ -509,6 +509,189 @@
       </div>
     </section>`;
   }
+  // ---------- carousel prototype: one paper (RSI-Exam 1.0, 2612.12838) as a simplified conference poster ----------
+  // Pure HTML/CSS: no Figure 1, no concept art, no SVG charts. Numbers come from papers.jsonl and the paper's PDF (Table 2, p.12;
+  // domains p.3; rollouts p.11). While this prototype is on, Carousel view always shows this one paper, whatever tag filter is on.
+  const POSTER_ID = "2612.12838";
+  const POSTER = {
+    tasks: 80, domains: 6, experts: "130+", inst: 50, pub: 35, priv: 45,
+    dom: [
+      { ko: "AI 모델·시스템", en: "AI models & systems", n: 15 },
+      { ko: "로보틱스·인식", en: "Robotics & perception", n: 14 },
+      { ko: "최적화·탐색", en: "Optimization & search", n: 15 },
+      { ko: "생명과학·화학", en: "Life sciences & chemistry", n: 13 },
+      { ko: "물리·공학", en: "Physical & engineering", n: 15 },
+      { ko: "금융·서비스·SW", en: "Finance, services & software", n: 8 },
+    ],
+    top: [
+      ["GPT-6.2 Astra", "Codex", 48.7], ["Claude Fable 5.2", "Claude Code", 47.2], ["Claude Opus 5.5", "Claude Code", 45.5],
+      ["GPT-6 Astra", "Codex", 45.2], ["Gemini 4 Carbon", "Antigravity CLI", 44.9], ["GPT-6.2 Sol", "Codex", 43.3],
+    ],
+    best: 48.7, ref: 60, mean: 38.2, low: 27.3, lowName: "Doubao-Seed-Evolving", systems: 19,
+  };
+  const posterPaper = () => (st.rows ? st.rows.find((r) => r.id === POSTER_ID) || null : null);
+  const posterOn = () => st.view === "car" && !!posterPaper();
+  const PS = {
+    ko: {
+      proto: "포스터 프로토타입", cnt: "1 / 1",
+      steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"],
+      titles: ["핵심 아이디어 & 벤치마크 구성", "핵심 주장", "평가 현실 체크 & 상위 6개 시스템", "한계 & 재현성"],
+      guides: ["전체 보기 · 섹션을 누르거나 ←/→ 로 ①~④를 차례로 짚어봐",
+        "① 구성 · 80개 연구 과제, 6개 분야, 공개 35 / 비공개 45",
+        "② 주장 · 시작 해법 0, 최고 48.7, 전문가 기준 60, 상한 100",
+        "③ 평가 · 19개 모델–하네스 중 상위 6개, 최고도 전문가 기준 60 아래",
+        "④ 한계 · 저자가 밝힌 한계 2가지, 평가 규모, 공개 여부"],
+      prevStep: "이전 단계", nextStep: "다음 단계", stepsLabel: "포스터 단계", secHint: "눌러서 이 섹션 보기",
+      flow: [["에이전트", "최대 12시간 개선"], ["독립 검증기", "숨긴 입력으로 1회 실행"], ["0–100 점수", "일반화 여부 반영"]],
+      tiles: [["과제", "80"], ["분야", "6"], ["전문가", "130+"], ["기관", "50"]],
+      split: "공개 · 비공개 과제", pub: "공개", priv: "비공개", domT: "분야별 과제 수", tasksUnit: "개",
+      scaleT: "0–100 점수 척도", sc0: "시작 해법", scBest: "최고 · GPT-6.2 Astra", scRef: "전문가 기준", sc100: "상한",
+      topT: "상위 6 / 19개 모델–하네스", refLine: "전문가 기준 60",
+      cap: (m, l, n) => `19개 시스템 평균 ${m} · 최저 ${l} (${n})`,
+      limT: "저자가 밝힌 한계", scaleTiles: [["모델–하네스", "19"], ["롤아웃", "1,520"], ["회당 제한", "≤12h"], ["총 에이전트 시간", "~7,600h"]],
+      rpT: "재현성 체크", rpYes: "공개", rpNo: "명시 없음", rpComp: "롤아웃 1,520회, 회당 ≤12h", rpCompShort: "1,520회 · 회당 ≤12h",
+    },
+    en: {
+      proto: "Poster prototype", cnt: "1 / 1",
+      steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"],
+      titles: ["Core Idea & Benchmark", "Key Claims", "Eval Reality Check & Top 6 Systems", "Limitations & Reproducibility"],
+      guides: ["Overview · tap a section or use ←/→ to walk through ①–④",
+        "① Setup · 80 research tasks, six domains, 35 public / 45 private",
+        "② Claims · starter 0, best 48.7, expert reference 60, ceiling 100",
+        "③ Eval · top 6 of 19 model–harness systems; even the best is below the expert reference of 60",
+        "④ Limits · two author-stated limitations, evaluation scale, what is released"],
+      prevStep: "Previous step", nextStep: "Next step", stepsLabel: "Poster steps", secHint: "Tap to spotlight this section",
+      flow: [["Agent", "improves for up to 12 h"], ["Separate verifier", "runs once on hidden inputs"], ["Score 0–100", "shows whether gains generalize"]],
+      tiles: [["Tasks", "80"], ["Domains", "6"], ["Experts", "130+"], ["Institutions", "50"]],
+      split: "Public · private tasks", pub: "Public", priv: "Private", domT: "Tasks per domain", tasksUnit: "",
+      scaleT: "Score scale 0–100", sc0: "Starter", scBest: "Best · GPT-6.2 Astra", scRef: "Expert reference", sc100: "Ceiling",
+      topT: "Top 6 of 19 model–harness systems", refLine: "Expert reference 60",
+      cap: (m, l, n) => `Mean over 19 systems ${m} · lowest ${l} (${n})`,
+      limT: "Author-stated limitations", scaleTiles: [["Model–harness", "19"], ["Rollouts", "1,520"], ["Per-rollout cap", "≤12h"], ["Total agent time", "~7,600h"]],
+      rpT: "Reproducibility checklist", rpYes: "Public", rpNo: "Not stated", rpComp: "1,520 rollouts, ≤12 h each", rpCompShort: "1,520 · ≤12 h each",
+    },
+  };
+  const pst = () => PS[LANG === "en" ? "en" : "ko"];
+  const pgLink = (p, n, label) => { const u = pdfPage(p, n); const l = label || T().pgPill(n); return u ? `<a class="ps-pg" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(T().pgOpen(n))}">${esc(l)}</a>` : `<span class="ps-pg">${esc(l)}</span>`; };
+  function psSecHead(n) {
+    const s = pst();
+    return `<h3 class="ps-h"><span class="ps-n" aria-hidden="true">${["①", "②", "③", "④"][n - 1]}</span><span>${esc(s.titles[n - 1])}</span></h3>`;
+  }
+  const psSec = (n, inner) => `<section class="ps-sec ps-s${n}" data-ps-sec="${n}" data-step="${n}" aria-label="${esc(pst().titles[n - 1])}">${psSecHead(n)}${inner}</section>`;
+  function posterHTML(p) {
+    const t = T(), s = pst(), P = POSTER, href = `#paper=${encodeURIComponent(p.id)}`;
+    const ec = normEvalCheck(p), lm = normLimits(p), rp = normRepro(p);
+    const affs = (p.affiliations || []).join(" · ");
+    // header: reproducibility pills
+    const ic = { code: IC.code, weights: IC.cube, data: IC.db };
+    const pills = [];
+    for (const k of ["code", "data"]) {
+      const it = rp && rp.items.find((x) => x.k === k && x.status === "public");
+      const lab = `${esc(t.rpK[k])} ${esc(s.rpYes)}`;
+      pills.push(it ? `<a class="ps-rp ok" href="${esc(it.url || "https://rsi-exam.ai")}" target="_blank" rel="noopener">${ic[k]}<span>${lab}</span>${IC.ext}</a>` : `<span class="ps-rp">${ic[k]}<span>${lab}</span></span>`);
+    }
+    pills.push(`<span class="ps-rp miss">${IC.cube}<span>${esc(t.rpK.weights)} ${esc(s.rpNo)}</span></span>`);
+    pills.push(`<span class="ps-rp comp">${IC.chip}<span>${esc(t.rpComp)} · ${esc(s.rpComp)}</span></span>`);
+    // ① core idea & benchmark
+    const flow = `<ol class="ps-flow">${s.flow.map(([a, b], i) => `<li class="ps-fl"><b>${esc(a)}</b><small>${esc(b)}</small>${i < 2 ? `<span class="ps-arr" aria-hidden="true"></span>` : ""}</li>`).join("")}</ol>`;
+    const tiles = `<div class="ps-tiles">${s.tiles.map(([l, v]) => `<div class="ps-tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>`;
+    const pubPct = (P.pub / P.tasks * 100), privPct = (P.priv / P.tasks * 100);
+    const split = `<div class="ps-blk"><div class="ps-bt"><span>${esc(s.split)}</span></div>
+        <div class="ps-stack" role="img" aria-label="${esc(`${s.pub} ${P.pub} (${pubPct.toFixed(1)}%), ${s.priv} ${P.priv} (${privPct.toFixed(1)}%)`)}">
+          <i class="pub" style="width:${pubPct.toFixed(2)}%"><b>${P.pub}</b></i><i class="priv" style="width:${privPct.toFixed(2)}%"><b>${P.priv}</b></i></div>
+        <div class="ps-leg"><span><i class="pub"></i>${esc(s.pub)} <b>${P.pub}</b> · ${pubPct.toFixed(1)}%</span><span><i class="priv"></i>${esc(s.priv)} <b>${P.priv}</b> · ${privPct.toFixed(1)}%</span></div></div>`;
+    const dmax = Math.max(...P.dom.map((d) => d.n));
+    const doms = `<div class="ps-blk"><div class="ps-bt"><span>${esc(s.domT)}</span>${pgLink(p, 12, `${t.pgPill(12)} · Table 2`)}</div>
+        <ul class="ps-hbars ps-dom">${P.dom.map((d) => `<li><span class="ps-hl">${esc(d[LANG === "en" ? "en" : "ko"])}</span><span class="ps-ht"><i style="width:${(d.n / dmax * 100).toFixed(1)}%"></i></span><b class="ps-hv">${d.n}</b></li>`).join("")}</ul></div>`;
+    const s1 = psSec(1, `<p class="ps-sum">${esc((p.summary || {})[LANG] || "")}</p>${flow}${tiles}${split}${doms}`);
+    // ② key claims
+    const cl = claimsOf(p).filter((c) => c.type === "k");
+    const kps = cl.length ? cl.map((c) => ({ text: c[LANG], pages: [...new Set(c.evidence.map((e) => e.page))].sort((a, b) => a - b) }))
+      : ((p.key_points || {})[LANG] || []).map((k) => ({ text: k, pages: [] }));
+    const claims = `<ol class="ps-claims">${kps.slice(0, 3).map((k, i) => `<li><span class="ps-ci" aria-hidden="true">${i + 1}</span><p>${esc(k.text)}</p><span class="ps-pgs">${k.pages.slice(0, 3).map((n) => pgLink(p, n)).join("")}</span></li>`).join("")}</ol>`;
+    const scale = `<div class="ps-blk ps-scaleblk"><div class="ps-bt"><span>${esc(s.scaleT)}</span>${pgLink(p, 3)}</div>
+        <div class="ps-scale" role="img" aria-label="${esc(`0 ${s.sc0}, ${P.best} ${s.scBest}, ${P.ref} ${s.scRef}, 100 ${s.sc100}`)}">
+          <div class="ps-sc-top">
+            <span class="ps-lab best" style="left:${P.best}%"><b>${P.best}</b><small>${esc(s.scBest)}</small></span>
+            <span class="ps-lab ref" style="left:${P.ref}%"><b>${P.ref}</b><small>${esc(s.scRef)}</small></span>
+          </div>
+          <div class="ps-sc-track"><i class="ps-sc-fill" style="width:${P.best}%"></i>
+            <i class="ps-sc-m zero" style="left:0%"></i><i class="ps-sc-m best" style="left:${P.best}%"></i><i class="ps-sc-m ref" style="left:${P.ref}%"></i><i class="ps-sc-m end" style="left:100%"></i></div>
+          <div class="ps-sc-bot"><span class="ps-lab0"><b>0</b><small>${esc(s.sc0)}</small></span><span class="ps-lab100"><b>100</b><small>${esc(s.sc100)}</small></span></div>
+        </div></div>`;
+    const s2 = psSec(2, `${claims}${scale}`);
+    // ③ eval reality check & top 6
+    const ev = ec ? `<div class="ps-ev">
+        <div class="ps-scoperow"><span class="pp-spill">${esc(ec.label[LANG])}</span><span class="ps-hint">${esc(ec.hint[LANG])}</span></div>
+        <p class="ps-ehead">${esc(ec.headline[LANG])}</p>
+        ${ec.setup ? `<p class="ps-esetup">${esc(ec.setup[LANG])}</p>` : ""}
+        ${ec.pages.length ? `<span class="ps-pgs">${ec.pages.map((n) => pgLink(p, n)).join("")}</span>` : ""}</div>` : "";
+    const lb = `<div class="ps-blk ps-lbblk"><div class="ps-bt"><span>${esc(s.topT)}</span><span class="ps-refkey"><i></i>${esc(s.refLine)}</span></div>
+        <ol class="ps-lb">${P.top.map(([m, h, v], i) => `<li class="${i ? "" : "top"}"><span class="ps-rk">${i + 1}</span><span class="ps-nm"><b>${esc(m)}</b><small>+ ${esc(h)}</small></span>
+          <span class="ps-lt"><i style="width:${v}%"></i><em class="ps-ref" style="left:${P.ref}%" aria-hidden="true"></em></span><b class="ps-lv">${v.toFixed(1)}</b></li>`).join("")}</ol>
+        <p class="ps-cap">${esc(s.cap(P.mean, P.low, P.lowName))} ${pgLink(p, 12)}</p></div>`;
+    const s3 = psSec(3, `<div class="ps-two ps-ev2">${ev}${lb}</div>`);
+    // ④ limitations & reproducibility
+    const lims = lm && lm.items.length ? `<div class="ps-blk"><div class="ps-bt"><span>${esc(s.limT)}</span></div><ul class="ps-lims">${lm.items.slice(0, 2).map((x) => `<li><p>${esc(x[LANG])}</p>${x.page ? pgLink(p, x.page) : ""}</li>`).join("")}</ul></div>` : "";
+    const stiles = `<div class="ps-tiles ps-stiles">${s.scaleTiles.map(([l, v]) => `<div class="ps-tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}<span class="ps-tpg">${pgLink(p, 11)}</span></div>`;
+    const chk = [];
+    for (const k of ["code", "weights", "data"]) {
+      const it = rp && rp.items.find((x) => x.k === k);
+      const ok = !!it && it.status === "public";
+      const val = ok ? s.rpYes : s.rpNo;
+      const inner = `<i class="ps-ck ${ok ? "ok" : "no"}" aria-hidden="true">${ok ? "✓" : "–"}</i><span class="ps-ckk">${esc(t.rpK[k])}</span><b class="ps-ckv">${esc(val)}</b>`;
+      chk.push(ok && it.url ? `<li><a class="ps-ckr" href="${esc(it.url)}" target="_blank" rel="noopener">${inner}${IC.ext}</a></li>` : `<li><span class="ps-ckr">${inner}</span></li>`);
+    }
+    chk.push(`<li><span class="ps-ckr"><i class="ps-ck info" aria-hidden="true">◷</i><span class="ps-ckk">${esc(t.rpComp)}</span><b class="ps-ckv">${esc(s.rpCompShort)}</b>${rp && rp.compute && rp.compute.page ? pgLink(p, rp.compute.page) : ""}</span></li>`);
+    const s4 = psSec(4, `<div class="ps-two">${lims}${stiles}</div><div class="ps-blk"><div class="ps-bt"><span>${esc(s.rpT)}</span></div><ul class="ps-chks">${chk.join("")}</ul></div>`);
+    const step = st.ps;
+    return `<section class="pp-car ps-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
+      <div class="ps-scroll" id="psScroll">
+        <article class="ps-poster glass" data-id="${esc(p.id)}" data-focus="${step}" role="group" aria-roledescription="slide">
+          <header class="ps-head">
+            <div class="ps-htop"><span class="ps-scope">${IC.scope}<span>${esc(ec ? ec.label[LANG] : t.tag)}</span></span><span class="ps-proto">${esc(s.proto)}</span>
+              <span class="ps-id">arXiv ${esc(p.id)} · ${esc(p.published)}</span></div>
+            <h2 class="ps-title"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
+            <p class="ps-by"><span>${esc(t.authors(p.authors, p.author_count || p.authors.length))}</span>${affs ? `<span class="ps-aff">${esc(affs)}</span>` : ""}</p>
+            <div class="ps-hbot"><div class="ps-rps">${pills.join("")}</div><a class="ps-go pp-go" href="${href}"><span>${esc(t.details)}</span>${IC.chev}</a></div>
+          </header>
+          <div class="ps-grid">${s1}${s2}${s3}${s4}</div>
+        </article>
+      </div>
+      <div class="ps-dock">
+        <p class="ps-guide" id="psGuide" aria-live="polite">${esc(s.guides[step])}</p>
+        <div class="ps-bar">
+          <span class="ps-cnt" aria-label="${esc(s.cnt)}"><b>1</b> / 1</span>
+          <div class="ps-steps" role="group" aria-label="${esc(s.stepsLabel)}">${s.steps.map((l, i) => `<button type="button" data-pp="psstep" data-s="${i}" class="${i === step ? "on" : ""}" aria-pressed="${i === step}">${esc(l)}</button>`).join("")}</div>
+          <button type="button" class="ps-nav" data-pp="psmove" data-d="-1" aria-label="${esc(s.prevStep)}">${IC.back}</button>
+          <button type="button" class="ps-nav" data-pp="psmove" data-d="1" aria-label="${esc(s.nextStep)}">${IC.chev}</button>
+        </div>
+      </div>
+    </section>`;
+  }
+  // the poster area fills what is left of the screen; the poster itself scrolls inside it, the dock stays put
+  function fitPoster() {
+    const sec = document.querySelector(".ps-car"); if (!sec) return;
+    const vh = root.innerHeight, top = sec.getBoundingClientRect().top + root.scrollY;
+    sec.style.setProperty("--ps-h", Math.max(260, Math.round(vh - top - 8)) + "px");
+  }
+  function psPaint(scroll) {
+    const post = document.querySelector(".ps-poster"); if (!post) return;
+    const s = pst(), k = st.ps;
+    post.dataset.focus = String(k);
+    document.querySelectorAll(".ps-steps button").forEach((b) => { const on = +b.dataset.s === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    const on = document.querySelector(".ps-steps button.on"), sb = document.querySelector(".ps-steps");
+    if (on && sb && sb.scrollWidth > sb.clientWidth) sb.scrollTo({ left: Math.max(0, on.offsetLeft - (sb.clientWidth - on.offsetWidth) / 2), behavior: reduced() ? "auto" : "smooth" });
+    const g = document.getElementById("psGuide"); if (g) g.textContent = s.guides[k];
+    const box = document.getElementById("psScroll"); if (!box || !scroll) return;
+    const beh = reduced() ? "auto" : "smooth";
+    if (!k) { box.scrollTo({ top: 0, behavior: beh }); return; }
+    const el = post.querySelector(`.ps-sec[data-ps-sec="${k}"]`); if (!el) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 10;
+    box.scrollTo({ top: Math.max(0, top), behavior: beh });
+  }
+  function psGo(k) { st.ps = Math.max(0, Math.min(4, k | 0)); psPaint(true); }
+  function psMove(d) { psGo((st.ps + d + 5) % 5); }
   // ---------- detail: figures + claims with evidence ----------
   function figsHTML(p) {
     const t = T(), m = mediaOf(p);
@@ -778,6 +961,7 @@
   }
   // the card fills what is left of the screen above the control bar; stacked or side-by-side, whichever shows the picture bigger
   function fitCar() {
+    if (document.querySelector(".ps-car")) { fitPoster(); return; }
     const sec = document.querySelector(".pp-car"), mode = document.querySelector(".pp-view.pp-car-mode");
     if (!sec || !mode) return;
     const list = carList(); if (!list.length) return;
@@ -825,7 +1009,7 @@
   }
   function mountCar() {
     car.el = document.getElementById("dkStage"); car.fading = false;
-    if (!car.el) return;
+    if (!car.el) { fitPoster(); if (document.querySelector(".ps-poster")) psPaint(st.ps > 0); return; }
     fitCar(); warm();
   }
   // paint the current paper into the stage and refresh counter, progress track and picture toggle
@@ -948,6 +1132,8 @@
       else if (a === "abs") { st.absOpen = !st.absOpen; render(); }
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
+      else if (a === "psstep") { psGo(+el.dataset.s); }
+      else if (a === "psmove") { psMove(+el.dataset.d); }
       else if (a === "cmedia") { setMedia(el.dataset.v === "concept" ? "concept" : "fig1"); }
       else if (a === "czoom") { if (performance.now() - car.swipedAt < 400) return; const p = centerP(); if (p) openZoom(p, el.dataset.m === "concept" ? "concept" : "fig1", el); }
       else if (a === "ev" || a === "zoom") {
@@ -964,6 +1150,12 @@
     });
     // leaving the list for a paper: remember the scroll and that Back can return to it
     wireCar(view);
+    // poster prototype: tapping a section spotlights it (links and buttons inside keep their own action)
+    view.addEventListener("click", (e) => {
+      const sec = e.target.closest && e.target.closest(".ps-sec"); if (!sec || e.target.closest("a, button")) return;
+      if (performance.now() - car.swipedAt < 400) return;
+      psGo(+sec.dataset.psSec);
+    });
     view.addEventListener("click", (e) => {
       if (e.target.closest("#dkStage") && performance.now() - car.swipedAt < 400) { e.preventDefault(); e.stopPropagation(); return; }
       const a = e.target.closest("a.pp-hit, a.pp-go"); if (!a) return;
@@ -982,6 +1174,13 @@
         return;
       }
       if (e.target.closest("input, textarea, select")) return;
+      if (!openId() && st.view === "car" && document.querySelector(".ps-poster")) {
+        if (e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.key === "ArrowLeft") { e.preventDefault(); psMove(-1); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); psMove(1); }
+        else if (e.key === "Escape" && st.ps) { e.preventDefault(); psGo(0); }
+        return;
+      }
       if (!openId() && st.view === "car" && car.el) {
         if (e.altKey || e.metaKey || e.ctrlKey) return;
         if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
