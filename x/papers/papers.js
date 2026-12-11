@@ -85,8 +85,16 @@
     if (!(page >= 1) || page % 1 || !(w > 0) || !(h > 0) || !isAsset(e.img, id)) return null;
     return { quote: e.quote.trim(), ko: typeof e.ko === "string" ? e.ko.trim() : "", page, section: typeof e.section === "string" ? e.section : "",
       part: PARTS.indexOf(e.part) >= 0 ? e.part : "other", secTitle: typeof e.sec_title === "string" ? e.sec_title.trim().slice(0, 80) : "",
-      img: e.img, w, h, rects: (Array.isArray(e.rects) ? e.rects : []).filter(okRect) };
+      img: e.img, w, h, rects: (Array.isArray(e.rects) ? e.rects : []).filter(okRect), interp: interpOf(e) };
   }
+  // interpretation of one quote: how it supports the claim, building on the previous card (interp_en / interp_ko)
+  function interpOf(e) {
+    const en = e && typeof e.interp_en === "string" ? e.interp_en.trim().slice(0, 400) : "", ko = e && typeof e.interp_ko === "string" ? e.interp_ko.trim().slice(0, 260) : "";
+    return en || ko ? { en: en || ko, ko: ko || en } : null;
+  }
+  // flashcard deck: the deck is a loop, so the front card goes to the back on "next"
+  const deckStep = (cur, n, d) => (n > 0 ? (((cur + d) % n) + n) % n : 0);
+  const deckDepth = (i, cur, n) => (n > 0 ? (((i - cur) % n) + n) % n : 0);
   // where in the paper a quote comes from (section role, from the section titles) and the four groups the spread map shows
   const PARTS = ["abstract", "intro", "related", "method", "results", "discussion", "other"];
   const PGROUP = { abstract: "intro", intro: "intro", method: "method", results: "results", discussion: "disc", related: "other", other: "other" };
@@ -163,7 +171,7 @@
     const f = m.fig1 && isAsset(m.fig1.url, id) && typeof m.fig1.caption === "string" && m.fig1.caption ? m.fig1 : null;
     return { concept: c, fig1: f };
   }
-  const core = { parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
+  const core = { interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -191,7 +199,7 @@
       setLabel: "넘김 시간 설정", setTitle: "그림별 표시 시간", secs: (n) => `${n}초`, setLess: (l) => `${l} 시간 줄이기`, setMore: (l) => `${l} 시간 늘리기`, setReset: "기본값", setDone: "완료",
       figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
-      ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역",
+      ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역", orig: "원문", qView: "번역·원문 보기", interp: "해석", cardOf: (i, n) => `${i} / ${n}`, prevC: "이전 근거", nextC: "다음 근거", cardsL: "근거 카드", goCard: (l) => `${l} 근거로 이동`, zoomC: "원문 조각 크게 보기", tapNext: "카드를 누르거나 밀어서 넘기기",
       evNote: "논문 PDF 페이지를 잘라 형광펜을 칠했어. 인용문은 PDF 원문 그대로야.",
       spT: "근거 분포", spSub: (d, b, q) => `인용 ${q}개가 본문 ${b}쪽 가운데 ${d}쪽에서 나왔어`, spClaim: (d, q) => `이 문장의 근거 ${q}개 · ${d}개 쪽`,
       spG: { intro: "초록·서론", method: "방법", results: "실험·결과", disc: "논의·한계", other: "기타 본문" },
@@ -217,7 +225,7 @@
       setLabel: "Timing settings", setTitle: "Time per picture", secs: (n) => `${n} s`, setLess: (l) => `Show ${l} for less time`, setMore: (l) => `Show ${l} for more time`, setReset: "Defaults", setDone: "Done",
       figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
-      ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation",
+      ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation", orig: "Original", qView: "Translation or original", interp: "Interpretation", cardOf: (i, n) => `${i} / ${n}`, prevC: "Previous evidence", nextC: "Next evidence", cardsL: "Evidence cards", goCard: (l) => `Go to evidence at ${l}`, zoomC: "Enlarge the page crop", tapNext: "Tap or swipe the card to flip",
       evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.",
       spT: "Where the evidence comes from", spSub: (d, b, q) => `${q} quotes from ${d} of ${b} main-body pages`, spClaim: (d, q) => `${q} quotes for this sentence · ${d} pages`,
       spG: { intro: "Abstract · intro", method: "Method", results: "Experiments · results", disc: "Discussion · limits", other: "Other body text" },
@@ -553,20 +561,102 @@
   }
   function openEvidence(p, key, from) {
     const t = T(), c = claimsOf(p).find((x) => x.key === key); if (!c) return;
-    const parts = c.evidence.map((e, i) => {
+    const n = c.evidence.length, multi = n > 1;
+    const cards = c.evidence.map((e, i) => {
       const pdf = pdfPage(p, e.page);
       const rects = e.rects.map((r) => `<i style="left:${(r[0] * 100).toFixed(2)}%;top:${(r[1] * 100).toFixed(2)}%;width:${((r[2] - r[0]) * 100).toFixed(2)}%;height:${((r[3] - r[1]) * 100).toFixed(2)}%"></i>`).join("");
-      return `<div class="pp-evp" style="--d:${i}">
-        <div class="pp-evm"><span class="pp-evpt" style="--c:var(--g-${PGROUP[e.part] || "other"})">${esc(t.partL[e.part] || t.partL.other)}</span><span class="pp-evl">${esc(evLabel(Object.assign({}, e, { secTitle: "" }), LANG))}${e.secTitle && e.section !== "Abstract" ? ` <span class="pp-evst">${esc(e.secTitle)}</span>` : ""}</span>${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(t.evPdf(e.page))}${IC.ext}</a>` : ""}</div>
-        <div class="pp-evimg" style="aspect-ratio:${e.w} / ${e.h}"><img src="${esc(e.img)}" alt="" width="${e.w}" height="${e.h}" decoding="async"><span class="pp-evr" aria-hidden="true">${rects}</span></div>
-        <blockquote class="pp-evq" lang="en">${esc(showQuote(e.quote))}</blockquote>
-        ${LANG === "ko" && e.ko ? `<p class="pp-evko"><span class="pp-tr">${esc(t.tr)}</span>${esc(e.ko)}</p>` : ""}
-      </div>`;
+      const it = e.interp ? e.interp[LANG] : "";
+      return `<article class="pp-fc" data-i="${i}" aria-roledescription="card" aria-label="${esc(t.cardOf(i + 1, n))}"${i ? ' aria-hidden="true"' : ""}>
+        <div class="pp-evm"><span class="pp-evpt" style="--c:var(--g-${PGROUP[e.part] || "other"})">${esc(t.partL[e.part] || t.partL.other)}</span><span class="pp-evl">${esc(evLabel(Object.assign({}, e, { secTitle: "" }), LANG))}${e.secTitle && e.section !== "Abstract" ? ` <span class="pp-evst">${esc(e.secTitle)}</span>` : ""}</span>${multi ? `<span class="pp-fcn">${esc(t.cardOf(i + 1, n))}</span>` : ""}</div>
+        ${it ? `<div class="pp-fci"><span class="pp-fcil">${esc(t.interp)}</span><p>${esc(it)}</p></div>` : ""}
+        <button type="button" class="pp-evimg" data-fz="${i}" aria-label="${esc(t.zoomC)}" style="aspect-ratio:${e.w} / ${e.h}"><img src="${esc(e.img)}" alt="" width="${e.w}" height="${e.h}" decoding="async"><span class="pp-evr" aria-hidden="true">${rects}</span><span class="pp-fzi" aria-hidden="true">${IC.zoom}</span></button>
+        ${LANG === "ko" && e.ko ? `<div class="pp-fqt"><div class="pp-fqs" role="group" aria-label="${esc(t.qView)}"><button type="button" data-fq="tr" aria-pressed="true">${esc(t.tr)}</button><button type="button" data-fq="orig" aria-pressed="false">${esc(t.orig)}</button></div>
+          <p class="pp-evko pp-fq-tr">${esc(e.ko)}</p><blockquote class="pp-evq pp-fq-orig" lang="en">${esc(showQuote(e.quote))}</blockquote></div>`
+        : `<blockquote class="pp-evq" lang="en">${esc(showQuote(e.quote))}</blockquote>`}
+        ${pdf ? `<a class="pp-fcpdf" href="${esc(pdf)}" target="_blank" rel="noopener">${esc(t.evPdf(e.page))}${IC.ext}</a>` : ""}
+      </article>`;
     }).join("");
+    const pills = multi ? `<div class="pp-fpills" role="tablist" aria-label="${esc(t.cardsL)}">${c.evidence.map((e, i) => `<button type="button" role="tab" data-fj="${i}" aria-selected="${i ? "false" : "true"}" aria-label="${esc(t.goCard(evLabel(e, LANG)))}"><b>${i + 1}</b>p.${e.page}${e.section && e.section !== "Abstract" ? ` <small>${esc(e.section)}</small>` : e.section === "Abstract" ? ` <small>${esc(LANG === "ko" ? "초록" : "Abs.")}</small>` : ""}</button>`).join("")}</div>` : "";
+    const ctl = multi ? `<div class="pp-fctl"><button type="button" class="pp-fb" data-fs="-1" aria-label="${esc(t.prevC)}">${IC.back}</button><span class="pp-fcount" aria-live="polite"><b>1</b> / ${n}</span><button type="button" class="pp-fb" data-fs="1" aria-label="${esc(t.nextC)}">${IC.chev}</button></div><p class="pp-fhint">${esc(t.tapNext)}</p>` : "";
     openOverlay(`<section class="pp-panel pp-evpanel" role="dialog" aria-modal="true" aria-labelledby="ppEvT">
       <header class="pp-ph"><p class="pp-eyb" id="ppEvT">${IC.ev}${esc(t.evT)}</p><button type="button" class="pp-x-btn" data-close="1" aria-label="${esc(t.close)}">${IC.x}</button></header>
-      <div class="pp-pbody"><div class="pp-evc"><small>${esc(t.evClaim(c.type))}</small><p>${esc(c[LANG])}</p></div>${evMini(p, c)}${parts}<p class="pp-evn">${esc(t.evNote)}</p></div>
+      <div class="pp-pbody"><div class="pp-evc"><small>${esc(t.evClaim(c.type))}</small><p>${esc(c[LANG])}</p></div>${evMini(p, c)}
+        <div class="pp-deck${multi ? " multi" : " single"}" data-n="${n}" style="--n:${n}">${pills}<div class="pp-fstack" tabindex="${multi ? 0 : -1}">${cards}</div>${ctl}</div>
+        <p class="pp-evn">${esc(t.evNote)}</p></div>
     </section>`, "pp-ev", from);
+    if (ovl) mountDeck(ovl.el.querySelector(".pp-deck"));
+  }
+  // ---------- evidence flashcards: the front card lifts, flips and tucks to the back; prev reverses it ----------
+  const FLIP_MS = 420;
+  let deck = null;
+  function mountDeck(el) {
+    if (!el) { deck = null; return; }
+    const cards = Array.from(el.querySelectorAll(".pp-fc")), n = cards.length;
+    deck = { el, cards, n, cur: 0, timer: 0 };
+    layDeck();
+    const stack = el.querySelector(".pp-fstack");
+    el.addEventListener("click", (e) => {
+      const z = e.target.closest("[data-fz]"); if (z) { e.preventDefault(); zoomCrop(z); return; }
+      const q = e.target.closest("[data-fq]");
+      if (q) { e.preventDefault(); const o = q.dataset.fq === "orig"; el.classList.toggle("pp-show-orig", o); el.querySelectorAll("[data-fq]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.fq === "orig") === o))); return; }
+      const s = e.target.closest("[data-fs]"); if (s) { e.preventDefault(); deckGo(+s.dataset.fs); return; }
+      const j = e.target.closest("[data-fj]"); if (j) { e.preventDefault(); deckTo(+j.dataset.fj); return; }
+      if (n > 1 && e.target.closest(".pp-fstack") && !e.target.closest("a, button") && !(root.getSelection && String(root.getSelection()).length)) deckGo(1);
+    });
+    if (n < 2) return;
+    let sx = 0, sy = 0, on = false, moved = false;
+    stack.addEventListener("pointerdown", (e) => { if (e.button) return; on = true; moved = false; sx = e.clientX; sy = e.clientY; });
+    stack.addEventListener("pointermove", (e) => { if (on && Math.abs(e.clientX - sx) > 10) moved = true; });
+    stack.addEventListener("pointerup", (e) => {
+      if (!on) return; on = false;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { deck.swallow = true; setTimeout(() => { if (deck) deck.swallow = false; }, 60); deckGo(dx < 0 ? 1 : -1); }
+    });
+    stack.addEventListener("pointercancel", () => { on = false; });
+    stack.addEventListener("click", (e) => { if (deck && deck.swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  function layDeck() {
+    const d = deck; if (!d) return;
+    d.cards.forEach((c, i) => {
+      const k = deckDepth(i, d.cur, d.n);
+      c.dataset.d = k > 3 ? 3 : k;
+      c.style.zIndex = String(d.n - k);
+      c.setAttribute("aria-hidden", k ? "true" : "false");
+      c.inert = !!k;
+    });
+    const cnt = d.el.querySelector(".pp-fcount b"); if (cnt) cnt.textContent = String(d.cur + 1);
+    d.el.querySelectorAll("[data-fj]").forEach((b) => { const on = +b.dataset.fj === d.cur; b.setAttribute("aria-selected", on ? "true" : "false"); b.classList.toggle("on", on); });
+  }
+  function deckGo(dir) { if (deck && deck.n > 1) deckTo(deckStep(deck.cur, deck.n, dir), dir); }
+  function deckTo(j, dirIn) {
+    const d = deck; if (!d || d.n < 2 || j === d.cur) return;
+    const dir = dirIn || (j > d.cur ? 1 : -1);
+    // a press during a flip finishes the running one at once, then starts the next
+    clearTimeout(d.timer);
+    d.cards.forEach((c) => c.classList.remove("out", "in"));
+    const old = d.cards[d.cur], nw = d.cards[j];
+    d.cur = j; layDeck();
+    if (!reduced()) {
+      void old.offsetWidth;
+      if (dir > 0) old.classList.add("out"); else nw.classList.add("in");
+      d.el.classList.add("busy");
+      d.timer = setTimeout(() => { d.cards.forEach((c) => c.classList.remove("out", "in")); d.el.classList.remove("busy"); }, FLIP_MS + 20);
+    }
+    const sc = d.el.closest(".pp-pbody"), top = d.el.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
+    if (sc && top < 0) sc.scrollBy({ top: top - 8, behavior: reduced() ? "auto" : "smooth" });
+  }
+  function zoomCrop(btn) {
+    if (!ovl) return;
+    const img = btn.querySelector("img"); if (!img) return;
+    const z = document.createElement("div");
+    z.className = "pp-fzoom"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", T().zoomC);
+    z.innerHTML = `<div class="pp-fzbox">${btn.innerHTML.replace(/<span class="pp-fzi"[\s\S]*?<\/span>$/, "")}</div><button type="button" class="pp-x-btn" aria-label="${esc(T().close)}">${IC.x}</button>`;
+    const box = z.querySelector(".pp-fzbox"); box.style.aspectRatio = btn.style.aspectRatio;
+    const close = () => { z.remove(); btn.focus({ preventScroll: true }); };
+    z.addEventListener("click", (e) => { e.stopPropagation(); close(); });
+    z.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); } });
+    ovl.el.appendChild(z); void z.offsetWidth; z.classList.add("in");
+    z.querySelector(".pp-x-btn").focus({ preventScroll: true });
   }
   function evMini(p, c) {
     const t = T(), sp = evSpread(p, [c]), all = evSpread(p);
@@ -1070,7 +1160,15 @@
     root.addEventListener("hashchange", () => { closeOverlay(true); if (!openId()) st.fromList = false; render(); });
     document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", (e) => {
-      if (ovl) { if (e.key === "Escape") { e.preventDefault(); closeOverlay(); } return; }
+      if (ovl) {
+        const zm = ovl.el.querySelector(".pp-fzoom");
+        if (e.key === "Escape") { e.preventDefault(); if (zm) { zm.remove(); return; } closeOverlay(); return; }
+        if (!zm && deck && deck.n > 1 && ovl.el.contains(deck.el) && !e.target.closest("a, input, textarea, select")) {
+          if (e.key === "ArrowRight" || (e.key === " " && !e.target.closest("button"))) { e.preventDefault(); deckGo(1); }
+          else if (e.key === "ArrowLeft") { e.preventDefault(); deckGo(-1); }
+        }
+        return;
+      }
       if (st.setOpen && e.key === "Escape") { e.preventDefault(); toggleSet(false, true); return; }
       if (e.target.closest("input, textarea, select")) return;
       if (!openId() && st.view === "car" && car.el) {

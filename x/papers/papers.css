@@ -97,7 +97,7 @@
 }
 
 /* detail */
-.pp-detail { max-width: 880px; }
+.pp-detail { max-width: 880px; margin-left: auto; margin-right: auto; }
 .pp-dnav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 14px; }
 .pp-back, .pp-arr { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 16px 0 10px; border-radius: 999px; text-decoration: none; font-size: 15.5px; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); transition: background .2s; }
 .pp-arr { width: 42px; padding: 0; justify-content: center; }
@@ -484,3 +484,85 @@ html.pp-lock { overflow: hidden; }
 .pp-cbar .pp-cb.pp-gear { background: rgba(14, 14, 26, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .16); color: #fff; }
 .pp-cbar .pp-cb.pp-gear:hover, .pp-cbar .pp-cb.pp-gear:focus-visible { background: rgba(14, 14, 26, .88); }
 .pp-cbar .pp-cb.pp-gear[aria-expanded="true"] { background: rgba(14, 14, 26, .92); color: #c9ccff; }
+
+/* ---------- v9: evidence as a flashcard deck (interpretation, page crop, quote, translation) ---------- */
+.pp-deck { --by: 24px; --bs: .91; --bo: 1; display: flex; flex-direction: column; gap: 12px; opacity: 0; transform: translateY(12px); transition: opacity .3s .12s, transform .45s cubic-bezier(.2, .9, .25, 1.1) .12s; }
+.pp-deck[data-n="2"] { --by: 12px; --bs: .955; }
+.pp-deck[data-n="4"], .pp-deck[data-n="5"], .pp-deck[data-n="6"], .pp-deck[data-n="7"], .pp-deck[data-n="8"] { --bo: 0; }
+.pp-ovl.in .pp-deck { opacity: 1; transform: none; }
+.pp-fpills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; margin: 0 -1px; }
+.pp-fpills::-webkit-scrollbar { display: none; }
+.pp-fpills button { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 13px 0 6px; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--ink2); background: rgba(255, 255, 255, .06); border: 1px solid var(--line); cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.pp-fpills button b { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; font-size: 13px; background: rgba(255, 255, 255, .1); color: var(--ink); }
+.pp-fpills button small { font-family: var(--f-mono); font-size: 12.5px; font-weight: 700; opacity: .75; }
+.pp-fpills button:hover { background: rgba(255, 255, 255, .11); }
+.pp-fpills button.on { color: #241900; background: #ffe25c; border-color: #ffe25c; }
+.pp-fpills button.on b { background: rgba(36, 25, 0, .16); color: #241900; }
+.pp-fstack { position: relative; display: grid; perspective: 1500px; outline: none; border-radius: 20px; }
+.pp-deck.multi .pp-fstack { padding-bottom: calc(var(--by) + 4px); cursor: pointer; touch-action: pan-y; }
+.pp-fstack:focus-visible { box-shadow: 0 0 0 3px rgba(143, 152, 255, .55); }
+.pp-fc { --y: 0px; --s: 1; --o: 1; --sh: 0; grid-area: 1 / 1; position: relative; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 20px; background: #1c1c2e; border: 1px solid rgba(255, 255, 255, .13); box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .9); transform-origin: 50% 100%; transform: translate3d(0, var(--y), 0) scale(var(--s)); opacity: var(--o); transition: transform .42s cubic-bezier(.22, .8, .24, 1), opacity .3s; backface-visibility: hidden; cursor: auto; }
+.pp-fc::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; background: #0b0b15; opacity: var(--sh); pointer-events: none; transition: opacity .3s; }
+.pp-fc[data-d="1"] { --y: 12px; --s: .955; --sh: .45; }
+.pp-fc[data-d="2"] { --y: 24px; --s: .91; --sh: .65; }
+.pp-fc[data-d="3"] { --y: 24px; --s: .91; --o: 0; --sh: .65; }
+.pp-deck.single .pp-fc { box-shadow: none; }
+.pp-fc.out { animation: ppFlipOut .42s cubic-bezier(.3, .7, .25, 1) both; }
+.pp-fc.in { animation: ppFlipIn .42s cubic-bezier(.3, .7, .25, 1) both; }
+@keyframes ppFlipOut {
+  0% { transform: none; opacity: 1; z-index: 60; }
+  46% { transform: translate3d(0, max(-22%, -150px), 60px) rotateX(-14deg) rotateZ(-1.6deg); opacity: 1; z-index: 60; }
+  47% { z-index: 0; }
+  100% { transform: translate3d(0, var(--y), 0) scale(var(--s)); opacity: var(--o); z-index: 0; }
+}
+@keyframes ppFlipIn {
+  0% { transform: translate3d(0, var(--by), 0) scale(var(--bs)); opacity: var(--bo); z-index: 0; }
+  46% { z-index: 0; }
+  47% { transform: translate3d(0, max(-22%, -150px), 60px) rotateX(-14deg) rotateZ(1.6deg); opacity: 1; z-index: 60; }
+  100% { transform: none; opacity: 1; z-index: 60; }
+}
+.pp-fcn { margin-left: auto; font-size: 14px; font-weight: 800; padding: 4px 10px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, .1); font-variant-numeric: tabular-nums; }
+.pp-fc .pp-evm .pp-evpt + .pp-evl { margin-right: 0; }
+.pp-fc .pp-evm { justify-content: flex-start; }
+.pp-fci { padding: 13px 15px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(143, 152, 255, .2), rgba(95, 227, 192, .1)); border: 1px solid rgba(143, 152, 255, .38); }
+.pp-fcil { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; letter-spacing: .02em; color: #c9ccff; margin-bottom: 6px; }
+.pp-fcil::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #8f98ff; box-shadow: 0 0 10px #8f98ff; }
+.pp-fci p { margin: 0; font-size: 18px; line-height: 1.6; font-weight: 600; color: #f4f5ff; word-break: keep-all; overflow-wrap: anywhere; }
+.pp-fc .pp-evimg { display: block; width: 100%; padding: 0; border: 0; font: inherit; cursor: zoom-in; transition: none; box-shadow: 0 0 0 1px rgba(255, 226, 92, .35), 0 18px 36px -22px rgba(255, 226, 92, .4); }
+.pp-fc .pp-evr i { transition-delay: .3s; }
+.pp-fzi { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(14, 14, 26, .62); }
+.pp-fzi .pp-i { width: 17px; height: 17px; }
+.pp-fcpdf { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 14.5px; font-weight: 600; color: var(--pp-acc); text-decoration: none; }
+.pp-fcpdf .pp-i { width: 15px; height: 15px; }
+.pp-fctl { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.pp-fb { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); background: rgba(255, 255, 255, .08); border: 1px solid var(--line2); transition: background .2s, transform .15s; }
+.pp-fb:hover { background: rgba(255, 255, 255, .15); } .pp-fb:active { transform: scale(.94); }
+.pp-fcount { min-width: 64px; text-align: center; font-size: 17px; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.pp-fcount b { color: var(--ink); font-size: 20px; }
+.pp-fhint { margin: -4px 0 0; text-align: center; font-size: 13px; color: var(--ink3); }
+.pp-fzoom { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background: rgba(4, 4, 9, .9); cursor: zoom-out; opacity: 0; transition: opacity .2s; }
+.pp-fzoom.in { opacity: 1; }
+.pp-fzbox { position: relative; width: min(1100px, 100%); max-height: 86vh; border-radius: 12px; overflow: hidden; background: #fff; }
+.pp-fzbox img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pp-fzbox .pp-evr i { opacity: 1; transform: none; }
+.pp-fzoom .pp-x-btn { position: absolute; top: 14px; right: 14px; }
+@media (max-width: 600px) {
+  .pp-fc { padding: 14px; gap: 12px; border-radius: 18px; }
+  .pp-fci p { font-size: 17px; }
+  .pp-fzoom { padding: 10px; }
+}
+@media (max-width: 360px) { .pp-fc { padding: 12px; } .pp-fci p { font-size: 16px; } .pp-fpills button { font-size: 13.5px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pp-deck { transition: none; transform: none; }
+  .pp-fc { transition: opacity .22s; }
+  .pp-fc.out, .pp-fc.in { animation: none; }
+}
+/* KO: translation / original toggle on each card (default translation; one choice for the whole deck) */
+.pp-fqt { display: flex; flex-direction: column; gap: 10px; }
+.pp-fqs { align-self: flex-start; display: inline-flex; padding: 4px; gap: 2px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid var(--line); }
+.pp-fqs button { height: 34px; min-width: 60px; padding: 0 14px; border: 0; border-radius: 999px; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--ink2); background: transparent; cursor: pointer; transition: background .2s, color .2s; }
+.pp-fqs button[aria-pressed="true"] { color: #11121c; background: #f4f5ff; }
+.pp-fqt .pp-evko { font-size: 16.5px; color: var(--ink); }
+.pp-fq-orig { display: none; }
+.pp-deck.pp-show-orig .pp-fq-orig { display: block; }
+.pp-deck.pp-show-orig .pp-fq-tr { display: none; }

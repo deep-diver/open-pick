@@ -142,4 +142,25 @@ t("picture captions: EN+KO line per picture, missing text falls back, absent cap
   assert.deepStrictEqual(P.captionOf(p, "fig1"), { en: "This figure shows B.", ko: "This figure shows B." });
   assert.strictEqual(P.captionOf({}, "concept"), null); assert.strictEqual(P.captionOf({ doodles: { caption: { concept: { en: " " } } } }, "concept"), null);
 });
+t("evidence interpretation: EN+KO note per quote, each side falls back, trimmed and capped, absent is null", () => {
+  assert.deepStrictEqual(P.interpOf({ interp_en: " Page 3 gives the number. ", interp_ko: "3쪽에 숫자가 나와." }), { en: "Page 3 gives the number.", ko: "3쪽에 숫자가 나와." });
+  assert.deepStrictEqual(P.interpOf({ interp_en: "Only English." }), { en: "Only English.", ko: "Only English." });
+  assert.deepStrictEqual(P.interpOf({ interp_ko: "한국어만." }), { en: "한국어만.", ko: "한국어만." });
+  assert.strictEqual(P.interpOf({}), null); assert.strictEqual(P.interpOf(null), null); assert.strictEqual(P.interpOf({ interp_en: "  ", interp_ko: 5 }), null);
+  assert.strictEqual(P.interpOf({ interp_en: "a".repeat(900), interp_ko: "가".repeat(900) }).en.length, 400);
+  assert.strictEqual(P.interpOf({ interp_en: "a".repeat(900), interp_ko: "가".repeat(900) }).ko.length, 260);
+});
+t("evidence card carries its interpretation; a quote without one still shows (interp null)", () => {
+  const A = P.ASSET + "2612.00001/ev_s0_0.webp";
+  const base = { quote: "We find X.", page: 3, w: 800, h: 200, img: A };
+  assert.deepStrictEqual(P.normEvidence(Object.assign({ interp_en: "It shows X.", interp_ko: "X를 보여 줘." }, base), "2612.00001").interp, { en: "It shows X.", ko: "X를 보여 줘." });
+  assert.strictEqual(P.normEvidence(base, "2612.00001").interp, null);
+});
+t("flashcard deck: next/prev loop around, depth counts cards behind the front one", () => {
+  assert.strictEqual(P.deckStep(0, 4, 1), 1); assert.strictEqual(P.deckStep(3, 4, 1), 0); assert.strictEqual(P.deckStep(0, 4, -1), 3);
+  assert.strictEqual(P.deckStep(2, 4, -1), 1); assert.strictEqual(P.deckStep(0, 1, 1), 0); assert.strictEqual(P.deckStep(5, 0, 1), 0);
+  assert.deepStrictEqual([0, 1, 2, 3].map((i) => P.deckDepth(i, 0, 4)), [0, 1, 2, 3]);
+  assert.deepStrictEqual([0, 1, 2, 3].map((i) => P.deckDepth(i, 2, 4)), [2, 3, 0, 1]);
+  assert.strictEqual(P.deckDepth(0, 0, 0), 0);
+});
 console.log(`papers: ${n} tests passed`);
