@@ -46,13 +46,6 @@
       desc_ko: "/papers 에서 에이전틱 AI 연구 논문을 모아 봐. 홈 위쪽에 바로가기가 있어.",
       desc_en: "Agentic AI research papers at /papers, with a shortcut at the top of the home page."
     },
-    // Recipes page (/recipes): post-training (SFT & RL) practical guides (framework pick matrix, when to use, rules/traps to pin, documented numbers, checks, copyable agent brief)
-    "recipes": {
-      stage: "preview",
-      ko: "레시피 페이지", en: "Recipes page",
-      desc_ko: "/recipes 에서 사후학습(SFT·RL) 실전 가이드를 봐: 오픈소스 프레임워크 고르는 법과 에이전트에게 맡길 지시문. 왼쪽 위 섹션 메뉴에 생겨.",
-      desc_en: "Post-training (SFT & RL) practical guides at /recipes: which open-source framework to pick, plus agent-ready briefs. Shows up in the top-left section menu."
-    }
   };
 
   var store = (function () {

@@ -2048,7 +2048,7 @@
     }).catch((e) => { clientP = null; throw e; });
     return clientP;
   }
-  // /papers stays public. The shared Flags (x/flags.js) are only read for the brand switcher: an admin with the "recipes" preview on also gets Recipes in the menu.
+  // /papers stays public. The shared Flags (x/flags.js) are only read for the brand switcher: a future preview section with a flag would also be listed there.
   const FL = root.Flags;
   async function adminHint(user) {
     if (!FL) return;

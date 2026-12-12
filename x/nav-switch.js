@@ -1,8 +1,9 @@
-/* open-pick: brand section switcher (X / Papers / Recipes), shared by /, /papers/ and /recipes/.
+/* open-pick: brand section switcher (X / Papers), shared by / and /papers/.
  *
- * Markup lives in each page's header:  <div class="brand brand-sw" id="brandSw" data-section="x|papers|recipes"> ... <button id="brandSwBtn"> ...
+ * Markup lives in each page's header:  <div class="brand brand-sw" id="brandSw" data-section="x|papers"> ... <button id="brandSwBtn"> ...
  * This script turns the section pill into a dropdown (role="menu") with the sections the visitor may see:
- *   X and Papers are public; Recipes is a preview section, listed only while Flags.on("recipes") (admin + master switch + flag).
+ *   X and Papers are public. A future preview section can be added with `flag: "<name>", preview: true`; it is then listed
+ *   only while Flags.on("<name>") (admin + master switch + flag) and carries a Preview tag.
  * The language comes from <html lang> (every page already keeps it in sync with the KO/EN toggle), so the menu follows it live.
  * Pure helpers (SECTIONS, items) work in node for the unit tests; the DOM part runs only in a browser. */
 (function (root, factory) {
@@ -13,7 +14,6 @@
   var SECTIONS = [
     { id: "x", href: "/", label: "X", ko: "AI 실사용 사례", en: "AI use cases on X" },
     { id: "papers", href: "/papers/", label: "Papers", ko: "에이전틱 AI 논문", en: "Agentic AI papers" },
-    { id: "recipes", href: "/recipes/", label: "Recipes", ko: "사후학습(SFT·RL) 실전 가이드", en: "Post-training (SFT & RL) practical guides", flag: "recipes", preview: true }
   ];
   var UI = {
     ko: { aria: "섹션 전환", menu: "open-pick 섹션", preview: "프리뷰", home: "open-pick 홈" },

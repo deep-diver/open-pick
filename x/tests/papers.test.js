@@ -58,11 +58,11 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   const src = rd("papers/papers.js"), html = rd("papers/index.html"), app = rd("app.js"), home = rd("index.html");
   assert.ok(!/soonHTML|setGate|gate: "(wait|soon)"|Flags\.on\(|data-gate/.test(src), "papers.js has no gate and never branches on a preview flag");
   assert.ok(/Flags\.isAdmin|FL\.setAdmin/.test(src) && !/Flags\.on|FL\.on\(/.test(src), "papers.js only keeps the admin hint fresh for the brand switcher");
-  assert.ok(/flags\.js\?v=5/.test(html) && /nav-switch\.js\?v=2/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
+  assert.ok(/flags.js\?v=6/.test(html) && /nav-switch.js\?v=3/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app\.css\?v=55/.test(home) && /flags\.js\?v=5/.test(home) && /app\.js\?v=58/.test(home) && /app\.css\?v=55/.test(html));
+  assert.ok(/app.css\?v=56/.test(home) && /flags.js\?v=6/.test(home) && /app.js\?v=59/.test(home) && /app.css\?v=56/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=31/.test(html) && /papers\.js\?v=29/.test(html));
+  assert.ok(/papers\.css\?v=31/.test(html) && /papers.js\?v=30/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -410,7 +410,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers\.js\?v=29/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=30/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -547,7 +547,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app\.css\?v=55/.test(html) && /papers\.css\?v=31/.test(html) && /papers\.js\?v=29/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=31/.test(html) && /papers.js\?v=30/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");

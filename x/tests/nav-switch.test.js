@@ -1,16 +1,17 @@
 // node x/tests/nav-switch.test.js
 const assert = require("assert");
 const fs = require("fs"), path = require("path");
-const rd = (...p) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
+const X = path.join(__dirname, "..");
+const rd = (...p) => fs.readFileSync(path.join(X, ...p), "utf8");
 const N = require("../nav-switch.js");
 const Flags = require("../flags.js");
 let n = 0; const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error("FAIL", name); throw e; } };
 
-const PAGES = [["x", "index.html", "X", ""], ["papers", "papers/index.html", "Papers", "/"], ["recipes", "recipes/index.html", "Recipes", "/"]];
+const PAGES = [["x", "index.html", "X"], ["papers", "papers/index.html", "Papers"]];
 const ids = (l) => l.map((i) => i.id);
-const off = () => false, recipesOn = (f) => f === "recipes";
+const off = () => false, allOn = () => true;
 
-t("all three pages carry the brand section switcher with the right active section", () => {
+t("both pages carry the brand section switcher with the right active section", () => {
   for (const [sec, file, label] of PAGES) {
     const html = rd(file);
     assert.ok(html.includes('id="brandSw"') && html.includes('data-section="' + sec + '"'), file + " switcher root");
@@ -22,44 +23,36 @@ t("all three pages carry the brand section switcher with the right active sectio
     assert.ok(!/<a class="brand"/.test(html), file + " old single-link brand is gone");
   }
 });
-t("every page loads the shared script and the bumped app.css; papers + recipes load flags.js before it", () => {
-  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=2/.test(h) && /app\.css\?v=55/.test(h), file); assert.ok(/flags\.js\?v=5[\s\S]*nav-switch\.js\?v=2/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=2[\s\S]*app\.js\?v=58/.test(rd("index.html")), "home: before app.js");
-  assert.ok(/recipes\.css\?v=3/.test(rd("recipes/index.html")) && /recipes\.js\?v=2/.test(rd("recipes/index.html")) && /papers\.css\?v=31/.test(rd("papers/index.html")));
+t("every page loads the shared script and the bumped assets", () => {
+  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=3/.test(h) && /app\.css\?v=56/.test(h), file); assert.ok(/flags\.js\?v=6[\s\S]*nav-switch\.js\?v=3/.test(h), file + " flags.js first"); }
+  assert.ok(/nav-switch\.js\?v=3[\s\S]*app\.js\?v=59/.test(rd("index.html")), "home: before app.js");
+  assert.ok(/papers\.css\?v=31/.test(rd("papers/index.html")) && /papers\.js\?v=30/.test(rd("papers/index.html")));
 });
-t("anonymous / flag off: only X and Papers, on every page (never Recipes)", () => {
-  for (const sec of ["x", "papers", "recipes"]) for (const lang of ["ko", "en"]) {
-    const l = N.items(sec, lang, off); assert.deepStrictEqual(ids(l), ["x", "papers"], sec + lang);
-    assert.ok(!JSON.stringify(l).includes("Recipes"));
-  }
-  assert.deepStrictEqual(ids(N.items("x", "ko")), ["x", "papers"], "no flag function = off");
-});
-t("admin with the recipes preview on: X, Papers, Recipes (Recipes carries the preview tag)", () => {
-  for (const sec of ["x", "papers", "recipes"]) for (const lang of ["ko", "en"]) {
-    const l = N.items(sec, lang, recipesOn); assert.deepStrictEqual(ids(l), ["x", "papers", "recipes"]);
+t("the switcher lists exactly two sections, X and Papers, on every page and in both languages", () => {
+  for (const sec of ["x", "papers"]) for (const lang of ["ko", "en"]) for (const f of [off, allOn, undefined]) {
+    const l = N.items(sec, lang, f); assert.deepStrictEqual(ids(l), ["x", "papers"], sec + lang);
     assert.strictEqual(l.filter((i) => i.active).length, 1); assert.strictEqual(l.find((i) => i.active).id, sec);
-    const r = l.find((i) => i.id === "recipes"); assert.strictEqual(r.preview, true); assert.strictEqual(r.previewLabel, lang === "ko" ? "프리뷰" : "Preview");
-    assert.ok(l.filter((i) => i.id !== "recipes").every((i) => !i.preview && i.previewLabel === ""));
+    assert.ok(l.every((i) => !i.preview && i.previewLabel === ""), "no preview tag on public sections");
   }
-  assert.deepStrictEqual(N.items("papers", "ko", recipesOn).map((i) => i.href), ["/", "/papers/", "/recipes/"]);
+  assert.deepStrictEqual(N.items("papers", "ko", off).map((i) => i.href), ["/", "/papers/"]);
+  assert.deepStrictEqual(N.SECTIONS.map((s) => s.id), ["x", "papers"]);
 });
 t("KO and EN labels exist for every item", () => {
-  const ko = N.items("x", "ko", recipesOn), en = N.items("x", "en", recipesOn);
-  assert.deepStrictEqual(ko.map((i) => i.sub), ["AI 실사용 사례", "에이전틱 AI 논문", "사후학습(SFT·RL) 실전 가이드"]);
-  assert.deepStrictEqual(en.map((i) => i.sub), ["AI use cases on X", "Agentic AI papers", "Post-training (SFT & RL) practical guides"]);
-  assert.deepStrictEqual(ko.map((i) => i.label), ["X", "Papers", "Recipes"]);
+  const ko = N.items("x", "ko", off), en = N.items("x", "en", off);
+  assert.deepStrictEqual(ko.map((i) => i.sub), ["AI 실사용 사례", "에이전틱 AI 논문"]);
+  assert.deepStrictEqual(en.map((i) => i.sub), ["AI use cases on X", "Agentic AI papers"]);
+  assert.deepStrictEqual(ko.map((i) => i.label), ["X", "Papers"]);
   assert.deepStrictEqual(Object.keys(N.UI.ko).sort(), Object.keys(N.UI.en).sort());
   for (const l of ["ko", "en"]) for (const k of Object.keys(N.UI[l])) assert.ok(N.UI[l][k]);
   assert.deepStrictEqual(N.items("x", "fr", off).map((i) => i.sub), N.items("x", "ko", off).map((i) => i.sub), "unknown language falls back to KO");
 });
-t("with the real flags.js: only an admin with the master switch and the flag sees Recipes", () => {
+t("with the real flags.js: an admin with every preview on still sees only X and Papers", () => {
   const f = (name) => Flags.on(name);
   Flags._reset(); Flags.init("");
   assert.deepStrictEqual(ids(N.items("x", "ko", f)), ["x", "papers"]);
-  Flags.setAdmin(true, "u1"); assert.deepStrictEqual(ids(N.items("x", "ko", f)), ["x", "papers"], "admin without the master switch");
-  Flags.setMaster(true); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["x", "papers", "recipes"]);
-  Flags.setFlag("recipes", false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["x", "papers"], "flag toggled off");
-  Flags.setFlag("recipes", true); Flags.setAdmin(false); assert.deepStrictEqual(ids(N.items("recipes", "en", f)), ["x", "papers"], "signed out");
+  Flags.setAdmin(true, "u1"); Flags.setMaster(true);
+  assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["x", "papers"]);
+  Flags.setAdmin(false); assert.deepStrictEqual(ids(N.items("x", "en", f)), ["x", "papers"]);
   Flags._reset();
 });
 t("interaction contract is in the script: menu role, aria-expanded, Esc / arrows / outside click, live lang + flag updates", () => {
@@ -74,14 +67,22 @@ t("preview strip no longer overlaps the header: compact pill and the header star
   assert.ok(/line-height: 1\.2/.test(mark) && /padding: 1px 12px 2px/.test(mark), "compact: ~16px tall");
   const m = css.match(/body\.flag-preview-badge-demo \.hero \{ padding-top: (\d+)px; \}/); assert.ok(m && +m[1] >= 22, "header clears the strip");
 });
-t("shared look lives in app.css; section pills have their own accents; papers.css / recipes.css no longer set the pill padding", () => {
+t("shared look lives in app.css; the Papers pill keeps its accent; papers.css no longer sets the pill padding", () => {
   const css = rd("app.css");
-  for (const k of [".bx-btn", ".bx-chev", ".bs-menu", ".bs-it.on", ".bs-pv", 'data-section="papers"', 'data-section="recipes"', "backdrop-filter: blur(26px)"]) assert.ok(css.includes(k), k);
-  assert.ok(!/\.pp-bx \{[^}]*padding/.test(rd("papers/papers.css")) && !/\.rc-bx \{[^}]*padding/.test(rd("recipes/recipes.css")));
+  for (const k of [".bx-btn", ".bx-chev", ".bs-menu", ".bs-it.on", ".bs-pv", 'data-section="papers"', "backdrop-filter: blur(26px)"]) assert.ok(css.includes(k), k);
+  assert.ok(!/\.pp-bx \{[^}]*padding/.test(rd("papers/papers.css")));
 });
-t("the home page has no separate Papers / Recipes pills any more: the switcher is the only way in (and its extra width never pushes the crowded header past 1280px)", () => {
+t("the home page has no separate Papers pill any more: the switcher is the only way in", () => {
   const app = rd("app.js"), css = rd("app.css");
-  assert.ok(!/rcEntry|syncRecipesEntry|rc-entry|RC_ENTRY|ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + css), "no #ppEntry / #rcEntry pills on /");
-  assert.ok(!/id="(pp|rc)Entry"/.test(rd("index.html")));
+  assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + css), "no #ppEntry pill on /");
+  assert.ok(!/id="ppEntry"/.test(rd("index.html")));
+});
+t("the removed preview section is gone from the whole site: no files, flags, links, styles or strings left", () => {
+  const gone = "recipes";
+  assert.ok(!fs.existsSync(path.join(X, gone)) && !fs.existsSync(path.join(__dirname, gone + ".test.js")), "directory and test deleted");
+  const files = [];
+  (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (!/^(p|og|icons|tools|tests)$/.test(e.name)) walk(p); } else if (/\.(js|css|html|json|webmanifest)$/.test(e.name)) files.push(p); } })(X);
+  assert.ok(files.length > 20);
+  for (const f of files) assert.ok(!new RegExp(gone + "|rcOpen|pv-link", "i").test(fs.readFileSync(f, "utf8")), "leftover in " + path.relative(X, f));
 });
 console.log("nav-switch tests ok (" + n + ")");
