@@ -11,6 +11,8 @@
   "use strict";
   const DATA_URL = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/papers.jsonl";
   const DAY = 86400000;
+  // the same pure sync core the X explore view uses (browser: /sync-core.js sets root.OpenPickSync; node tests: require)
+  const SyncCore = root.OpenPickSync || (typeof require === "function" ? (() => { try { return require("../sync-core.js"); } catch (e) { return null; } })() : null);
 
   // ---------- pure helpers ----------
   function parseJSONL(text) {
@@ -70,6 +72,27 @@
     "tool-use": ["도구 사용", "Tool use"], "skills": ["스킬", "Skills"], "multimodal": ["멀티모달", "Multimodal"], "enterprise": ["업무 환경", "Enterprise"],
     "user-simulation": ["사용자 시뮬레이션", "User simulation"], "survey": ["서베이", "Survey"], "empirical": ["실증 연구", "Empirical study"],
   };
+  // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기), pure helpers ----------
+  const MARK_FIELDS = { like: "liked", save: "saved", hide: "hidden" };
+  const emptyMarks = () => ({ liked: {}, saved: {}, hidden: {} });
+  function normMarks(m) {
+    const out = emptyMarks(); if (!m || typeof m !== "object") return out;
+    for (const f of ["liked", "saved", "hidden"]) { const o = m[f]; if (o && typeof o === "object") for (const id of Object.keys(o)) if (o[id] === true && /^[\w.\-]+$/.test(id)) out[f][id] = true; }
+    for (const id of Object.keys(out.saved)) if (out.hidden[id]) delete out.saved[id]; // Save and Dismiss exclude each other
+    return out;
+  }
+  // toggle one mark in place and return its new state; turning Save on clears Dismiss and the other way round (like the X explore view)
+  function toggleMark(m, kind, id) {
+    const f = MARK_FIELDS[kind]; if (!f || !id) return false;
+    const on = !m[f][id];
+    if (on) m[f][id] = true; else delete m[f][id];
+    if (on && kind === "save") delete m.hidden[id];
+    if (on && kind === "hide") delete m.saved[id];
+    return on;
+  }
+  // which box a paper is in: the default view hides dismissed papers; "saved" / "hidden" show only those
+  const inBox = (id, m, box) => (box === "saved" ? !!m.saved[id] : box === "hidden" ? !!m.hidden[id] : !m.hidden[id]);
+  function boxCounts(rows, m) { let saved = 0, hidden = 0, liked = 0; for (const r of rows) { if (m.saved[r.id]) saved++; if (m.hidden[r.id]) hidden++; if (m.liked[r.id]) liked++; } return { saved, hidden, liked }; }
   const tagLabel = (t, lang) => (TAG[t] ? TAG[t][lang === "en" ? 1 : 0] : t);
 
   // ---- evidence, Figure 1 and concept sketch (fields added by collector steps 8-10) ----
@@ -295,7 +318,7 @@
     if (!(lineH > 0) || !(avail > 0)) return 0;
     return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
   }
-  const core = { sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  const core = { MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -333,6 +356,13 @@
       partL: { abstract: "초록", intro: "서론", related: "관련 연구", method: "방법", results: "실험·결과", discussion: "논의·한계", other: "본문" },
       pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
+      actsL: "논문 반응", like: "공감", save: "담기", saveOn: "담음", hide: "버리기", hideOn: "되돌리기",
+      boxSaved: "담은 논문", boxHidden: "버린 논문", boxAll: "전체 논문 보기", boxNav: "보기 범위",
+      toastSaved: "담은 논문에 넣었어", toastUnsaved: "담기를 풀었어", toastHidden: "버렸어", toastRestored: "되돌렸어", undo: "되돌리기",
+      emSavedT: "아직 담은 논문이 없어", emSavedP: "논문에서 담기를 누르면 여기에 모여.", emHiddenT: "버린 논문이 없어", emHiddenP: "버리기를 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
+      emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
+      syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
+      boxNote: (n, k) => `${k === "hidden" ? "버린" : "담은"} 논문 ${n}편`,
       soonT: "준비 중이야", soonP: "에이전틱 AI 연구 논문을 모아 보는 페이지를 만들고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
       soonAdmin: "관리자 계정이야. 홈의 동기화 창 > 프리뷰 기능에서 마스터 스위치와 ‘논문 페이지’를 켜면 보여.",
     },
@@ -362,6 +392,13 @@
       partL: { abstract: "Abstract", intro: "Introduction", related: "Related work", method: "Method", results: "Results", discussion: "Discussion", other: "Body" },
       pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
+      actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Dismiss", hideOn: "Restore",
+      boxSaved: "Saved", boxHidden: "Dismissed", boxAll: "Show all papers", boxNav: "View",
+      toastSaved: "Saved for later", toastUnsaved: "Removed from saved", toastHidden: "Dismissed", toastRestored: "Restored", undo: "Undo",
+      emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No dismissed papers", emHiddenP: "Papers you dismiss pile up here. You can restore them any time.",
+      emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
+      syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
+      boxNote: (n, k) => `${n} ${k === "hidden" ? "dismissed" : "saved"} paper${n === 1 ? "" : "s"}`,
       soonT: "Coming soon", soonP: "We're building a page that collects agentic AI research papers. It will open here when it's ready.", soonBtn: "Back to open-pick",
       soonAdmin: "You're an admin. Turn on the master switch and “Papers page” under Sync > Preview features on the home page to see it.",
     },
@@ -407,12 +444,14 @@
     shield: svg('<path d="M12 3.5l7.5 2.8v5.4c0 4.4-3.1 7.6-7.5 9-4.4-1.4-7.5-4.6-7.5-9V6.3z"/><path d="M8.6 12.2l2.5 2.5 4.4-4.9"/>'),
     list: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'), car: svg('<rect x="6" y="5" width="12" height="14" rx="2.5"/><path d="M2.5 8v8M21.5 8v8"/>'),
   };
+  IC.bm = svg('<path d="M7 3.8h10a1 1 0 0 1 1 1V20.2l-6-4-6 4V4.8a1 1 0 0 1 1-1z"/>');
+  IC.undo = svg('<path d="M9.5 6.5L4.5 11.5l5 5"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>');
   // gate: "wait" (checking the session), "open" (admin + flag), "soon" (everyone else)
   const VIEW_KEY = "openpick-papers-view";
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { spy: 0, gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
-    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "" };
+    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", box: "", sig: "" };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -424,7 +463,7 @@
       .finally(() => { st.loading = false; render(); });
   }
   const openId = () => { const m = (location.hash || "").match(/^#paper=([\w.\-]+)/); return m ? decodeURIComponent(m[1]) : ""; };
-  const cur = () => (st.rows ? sortPapers(st.rows.filter((p) => matchGroup(p, st.grp)), st.sort === "new" ? "new" : "trend") : []);
+  const cur = () => (st.rows ? sortPapers(st.rows.filter((p) => matchGroup(p, st.grp) && inBox(p.id, mk, st.box)), st.sort === "new" ? "new" : "trend") : []);
   const carId = () => { const m = (location.hash || "").match(/^#car=([\w.\-]+)/); return m ? decodeURIComponent(m[1]) : ""; };
   // deep link: #car=<id> opens the carousel on that poster; while the carousel is shown the hash follows the poster (replaceState, so Back history stays clean)
   function applyCarHash() {
@@ -433,7 +472,7 @@
     if (!st.rows) return;
     st.carHash = cid;
     let list = cur(), i = list.findIndex((p) => p.id === cid);
-    if (i < 0 && st.rows.some((p) => p.id === cid)) { st.grp = ""; list = cur(); i = list.findIndex((p) => p.id === cid); } // a shared link never hides its poster behind a filter
+    if (i < 0 && st.rows.some((p) => p.id === cid)) { st.grp = ""; st.box = mk.hidden[cid] ? "hidden" : ""; list = cur(); i = list.findIndex((p) => p.id === cid); } // a shared link never hides its poster behind a filter
     if (i >= 0) { st.ci = i; st.ps = 0; st.spy = 0; }
   }
   function syncHash() {
@@ -453,13 +492,20 @@
       <h1>${esc(t.title)} <span class="pp-tag">${IC.flask}${esc(t.tag)}</span></h1>
       <p class="pp-sub">${esc(sub || t.sub(n, d))}</p></header>`;
   }
+  // curation-axis chips (counts follow the box in view) + the Saved / Dismissed boxes, pinned to the right end
+  function chipsInner() {
+    const t = T(), all = st.rows || [], c = groupCounts(all.filter((p) => inBox(p.id, mk, st.box))), bc = boxCounts(all, mk), on = st.grp || "all";
+    const chips = GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`).join("");
+    const box = (k, label, n, ic) => `<button type="button" class="pp-chip pp-box ${k}${st.box === k ? " on" : ""}" data-pp="box" data-v="${k}" aria-pressed="${st.box === k}" aria-label="${esc(label + " " + n)}" title="${esc(label + " " + n)}">${ic}<span class="pp-bl">${esc(label)}</span><b>${n}</b></button>`;
+    const boxes = box("saved", t.boxSaved, bc.saved, IC.bm) + (bc.hidden || st.box === "hidden" ? box("hidden", t.boxHidden, bc.hidden, IC.x) : "");
+    return `${chips}<span class="pp-boxes" role="group" aria-label="${esc(t.boxNav)}">${boxes}</span>`;
+  }
+  function refreshChips() { const el = document.querySelector(".pp-chips"); if (el && st.rows) el.innerHTML = chipsInner(); }
   function controlsHTML(all) {
-    const t = T(), c = groupCounts(all);
+    const t = T();
     const sort = `<div class="seg pp-sort" role="group" aria-label="${esc(t.sortLabel)}">${[["trend", t.trending], ["new", t.newest]].map(([k, l]) => `<button type="button" data-pp="sort" data-v="${k}" class="${st.sort === k ? "on" : ""}" aria-pressed="${st.sort === k}">${esc(l)}</button>`).join("")}</div>`;
-    const on = st.grp || "all";
-    const chips = GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`);
     const vw = `<div class="seg pp-sort pp-vw" role="group" aria-label="${esc(t.viewLabel)}">${[["list", t.viewList, IC.list], ["car", t.viewCar, IC.car]].map(([k, l, ic]) => `<button type="button" data-pp="view" data-v="${k}" class="${st.view === k ? "on" : ""}" aria-pressed="${st.view === k}">${ic}<span>${esc(l)}</span></button>`).join("")}</div>`;
-    return `<div class="pp-ctl"><div class="pp-segs">${vw}${sort}</div><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chips.join("")}</div></div>`;
+    return `<div class="pp-ctl"><div class="pp-segs">${vw}${sort}</div><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chipsInner()}</div></div>`;
   }
   function statsHTML(p, big) {
     const t = T();
@@ -525,7 +571,23 @@
       ${byline(p)}
       <p class="pp-sum">${esc((p.summary || {})[LANG] || "")}</p>
       ${statsHTML(p)}
+      ${actsHTML(p.id, "in-card")}
     </article>`;
+  }
+  function emptyHTML() {
+    const t = T(), bc = boxCounts(st.rows || [], mk);
+    let ic = IC.doc, h = t.none, p = "", btns = "";
+    const btn = (a, v, l, cls) => `<button type="button" class="pp-btn${cls ? " " + cls : ""}" data-pp="${a}"${v ? ` data-v="${v}"` : ""}>${esc(l)}</button>`;
+    const gHidden = st.rows.filter((r) => mk.hidden[r.id] && matchGroup(r, st.grp)).length;
+    if (st.box === "saved") { ic = IC.bm; h = t.emSavedT; p = t.emSavedP; btns = btn("box", "", t.boxAll); }
+    else if (st.box === "hidden") { ic = IC.x; h = t.emHiddenT; p = t.emHiddenP; btns = btn("box", "", t.boxAll); }
+    else if (bc.hidden && gHidden) { ic = IC.x; h = t.emAllHiddenT; p = t.emAllHiddenP; btns = btn("box", "hidden", t.viewHidden(gHidden)) + (st.grp ? btn("grp", "all", t.allTopics, "ghost") : ""); }
+    else btns = st.grp ? btn("grp", "all", t.allTopics) : "";
+    return `<div class="pp-empty pp-empty-box glass"><span class="pp-em-ic" aria-hidden="true">${ic}</span><h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ""}${btns ? `<div class="pp-em-btns">${btns}</div>` : ""}</div>`;
+  }
+  function boxNoteHTML(n) {
+    if (!st.box || st.view === "car") return "";
+    return `<p class="pp-boxnote" role="status"><span class="pp-bn-ic" aria-hidden="true">${st.box === "hidden" ? IC.x : IC.bm}</span><b>${esc(T().boxNote(n, st.box))}</b><span class="pp-bn-sy sy-${sy.status}">${esc(syLabel())}</span></p>`;
   }
   function listHTML() {
     const t = T();
@@ -535,7 +597,7 @@
     }
     const list = cur();
     return `${headHTML(st.rows.length)}${controlsHTML(st.rows)}
-      ${!list.length ? `<div class="pp-empty glass"><p>${esc(t.none)}</p></div>` : st.view === "car" ? posterHTML(list) : `<div class="pp-grid">${list.map(cardHTML).join("")}</div>`}
+      ${!list.length ? emptyHTML() : st.view === "car" ? posterHTML(list) : `${boxNoteHTML(list.length)}<div class="pp-grid">${list.map(cardHTML).join("")}</div>`}
       <p class="pp-note">${esc(t.note)}</p>`;
   }
   // ---------- carousel ----------
@@ -818,19 +880,20 @@
     const s = pst(), q = list[mod(i + dir, list.length)];
     return `<small>${esc(dir < 0 ? s.prevTo : s.nextTo)}</small><span>${esc(shortTitle(q.title))}</span>`;
   }
+  const storyHTML = (list) => list.map((q, i) => `<button type="button" class="ps-seg${i < st.ci ? " past" : ""}${i === st.ci ? " on" : ""}" data-pp="psjump" data-i="${i}" title="${esc((i + 1) + " · " + shortTitle(q.title))}" aria-label="${esc(pst().goP(i + 1, shortTitle(q.title)))}"${i === st.ci ? ' aria-current="true"' : ""}><i></i></button>`).join("");
   function posterHTML(list) {
     const t = T(), s = pst(), n = list.length;
     st.ci = mod(st.ci, n);
     const p = list[st.ci], P = posterOf(p), step = st.ps, dis = n < 2 ? " disabled" : "", ic = DOCK_IC();
-    const segs = list.map((q, i) => `<button type="button" class="ps-seg${i < st.ci ? " past" : ""}${i === st.ci ? " on" : ""}" data-pp="psjump" data-i="${i}" title="${esc((i + 1) + " · " + shortTitle(q.title))}" aria-label="${esc(s.goP(i + 1, shortTitle(q.title)))}"${i === st.ci ? ' aria-current="true"' : ""}><i></i></button>`).join("");
     return `<section class="pp-car ps-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
       <div class="ps-top">
-        <div class="ps-story" id="psStory" role="group" aria-label="${esc(s.papersL)}">${segs}</div>
+        <div class="ps-story" id="psStory" role="group" aria-label="${esc(s.papersL)}">${storyHTML(list)}</div>
         <div class="ps-pn" role="group" aria-label="${esc(s.papersL)}">
           <button type="button" class="ps-nav" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}</button>
           <button type="button" class="ps-cnt" id="psCnt" data-pp="psjumpopen" aria-haspopup="dialog" aria-label="${esc(s.jumpOpen + " · " + s.cnt(st.ci + 1, n))}"${dis}><b>${st.ci + 1}</b> / ${n}</button>
           <button type="button" class="ps-nav" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}</button>
         </div>
+        ${actsHTML(p.id, "ps-act", "psAct")}
         <div class="ps-shw"><button type="button" class="ps-share" id="psShare" data-pp="psshare" aria-haspopup="dialog" aria-expanded="false" aria-controls="psShareMenu" aria-label="${esc(s.shareL)}" title="${esc(s.shareL)}">${IC.up}</button><span class="ps-copied" id="psCopied" role="status" aria-live="polite"></span></div>
       </div>
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
@@ -962,6 +1025,7 @@
     if (tp) tp.innerHTML = psTipHTML(list, st.ci, -1);
     if (tn) tn.innerHTML = psTipHTML(list, st.ci, 1);
     psPaint(false);
+    document.querySelectorAll("#psAct .pp-act").forEach((b) => paintAct(b, p.id));
     const post = psCur();
     if (!slide && post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     syncHash();
@@ -1196,6 +1260,7 @@
         <h1 class="pp-dtitle">${esc(p.title)}</h1>
         <p class="pp-by big"><span>${esc(t.authors(p.authors, p.author_count || p.authors.length))}</span>${affs ? `<span class="pp-aff">${esc(affs)}${p.affiliation_source === "hf_org" ? ` <small>(${esc(t.hfOrg)})</small>` : ""}</span>` : ""}</p>
         <div class="pp-tags wrap">${tags}</div>
+        ${actsHTML(p.id, "in-detail")}
         ${statsHTML(p, true)}
         ${reproHTML(p)}
         <section class="pp-sec"><h2>${esc(t.summary)}</h2><p class="pp-lead">${lead}</p></section>
@@ -1247,6 +1312,7 @@
     else document.title = T().doc;
     mountCar();
     syncHash();
+    st.sig = st.rows ? cur().map((q) => q.id).join(",") : "";
   }
   // ---------- overlays: evidence pop-out and figure lightbox (attached to <body>, outside the re-rendered view) ----------
   let ovl = null;
@@ -1615,6 +1681,203 @@
   function setGate(g) { if (st.gate === g) return; st.gate = g; render(); }
   function decide() { setGate(Flags && Flags.on("papers") ? "open" : "soon"); }
 
+  // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기) ----------
+  // Same model as the X explore view: Like toggles in place; Save toggles in place (a saved paper stays in the carousel and is collected under
+  // "담은 논문"); Dismiss removes the paper from the default view, slides the carousel on to the next one and offers Undo, and the dismissed
+  // papers can be viewed and restored under "버린 논문". Save and Dismiss exclude each other.
+  // Storage: localStorage (works signed out), plus cross-device sync through public.paper_state (see the sync section below).
+  const MK_KEY = "openpick-papers-marks-v1";
+  let mk = (() => { try { return normMarks(JSON.parse(localStorage.getItem(MK_KEY) || "null")); } catch (e) { return emptyMarks(); } })();
+  function marksStore() { try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* quota or private mode */ } syNote(); }
+  const actLabel = (k, on) => { const t = T(); return k === "like" ? t.like : k === "save" ? (on ? t.saveOn : t.save) : on ? t.hideOn : t.hide; };
+  const ACT_IC = { like: () => IC.heart, save: () => IC.bm, hide: () => IC.x };
+  function actBtn(k, id) {
+    const on = !!mk[MARK_FIELDS[k]][id], l = actLabel(k, on);
+    return `<button type="button" class="pp-act ${k}${on ? " on" : ""}" data-pp="mark" data-k="${k}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc(l)}" title="${esc(l)}">${ACT_IC[k]()}<span>${esc(l)}</span></button>`;
+  }
+  const actsHTML = (id, cls, elId) => `<div class="pp-acts ${cls}"${elId ? ` id="${elId}"` : ""} role="group" aria-label="${esc(T().actsL)}">${["like", "save", "hide"].map((k) => actBtn(k, id)).join("")}</div>`;
+  function paintAct(b, id) {
+    const k = b.dataset.k, on = !!mk[MARK_FIELDS[k]][id], l = actLabel(k, on);
+    b.dataset.id = id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", l); b.title = l;
+    const sp = b.querySelector("span"); if (sp) sp.textContent = l;
+  }
+  const paintActsFor = (id) => document.querySelectorAll(`.pp-act[data-id="${id}"]`).forEach((b) => paintAct(b, id));
+  function popAct(b, burst) {
+    if (!b || reduced()) return;
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    if (burst) { const s = document.createElement("span"); s.className = "pp-burst"; s.setAttribute("aria-hidden", "true"); s.innerHTML = "<i></i><i></i><i></i><i></i><i></i><i></i>"; b.appendChild(s); setTimeout(() => s.remove(), 700); }
+  }
+
+  // ----- toast with Undo (same look as the X explore toast) -----
+  let toastEl = null, toastT = 0, toastUndo = null;
+  function hideToast() { clearTimeout(toastT); toastUndo = null; if (toastEl) toastEl.hidden = true; }
+  function toast(msg, undo, bad) {
+    const t = T();
+    if (!toastEl) {
+      toastEl = document.createElement("div"); toastEl.className = "pp-toast"; toastEl.id = "ppToast"; toastEl.setAttribute("role", "status"); toastEl.setAttribute("aria-live", "polite"); toastEl.hidden = true;
+      toastEl.addEventListener("click", (e) => { if (e.target.closest("[data-pp=undo]") && toastUndo) { const f = toastUndo; hideToast(); f(); } });
+      document.body.appendChild(toastEl);
+    }
+    toastUndo = undo || null;
+    toastEl.classList.toggle("above-dock", st.view === "car" && !openId() && !!document.querySelector(".ps-dock"));
+    toastEl.innerHTML = `<span class="pp-tico${bad ? " bad" : ""}">${bad ? IC.x : IC.check}</span><span class="pp-tmsg">${esc(msg)}</span>${undo ? `<button type="button" data-pp="undo">${esc(t.undo)}</button>` : ""}`;
+    toastEl.hidden = false; toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
+    clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 5200 : 2600);
+  }
+
+  // ----- applying a mark -----
+  const curPosterId = () => { const el = psCur(); return el ? el.dataset.id || "" : ""; };
+  const byId = (id) => (st.rows ? st.rows.find((r) => r.id === id) : null);
+  function psNavState(n) { document.querySelectorAll(".ps-nav, .ps-side, .ps-cnt").forEach((b) => { b.disabled = n < 2; }); }
+  // the list under the carousel changed (dismiss / restore / remote change): rebuild the story bar and slide to the paper at index i
+  function psResync(i, dir) {
+    const list = posterList(), n = list.length;
+    if (!n || !document.getElementById("psScroll")) { render(); return; }
+    const story = document.getElementById("psStory"); if (story) story.innerHTML = storyHTML(list);
+    psNavState(n);
+    psShow(i, dir || 1);
+    st.sig = list.map((q) => q.id).join(",");
+  }
+  function markPaper(id, kind, from) {
+    const p = byId(id); if (!p || !MARK_FIELDS[kind]) return;
+    const t = T(), detail = !!openId();
+    const idx = !detail && st.view === "car" ? posterList().findIndex((q) => q.id === id) : -1;
+    const prev = { liked: !!mk.liked[id], saved: !!mk.saved[id], hidden: !!mk.hidden[id] };
+    const on = toggleMark(mk, kind, id);
+    marksStore();
+    paintActsFor(id); refreshChips();
+    if (kind === "like") { if (on) popAct(from, true); return; }
+    popAct(from, false);
+    const stays = detail ? !(kind === "hide" && on) : inBox(id, mk, st.box);
+    const msg = kind === "save" ? (on ? t.toastSaved : t.toastUnsaved) : on ? t.toastHidden : t.toastRestored;
+    toast(msg, !stays || (kind === "hide" && on) ? () => undoMarks(id, prev) : null, kind === "hide" && on);
+    if (stays) return;
+    if (detail) { goList(); return; }
+    if (st.view === "car" && idx >= 0 && document.getElementById("psScroll")) { const n = posterList().length; if (n) psResync(idx % n, 1); else render(); }
+    else leaveCard(id);
+  }
+  // list view: the card shrinks away, then the grid is rebuilt
+  function leaveCard(id) {
+    const card = document.querySelector(`.pp-card:has(.pp-act[data-id="${id}"])`);
+    if (!card || reduced() || !card.animate) { render(); return; }
+    const a = card.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.94)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
+    let done = false; const go = () => { if (done) return; done = true; render(); };
+    a.finished.then(go, go); setTimeout(go, 400);
+  }
+  function goList() {
+    if (st.fromList) history.back();
+    else { history.replaceState(null, "", location.pathname + location.search); render(); }
+  }
+  function undoMarks(id, prev) {
+    for (const f of ["liked", "saved", "hidden"]) { if (prev[f]) mk[f][id] = true; else delete mk[f][id]; }
+    marksStore(); hideToast(); refreshChips();
+    const i = cur().findIndex((q) => q.id === id);
+    if (openId()) { render(); return; }
+    if (i < 0) { render(); return; }
+    if (st.view === "car" && document.getElementById("psScroll")) { st.ci = i; psResync(i, -1); }
+    else { st.ci = i; render(); }
+    paintActsFor(id);
+  }
+  function setBox(v) { st.box = v && st.box !== v ? v : ""; st.ci = 0; st.ps = 0; hideToast(); render(); }
+  // marks changed from outside (another tab, another device): refresh chips and buttons, rebuild only when the visible list changed
+  function marksChanged() {
+    if (st.gate !== "open" || !st.rows) return;
+    refreshChips();
+    const sig = cur().map((q) => q.id).join(",");
+    if (sig !== st.sig && !openId()) {
+      const keep = curPosterId(), list = cur(), i = list.findIndex((q) => q.id === keep);
+      st.ci = i >= 0 ? i : Math.min(st.ci, Math.max(0, list.length - 1)); st.ps = i >= 0 ? st.ps : 0;
+      render();
+    } else document.querySelectorAll(".pp-act").forEach((b) => paintAct(b, b.dataset.id));
+  }
+  if (typeof root.addEventListener === "function") root.addEventListener("storage", (e) => { if (e.key !== MK_KEY) return; try { mk = normMarks(JSON.parse(e.newValue || "null")); } catch (err) { return; } marksChanged(); });
+
+  // ---------- cross-device sync ----------
+  // Same pure merge as the X explore view (sync-core.js: last write wins per mark, an un-save / un-dismiss is a real write that beats an older
+  // "true"), but kept in its OWN table, public.paper_state (one row per user, same RLS), so paper marks can never collide with X post ids and an
+  // X client rewriting its user_state document can never drop them. The Supabase session is the one the home page signs in with; a signed-out
+  // browser just keeps its marks in localStorage.
+  const SYNC_KEY = "openpick-papers-sync-v1", SYNC_TABLE = "paper_state";
+  const sy = { doc: null, client: null, user: null, status: "local", busy: false, again: false, pushT: 0, retryT: 0, fails: 0, lastSync: 0, lastPull: 0, channel: null };
+  const syView = () => ({ liked: mk.liked, saved: mk.saved, hidden: mk.hidden, seen: {} });
+  function syStore() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ doc: sy.doc, lastSync: sy.lastSync })); } catch (e) { /* ignore */ } }
+  function syInit() {
+    if (!SyncCore || sy.doc) return;
+    let meta = null; try { meta = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); } catch (e) { meta = null; }
+    if (meta && meta.doc) { sy.doc = SyncCore.normalize(meta.doc); sy.lastSync = meta.lastSync || 0; }
+    else { sy.doc = SyncCore.applyLocal(SyncCore.emptyDoc(), syView(), Date.now(), { legacy: true }).doc; syStore(); }
+  }
+  const syLabel = () => { const t = T(); return !sy.user ? t.syLocal : sy.status === "syncing" ? t.syBusy : sy.status === "offline" ? t.syOff : sy.status === "error" ? t.syErr : t.syDone; };
+  function syPaint() { document.querySelectorAll(".pp-bn-sy").forEach((el) => { el.textContent = syLabel(); el.className = "pp-bn-sy sy-" + sy.status; }); }
+  function sySet(v) { sy.status = v; syPaint(); }
+  function sySchedule(ms) { clearTimeout(sy.pushT); sy.pushT = setTimeout(syCycle, ms); }
+  // called after every local change
+  function syNote() {
+    if (!SyncCore) return;
+    syInit();
+    const r = SyncCore.applyLocal(sy.doc, syView(), Date.now());
+    if (!r.changed) return;
+    sy.doc = r.doc; syStore();
+    if (sy.user) sySchedule(1200);
+  }
+  function syAdopt(merged) {
+    sy.doc = merged; syStore();
+    const v = SyncCore.project(merged), keys = (m) => Object.keys(m).sort().join(",");
+    let ch = false;
+    for (const f of ["liked", "saved", "hidden"]) if (keys(mk[f]) !== keys(v[f])) { mk[f] = v[f]; ch = true; }
+    if (ch) { mk = normMarks(mk); try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* ignore */ } marksChanged(); }
+  }
+  async function syCycle() {
+    if (!SyncCore || !sy.client || !sy.user) return;
+    if (sy.busy) { sy.again = true; return; }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { sySet("offline"); return; }
+    sy.busy = true; clearTimeout(sy.pushT); clearTimeout(sy.retryT);
+    try {
+      let pushed = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const sel = await sy.client.from(SYNC_TABLE).select("state, updated_at").maybeSingle();
+        if (sel.error) throw sel.error;
+        const row = sel.data;
+        const merged = SyncCore.prune(SyncCore.merge(sy.doc, row ? row.state : null), Date.now());
+        syAdopt(merged); // no await between merge and adopt, so a local edit is never lost
+        if (row && SyncCore.same(merged, row.state)) { pushed = merged; break; }
+        sySet("syncing");
+        let res;
+        if (!row) res = await sy.client.from(SYNC_TABLE).insert({ state: merged }).select("updated_at");
+        else res = await sy.client.from(SYNC_TABLE).update({ state: merged }).eq("user_id", sy.user.id).eq("updated_at", row.updated_at).select("updated_at");
+        if (res.error) { if (res.error.code === "23505") continue; throw res.error; } // another device created the row first: merge again
+        if (res.data && res.data.length) { pushed = merged; break; }
+        // 0 rows: another device wrote in between, loop to merge again
+      }
+      if (!pushed) throw new Error("busy");
+      sy.fails = 0; sy.lastSync = Date.now(); syStore(); sySet("synced");
+      if (!SyncCore.same(sy.doc, pushed)) sy.again = true; // edits made while we were talking to the server
+    } catch (e) {
+      sy.fails++;
+      const off = (typeof navigator !== "undefined" && navigator.onLine === false) || /fetch|network|load failed/i.test(String((e && e.message) || e));
+      sySet(off ? "offline" : "error");
+      sy.retryT = setTimeout(syCycle, Math.min(120000, 8000 * 2 ** Math.min(sy.fails, 4)));
+    } finally {
+      sy.busy = false;
+      if (sy.again) { sy.again = false; sySchedule(1200); }
+    }
+  }
+  function syStart(client, user) {
+    if (!SyncCore || !client || !user || typeof client.from !== "function") return;
+    if (sy.user && sy.user.id === user.id) return;
+    syInit(); sy.client = client; sy.user = user; sySet("syncing"); syCycle();
+    try {
+      let t = 0;
+      sy.channel = client.channel("paper_state_" + user.id)
+        .on("postgres_changes", { event: "*", schema: "public", table: SYNC_TABLE, filter: "user_id=eq." + user.id }, (pl) => {
+          if (SyncCore.isEcho && SyncCore.isEcho(pl, sy.doc)) return; // our own write, or a no-op from elsewhere
+          clearTimeout(t); t = setTimeout(syCycle, 400);
+        }).subscribe();
+    } catch (e) { sy.channel = null; }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - sy.lastPull > 4000) { sy.lastPull = Date.now(); syCycle(); } });
+    root.addEventListener("online", () => syCycle());
+  }
+
   // ----- session check: the same Supabase session as the home page, asked fresh from the server -----
   function loadLib() {
     if (root.supabase && root.supabase.createClient) return Promise.resolve();
@@ -1635,6 +1898,7 @@
       const { data } = await c.auth.getSession();
       const user = data && data.session && data.session.user;
       if (!user) { Flags.setAdmin(false); return decide(); }
+      syStart(c, user);
       const r = await c.rpc("is_admin");
       if (!r.error) Flags.setAdmin(r.data === true, user.id); // unreachable: keep this browser's cached answer, like the home page
     } catch (e) { /* offline: the cached answer stays */ }
@@ -1674,8 +1938,10 @@
       const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
       const a = el.dataset.pp;
       if (a === "sort") { st.sort = el.dataset.v; st.ci = 0; st.ps = 0; render(); }
-      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.ci = 0; st.ps = 0; render(); }
+      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.ci = 0; st.ps = 0; if (el.classList.contains("pp-btn")) st.box = ""; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
+      else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
+      else if (a === "box") { setBox(el.dataset.v || ""); }
       else if (a === "abs") { st.absOpen = !st.absOpen; render(); }
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }

@@ -299,7 +299,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=24/.test(html) && /papers\.js\?v=23/.test(html));
+  assert.ok(/papers\.css\?v=25/.test(html) && /papers\.js\?v=24/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -340,5 +340,65 @@ t("share pages papers/p/<id>/: rich og card per language (1200x630 jpg on HF, <i
       'name="twitter:title"', 'name="twitter:description"', 'property="og:title"', 'property="og:description"', 'http-equiv="refresh" content="0; url=' + go + '"', 'location.replace("' + go + '")']) assert.ok(h.includes(k), id + " " + sub + " " + k);
     assert.ok(!/content="">/.test(h));
   }
+});
+
+// ---- marks: Like / Save / Dismiss (공감 · 담기 · 버리기) ----
+const Sync = require("../sync-core.js");
+t("marks: Save and Dismiss exclude each other, Like is independent, toggling twice undoes", () => {
+  const m = P.emptyMarks();
+  assert.strictEqual(P.toggleMark(m, "like", "2612.00001"), true);
+  assert.strictEqual(P.toggleMark(m, "save", "2612.00001"), true);
+  assert.deepStrictEqual([!!m.liked["2612.00001"], !!m.saved["2612.00001"], !!m.hidden["2612.00001"]], [true, true, false]);
+  assert.strictEqual(P.toggleMark(m, "hide", "2612.00001"), true); // dismiss clears save, keeps like
+  assert.deepStrictEqual([!!m.liked["2612.00001"], !!m.saved["2612.00001"], !!m.hidden["2612.00001"]], [true, false, true]);
+  assert.strictEqual(P.toggleMark(m, "save", "2612.00001"), true); // save clears dismiss
+  assert.deepStrictEqual([!!m.saved["2612.00001"], !!m.hidden["2612.00001"]], [true, false]);
+  assert.strictEqual(P.toggleMark(m, "save", "2612.00001"), false);
+  assert.strictEqual(P.toggleMark(m, "nope", "x"), false); assert.strictEqual(P.toggleMark(m, "like", ""), false);
+});
+t("marks: normMarks keeps only true flags on well-formed ids and never both saved and dismissed", () => {
+  const m = P.normMarks({ liked: { "2612.00001": true, "bad id": true, "2612.00002": false }, saved: { "2612.00003": true }, hidden: { "2612.00003": true, "2612.00004": 1 }, junk: 1 });
+  assert.deepStrictEqual(Object.keys(m.liked), ["2612.00001"]);
+  assert.deepStrictEqual(Object.keys(m.saved), []); assert.deepStrictEqual(Object.keys(m.hidden), ["2612.00003"]);
+  assert.deepStrictEqual(P.normMarks(null), P.emptyMarks()); assert.deepStrictEqual(P.normMarks("x"), P.emptyMarks());
+});
+t("marks: boxes - default hides dismissed, saved / hidden show only those; counts follow the rows", () => {
+  const m = P.normMarks({ liked: { a: true }, saved: { b: true, c: true }, hidden: { d: true } });
+  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "")), ["a", "b", "c", "e"]);
+  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "saved")), ["b", "c"]);
+  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "hidden")), ["d"]);
+  assert.deepStrictEqual(P.boxCounts([{ id: "a" }, { id: "b" }, { id: "d" }, { id: "zz" }], m), { saved: 1, hidden: 1, liked: 1 });
+});
+t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
+  assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
+  const view = (o) => Object.assign({ liked: {}, saved: {}, hidden: {}, seen: {} }, o);
+  const a = Sync.applyLocal(Sync.emptyDoc(), view({ saved: { "2612.00001": true }, liked: { "2612.00002": true } }), 1000).doc;
+  const b = Sync.applyLocal(Sync.emptyDoc(), view({ hidden: { "2612.00003": true } }), 2000).doc;
+  let merged = Sync.merge(a, b), p = Sync.project(merged);
+  assert.deepStrictEqual([Object.keys(p.saved), Object.keys(p.liked), Object.keys(p.hidden)], [["2612.00001"], ["2612.00002"], ["2612.00003"]]);
+  // device A un-saves later: the newer false beats B's older true
+  const a2 = Sync.applyLocal(merged, view({ liked: { "2612.00002": true }, hidden: { "2612.00003": true } }), 3000).doc;
+  p = Sync.project(Sync.merge(merged, a2)); assert.deepStrictEqual(Object.keys(p.saved), []);
+  // an older true from a stale device does not resurrect it
+  p = Sync.project(Sync.merge(Sync.merge(merged, a2), a)); assert.deepStrictEqual(Object.keys(p.saved), []);
+  // restore from the dismissed box
+  const a3 = Sync.applyLocal(a2, view({ liked: { "2612.00002": true } }), 4000).doc;
+  p = Sync.project(Sync.merge(Sync.merge(merged, a2), a3)); assert.deepStrictEqual(Object.keys(p.hidden), []);
+  // a paper id can never be mistaken for an X post id by the X document (X ids are 18-19 digit numbers; arXiv ids contain a dot)
+  assert.ok(!/^\d{15,}$/.test("2612.00001"));
+});
+t("marks: the papers page keeps its marks in its own keys and table, never in the X explore keys or user_state", () => {
+  const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "../papers/papers.js"), "utf8");
+  assert.ok(src.includes('"openpick-papers-marks-v1"') && src.includes('"openpick-papers-sync-v1"') && src.includes('"paper_state"'));
+  assert.ok(!/from\("user_state"\)/.test(src) && !src.includes('"openpick-x-sync-v1"'));
+  const mig = fs.readFileSync(require("path").join(__dirname, "../../supabase/migrations/20261212050000_paper_state.sql"), "utf8");
+  assert.ok(/create table if not exists public\.paper_state/.test(mig) && /enable row level security/.test(mig) && /auth\.uid\(\)\) = user_id/.test(mig) && !/drop table|drop column|alter table public\.user_state/i.test(mig));
+});
+t("marks: the carousel buttons sit in the top strip, outside the poster (full-poster PNG stays pure) and the page loads sync-core", () => {
+  const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "../papers/papers.js"), "utf8"), html = fs.readFileSync(require("path").join(__dirname, "../papers/index.html"), "utf8");
+  const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
+  assert.ok(!/actsHTML|pp-act/.test(poster));
+  assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=24/.test(html));
 });
 console.log(`papers: ${n} tests passed`);
