@@ -871,7 +871,7 @@
   let spyRaf = 0;
   function psSpyLater() { if (spyRaf) return; spyRaf = requestAnimationFrame(() => { spyRaf = 0; psSpy(); }); }
   function psPaint(scroll) {
-    const post = document.querySelector(".ps-poster"); if (!post) return;
+    const post = psCur(); if (!post) return;
     const k = st.ps;
     post.dataset.focus = String(k);
     psDockPaint();
@@ -883,24 +883,87 @@
     box.scrollTo({ top: Math.max(0, top), behavior: beh });
   }
   function psGo(k) { st.ps = Math.max(0, Math.min(4, k | 0)); st.spy = 0; spyHold = st.ps ? 0 : performance.now() + 1100; psPaint(true); if (!st.ps) setTimeout(psSpy, 1150); }
+  const psCur = () => document.querySelector("#psScroll > .ps-poster:not(.ps-leaving)");
+  // ---------- paper-to-paper transition: the same directional vertical cover as the X explore carousel (app.css "carousel v2") ----------
+  // next (→, next, swipe left, a later paper in the story bar / jump list): the current poster sinks down (moves down 14% of the
+  // visible poster area, scales to .94, fades) while the next poster comes in from above on top of it and covers it.
+  // previous (←, prev, swipe right, an earlier paper): the current poster rises up and fades on top while the previous poster rises from below.
+  // Transform + opacity only, .46 s in / .44 s out, cubic-bezier(.25,.9,.3,1); reduced motion: a simple crossfade.
+  const PS_SLIDE_MS = 440;
+  let psAnimT = 0;
+  function psRetire(box, old, kind) {
+    // a poster still sliding out from an earlier, faster change goes at once
+    box.querySelectorAll(":scope > .ps-leaving").forEach((n) => { if (n !== old) n.remove(); });
+    const from = getComputedStyle(old).transform, fromOp = getComputedStyle(old).opacity;
+    const drag = old.style.translate; // mid-drag feedback (touch) continues into the exit instead of snapping
+    const sc = box.scrollTop; // read before the poster leaves the flow (taking it out resets the scroll position)
+    old.getAnimations().forEach((a) => { try { a.cancel(); } catch (e) { /* ignore */ } });
+    clearTimeout(old._tswT);
+    old.style.transition = ""; old.style.translate = ""; old.style.opacity = "";
+    old.classList.remove("ps-cover-in", "ps-rise-in");
+    old.classList.add("ps-leaving");
+    old.classList.toggle("ps-leave-prev", kind === "prev");
+    // pin the leaving poster where it is on screen and clip it to the visible slice of the poster, so it leaves like a full-screen card
+    const cs = getComputedStyle(box), vh = box.clientHeight;
+    old.style.top = (parseFloat(cs.paddingTop) || 0) - sc + "px";
+    old.style.clipPath = "inset(" + sc + "px 0 " + Math.max(0, old.offsetHeight - sc - vh) + "px 0)";
+    old.style.left = (parseFloat(cs.paddingLeft) || 0) + "px";
+    old.style.width = old.offsetWidth + "px";
+    box.style.setProperty("--ps-vh", vh + "px");
+    let start = { transform: "none", opacity: 1 };
+    if (from && from !== "none") start.transform = from;
+    const op = parseFloat(fromOp); if (isFinite(op)) start.opacity = op;
+    let moved = 0;
+    try { const m = new DOMMatrixReadOnly(start.transform === "none" ? undefined : start.transform); moved = Math.abs(m.m42) / Math.max(1, vh); } catch (e) { moved = 0; }
+    const dur = Math.round(PS_SLIDE_MS * Math.max(0.35, 1 - moved));
+    const ease = "cubic-bezier(.25, .9, .3, 1)";
+    const dx = drag ? "translateX(" + drag.split(" ")[0] + ") " : "";
+    if (old.animate) {
+      if (reduced()) old.animate([{ opacity: start.opacity }, { opacity: 0 }], { duration: 300, easing: "ease", fill: "forwards" });
+      else if (kind === "prev") old.animate([start, { transform: dx + "translate3d(0, " + (-vh) + "px, 0)", opacity: 0 }], { duration: dur, easing: ease, fill: "forwards" });
+      else old.animate([start, { transform: dx + "translate3d(0, " + (vh * 0.14).toFixed(1) + "px, 0) scale(.94)", opacity: 0 }], { duration: dur, easing: ease, fill: "forwards" });
+    }
+    old.setAttribute("aria-hidden", "true");
+    old.inert = true;
+    let gone = false;
+    const done = () => { if (gone) return; gone = true; old.remove(); if (!box.querySelector(":scope > .ps-leaving")) { box.classList.remove("ps-anim"); box.style.removeProperty("--ps-vh"); } };
+    setTimeout(done, PS_SLIDE_MS + 260);
+  }
   // show paper i (previous / next / story segment / jump list); the spotlight goes back to the overview and the poster to its top
   function psShow(i, d) {
     const list = posterList(), n = list.length; if (!n) return;
+    const was = st.ci;
     i = mod(i, n); if (i === st.ci && !d) return;
     closeShare();
+    // direction of the transition: the button / key / swipe direction, else where the target sits in the list
+    const dir = d || (i === was ? 0 : i > was ? 1 : -1);
     st.ci = i; st.ps = 0; st.spy = 0;
     const sec = document.querySelector(".ps-car"); if (!sec) { render(); return; }
     const act = document.activeElement, inFl = act && act.closest && act.closest(".ps-side"), inPn = act && act.closest && act.closest(".ps-pn");
     const box = document.getElementById("psScroll"), p = list[st.ci], P = posterOf(p), s = pst();
-    if (box) { box.innerHTML = posterArticle(p, P); box.scrollTop = 0; }
+    const old = box && psCur();
+    const slide = !!(box && old && dir && old.animate);
+    if (box) {
+      if (slide) {
+        psRetire(box, old, dir < 0 ? "prev" : "next");
+        old.insertAdjacentHTML("afterend", posterArticle(p, P));
+        const fresh = psCur();
+        fresh.classList.add(dir < 0 ? "ps-rise-in" : "ps-cover-in");
+        fresh.addEventListener("animationend", (e) => { if (e.target === fresh) fresh.classList.remove("ps-cover-in", "ps-rise-in"); });
+        box.classList.add("ps-anim");
+        clearTimeout(psAnimT);
+        psAnimT = setTimeout(() => { if (box.isConnected && !box.querySelector(":scope > .ps-leaving")) { box.classList.remove("ps-anim"); box.style.removeProperty("--ps-vh"); } }, PS_SLIDE_MS + 320);
+      } else { box.querySelectorAll(":scope > .ps-leaving").forEach((x) => x.remove()); box.classList.remove("ps-anim"); box.innerHTML = posterArticle(p, P); }
+      box.scrollTop = 0;
+    }
     const c = document.getElementById("psCnt"); if (c) { c.innerHTML = `<b>${st.ci + 1}</b> / ${n}`; c.setAttribute("aria-label", s.jumpOpen + " · " + s.cnt(st.ci + 1, n)); }
     document.querySelectorAll("#psStory .ps-seg").forEach((b, j) => { b.classList.toggle("on", j === st.ci); b.classList.toggle("past", j < st.ci); if (j === st.ci) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
     const tp = document.getElementById("psTipP"), tn = document.getElementById("psTipN");
     if (tp) tp.innerHTML = psTipHTML(list, st.ci, -1);
     if (tn) tn.innerHTML = psTipHTML(list, st.ci, 1);
     psPaint(false);
-    const post = document.querySelector(".ps-poster");
-    if (post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    const post = psCur();
+    if (!slide && post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     syncHash();
     if (d && (inFl || inPn)) { const b = document.querySelector(inFl ? `.ps-side[data-d="${d}"]` : `.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
   }
@@ -1449,11 +1512,12 @@
       if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { car.swipedAt = performance.now(); step(dx < 0 ? 1 : -1); }
     };
     view.addEventListener("pointerup", up); view.addEventListener("pointercancel", () => { d = null; });
-    // poster: a horizontal swipe on the poster moves to the next / previous paper; vertical moves scroll the poster
+    // poster: a horizontal swipe on the poster moves to the next / previous paper; vertical moves scroll the poster.
+    // Pen keeps the simple pointer swipe; touch uses the X explore carousel's touch swipe below (drag feedback + direction lock).
     let ps = null;
     view.addEventListener("pointerdown", (e) => {
       const box = e.target.closest && e.target.closest("#psScroll");
-      if (!box || e.pointerType === "mouse" || (e.button != null && e.button > 0) || e.target.closest(".ps-rps, .ps-dock, .ps-top, .ps-side")) { ps = null; return; }
+      if (!box || e.pointerType !== "pen" || (e.button != null && e.button > 0) || e.target.closest(".ps-rps, .ps-dock, .ps-top, .ps-side")) { ps = null; return; }
       ps = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     view.addEventListener("pointerup", (e) => {
@@ -1463,6 +1527,90 @@
       if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { car.swipedAt = performance.now(); psPaper(dx < 0 ? 1 : -1); }
     });
     view.addEventListener("pointercancel", () => { ps = null; });
+    // touch swipe, same as the X explore carousel: touchstart / touchmove / touchend / touchcancel, one finger only. Once the finger
+    // has moved ~11px the gesture is locked: mostly vertical -> the poster scrolls as usual; clearly horizontal -> the poster follows
+    // the finger a little (up to 64px, slight fade), and on release a swipe past 48px (or a quick flick) moves to the next / previous paper.
+    const tsw = { s: null };
+    const TSW_LOCK = 11, TSW_DIST = 48, TSW_FLICK = 32;
+    const tswBlocked = () => !!(shareMenu || sheet || ovl) || posterList().length < 2;
+    function tswInnerScrolls(target, card, dx) {
+      for (let el = target; el && el !== card && el.nodeType === 1; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          const ox = getComputedStyle(el).overflowX;
+          if (ox === "auto" || ox === "scroll") {
+            const max = el.scrollWidth - el.clientWidth;
+            if (dx < 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 1) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function tswClear(card, animate) {
+      if (!card) return;
+      clearTimeout(card._tswT);
+      if (animate && card.isConnected && !reduced()) {
+        card.style.transition = "translate .2s cubic-bezier(.2,.8,.2,1), opacity .2s ease";
+        card.style.translate = ""; card.style.opacity = "";
+        card._tswT = setTimeout(() => { card.style.transition = ""; card.style.translate = ""; card.style.opacity = ""; }, 240);
+      } else { card.style.transition = ""; card.style.translate = ""; card.style.opacity = ""; }
+    }
+    function tswAbort() { const s = tsw.s; tsw.s = null; if (s && s.moved) tswClear(s.card, true); }
+    view.addEventListener("touchstart", (e) => {
+      if (tsw.s) { tswAbort(); return; } // a second finger (pinch) ends the gesture
+      if (e.touches.length !== 1 || tswBlocked()) return;
+      const t = e.target;
+      const box = t.closest && t.closest("#psScroll");
+      const card = box && psCur();
+      if (!card || !card.contains(t) || (t.closest && t.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"))) return;
+      const p = e.touches[0];
+      tsw.s = { id: p.identifier, x: p.clientX, y: p.clientY, t: performance.now(), card, target: t, lock: "", moved: false };
+    }, { passive: true });
+    view.addEventListener("touchmove", (e) => {
+      const s = tsw.s;
+      if (!s) return;
+      if (e.touches.length !== 1) { tswAbort(); return; }
+      const p = e.touches[0];
+      if (p.identifier !== s.id) return;
+      const dx = p.clientX - s.x, dy = p.clientY - s.y;
+      if (!s.lock) {
+        const ax = Math.abs(dx), ay = Math.abs(dy);
+        if (Math.max(ax, ay) < TSW_LOCK) return;
+        if (ay >= ax) s.lock = "v";
+        else if (ax > ay * 1.25) s.lock = tswInnerScrolls(s.target, s.card, dx) ? "inner" : "h";
+        else if (Math.max(ax, ay) > 26) s.lock = "v"; // diagonal: leave it to the page
+        else return;
+      }
+      if (s.lock !== "h") return;
+      if (e.cancelable) e.preventDefault();
+      const card = s.card;
+      if (!card.isConnected) return;
+      if (!s.moved) { clearTimeout(card._tswT); card.style.transition = ""; }
+      s.moved = true;
+      const follow = Math.max(-64, Math.min(64, dx * 0.32));
+      card.style.translate = follow.toFixed(1) + "px 0";
+      card.style.opacity = String(1 - Math.min(0.16, Math.abs(dx) / 1000));
+    }, { passive: false });
+    view.addEventListener("touchend", (e) => {
+      const s = tsw.s;
+      if (!s) return;
+      tsw.s = null;
+      const p = [...e.changedTouches].find((c) => c.identifier === s.id) || e.changedTouches[0];
+      const dx = p ? p.clientX - s.x : 0, dy = p ? p.clientY - s.y : 0;
+      const dt = performance.now() - s.t;
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      let lock = s.lock;
+      if (!lock && Math.max(ax, ay) >= TSW_LOCK) lock = ax > ay * 1.25 ? (tswInnerScrolls(s.target, s.card, dx) ? "inner" : "h") : "v";
+      const flick = dt <= 280 && ax >= TSW_FLICK && ax / Math.max(dt, 1) >= 0.3;
+      const go = lock === "h" && (ax >= TSW_DIST || flick) && ax > ay * 1.25 && !tswBlocked();
+      if (go) {
+        tswClear(s.card, false);
+        car.swipedAt = performance.now();
+        psPaper(dx < 0 ? 1 : -1);
+        return;
+      }
+      if (s.moved) tswClear(s.card, true);
+    });
+    view.addEventListener("touchcancel", tswAbort);
   }
   function setGate(g) { if (st.gate === g) return; st.gate = g; render(); }
   function decide() { setGate(Flags && Flags.on("papers") ? "open" : "soon"); }

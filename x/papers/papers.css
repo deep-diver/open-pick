@@ -1034,3 +1034,25 @@ a.ps-ckr:hover { border-color: var(--line2); }
 }
 html.ps-sheet-open, html.ps-sheet-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .ps-sheet, .ps-spanel { transition: none; } }
+
+/* ===== paper-to-paper transition: the same directional vertical cover as the X explore carousel (app.css "carousel v2") =====
+   Next (→, next, swipe left, later paper): the current poster sinks down (moves down, scales down a little, fades) while the next
+   poster comes in from above on top of it and covers it.
+   Previous (←, prev, swipe right, earlier paper): the current poster rises up and fades on top while the previous poster rises from below.
+   Distances are the visible poster area (--ps-vh, set while a transition runs), so a tall poster moves like a full-screen card.
+   The scroll box clips only while a transition runs; it never scrolls sideways. Reduced motion: a simple crossfade. */
+.ps-scroll { position: relative; overflow-x: hidden; }
+.ps-scroll.ps-anim { overflow: hidden; }
+.ps-scroll > .ps-leaving { position: absolute; z-index: 1; height: var(--ps-vh, 100%); overflow: hidden; pointer-events: none; background-color: #0e0e18; }
+.ps-scroll > .ps-leaving.ps-leave-prev { z-index: 3; }
+.ps-scroll > .ps-poster:not(.ps-leaving) { position: relative; z-index: 2; }
+.ps-cover-in, .ps-rise-in { background-color: #0e0e18; }
+@keyframes ps-cover-in { from { transform: translate3d(0, calc(-1 * var(--ps-vh, 100%)), 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ps-rise-in { from { transform: translate3d(0, var(--ps-vh, 100%), 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ps-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.ps-cover-in { animation: ps-cover-in .46s cubic-bezier(.25, .9, .3, 1) both; }
+.ps-rise-in { animation: ps-rise-in .46s cubic-bezier(.25, .9, .3, 1) both; }
+.ps-cover-in, .ps-rise-in, .ps-leaving { will-change: transform, opacity; backface-visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .ps-cover-in, .ps-rise-in { animation: ps-fade-in .3s ease both; }
+}
