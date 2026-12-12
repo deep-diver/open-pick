@@ -608,7 +608,6 @@ a.pp-pg:hover { color: var(--ink); border-color: var(--line2); }
 .ps-htop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ps-scope { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 9px; border-radius: 9px; font-size: 14.5px; font-weight: 700; color: #bff5e6; background: rgba(127, 240, 208, .1); border: 1px solid rgba(127, 240, 208, .3); }
 .ps-scope .pp-i { width: 15px; height: 15px; }
-.ps-proto { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 9px; font-size: 13.5px; font-weight: 700; letter-spacing: .01em; color: #d9dcff; background: rgba(143, 152, 255, .14); border: 1px dashed rgba(143, 152, 255, .45); }
 .ps-id { margin-left: auto; font-family: var(--f-mono); font-size: 14px; color: var(--ink3); white-space: nowrap; }
 .ps-title { margin: 14px 0 8px; font-family: var(--f-disp); font-weight: 800; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.14; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .ps-title a { color: var(--ink); text-decoration: none; }
@@ -808,7 +807,7 @@ a.ps-ckr:hover { border-color: var(--line2); }
 .ps-oneliner::before { content: ""; flex: none; width: 4px; align-self: stretch; min-height: 1.1em; margin: 3px 0; border-radius: 2px; background: linear-gradient(180deg, #7ff0d0, #8f98ff); }
 @media (max-width: 959px) { .ps-oneliner { font-size: 17.5px; margin-bottom: 8px; } }
 @media (max-width: 599px) { .ps-oneliner { font-size: 16px; gap: 8px; margin-bottom: 8px; } }
-@media (min-width: 600px) and (max-width: 959px) { .ps-oneliner { font-size: 16.5px; } }
+@media (min-width: 600px) and (max-width: 959px) { .ps-oneliner { font-size: 16px; } .ps-steps button { padding: 0 10px; } }
 
 /* poster: per-section 근거 / Evidence button (replaces the header 자세히 / Details button) */
 .ps-sh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
@@ -819,3 +818,58 @@ a.ps-ckr:hover { border-color: var(--line2); }
 .ps-evb b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; font-size: 12.5px; color: #0b0b12; background: #dfe2ff; }
 .ps-evclaim { margin: 0; }
 @media (max-width: 599px) { .ps-evb { height: 32px; padding: 0 10px; font-size: 14px; } .ps-sh { gap: 8px; } .ps-sh .ps-h { font-size: 18px; } }
+
+/* ===== 13-paper carousel: data-driven posters (row.poster) + paper-to-paper navigation ===== */
+.ps-scroll { touch-action: pan-y; }
+.ps-flowh { margin-bottom: 10px; }
+.ps-tiles.n-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ps-tiles.n-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ps-tilewrap { min-width: 0; margin-top: 16px; }
+.ps-s1 .ps-tilewrap:first-child, .ps-two > .ps-tilewrap { margin-top: 0; }
+.ps-tile em.ps-tilepg { display: block; margin-top: 7px; font-style: normal; }
+.ps-src { margin: 8px 0 0; display: flex; justify-content: flex-end; }
+.ps-two > .ps-tilewrap .ps-tiles { margin-top: 16px; }
+@media (min-width: 960px) { .ps-two > .ps-tilewrap .ps-tiles { margin-top: 0; } }
+/* stacked ratio bar: up to three segments */
+.ps-stack i b { white-space: nowrap; overflow: hidden; }
+.ps-stack i.sm b { display: none; }
+.ps-stack .sg-0 { background: linear-gradient(90deg, #7ff0d0, #5fd8bb); }
+.ps-stack .sg-1 { justify-content: flex-end; background: linear-gradient(90deg, #8f98ff, #a9a0ff); }
+.ps-stack .sg-2 { justify-content: flex-end; background: linear-gradient(90deg, #ffc977, #ffb547); }
+.ps-leg i.sg-0 { background: #7ff0d0; } .ps-leg i.sg-1 { background: #8f98ff; } .ps-leg i.sg-2 { background: #ffb547; }
+.ps-blk .ps-cap { margin-top: 12px; }
+/* bar charts: value column sized to the longest value; rank numbers only for real rankings */
+.ps-lb li { grid-template-columns: 18px minmax(0, 40%) minmax(0, 1fr) var(--lv, 44px); }
+.ps-lb.nonum li { grid-template-columns: minmax(0, 42%) minmax(0, 1fr) var(--lv, 44px); }
+.ps-lv { white-space: nowrap; }
+.ps-hbars li.hi .ps-ht i { background: linear-gradient(90deg, #7ff0d0, #5fd8bb); }
+/* bullet list */
+.ps-buls { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.ps-buls li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px 10px 14px; border-radius: 12px; border-left: 3px solid rgba(143, 152, 255, .6); background: rgba(143, 152, 255, .06); }
+.ps-buls p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink2); word-break: keep-all; overflow-wrap: anywhere; }
+.ps-lmnone { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 16px; line-height: 1.5; color: var(--ink3); background: rgba(255, 255, 255, .03); border: 1px dashed var(--line2); }
+.ps-ck.prom { color: #ffd28a; background: rgba(255, 181, 71, .14); border: 1px dashed rgba(255, 181, 71, .5); }
+.ps-rp.prom { color: #ffd28a; border-style: dashed; border-color: rgba(255, 181, 71, .45); }
+.ps-ckr .ps-pg { margin-left: 6px; }
+/* dock: ‹ n / N › moves between papers, the pill bar moves the spotlight inside the poster */
+.ps-bar { justify-content: space-between; padding: 0 8px; gap: 12px; }
+.ps-pn { flex: none; display: flex; align-items: center; gap: 4px; }
+.ps-pn .ps-cnt { min-width: 62px; text-align: center; }
+.ps-nav:disabled { opacity: .35; cursor: default; }
+.ps-sts { display: none; }
+@media (max-width: 599px) {
+  .ps-guide { display: none; }
+  .ps-bar { flex-wrap: wrap; height: auto; gap: 4px; padding: 5px; border-radius: 24px; }
+  .ps-steps { order: 1; flex: 1 1 100%; justify-content: space-between; gap: 2px; padding: 0; }
+  .ps-steps button { height: 36px; padding: 0 9px; font-size: 14px; }
+  .ps-stf { display: none; } .ps-sts { display: inline; }
+  .ps-pn { order: 2; flex: 1 1 100%; justify-content: space-between; }
+  .ps-tiles.n-3 { grid-template-columns: minmax(0, 1fr); }
+  .ps-tiles.n-3 .ps-tile { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; }
+  .ps-tiles.n-3 .ps-tile span { margin-top: 0; }
+  .ps-tiles.n-3 .ps-tile em.ps-tilepg { margin-top: 0; }
+  .ps-lb.nonum li { grid-template-columns: minmax(0, 1fr) var(--lv, 44px); grid-template-areas: "nm lv" "lt lt"; }
+  .ps-buls p { font-size: 15.5px; }
+}
+.ps-ckc .ps-ckv { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; line-height: 1.35; }
+.ps-ckc .ps-pg { flex: none; }

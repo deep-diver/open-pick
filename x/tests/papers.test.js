@@ -233,4 +233,38 @@ t("carousel is manual: no auto-advance, timer bar, timing popover or doodle over
   for (const k of ["requestAnimationFrame(tick", "ppProg", "pp-prog", "pp-set", "pp-dd", "pp-dcap", "setPaused", "TIMER_KEY"]) assert.ok(!src.includes(k), k);
   assert.ok(src.includes("defMedia") && src.includes('class="dk-bar"'));
 });
+t("normPoster keeps a valid poster and drops unknown/invalid blocks", () => {
+  const L = (s) => ({ ko: s + "k", en: s });
+  const sec = (i, extra) => Object.assign({ title: L("S" + i), blocks: [{ t: "summary" }, { t: "nope" }, { t: "bars", title: L("b"), max: 10, items: [{ l: "a", v: 5 }, { l: "b", v: 11 }] }] }, extra || {});
+  const p = { id: "2612.00001", poster: { v: 1, oneliner: L("one"), guides: [L("g"), L("g"), L("g"), L("g")], sections: [sec(1, { ev: ["s0", "k1", "bad"] }), sec(2), sec(3), sec(4, { evidence: [{ quote: "q", w: 10, h: 5, img: P.ASSET + "2612.00001/lim_0.webp", page: 3, claim: L("c") }, { quote: "q", w: 10, h: 5, img: "https://evil.example/x.webp", page: 1, claim: L("c") }] })] } };
+  const n = P.normPoster(p);
+  assert.ok(n); assert.strictEqual(n.oneliner.en, "one"); assert.strictEqual(n.sections.length, 4);
+  assert.deepStrictEqual(n.sections[0].ev, ["s0", "k1"]);
+  assert.deepStrictEqual(n.sections[0].blocks.map((b) => b.t), ["summary"]); // unknown type dropped; bars with only one in-range item dropped
+  assert.strictEqual(n.sections[3].evidence.length, 1); assert.strictEqual(n.sections[3].evidence[0].claim.ko, "ck");
+  assert.strictEqual(P.normPoster({ id: "x", poster: Object.assign({}, p.poster, { v: 2 }) }), null);
+  assert.strictEqual(P.normPoster({ id: "x", poster: Object.assign({}, p.poster, { sections: p.poster.sections.slice(0, 3) }) }), null);
+  assert.strictEqual(P.normPoster({ id: "x" }), null);
+});
+t("normPoster: nested two-blocks, split/scale guards", () => {
+  const L = (s) => ({ ko: s, en: s });
+  const base = (blocks) => ({ id: "2612.00001", poster: { v: 1, oneliner: L("o"), sections: [0, 1, 2, 3].map((i) => ({ title: L("t" + i), blocks: i ? [{ t: "summary" }] : blocks })) } });
+  let n = P.normPoster(base([{ t: "two", blocks: [{ t: "split", title: L("s"), segs: [{ n: 4, l: L("a") }, { n: 1, l: L("b") }] }, { t: "scale", title: L("c"), min: 0, max: 100, marks: [{ v: 40, k: "best", l: L("x") }, { v: 60, k: "ref", l: L("y") }], page: 3 }] }]));
+  assert.deepStrictEqual(n.sections[0].blocks[0].blocks.map((b) => b.t), ["split", "scale"]);
+  n = P.normPoster(base([{ t: "split", title: L("s"), segs: [{ n: 4, l: L("a") }] }]));
+  assert.strictEqual(n, null); // only block invalid -> section empty -> no poster
+  n = P.normPoster(base([{ t: "scale", title: L("c"), min: 0, max: 100, marks: [{ v: 140, k: "best", l: L("x") }] }, { t: "summary" }]));
+  assert.deepStrictEqual(n.sections[0].blocks.map((b) => b.t), ["summary"]);
+});
+t("barVal formats label, prefix, decimals and unit", () => {
+  assert.strictEqual(P.barVal({ dp: 2, prefix: "$" }, { v: 26.26 }, "en"), "$26.26");
+  assert.strictEqual(P.barVal({ unit: { ko: "점", en: " pts" } }, { v: 39.6 }, "ko"), "39.6점");
+  assert.strictEqual(P.barVal({}, { v: 45, d: "45/48" }, "en"), "45/48");
+  assert.strictEqual(P.barVal({}, { v: 20 }, "en"), "20");
+});
+t("poster source: generic renderer, no prototype badge, paper navigation wired", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  assert.ok(!src.includes("ps-proto") && !src.includes("psMove") && !src.includes("posterOn"));
+  assert.ok(src.includes('data-pp="pspaper"') && src.includes("function psPaper"));
+});
 console.log(`papers: ${n} tests passed`);
