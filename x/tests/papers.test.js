@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=29/.test(html) && /papers\.js\?v=28/.test(html));
+  assert.ok(/papers\.css\?v=30/.test(html) && /papers\.js\?v=28/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -547,10 +547,10 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app\.css\?v=52/.test(html) && /papers\.css\?v=29/.test(html) && /papers\.js\?v=28/.test(html));
+  assert.ok(/\/app\.css\?v=52/.test(html) && /papers\.css\?v=30/.test(html) && /papers\.js\?v=28/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
-  assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 480px\)[\s\S]*\.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
+  assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
 });
 t("header: KO and EN copy has the same keys, the help rows cover axes / daily / marks / sync / share / keys", () => {
   const ko = P.CHROME_I18N.ko, en = P.CHROME_I18N.en;

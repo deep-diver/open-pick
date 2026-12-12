@@ -1083,17 +1083,19 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
 .pp-hp-t { display: grid; gap: 2px; min-width: 0; }
 .pp-hp-t b { font-size: 15px; font-weight: 800; color: var(--ink); }
 .pp-hp-t small { font-size: 13.5px; line-height: 1.5; color: var(--ink2); word-break: keep-all; }
-@media (max-width: 480px) {
+@media (max-width: 639px) { /* phones and narrow windows: one compact row (the unfolded Fold 7 is wider and keeps the roomy row) */
   .pp-hero .hero-top { gap: 6px; }
   .pp-hero .brand { font-size: 15px; gap: 5px; }
   .pp-hero .brand .logo { width: 22px; height: 22px; }
-  .pp-hero .pp-home { display: none; } /* the logo and name already link home; the row stays one line */
+  .pp-hero .pp-home { width: 32px; height: 32px; padding: 0; justify-content: center; }
+  .pp-hero .pp-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .pp-hero .top-right { gap: 4px; }
   .pp-hero #bmcBtn, .pp-hero #syncBtn { width: 32px; height: 32px; padding: 0; justify-content: center; }
   .pp-hero .guide-btn { width: 32px; height: 32px; }
   .pp-hero .lang button { padding: 4px 8px; font-size: 12px; }
 }
-@media (max-width: 359px) {
+@media (max-width: 440px) { .pp-hero .pp-home { display: none; } } /* the logo and name already link home */
+@media (max-width: 379px) {
   .pp-hero .bname { display: none; }
   .pp-hero #bmcBtn, .pp-hero #syncBtn, .pp-hero .guide-btn { width: 30px; height: 30px; }
 }
