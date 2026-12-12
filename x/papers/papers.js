@@ -2,6 +2,7 @@
    The page checks the signed-in session with the server (public.is_admin) and the "papers" preview flag; only then does it
    download papers.jsonl. Everyone else gets a short "coming soon" note and no paper data.
    Data: papers/papers.jsonl in the HF dataset chansung/open-pick-media (one paper per line; schema in the collector runbook).
+   Reading list: /papers/#list=<id>,<id>,... opens a shared list (only those papers, banner with Save all / BibTeX / Markdown); the Saved view copies the same link, BibTeX or Markdown.
    Deep link: /papers/#car=<arXiv id> opens the carousel on that paper's poster (a legacy #paper=<id> is rewritten to #car=<id>). Pure helpers (parse/sort/filter) are exported for node tests. */
 (function (root, factory) {
   const api = factory(root);
@@ -93,6 +94,58 @@
   // which box a paper is in: the default view hides dismissed papers; "saved" / "hidden" show only those
   const inBox = (id, m, box) => (box === "saved" ? !!m.saved[id] : box === "hidden" ? !!m.hidden[id] : !m.hidden[id]);
   function boxCounts(rows, m) { let saved = 0, hidden = 0, liked = 0; for (const r of rows) { if (m.saved[r.id]) saved++; if (m.hidden[r.id]) hidden++; if (m.liked[r.id]) liked++; } return { saved, hidden, liked }; }
+  // ---- reading list: share link, BibTeX, Markdown (pure; node-tested) ----
+  const LIST_BASE = "https://openpick.dev/papers/";
+  const LIST_ID = /^\d{4}\.\d{4,6}$/, LIST_MAX = 100;
+  // "#list=a,b,c" -> valid arXiv ids in the URL's order, de-duplicated; unknown ids (when known is given) and junk are dropped
+  function parseListHash(hash, known) {
+    const m = String(hash || "").match(/^#?list=([^&]*)/); if (!m) return [];
+    let raw = m[1]; try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
+    const set = known ? (known instanceof Set ? known : new Set(known)) : null, seen = new Set(), out = [];
+    for (let id of raw.split(/[,\s]+/)) {
+      id = id.trim().replace(/v\d+$/, "");
+      if (!LIST_ID.test(id) || seen.has(id) || (set && !set.has(id))) continue;
+      seen.add(id); out.push(id); if (out.length >= LIST_MAX) break;
+    }
+    return out;
+  }
+  const buildListUrl = (ids, base) => (base || LIST_BASE) + "#list=" + [...new Set((ids || []).filter((x) => LIST_ID.test(String(x))))].join(",");
+  const absUrl = (id) => "https://arxiv.org/abs/" + id;
+  const BIB_SPECIAL = { "\\": "\\textbackslash{}", "^": "\\textasciicircum{}", "~": "\\textasciitilde{}" };
+  const bibEsc = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().replace(/[\\{}&%$#_^~]/g, (c) => BIB_SPECIAL[c] || "\\" + c);
+  const asciiKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  function bibKey(p) {
+    const a = String((p.authors || [])[0] || "").trim().split(/\s+/).pop(), yr = String(p.published || "").slice(0, 4);
+    return (asciiKey(a) || "paper") + (/^\d{4}$/.test(yr) ? yr : "") + "_" + String(p.id).replace(/\D/g, "");
+  }
+  function buildBibtex(papers) {
+    const list = (papers || []).filter((p) => p && p.id);
+    return list.map((p) => {
+      const yr = String(p.published || "").slice(0, 4), au = (p.authors || []).map((a) => bibEsc(a)).filter(Boolean);
+      if (p.author_count > au.length && au.length) au.push("others");
+      return ["@misc{" + bibKey(p) + ",", "  title={" + bibEsc(p.title) + "},", au.length ? "  author={" + au.join(" and ") + "}," : "", /^\d{4}$/.test(yr) ? "  year={" + yr + "}," : "",
+        "  eprint={" + p.id + "},", "  archivePrefix={arXiv},", "  url={" + absUrl(p.id) + "}", "}"].filter(Boolean).join("\n");
+    }).join("\n\n") + (list.length ? "\n" : "");
+  }
+  const mdEsc = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().replace(/([\\\[\]*_\x60])/g, "\\$1");
+  function oneLineOf(p, lang) {
+    const P = normPoster(p), o = P && P.oneliner, l = lang === "en" ? "en" : "ko";
+    const t = typeof o === "string" ? o : o ? o[l] || o.en || o.ko : "";
+    return String(t || (p.summary || {})[l] || "").replace(/\s+/g, " ").trim();
+  }
+  function buildMarkdown(papers, lang) {
+    const list = (papers || []).filter((p) => p && p.id);
+    return list.map((p) => {
+      const one = oneLineOf(p, lang);
+      return "- **[" + mdEsc(p.title) + "](" + absUrl(p.id) + ")**" + (one ? " — " + one : "") + " (\x60arXiv:" + p.id + "\x60)";
+    }).join("\n") + (list.length ? "\n" : "");
+  }
+  // header reproducibility pills: only what is public or promised (a missing item is never shown as a pill)
+  function headRepro(rp) {
+    const items = rp && rp.items ? rp.items : [], out = [];
+    for (const k of ["code", "data", "weights"]) { const it = items.find((x) => x.k === k); if (it && (it.status === "public" || it.status === "promised")) out.push(it); }
+    return out;
+  }
   const tagLabel = (t, lang) => (TAG[t] ? TAG[t][lang === "en" ? 1 : 0] : t);
 
   // ---- evidence, Figure 1 and concept sketch (fields added by collector steps 8-10) ----
@@ -318,7 +371,7 @@
     if (!(lineH > 0) || !(avail > 0)) return 0;
     return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
   }
-  const core = { MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  const core = { parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -358,6 +411,8 @@
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
       actsL: "논문 반응", like: "공감", save: "담기", saveOn: "담음", hide: "버리기", hideOn: "되돌리기",
       boxSaved: "담은 논문", boxHidden: "버린 논문", boxAll: "전체 논문 보기", boxNav: "보기 범위",
+      ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "담은 논문 내보내기",
+      lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "내 장바구니에 담기", lbSaved: (n) => `담았어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
       toastSaved: "담은 논문에 넣었어", toastUnsaved: "담기를 풀었어", toastHidden: "버렸어", toastRestored: "되돌렸어", undo: "되돌리기",
       emSavedT: "아직 담은 논문이 없어", emSavedP: "논문에서 담기를 누르면 여기에 모여.", emHiddenT: "버린 논문이 없어", emHiddenP: "버리기를 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
       emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
@@ -394,6 +449,8 @@
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
       actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Dismiss", hideOn: "Restore",
       boxSaved: "Saved", boxHidden: "Dismissed", boxAll: "Show all papers", boxNav: "View",
+      ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
+      lbT: (n) => `Shared reading list · ${n} paper${n === 1 ? "" : "s"}`, lbSave: "Save all to my list", lbSaved: (n) => `Saved (${n})`, lbAll: "Show all papers", lbL: "Shared reading list",
       toastSaved: "Saved for later", toastUnsaved: "Removed from saved", toastHidden: "Dismissed", toastRestored: "Restored", undo: "Undo",
       emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No dismissed papers", emHiddenP: "Papers you dismiss pile up here. You can restore them any time.",
       emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
@@ -451,7 +508,7 @@
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { spy: 0, gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", meta: null,
-    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", box: "", sig: "" };
+    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", box: "", sig: "", list: null, listRaw: "" };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -467,7 +524,27 @@
     const m = (location.hash || "").match(/^#paper=([\w.\-]+)/); if (!m) return;
     history.replaceState(history.state, "", location.pathname + location.search + "#car=" + encodeURIComponent(decodeURIComponent(m[1])));
   }
-  const cur = () => (st.rows ? sortPapers(st.rows.filter((p) => matchGroup(p, st.grp) && inBox(p.id, mk, st.box)), st.sort === "new" ? "new" : "trend") : []);
+  // a shared reading list (#list=...) shows exactly its papers, in the link's order, whatever was dismissed or filtered here
+  const cur = () => {
+    if (!st.rows) return [];
+    if (st.list) { const m = new Map(st.rows.map((r) => [r.id, r])); return st.list.map((id) => m.get(id)).filter(Boolean); }
+    return sortPapers(st.rows.filter((p) => matchGroup(p, st.grp) && inBox(p.id, mk, st.box)), st.sort === "new" ? "new" : "trend");
+  };
+  const savedPapers = () => (st.rows ? sortPapers(st.rows.filter((p) => mk.saved[p.id]), st.sort === "new" ? "new" : "trend") : []);
+  // #list=<id,id,...>: open a shared reading list; any other hash (a #car= link, none) leaves list mode again. Unknown ids are ignored, a link with no valid id is cleared.
+  function applyListHash() {
+    const h = location.hash || "";
+    if (/^#list=/.test(h)) {
+      if (!st.rows || (st.list && h === st.listRaw)) return;
+      const ids = parseListHash(h, st.rows.map((r) => r.id)); st.listRaw = h;
+      if (!ids.length) { st.list = null; history.replaceState(history.state, "", location.pathname + location.search); return; }
+      st.list = ids; st.grp = ""; st.box = ""; st.ci = 0; st.ps = 0; st.spy = 0; st.carHash = "";
+    } else if (st.list) { st.list = null; st.listRaw = ""; st.ci = 0; st.ps = 0; }
+  }
+  function exitList() {
+    st.list = null; st.listRaw = ""; st.ci = 0; st.ps = 0; st.carHash = ""; hideToast();
+    history.replaceState(history.state, "", location.pathname + location.search); render();
+  }
   const carId = () => { const m = (location.hash || "").match(/^#car=([\w.\-]+)/); return m ? decodeURIComponent(m[1]) : ""; };
   // deep link: #car=<id> opens the carousel on that poster; while the carousel is shown the hash follows the poster (replaceState, so Back history stays clean)
   function applyCarHash() {
@@ -480,7 +557,7 @@
     if (i >= 0) { st.ci = i; st.ps = 0; st.spy = 0; }
   }
   function syncHash() {
-    if (!st.rows) return;
+    if (!st.rows || st.list) return;
     const cid = carId();
     if (st.view === "car") {
       const l = cur(); if (!l.length) return;
@@ -508,6 +585,7 @@
     const t = T();
     const sort = `<div class="seg pp-sort" role="group" aria-label="${esc(t.sortLabel)}">${[["trend", t.trending], ["new", t.newest]].map(([k, l]) => `<button type="button" data-pp="sort" data-v="${k}" class="${st.sort === k ? "on" : ""}" aria-pressed="${st.sort === k}">${esc(l)}</button>`).join("")}</div>`;
     const vw = `<div class="seg pp-sort pp-vw" role="group" aria-label="${esc(t.viewLabel)}">${[["list", t.viewList, IC.list], ["car", t.viewCar, IC.car]].map(([k, l, ic]) => `<button type="button" data-pp="view" data-v="${k}" class="${st.view === k ? "on" : ""}" aria-pressed="${st.view === k}">${ic}<span>${esc(l)}</span></button>`).join("")}</div>`;
+    if (st.list) return `<div class="pp-ctl"><div class="pp-segs">${vw}</div></div>`;
     return `<div class="pp-ctl"><div class="pp-segs">${vw}${sort}</div><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chipsInner()}</div></div>`;
   }
   function statsHTML(p, big) {
@@ -556,6 +634,36 @@
     else btns = st.grp ? btn("grp", "all", t.allTopics) : "";
     return `<div class="pp-empty pp-empty-box glass"><span class="pp-em-ic" aria-hidden="true">${ic}</span><h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ""}${btns ? `<div class="pp-em-btns">${btns}</div>` : ""}</div>`;
   }
+  const ubBtn = (v, ic, label, cls) => `<button type="button" class="pp-ubtn${cls ? " " + cls : ""}" data-pp="${v === "save" ? "lsave" : v === "exit" ? "lexit" : "ucopy"}" data-v="${v}" data-l="${esc(label)}">${ic}<span>${esc(label)}</span></button>`;
+  // Saved view: share the reading list as a link, or copy it as BibTeX / Markdown
+  function ubarHTML() {
+    if (st.list || st.box !== "saved" || !st.rows || !savedPapers().length) return "";
+    const t = T();
+    return `<div class="pp-ubar" role="group" aria-label="${esc(t.ubL)}">${ubBtn("list", IC.share, t.ubShare)}${ubBtn("bib", IC.doc, t.ubBib)}${ubBtn("md", IC.list, t.ubMd)}</div>`;
+  }
+  // shared reading list banner: save all, copy BibTeX / Markdown, leave the list
+  function listBarHTML(n) {
+    const t = T();
+    return `<div class="pp-lbar" role="region" aria-label="${esc(t.lbL)}"><p class="pp-lb-t"><span class="pp-lb-ic" aria-hidden="true">${IC.list}</span><b>${esc(t.lbT(n))}</b></p>
+      <div class="pp-ubar pp-ub-in">${ubBtn("save", IC.bm, t.lbSave, "pri")}${ubBtn("bib", IC.doc, t.ubBib)}${ubBtn("md", IC.list, t.ubMd)}${ubBtn("exit", IC.back, t.lbAll, "ghost")}</div></div>`;
+  }
+  function flashBtn(btn, label, ok) {
+    const sp = btn && btn.querySelector("span"); if (!sp) return;
+    clearTimeout(btn._ft); sp.textContent = label; btn.classList.toggle("done", !!ok); btn.classList.toggle("bad", !ok);
+    btn._ft = setTimeout(() => { if (btn.isConnected) { sp.textContent = btn.dataset.l; btn.classList.remove("done", "bad"); } }, 1800);
+  }
+  function copyList(kind, btn) {
+    const papers = st.list ? cur() : savedPapers(); if (!papers.length) return;
+    const txt = kind === "list" ? buildListUrl(papers.map((p) => p.id)) : kind === "bib" ? buildBibtex(papers) : buildMarkdown(papers, LANG);
+    copyText(txt).then((ok) => flashBtn(btn, ok ? T().copied : T().copyFail, ok));
+  }
+  function saveAllShared(btn) {
+    const ids = st.list || []; if (!ids.length) return;
+    for (const id of ids) if (!mk.saved[id]) toggleMark(mk, "save", id);
+    marksStore(); refreshChips();
+    document.querySelectorAll(".pp-act").forEach((a) => paintAct(a, a.dataset.id));
+    flashBtn(btn, T().lbSaved(ids.length), true);
+  }
   function boxNoteHTML(n) {
     if (!st.box || st.view === "car") return "";
     return `<p class="pp-boxnote" role="status"><span class="pp-bn-ic" aria-hidden="true">${st.box === "hidden" ? IC.x : IC.bm}</span><b>${esc(T().boxNote(n, st.box))}</b><span class="pp-bn-sy sy-${sy.status}">${esc(syLabel())}</span></p>`;
@@ -568,6 +676,7 @@
     }
     const list = cur();
     return `${headHTML(st.rows.length)}${controlsHTML(st.rows)}
+      ${st.list ? listBarHTML(list.length) : ubarHTML()}
       ${!list.length ? emptyHTML() : st.view === "car" ? posterHTML(list) : `${boxNoteHTML(list.length)}<div class="pp-grid">${list.map(cardHTML).join("")}</div>`}
       <p class="pp-note">${esc(t.note)}</p>`;
   }
@@ -827,11 +936,10 @@
     const uArxiv = safeUrl(lk.arxiv), uPdf = safeUrl(lk.pdf), uRead = uArxiv || uPdf;
     const affs = (p.affiliations || []).join(" · ");
     const ic = { code: IC.code, weights: IC.cube, data: IC.db }, pills = [];
-    for (const k of ["code", "data", "weights"]) {
-      const it = rp && rp.items.find((x) => x.k === k);
-      if (it && it.status === "public") pills.push(it.url ? `<a class="ps-rp ok" href="${esc(it.url)}" target="_blank" rel="noopener">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpYes)}</span>${IC.ext}</a>` : `<span class="ps-rp ok">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpYes)}</span></span>`);
-      else if (it && it.status === "promised") pills.push(`<span class="ps-rp prom">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpProm)}</span></span>`);
-      else pills.push(`<span class="ps-rp miss">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpNo)}</span></span>`);
+    for (const it of headRepro(rp)) {
+      const k = it.k;
+      if (it.status === "public") pills.push(it.url ? `<a class="ps-rp ok" href="${esc(it.url)}" target="_blank" rel="noopener">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpYes)}</span>${IC.ext}</a>` : `<span class="ps-rp ok">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpYes)}</span></span>`);
+      else pills.push(`<span class="ps-rp prom">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpProm)}</span></span>`);
     }
     // direct reading links first: arXiv · PDF · Hugging Face · Project (only the ones the paper has)
     const reads = [["arxiv", uArxiv, t.arxiv], ["pdf", uPdf, t.pdf], ["hf", safeUrl(lk.hf), t.hfPage], ["project", safeUrl(lk.project), t.project]]
@@ -1191,6 +1299,7 @@
     if (st.gate === "soon") { view.innerHTML = `<div class="pp-view pp-view-soon">${soonHTML()}</div>`; return; }
     load();
     legacyPaperHash();
+    applyListHash();
     applyCarHash();
     view.innerHTML = `<div class="pp-view${st.rows && st.view === "car" ? " pp-car-mode" : ""}">${listHTML()}</div>`;
     document.title = T().doc;
@@ -1599,7 +1708,7 @@
     paintActsFor(id); refreshChips();
     if (kind === "like") { if (on) popAct(from, true); return; }
     popAct(from, false);
-    const stays = inBox(id, mk, st.box);
+    const stays = st.list ? true : inBox(id, mk, st.box);
     const msg = kind === "save" ? (on ? t.toastSaved : t.toastUnsaved) : on ? t.toastHidden : t.toastRestored;
     toast(msg, !stays || (kind === "hide" && on) ? () => undoMarks(id, prev) : null, kind === "hide" && on);
     if (stays) return;
@@ -1780,6 +1889,9 @@
   function wire() {
     const view = $view();
     view.addEventListener("click", (e) => {
+      // shared reading list: a card opens its poster inside the list (the #list= link stays in the address bar)
+      const hit = st.list && e.target.closest("a.pp-hit");
+      if (hit) { e.preventDefault(); const id = decodeURIComponent((hit.getAttribute("href") || "").replace(/^#car=/, "")), i = cur().findIndex((q) => q.id === id); if (i >= 0) { st.view = "car"; st.ci = i; st.ps = 0; render(); } return; }
       const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
       const a = el.dataset.pp;
       if (a === "sort") { st.sort = el.dataset.v; st.ci = 0; st.ps = 0; render(); }
@@ -1787,6 +1899,9 @@
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
       else if (a === "box") { setBox(el.dataset.v || ""); }
+      else if (a === "ucopy") { copyList(el.dataset.v, el); }
+      else if (a === "lsave") { saveAllShared(el); }
+      else if (a === "lexit") { exitList(); }
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
       else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps ? 0 : k); }

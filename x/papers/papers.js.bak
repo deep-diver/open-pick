@@ -1,0 +1,1984 @@
+/* open-pick · /papers (preview flag "papers"): agentic AI research papers from Hugging Face Daily Papers, arXiv and X.
+   The page checks the signed-in session with the server (public.is_admin) and the "papers" preview flag; only then does it
+   download papers.jsonl. Everyone else gets a short "coming soon" note and no paper data.
+   Data: papers/papers.jsonl in the HF dataset chansung/open-pick-media (one paper per line; schema in the collector runbook).
+   Reading list: /papers/#list=<id>,<id>,... opens a shared list (only those papers, banner with Save all / BibTeX / Markdown); the Saved view copies the same link, BibTeX or Markdown.
+   Deep link: /papers/#car=<arXiv id> opens the carousel on that paper's poster (a legacy #paper=<id> is rewritten to #car=<id>). Pure helpers (parse/sort/filter) are exported for node tests. */
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.OPPapers = api;
+})(typeof self !== "undefined" ? self : this, function (root) {
+  "use strict";
+  const DATA_URL = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/papers.jsonl";
+  const DAY = 86400000;
+  // the same pure sync core the X explore view uses (browser: /sync-core.js sets root.OpenPickSync; node tests: require)
+  const SyncCore = root.OpenPickSync || (typeof require === "function" ? (() => { try { return require("../sync-core.js"); } catch (e) { return null; } })() : null);
+
+  // ---------- pure helpers ----------
+  function parseJSONL(text) {
+    const out = [], seen = new Set();
+    for (const line of String(text || "").split("\n")) {
+      const s = line.trim(); if (!s) continue;
+      let r; try { r = JSON.parse(s); } catch (e) { continue; }
+      if (!r || typeof r.id !== "string" || !r.title || seen.has(r.id)) continue;
+      seen.add(r.id);
+      r.subtags = Array.isArray(r.subtags) ? r.subtags : [];
+      r.x_posts = Array.isArray(r.x_posts) ? r.x_posts : [];
+      r.hf_upvotes = Number(r.hf_upvotes) || 0;
+      r.traction = Number(r.traction) || 0;
+      out.push(r);
+    }
+    return out;
+  }
+  const dayOf = (s) => { const t = Date.parse((s || "") + (String(s || "").length === 10 ? "T00:00:00Z" : "")); return isNaN(t) ? 0 : t; };
+  // trending: traction (HF upvotes + half of X likes/reposts) decayed by age in days
+  function trendScore(p, now) {
+    const age = Math.max(0, ((now || Date.now()) - dayOf(p.published)) / DAY);
+    return (p.traction + 1) / Math.pow(age + 2, 0.6);
+  }
+  function sortPapers(list, mode, now) {
+    const a = list.slice();
+    if (mode === "new") a.sort((x, y) => (dayOf(y.published) - dayOf(x.published)) || (y.traction - x.traction) || (x.id < y.id ? 1 : -1));
+    else a.sort((x, y) => (trendScore(y, now) - trendScore(x, now)) || (y.traction - x.traction) || (x.id < y.id ? 1 : -1));
+    return a;
+  }
+  // filter chips: "all" plus Chansung's three curation axes. Each row carries its axes (axes.json -> papers.jsonl "axes");
+  // a row without them falls back to its stored subtags so a chip never silently drops a paper.
+  const GROUPS = [
+    { k: "all", ko: "전체", en: "All", kos: "전체", ens: "All" },
+    { k: "research_agents", axis: "research-agent", tags: ["research-agent", "deep-research", "science-agent"], ko: "리서치 에이전트", en: "Research Agents", kos: "리서치", ens: "Research" },
+    { k: "eval_benchmarks", axis: "eval-methodology", tags: ["benchmark", "evaluation"], ko: "평가·벤치마크", en: "Evaluation", kos: "평가", ens: "Eval" },
+    { k: "rsi", axis: "rsi", tags: ["self-improvement"], ko: "자가개선(RSI)", en: "RSI", kos: "RSI", ens: "RSI" },
+  ];
+  const axisKey = (a) => String(a || "").trim().toLowerCase().replace(/_/g, "-");
+  function matchGroup(p, k) {
+    if (!k || k === "all") return true;
+    const g = GROUPS.find((x) => x.k === k);
+    if (!g || !g.axis) return false;
+    if (Array.isArray(p.axes) && p.axes.length) return p.axes.some((a) => axisKey(a) === g.axis);
+    return (p.subtags || []).some((t) => g.tags.includes(t));
+  }
+  function groupCounts(list) {
+    const c = {}; for (const g of GROUPS) c[g.k] = list.filter((p) => matchGroup(p, g.k)).length; return c;
+  }
+  const TAG = {
+    "benchmark": ["벤치마크", "Benchmark"], "evaluation": ["평가 방법", "Evaluation"], "coding-agent": ["코딩 에이전트", "Coding agent"],
+    "computer-use": ["컴퓨터 사용", "Computer use"], "gui-agent": ["GUI 에이전트", "GUI agent"], "web-agent": ["웹 에이전트", "Web agent"],
+    "mobile-agent": ["모바일 에이전트", "Mobile agent"], "rl": ["강화학습", "RL"], "training": ["학습", "Training"],
+    "training-env": ["학습 환경", "Training envs"], "deployment": ["배포 중 학습", "Deployment learning"], "safety": ["안전", "Safety"],
+    "memory": ["메모리", "Memory"], "long-horizon": ["장기 작업", "Long horizon"], "multi-agent": ["멀티 에이전트", "Multi-agent"],
+    "harness": ["하네스", "Harness"], "efficiency": ["효율", "Efficiency"], "research-agent": ["연구 에이전트", "Research agent"],
+    "deep-research": ["딥리서치", "Deep research"], "science-agent": ["과학 에이전트", "Science agent"], "self-improvement": ["자기 개선", "Self-improvement"],
+    "tool-use": ["도구 사용", "Tool use"], "skills": ["스킬", "Skills"], "multimodal": ["멀티모달", "Multimodal"], "enterprise": ["업무 환경", "Enterprise"],
+    "user-simulation": ["사용자 시뮬레이션", "User simulation"], "survey": ["서베이", "Survey"], "empirical": ["실증 연구", "Empirical study"],
+  };
+  // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기), pure helpers ----------
+  const MARK_FIELDS = { like: "liked", save: "saved", hide: "hidden" };
+  const emptyMarks = () => ({ liked: {}, saved: {}, hidden: {} });
+  function normMarks(m) {
+    const out = emptyMarks(); if (!m || typeof m !== "object") return out;
+    for (const f of ["liked", "saved", "hidden"]) { const o = m[f]; if (o && typeof o === "object") for (const id of Object.keys(o)) if (o[id] === true && /^[\w.\-]+$/.test(id)) out[f][id] = true; }
+    for (const id of Object.keys(out.saved)) if (out.hidden[id]) delete out.saved[id]; // Save and Dismiss exclude each other
+    return out;
+  }
+  // toggle one mark in place and return its new state; turning Save on clears Dismiss and the other way round (like the X explore view)
+  function toggleMark(m, kind, id) {
+    const f = MARK_FIELDS[kind]; if (!f || !id) return false;
+    const on = !m[f][id];
+    if (on) m[f][id] = true; else delete m[f][id];
+    if (on && kind === "save") delete m.hidden[id];
+    if (on && kind === "hide") delete m.saved[id];
+    return on;
+  }
+  // which box a paper is in: the default view hides dismissed papers; "saved" / "hidden" show only those
+  const inBox = (id, m, box) => (box === "saved" ? !!m.saved[id] : box === "hidden" ? !!m.hidden[id] : !m.hidden[id]);
+  function boxCounts(rows, m) { let saved = 0, hidden = 0, liked = 0; for (const r of rows) { if (m.saved[r.id]) saved++; if (m.hidden[r.id]) hidden++; if (m.liked[r.id]) liked++; } return { saved, hidden, liked }; }
+  // ---- reading list: share link, BibTeX, Markdown (pure; node-tested) ----
+  const LIST_BASE = "https://openpick.dev/papers/";
+  const LIST_ID = /^\d{4}\.\d{4,6}$/, LIST_MAX = 100;
+  // "#list=a,b,c" -> valid arXiv ids in the URL's order, de-duplicated; unknown ids (when known is given) and junk are dropped
+  function parseListHash(hash, known) {
+    const m = String(hash || "").match(/^#?list=([^&]*)/); if (!m) return [];
+    let raw = m[1]; try { raw = decodeURIComponent(raw); } catch (e) { /* keep as is */ }
+    const set = known ? (known instanceof Set ? known : new Set(known)) : null, seen = new Set(), out = [];
+    for (let id of raw.split(/[,\s]+/)) {
+      id = id.trim().replace(/v\d+$/, "");
+      if (!LIST_ID.test(id) || seen.has(id) || (set && !set.has(id))) continue;
+      seen.add(id); out.push(id); if (out.length >= LIST_MAX) break;
+    }
+    return out;
+  }
+  const buildListUrl = (ids, base) => (base || LIST_BASE) + "#list=" + [...new Set((ids || []).filter((x) => LIST_ID.test(String(x))))].join(",");
+  const absUrl = (id) => "https://arxiv.org/abs/" + id;
+  const BIB_SPECIAL = { "\\": "\\textbackslash{}", "^": "\\textasciicircum{}", "~": "\\textasciitilde{}" };
+  const bibEsc = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().replace(/[\\{}&%$#_^~]/g, (c) => BIB_SPECIAL[c] || "\\" + c);
+  const asciiKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  function bibKey(p) {
+    const a = String((p.authors || [])[0] || "").trim().split(/\s+/).pop(), yr = String(p.published || "").slice(0, 4);
+    return (asciiKey(a) || "paper") + (/^\d{4}$/.test(yr) ? yr : "") + "_" + String(p.id).replace(/\D/g, "");
+  }
+  function buildBibtex(papers) {
+    const list = (papers || []).filter((p) => p && p.id);
+    return list.map((p) => {
+      const yr = String(p.published || "").slice(0, 4), au = (p.authors || []).map((a) => bibEsc(a)).filter(Boolean);
+      if (p.author_count > au.length && au.length) au.push("others");
+      return ["@misc{" + bibKey(p) + ",", "  title={" + bibEsc(p.title) + "},", au.length ? "  author={" + au.join(" and ") + "}," : "", /^\d{4}$/.test(yr) ? "  year={" + yr + "}," : "",
+        "  eprint={" + p.id + "},", "  archivePrefix={arXiv},", "  url={" + absUrl(p.id) + "}", "}"].filter(Boolean).join("\n");
+    }).join("\n\n") + (list.length ? "\n" : "");
+  }
+  const mdEsc = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().replace(/([\\\[\]*_\x60])/g, "\\$1");
+  function oneLineOf(p, lang) {
+    const P = normPoster(p), o = P && P.oneliner, l = lang === "en" ? "en" : "ko";
+    const t = typeof o === "string" ? o : o ? o[l] || o.en || o.ko : "";
+    return String(t || (p.summary || {})[l] || "").replace(/\s+/g, " ").trim();
+  }
+  function buildMarkdown(papers, lang) {
+    const list = (papers || []).filter((p) => p && p.id);
+    return list.map((p) => {
+      const one = oneLineOf(p, lang);
+      return "- **[" + mdEsc(p.title) + "](" + absUrl(p.id) + ")**" + (one ? " — " + one : "") + " (\x60arXiv:" + p.id + "\x60)";
+    }).join("\n") + (list.length ? "\n" : "");
+  }
+  // header reproducibility pills: only what is public or promised (a missing item is never shown as a pill)
+  function headRepro(rp) {
+    const items = rp && rp.items ? rp.items : [], out = [];
+    for (const k of ["code", "data", "weights"]) { const it = items.find((x) => x.k === k); if (it && (it.status === "public" || it.status === "promised")) out.push(it); }
+    return out;
+  }
+  const tagLabel = (t, lang) => (TAG[t] ? TAG[t][lang === "en" ? 1 : 0] : t);
+
+  // ---- evidence, Figure 1 and concept sketch (fields added by collector steps 8-10) ----
+  // every asset must live in the dataset's papers/assets/<id>/ folder; anything else is ignored
+  const ASSET = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/assets/";
+  const isAsset = (u, id) => typeof u === "string" && u.indexOf(ASSET + id + "/") === 0 && !/[\s"'<>]/.test(u);
+  const okRect = (r) => Array.isArray(r) && r.length === 4 && r.every((n) => typeof n === "number" && n >= 0 && n <= 1) && r[0] < r[2] && r[1] < r[3];
+  function normEvidence(e, id) {
+    if (!e || typeof e.quote !== "string" || !e.quote.trim()) return null;
+    const page = Number(e.page), w = Number(e.w), h = Number(e.h);
+    if (!(page >= 1) || page % 1 || !(w > 0) || !(h > 0) || !isAsset(e.img, id)) return null;
+    return { quote: e.quote.trim(), ko: typeof e.ko === "string" ? e.ko.trim() : "", page, section: typeof e.section === "string" ? e.section : "",
+      part: PARTS.indexOf(e.part) >= 0 ? e.part : "other", secTitle: typeof e.sec_title === "string" ? e.sec_title.trim().slice(0, 80) : "",
+      img: e.img, w, h, rects: (Array.isArray(e.rects) ? e.rects : []).filter(okRect), interp: interpOf(e) };
+  }
+  // interpretation of one quote: how it supports the claim, building on the previous card (interp_en / interp_ko)
+  function interpOf(e) {
+    const en = e && typeof e.interp_en === "string" ? e.interp_en.trim().slice(0, 400) : "", ko = e && typeof e.interp_ko === "string" ? e.interp_ko.trim().slice(0, 260) : "";
+    return en || ko ? { en: en || ko, ko: ko || en } : null;
+  }
+  // flashcard deck: the deck is a loop, so the front card goes to the back on "next"
+  const deckStep = (cur, n, d) => (n > 0 ? (((cur + d) % n) + n) % n : 0);
+  const deckDepth = (i, cur, n) => (n > 0 ? (((i - cur) % n) + n) % n : 0);
+  // where in the paper a quote comes from (section role, from the section titles) and the four groups the spread map shows
+  const PARTS = ["abstract", "intro", "related", "method", "results", "discussion", "other"];
+  const PGROUP = { abstract: "intro", intro: "intro", method: "method", results: "results", discussion: "disc", related: "other", other: "other" };
+  const PG_ORDER = ["intro", "method", "results", "disc", "other"];
+  // evidence spread over the main body: one entry per cited page with its groups; body = main-body page count
+  function evSpread(p, claims) {
+    const cl = claims || claimsOf(p), pages = {}, groups = {};
+    let quotes = 0, maxPage = 0;
+    for (const c of cl) for (const e of c.evidence) {
+      quotes++; maxPage = Math.max(maxPage, e.page);
+      const g = PGROUP[e.part] || "other";
+      const q = pages[e.page] || (pages[e.page] = { page: e.page, groups: [], n: 0 });
+      q.n++; if (q.groups.indexOf(g) < 0) q.groups.push(g);
+      groups[g] = (groups[g] || 0) + 1;
+    }
+    const bp = Number(p && p.body_pages);
+    const body = Math.max(maxPage, bp >= 1 && bp <= 120 && bp % 1 === 0 ? bp : 0);
+    const list = Object.keys(pages).map(Number).sort((a, b) => a - b).map((k) => pages[k]);
+    return { body, pages: list, distinct: list.length, quotes, groups };
+  }
+  const claimPages = (c) => c.evidence.map((e) => e.page).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  // doodle notes drawn over the concept illustration / Figure 1: normalised boxes on the image, short EN/KO labels
+  const DSHAPES = ["c", "u", "a"];
+  const okN = (v) => typeof v === "number" && v >= 0 && v <= 1;
+  function doodlesOf(p, which) {
+    const d = p && p.doodles && Array.isArray(p.doodles[which]) ? p.doodles[which] : [];
+    return d.filter((t) => t && okN(t.x) && okN(t.y) && okN(t.w) && okN(t.h) && t.x + t.w <= 1.001 && t.y + t.h <= 1.001 && DSHAPES.indexOf(t.s) >= 0
+      && typeof t.en === "string" && t.en.trim() && typeof t.ko === "string" && t.ko.trim())
+      .slice(0, 4).map((t) => ({ x: t.x, y: t.y, w: t.w, h: t.h, s: t.s, en: t.en.trim().slice(0, 48), ko: t.ko.trim().slice(0, 40) }));
+  }
+  // one line per picture saying what the picture as a whole shows (doodles.caption.<kind> = {en, ko})
+  function captionOf(p, which) {
+    const c = p && p.doodles && p.doodles.caption && p.doodles.caption[which];
+    if (!c || typeof c !== "object") return null;
+    const en = typeof c.en === "string" ? c.en.trim() : "", ko = typeof c.ko === "string" ? c.ko.trim() : "";
+    return en || ko ? { en: (en || ko).slice(0, 260), ko: (ko || en).slice(0, 180) } : null;
+  }
+  // carousel rotation per slide: concept illustration 5 s, then Figure 1 15 s by default; adjustable 2-30 s per picture
+  const ROT = { concept: 5000, fig1: 15000 };
+  const ROT_LIM = { min: 2, max: 30 };
+  function normTimers(v) { // seconds per picture, clamped to 2-30; anything unreadable falls back to the default
+    let o = v; if (typeof o === "string") { try { o = JSON.parse(o); } catch (e) { o = null; } }
+    const one = (k) => { const n = o && typeof o === "object" ? Number(o[k]) : NaN; return isFinite(n) && n > 0 ? Math.min(ROT_LIM.max, Math.max(ROT_LIM.min, Math.round(n))) : ROT[k] / 1000; };
+    return { concept: one("concept"), fig1: one("fig1") };
+  }
+  function rotPlan(m, timers) {
+    const T2 = normTimers(timers), MS = { concept: T2.concept * 1000, fig1: T2.fig1 * 1000 };
+    const seq = []; if (m.concept) seq.push("concept"); if (m.fig1) seq.push("fig1");
+    if (!seq.length) return { seq: [], total: MS.fig1, at: () => "" };
+    const dur = seq.map((k) => MS[k]);
+    const total = dur.reduce((a, b) => a + b, 0);
+    const starts = dur.map((_, i) => dur.slice(0, i).reduce((a, b) => a + b, 0));
+    return { seq, total, starts, at: (ms) => { let k = seq[0]; for (let i = 0; i < seq.length; i++) if (ms >= starts[i]) k = seq[i]; return k; }, start: (k) => starts[Math.max(0, seq.indexOf(k))] || 0 };
+  }
+  // claims = the summary sentences (s0, s1…) and key points (k0, k1…), each with at least one verbatim PDF quote
+  function claimsOf(p) {
+    const out = [];
+    for (const c of (p && Array.isArray(p.claims) ? p.claims : [])) {
+      if (!c || !/^[sk]\d+$/.test(c.key || "") || c.type !== c.key[0] || typeof c.en !== "string" || !c.en.trim()) continue;
+      const ev = (Array.isArray(c.evidence) ? c.evidence : []).map((e) => normEvidence(e, p.id)).filter(Boolean);
+      if (!ev.length) continue;
+      out.push({ key: c.key, type: c.type, en: c.en.trim(), ko: typeof c.ko === "string" && c.ko.trim() ? c.ko.trim() : c.en.trim(), evidence: ev });
+    }
+    return out;
+  }
+  const evLabel = (e, lang) => { const s = e.section === "Abstract" ? (lang === "en" ? "Abstract" : "초록") : e.section; const tt = e.secTitle && e.section !== "Abstract" ? ` ${e.secTitle}` : ""; return `p. ${e.page}${s ? ` · ${s}${tt}` : ""}`; };
+  const pdfPage = (p, page) => { const u = (p && p.links && p.links.pdf) || ""; return /^https:\/\/arxiv\.org\/pdf\/[\w.\-]+$/.test(u) && page >= 1 ? `${u}#page=${page}` : ""; };
+  // a quote that starts mid-sentence gets a leading ellipsis
+  const showQuote = (q) => { const s = String(q || "").trim(); return /^[a-z]/.test(s) ? "…" + s : s; };
+  function mediaOf(p) {
+    const m = (p && p.media) || {}, id = p && p.id;
+    // generated concept illustration (concept.webp); the older SVG concept sketches are kept in the dataset but no longer shown
+    const c = m.concept_img && isAsset(m.concept_img.url, id) && String(m.concept_img.url).endsWith("/concept.webp") ? m.concept_img : null;
+    const f = m.fig1 && isAsset(m.fig1.url, id) && typeof m.fig1.caption === "string" && m.fig1.caption ? m.fig1 : null;
+    return { concept: c, fig1: f };
+  }
+  // step 9f fields: reproducibility badges, eval reality check, author-stated limitations (all optional per row)
+  const SCOPES = {
+    model: { ko: "모델 단독", en: "Model only", hko: "모델 자체(학습·가중치)를 바꿔서 얻은 점수야.", hen: "The score comes from changing the model itself (training or weights)." },
+    harness: { ko: "하네스 단독", en: "Harness only", hko: "모델은 그대로 두고 감싸는 하네스·프롬프트·도구를 바꾼 점수야.", hen: "The model is unchanged; the score comes from the harness, prompts or tools around it." },
+    both: { ko: "모델 + 하네스", en: "Model + harness", hko: "모델과 하네스를 함께 바꿔서, 점수는 시스템 전체 성능이야.", hen: "Both the model and the harness changed, so the score reflects the whole system." },
+    benchmark: { ko: "벤치마크", en: "Benchmark", hko: "새 벤치마크를 만들어 기존 모델들을 잰 논문이야.", hen: "The paper builds a benchmark and measures existing models on it." },
+    survey: { ko: "서베이", en: "Survey", hko: "새 실험 대신 기존 연구를 정리한 논문이야.", hen: "The paper reviews prior work rather than reporting a new headline experiment." },
+    study: { ko: "실증 연구", en: "Empirical study", hko: "기존 시스템이나 방법을 분석한 실증 연구야.", hen: "An empirical study that analyzes existing systems or methods." },
+  };
+  const str = (v) => (typeof v === "string" ? v.trim() : "");
+  const pgOk = (v) => (Number.isInteger(v) && v >= 1 ? v : null);
+  function normRepro(p) {
+    const r = p && p.repro; if (!r || typeof r !== "object") return null;
+    const items = [];
+    for (const k of ["code", "weights", "data"]) {
+      const v = r[k]; if (!v || (v.status !== "public" && v.status !== "promised")) continue;
+      const url = /^https:\/\/[^\s"'<>]+$/.test(str(v.url)) ? str(v.url) : "";
+      items.push({ k, status: v.status, url, page: pgOk(v.page) });
+    }
+    const ce = str(r.compute_en), ck = str(r.compute_ko);
+    const compute = ce && ck ? { en: ce, ko: ck, page: pgOk(r.compute_page) } : null;
+    const missing = ["code", "weights", "data"].filter((k) => !items.some((x) => x.k === k));
+    return { items, compute, missing };
+  }
+  function normEvalCheck(p) {
+    const e = p && p.eval_check; if (!e || !SCOPES[e.scope]) return null;
+    const he = str(e.headline_en), hk = str(e.headline_ko), se = str(e.setup_en), sk = str(e.setup_ko);
+    if (!he || !hk) return null;
+    return { scope: e.scope, label: { ko: SCOPES[e.scope].ko, en: SCOPES[e.scope].en }, hint: { ko: SCOPES[e.scope].hko, en: SCOPES[e.scope].hen },
+      headline: { en: he, ko: hk }, setup: se && sk ? { en: se, ko: sk } : null, pages: (Array.isArray(e.page) ? e.page : []).map(pgOk).filter(Boolean).slice(0, 4) };
+  }
+  function normLimits(p) {
+    const l = p && p.limitations; if (!l || typeof l !== "object") return null;
+    const items = (Array.isArray(l.items) ? l.items : []).map((x) => (x && str(x.en) && str(x.ko) ? { en: str(x.en), ko: str(x.ko), page: pgOk(x.page) } : null)).filter(Boolean).slice(0, 3);
+    return { items, noneStated: !items.length };
+  }
+  // ---- carousel poster (row.poster, compiled by the collector's posters/schema.py): light re-check here, unknown parts are dropped ----
+  const PB_TYPES = ["summary", "flow", "tiles", "split", "bars", "scale", "claims", "bullets", "eval", "lims", "repro", "two"];
+  const okL = (x) => (x && typeof x === "object" && str(x.ko) && str(x.en) ? { ko: str(x.ko), en: str(x.en) } : null);
+  const okLab = (x) => (typeof x === "string" ? (str(x) ? str(x).slice(0, 60) : null) : okL(x));
+  const okNum = (v) => typeof v === "number" && isFinite(v);
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  function normBlock(b, depth) {
+    if (!b || typeof b !== "object" || PB_TYPES.indexOf(b.t) < 0) return null;
+    const o = { t: b.t, title: okL(b.title), page: pgOk(b.page), cap: okL(b.cap), capPage: pgOk(b.capPage) };
+    if (b.t === "flow") {
+      const s = arr(b.steps).map((x) => (x && okL(x.a) && okL(x.b) ? { a: okL(x.a), b: okL(x.b) } : null)).filter(Boolean);
+      if (s.length !== 3) return null; o.steps = s;
+    } else if (b.t === "tiles") {
+      const it = arr(b.items).map((x) => (x && str(x.v) && okL(x.l) ? { v: str(x.v).slice(0, 12), l: okL(x.l), page: pgOk(x.page) } : null)).filter(Boolean).slice(0, 4);
+      if (it.length < 2) return null; o.items = it;
+    } else if (b.t === "split") {
+      const sg = arr(b.segs).map((x) => (x && okNum(x.n) && x.n > 0 && okL(x.l) ? { n: x.n, l: okL(x.l) } : null)).filter(Boolean).slice(0, 3);
+      if (sg.length < 2 || !o.title) return null; o.segs = sg;
+    } else if (b.t === "bars") {
+      const mx = Number(b.max); if (!(mx > 0) || !o.title) return null;
+      const it = arr(b.items).map((x) => (x && okNum(x.v) && x.v >= 0 && x.v <= mx && okLab(x.l) ? { l: okLab(x.l), sub: x.sub != null ? okLab(x.sub) : null, v: x.v, d: str(x.d).slice(0, 12), hi: x.hi === true } : null)).filter(Boolean).slice(0, 8);
+      if (it.length < 2) return null;
+      Object.assign(o, { items: it, max: mx, style: b.style === "plain" ? "plain" : "rank", cols: b.cols === 2 ? 2 : 1, num: b.num === true,
+        dp: Number.isInteger(b.dp) && b.dp >= 0 && b.dp <= 3 ? b.dp : null, prefix: str(b.prefix).slice(0, 3), unit: okL(b.unit), pageLabel: okL(b.pageLabel),
+        ref: b.ref && okNum(b.ref.v) && b.ref.v >= 0 && b.ref.v <= mx && okL(b.ref.l) ? { v: b.ref.v, l: okL(b.ref.l) } : null });
+    } else if (b.t === "scale") {
+      const mn = Number(b.min), mx = Number(b.max); if (!(isFinite(mn) && isFinite(mx) && mn < mx) || !o.title) return null;
+      const mk = arr(b.marks).filter((x) => x && (x.k === "best" || x.k === "ref") && okNum(x.v) && x.v >= mn && x.v <= mx && okL(x.l)).slice(0, 2).map((x) => ({ k: x.k, v: x.v, l: okL(x.l) }));
+      if (!mk.length || (mk.length === 2 && mk[0].k === mk[1].k)) return null;
+      Object.assign(o, { min: mn, max: mx, marks: mk, lo: okL(b.lo), hi: okL(b.hi) });
+    } else if (b.t === "bullets") {
+      const it = arr(b.items).map((x) => (x && okL(x.t) ? { t: okL(x.t), page: pgOk(x.page) } : null)).filter(Boolean).slice(0, 4);
+      if (!it.length) return null; o.items = it;
+    } else if (b.t === "two") {
+      if (depth) return null;
+      const bs = arr(b.blocks).map((x) => normBlock(x, 1)).filter(Boolean);
+      if (!bs.length) return null; if (bs.length === 1) return bs[0]; o.blocks = bs.slice(0, 2);
+    }
+    return o;
+  }
+  function normPoster(p) {
+    const P = p && p.poster; if (!P || typeof P !== "object" || P.v !== 1 || !Array.isArray(P.sections) || P.sections.length !== 4) return null;
+    const one = okL(P.oneliner); if (!one) return null;
+    const sections = P.sections.map((s, i) => {
+      const x = s && typeof s === "object" ? s : {};
+      const blocks = arr(x.blocks).map((b) => normBlock(b, 0)).filter(Boolean);
+      const ev = i < 3 ? arr(x.ev).filter((k) => typeof k === "string" && /^[sk]\d+$/.test(k)).slice(0, 8) : [];
+      const evidence = i === 3 ? arr(x.evidence).map((e) => { const n = normEvidence(e, p.id), c = e && okL(e.claim); return n && c ? Object.assign(n, { claim: c }) : null; }).filter(Boolean).slice(0, 6) : [];
+      return { n: i + 1, title: okL(x.title), blocks, ev, evidence };
+    });
+    if (sections.some((s) => !s.title || !s.blocks.length)) return null;
+    const guides = Array.isArray(P.guides) && P.guides.length === 4 && P.guides.every(okL) ? P.guides.map(okL) : null;
+    return { oneliner: one, guides, computePill: okL(P.compute_pill), computeShort: okL(P.compute_short), sections };
+  }
+  // display value of a bar: its own label (d) or prefix + number + unit
+  function barVal(b, x, lang) {
+    if (x.d) return x.d;
+    const dp = b.dp != null ? b.dp : Number.isInteger(x.v) ? 0 : 1;
+    return (b.prefix || "") + x.v.toFixed(dp) + (b.unit ? b.unit[lang === "en" ? "en" : "ko"] : "");
+  }
+  // split carousel (wide-and-short viewports): how many whole summary lines fit the room left in the text column
+  // stacked (text band above the picture) or side-by-side split (text column | picture)? Whichever shows the pictures
+  // bigger in this card box, weighted by how long each picture is on screen. aspects: [[width/height, weight], ...]
+  function pickSplit(o) {
+    const fit = (w, h, a) => { if (!(w > 0) || !(h > 0) || !(a > 0)) return 0; const ww = Math.min(w, h * a); return ww * ww / a; };
+    let st = 0, sp = 0, tw = 0;
+    (o.aspects || []).forEach(([a, wt]) => {
+      if (!(wt > 0) || !(a > 0)) return;
+      st += wt * fit(o.W - 2 * o.padS, o.H - o.textH - o.padT - o.padB, a);
+      sp += wt * fit(o.W - o.infoW - 2 * o.padS, o.H - o.padT - o.padB, a);
+      tw += wt;
+    });
+    if (!tw) return { split: false, stacked: 0, side: 0 };
+    st /= tw; sp /= tw;
+    const roomy = o.H >= (o.minH || 230) && o.W - o.infoW >= 220; // the split needs a usable text column and picture column
+    return { split: roomy && sp > st * (1 + (o.bias == null ? 0.04 : o.bias)), stacked: Math.round(st), side: Math.round(sp) };
+  }
+  // text column width of the split: compact on tablets / foldables, a comfortable 360–420px on desktops
+  const infoWidth = (W) => Math.round(W < 1100 ? Math.max(236, Math.min(400, W * 0.38)) : Math.max(360, Math.min(420, W * 0.32)));
+  // typical picture shapes of a list: the concept illustration and the median Figure 1 aspect ratio
+  function listAspects(list, timers) {
+    const T2 = normTimers(timers), fa = [], ca = [];
+    (list || []).forEach((p) => { const m = mediaOf(p); if (m.concept && m.concept.w && m.concept.h) ca.push(m.concept.w / m.concept.h); if (m.fig1 && m.fig1.w && m.fig1.h) fa.push(m.fig1.w / m.fig1.h); });
+    const med = (a, d) => { if (!a.length) return d; const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
+    return [[med(ca, 4 / 3), T2.concept], [med(fa, 1.8), T2.fig1]];
+  }
+  function sumLines(avail, lineH, max) {
+    if (!(lineH > 0) || !(avail > 0)) return 0;
+    return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
+  }
+  const core = { parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  if (!root || !root.document) return core; // node: helpers only
+
+  // ---------- page ----------
+  const LANG_KEY = "openpick-x-lang";
+  const SB_URL = "https://mbubqlrthckqmqmulpfr.supabase.co";
+  const SB_KEY = "sb_publishable_jBC_t5VhX4nm-__C1LXF_w_W9Hb2Ifv"; // public publishable key (same as the home page)
+  const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js";
+  const SB_SRI = "sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV";
+  const SB_AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
+  const Flags = root.Flags;
+  const I = {
+    ko: {
+      doc: "논문 · open-pick", home: "홈",
+      eyebrow: "PAPERS · AGENTIC AI", title: "에이전틱 AI 논문", tag: "프리뷰",
+      sub: (n, d) => `Hugging Face Daily Papers, arXiv, X에서 모은 에이전트 연구 ${n}편${d ? ` · ${d} 업데이트` : ""}`,
+      trending: "트렌딩", newest: "최신", all: "전체", sortLabel: "정렬", fltLabel: "큐레이션 축",
+      loading: "논문을 불러오는 중…", err: "논문 목록을 못 불러왔어.", retry: "다시 시도", none: "이 주제의 논문이 아직 없어.",
+      authors: (a, n) => (n > a.length ? `${a.join(", ")} 외 ${n - a.length}명` : a.join(", ")),
+      hf: "HF 추천", xl: "X 좋아요", code: "코드", back: "목록으로", summary: "한눈에 보기",
+      kp: "핵심 포인트", abs: "초록 (원문)", links: "링크", xposts: "X에서 나온 이야기", noX: "아직 눈에 띄는 X 글이 없어.",
+      hfOrg: "HF 조직", published: "arXiv 공개", openX: "X에서 보기", fromHF: "HF Daily", fromX: "X 발굴",
+      pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "프로젝트", note: "요약 문장과 핵심 포인트마다 논문 PDF의 원문 근거를 달았어. 근거를 못 찾은 주장은 고쳐 쓰거나 뺐어.",
+      viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", details: "자세히", posterView: "포스터 보기", readL: "논문 원문", prevS: "이전", nextS: "다음",
+      mConcept: "개념 일러스트", mFig1: "Figure 1", mConceptS: "컨셉", mFig1S: "Fig 1", mediaLabel: "그림",
+      figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
+      credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
+      ev: "근거", evT: "근거 · 논문 원문", evClaim: (k) => (k === "s" ? "요약 문장" : "핵심 포인트"), evPdf: (n) => `PDF ${n}쪽 열기`, tr: "번역", orig: "원문", qView: "번역·원문 보기", interp: "해석", cardOf: (i, n) => `${i} / ${n}`, prevC: "이전 근거", nextC: "다음 근거", cardsL: "근거 카드", goCard: (l) => `${l} 근거로 이동`, zoomC: "원문 조각 크게 보기", tapNext: "카드를 누르거나 밀어서 넘기기",
+      evNote: "논문 PDF 페이지를 잘라 형광펜을 칠했어. 인용문은 PDF 원문 그대로야.",
+      rpT: "재현성·자원", rpK: { code: "코드", weights: "가중치", data: "데이터" }, rpPub: "공개", rpProm: "공개 예정", rpComp: "자원",
+      rpMiss: (ks) => `명시 없음: ${ks.join("·")}`, rpBadge: (k, s) => `${k} ${s}`,
+      ecT: "평가 조건 해부", ecHead: "헤드라인 숫자가 재는 것", ecSetup: "설정·조건", ecPages: "근거 쪽",
+      lmT: "저자가 인정한 한계", lmNone: "저자가 별도 한계 섹션을 명시하지 않았음", pgPill: (n) => `p.${n}`, pgOpen: (n) => `PDF ${n}쪽 열기`,
+      spT: "근거 분포", spSub: (d, b, q) => `인용 ${q}개가 본문 ${b}쪽 가운데 ${d}쪽에서 나왔어`, spClaim: (d, q) => `이 문장의 근거 ${q}개 · ${d}개 쪽`,
+      spG: { intro: "초록·서론", method: "방법", results: "실험·결과", disc: "논의·한계", other: "기타 본문" },
+      partL: { abstract: "초록", intro: "서론", related: "관련 연구", method: "방법", results: "실험·결과", discussion: "논의·한계", other: "본문" },
+      pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
+      more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
+      actsL: "논문 반응", like: "공감", save: "담기", saveOn: "담음", hide: "버리기", hideOn: "되돌리기",
+      boxSaved: "담은 논문", boxHidden: "버린 논문", boxAll: "전체 논문 보기", boxNav: "보기 범위",
+      ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "담은 논문 내보내기",
+      lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "내 장바구니에 담기", lbSaved: (n) => `담았어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
+      toastSaved: "담은 논문에 넣었어", toastUnsaved: "담기를 풀었어", toastHidden: "버렸어", toastRestored: "되돌렸어", undo: "되돌리기",
+      emSavedT: "아직 담은 논문이 없어", emSavedP: "논문에서 담기를 누르면 여기에 모여.", emHiddenT: "버린 논문이 없어", emHiddenP: "버리기를 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
+      emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
+      syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
+      boxNote: (n, k) => `${k === "hidden" ? "버린" : "담은"} 논문 ${n}편`,
+      soonT: "준비 중이야", soonP: "에이전틱 AI 연구 논문을 모아 보는 페이지를 만들고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
+      soonAdmin: "관리자 계정이야. 홈의 동기화 창 > 프리뷰 기능에서 마스터 스위치와 ‘논문 페이지’를 켜면 보여.",
+    },
+    en: {
+      doc: "Papers · open-pick", home: "Home",
+      eyebrow: "PAPERS · AGENTIC AI", title: "Agentic AI papers", tag: "Preview",
+      sub: (n, d) => `${n} agent research papers from Hugging Face Daily Papers, arXiv and X${d ? ` · updated ${d}` : ""}`,
+      trending: "Trending", newest: "Newest", all: "All", sortLabel: "Sort", fltLabel: "Curation axis",
+      loading: "Loading papers…", err: "Couldn't load the papers.", retry: "Try again", none: "No papers on this topic yet.",
+      authors: (a, n) => (n > a.length ? `${a.join(", ")} +${n - a.length} more` : a.join(", ")),
+      hf: "HF upvotes", xl: "X likes", code: "Code", back: "Back to list", summary: "In short",
+      kp: "Key points", abs: "Abstract (original)", links: "Links", xposts: "What people said on X", noX: "No notable X posts yet.",
+      hfOrg: "HF org", published: "On arXiv", openX: "View on X", fromHF: "HF Daily", fromX: "Found on X",
+      pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "Project", note: "Every summary sentence and key point links to its source text in the paper's PDF. Claims we couldn't ground were rewritten or dropped.",
+      viewList: "List", viewCar: "Carousel", viewLabel: "View", details: "Details", posterView: "View poster", readL: "Read the paper", prevS: "Previous", nextS: "Next",
+      mConcept: "Concept illustration", mFig1: "Figure 1", mConceptS: "Concept", mFig1S: "Fig 1", mediaLabel: "Figure",
+      figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
+      credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
+      ev: "Evidence", evT: "Evidence · from the paper", evClaim: (k) => (k === "s" ? "Summary sentence" : "Key point"), evPdf: (n) => `Open PDF at p. ${n}`, tr: "Translation", orig: "Original", qView: "Translation or original", interp: "Interpretation", cardOf: (i, n) => `${i} / ${n}`, prevC: "Previous evidence", nextC: "Next evidence", cardsL: "Evidence cards", goCard: (l) => `Go to evidence at ${l}`, zoomC: "Enlarge the page crop", tapNext: "Tap or swipe the card to see the next one",
+      evNote: "Cropped from the paper's PDF page and highlighted; the quote is verbatim.",
+      rpT: "Reproducibility & resources", rpK: { code: "Code", weights: "Weights", data: "Data" }, rpPub: "public", rpProm: "promised", rpComp: "Compute",
+      rpMiss: (ks) => `Not stated: ${ks.join(", ").toLowerCase()}`, rpBadge: (k, s) => `${k} ${s}`,
+      ecT: "Eval Reality Check", ecHead: "What the headline number measures", ecSetup: "Setup & conditions", ecPages: "Pages",
+      lmT: "Author-Stated Limitations", lmNone: "No limitations section stated by the authors", pgPill: (n) => `p.${n}`, pgOpen: (n) => `Open PDF page ${n}`,
+      spT: "Where the evidence comes from", spSub: (d, b, q) => `${q} quotes from ${d} of ${b} main-body pages`, spClaim: (d, q) => `${q} quotes for this sentence · ${d} pages`,
+      spG: { intro: "Abstract · intro", method: "Method", results: "Experiments · results", disc: "Discussion · limits", other: "Other body text" },
+      partL: { abstract: "Abstract", intro: "Introduction", related: "Related work", method: "Method", results: "Results", discussion: "Discussion", other: "Body" },
+      pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
+      more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
+      actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Dismiss", hideOn: "Restore",
+      boxSaved: "Saved", boxHidden: "Dismissed", boxAll: "Show all papers", boxNav: "View",
+      ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
+      lbT: (n) => `Shared reading list · ${n} paper${n === 1 ? "" : "s"}`, lbSave: "Save all to my list", lbSaved: (n) => `Saved (${n})`, lbAll: "Show all papers", lbL: "Shared reading list",
+      toastSaved: "Saved for later", toastUnsaved: "Removed from saved", toastHidden: "Dismissed", toastRestored: "Restored", undo: "Undo",
+      emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No dismissed papers", emHiddenP: "Papers you dismiss pile up here. You can restore them any time.",
+      emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
+      syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
+      boxNote: (n, k) => `${n} ${k === "hidden" ? "dismissed" : "saved"} paper${n === 1 ? "" : "s"}`,
+      soonT: "Coming soon", soonP: "We're building a page that collects agentic AI research papers. It will open here when it's ready.", soonBtn: "Back to open-pick",
+      soonAdmin: "You're an admin. Turn on the master switch and “Papers page” under Sync > Preview features on the home page to see it.",
+    },
+  };
+  function detectLang() {
+    try { const q = new URLSearchParams(location.search).get("lang"); if (q === "ko" || q === "en") { try { localStorage.setItem(LANG_KEY, q); } catch (e) { /* ignore */ } return q; } } catch (e) { /* ignore */ }
+    try { const s = localStorage.getItem(LANG_KEY); if (s === "ko" || s === "en") return s; } catch (e) { /* ignore */ }
+    let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* ignore */ }
+    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+    return tz === "Asia/Seoul" || langs.some((l) => /^ko\b/i.test(l || "")) ? "ko" : "en";
+  }
+  let LANG = detectLang();
+  const lang = () => LANG;
+  const T = () => I[LANG];
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeUrl = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
+  const fmtN = (n) => (n >= 10000 ? (n / 1000).toFixed(0) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n));
+  function fmtDate(s) {
+    const t = dayOf(s); if (!t) return "";
+    const d = new Date(t);
+    return LANG === "en" ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+  }
+  const svg = (b) => `<svg class="pp-i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+  const IC = {
+    up: svg('<path d="M12 5l7 8h-4.5v6h-5v-6H5z"/>'), heart: svg('<path d="M12 20.3s-7.3-4.5-9.1-9C1.7 8.2 3.8 4.8 7.2 4.8c1.9 0 3.4 1 4.8 2.8 1.4-1.8 2.9-2.8 4.8-2.8 3.4 0 5.5 3.4 4.3 6.5-1.8 4.5-9.1 9-9.1 9z"/>'),
+    rp: svg('<path d="M4 9l3-3 3 3M7 6v9a3 3 0 0 0 3 3h5M20 15l-3 3-3-3M17 18V9a3 3 0 0 0-3-3H9"/>'),
+    code: svg('<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5"/>'), back: svg('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
+    ext: svg('<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17.5 14v4.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1H10"/>'),
+    doc: svg('<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>'), flask: svg('<path d="M9 3.5h6M10 3.5v5.2L5.2 17a2.4 2.4 0 0 0 2.1 3.5h9.4a2.4 2.4 0 0 0 2.1-3.5L14 8.7V3.5"/>'),
+    cube: svg('<path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5"/>'),
+    db: svg('<ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v11c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-11M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>'),
+    chip: svg('<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/>'),
+    scope: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
+    warn: svg('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>'),
+    chev: svg('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
+    up: svg('<path d="M12 14.5V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 12.5v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>'), img: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>'),
+    share: svg('<path d="M10 14a3.6 3.6 0 0 0 5.1 0l3.4-3.4a3.6 3.6 0 0 0-5.1-5.1l-1 1"/><path d="M14 10a3.6 3.6 0 0 0-5.1 0l-3.4 3.4a3.6 3.6 0 0 0 5.1 5.1l1-1"/>'), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
+    ev: svg('<path d="M4 5.5h10M4 10h7"/><path d="M13.5 13.5l2.2-6.5 6 6-6.5 2.2z" fill="currentColor" stroke-width="1.2"/><path d="M4 14.5h5M4 19h11"/>'),
+    grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
+    layers: svg('<path d="M12 3.8l8.5 4.4L12 12.6 3.5 8.2z"/><path d="M3.5 12.4L12 16.8l8.5-4.4M3.5 16.4L12 20.8l8.5-4.4"/>'),
+    spark: svg('<path d="M12 3.5l2.4 5.8 5.9.6-4.5 3.9 1.4 5.8L12 16.6l-5.2 3 1.4-5.8-4.5-3.9 5.9-.6z"/>'),
+    shield: svg('<path d="M12 3.5l7.5 2.8v5.4c0 4.4-3.1 7.6-7.5 9-4.4-1.4-7.5-4.6-7.5-9V6.3z"/><path d="M8.6 12.2l2.5 2.5 4.4-4.9"/>'),
+    list: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'), car: svg('<rect x="6" y="5" width="12" height="14" rx="2.5"/><path d="M2.5 8v8M21.5 8v8"/>'),
+  };
+  IC.bm = svg('<path d="M7 3.8h10a1 1 0 0 1 1 1V20.2l-6-4-6 4V4.8a1 1 0 0 1 1-1z"/>');
+  IC.undo = svg('<path d="M9.5 6.5L4.5 11.5l5 5"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>');
+  // gate: "wait" (checking the session), "open" (admin + flag), "soon" (everyone else)
+  const VIEW_KEY = "openpick-papers-view";
+  const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
+  const st = { spy: 0, gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", meta: null,
+    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", box: "", sig: "", list: null, listRaw: "" };
+  const $view = () => document.getElementById("view");
+
+  function load() {
+    if (st.gate !== "open" || st.rows || st.loading) return;
+    st.loading = true; st.err = "";
+    fetch(DATA_URL, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then((t) => { st.rows = parseJSONL(t); st.meta = st.rows.reduce((m, r) => (r.collected_at > m ? r.collected_at : m), ""); })
+      .catch((e) => { st.err = String((e && e.message) || e); })
+      .finally(() => { st.loading = false; render(); });
+  }
+  // legacy links: /papers/#paper=<id> used to open the removed detail page; treat it as /papers/#car=<id> and normalise the hash (no new history entry)
+  function legacyPaperHash() {
+    const m = (location.hash || "").match(/^#paper=([\w.\-]+)/); if (!m) return;
+    history.replaceState(history.state, "", location.pathname + location.search + "#car=" + encodeURIComponent(decodeURIComponent(m[1])));
+  }
+  // a shared reading list (#list=...) shows exactly its papers, in the link's order, whatever was dismissed or filtered here
+  const cur = () => {
+    if (!st.rows) return [];
+    if (st.list) { const m = new Map(st.rows.map((r) => [r.id, r])); return st.list.map((id) => m.get(id)).filter(Boolean); }
+    return sortPapers(st.rows.filter((p) => matchGroup(p, st.grp) && inBox(p.id, mk, st.box)), st.sort === "new" ? "new" : "trend");
+  };
+  const savedPapers = () => (st.rows ? sortPapers(st.rows.filter((p) => mk.saved[p.id]), st.sort === "new" ? "new" : "trend") : []);
+  // #list=<id,id,...>: open a shared reading list; any other hash (a #car= link, none) leaves list mode again. Unknown ids are ignored, a link with no valid id is cleared.
+  function applyListHash() {
+    const h = location.hash || "";
+    if (/^#list=/.test(h)) {
+      if (!st.rows || (st.list && h === st.listRaw)) return;
+      const ids = parseListHash(h, st.rows.map((r) => r.id)); st.listRaw = h;
+      if (!ids.length) { st.list = null; history.replaceState(history.state, "", location.pathname + location.search); return; }
+      st.list = ids; st.grp = ""; st.box = ""; st.ci = 0; st.ps = 0; st.spy = 0; st.carHash = "";
+    } else if (st.list) { st.list = null; st.listRaw = ""; st.ci = 0; st.ps = 0; }
+  }
+  function exitList() {
+    st.list = null; st.listRaw = ""; st.ci = 0; st.ps = 0; st.carHash = ""; hideToast();
+    history.replaceState(history.state, "", location.pathname + location.search); render();
+  }
+  const carId = () => { const m = (location.hash || "").match(/^#car=([\w.\-]+)/); return m ? decodeURIComponent(m[1]) : ""; };
+  // deep link: #car=<id> opens the carousel on that poster; while the carousel is shown the hash follows the poster (replaceState, so Back history stays clean)
+  function applyCarHash() {
+    const cid = carId(); if (!cid || cid === st.carHash) return;
+    st.view = "car";
+    if (!st.rows) return;
+    st.carHash = cid;
+    let list = cur(), i = list.findIndex((p) => p.id === cid);
+    if (i < 0 && st.rows.some((p) => p.id === cid)) { st.grp = ""; st.box = mk.hidden[cid] ? "hidden" : ""; list = cur(); i = list.findIndex((p) => p.id === cid); } // a shared link never hides its poster behind a filter
+    if (i >= 0) { st.ci = i; st.ps = 0; st.spy = 0; }
+  }
+  function syncHash() {
+    if (!st.rows || st.list) return;
+    const cid = carId();
+    if (st.view === "car") {
+      const l = cur(); if (!l.length) return;
+      const p = l[mod(st.ci, l.length)]; st.carHash = p.id;
+      if (cid !== p.id) history.replaceState(history.state, "", location.pathname + location.search + "#car=" + encodeURIComponent(p.id));
+    } else if (cid) { st.carHash = ""; history.replaceState(history.state, "", location.pathname + location.search); }
+  }
+
+  function headHTML(n, sub) {
+    const t = T(); const d = st.meta ? fmtDate(st.meta.slice(0, 10)) : "";
+    return `<header class="pp-head"><p class="eyebrow">${esc(t.eyebrow)}</p>
+      <h1>${esc(t.title)} <span class="pp-tag">${IC.flask}${esc(t.tag)}</span></h1>
+      <p class="pp-sub">${esc(sub || t.sub(n, d))}</p></header>`;
+  }
+  // curation-axis chips (counts follow the box in view) + the Saved / Dismissed boxes, pinned to the right end
+  function chipsInner() {
+    const t = T(), all = st.rows || [], c = groupCounts(all.filter((p) => inBox(p.id, mk, st.box))), bc = boxCounts(all, mk), on = st.grp || "all";
+    const chips = GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`).join("");
+    const box = (k, label, n, ic) => `<button type="button" class="pp-chip pp-box ${k}${st.box === k ? " on" : ""}" data-pp="box" data-v="${k}" aria-pressed="${st.box === k}" aria-label="${esc(label + " " + n)}" title="${esc(label + " " + n)}">${ic}<span class="pp-bl">${esc(label)}</span><b>${n}</b></button>`;
+    const boxes = box("saved", t.boxSaved, bc.saved, IC.bm) + (bc.hidden || st.box === "hidden" ? box("hidden", t.boxHidden, bc.hidden, IC.x) : "");
+    return `${chips}<span class="pp-boxes" role="group" aria-label="${esc(t.boxNav)}">${boxes}</span>`;
+  }
+  function refreshChips() { const el = document.querySelector(".pp-chips"); if (el && st.rows) el.innerHTML = chipsInner(); }
+  function controlsHTML(all) {
+    const t = T();
+    const sort = `<div class="seg pp-sort" role="group" aria-label="${esc(t.sortLabel)}">${[["trend", t.trending], ["new", t.newest]].map(([k, l]) => `<button type="button" data-pp="sort" data-v="${k}" class="${st.sort === k ? "on" : ""}" aria-pressed="${st.sort === k}">${esc(l)}</button>`).join("")}</div>`;
+    const vw = `<div class="seg pp-sort pp-vw" role="group" aria-label="${esc(t.viewLabel)}">${[["list", t.viewList, IC.list], ["car", t.viewCar, IC.car]].map(([k, l, ic]) => `<button type="button" data-pp="view" data-v="${k}" class="${st.view === k ? "on" : ""}" aria-pressed="${st.view === k}">${ic}<span>${esc(l)}</span></button>`).join("")}</div>`;
+    if (st.list) return `<div class="pp-ctl"><div class="pp-segs">${vw}</div></div>`;
+    return `<div class="pp-ctl"><div class="pp-segs">${vw}${sort}</div><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chipsInner()}</div></div>`;
+  }
+  function statsHTML(p, big) {
+    const t = T();
+    const xl = p.x_posts.reduce((s, x) => s + (x.likes || 0), 0);
+    return `<div class="pp-stats${big ? " big" : ""}">
+      ${p.hf_upvotes ? `<span class="pp-st hf" title="${esc(t.hf)}">${IC.up}<b>${fmtN(p.hf_upvotes)}</b><small>${esc(t.hf)}</small></span>` : ""}
+      ${xl ? `<span class="pp-st xl" title="${esc(t.xl)}">${IC.heart}<b>${fmtN(xl)}</b><small>${esc(t.xl)}</small></span>` : ""}
+      ${big && normRepro(p) ? "" : rpMini(p)}
+    </div>`;
+  }
+  // list / carousel: subtle icons for what is public; falls back to the code link when a row has no repro field yet
+  function rpMini(p) {
+    const t = T(), r = normRepro(p);
+    if (!r) return p.links && p.links.code ? `<span class="pp-st cd">${IC.code}<small>${esc(t.code)}</small></span>` : "";
+    const ic = { code: IC.code, weights: IC.cube, data: IC.db };
+    const pub = r.items.filter((x) => x.status === "public");
+    return pub.map((x, i) => `<span class="pp-st rp ${x.k}${i ? " ico" : ""}" title="${esc(t.rpBadge(t.rpK[x.k], t.rpPub))}" aria-label="${esc(t.rpBadge(t.rpK[x.k], t.rpPub))}">${ic[x.k]}${i ? "" : `<small>${esc(t.rpK[x.k])}</small>`}</span>`).join("");
+  }
+  function byline(p) {
+    const t = T();
+    const a = esc(t.authors(p.authors.slice(0, 3), p.author_count || p.authors.length));
+    const aff = (p.affiliations || [])[0];
+    return `<p class="pp-by"><span>${a}</span>${aff ? `<span class="pp-aff">${esc(aff)}${(p.affiliations || []).length > 1 ? ` +${p.affiliations.length - 1}` : ""}</span>` : ""}</p>`;
+  }
+  function cardHTML(p) {
+    const t = T();
+    const tags = p.subtags.slice(0, 3).map((x) => `<span class="pp-t">${esc(tagLabel(x, LANG))}</span>`).join("");
+    return `<article class="pp-card glass"><a class="pp-hit" href="${st.list ? esc(st.listRaw) : "#car=" + encodeURIComponent(p.id)}"${st.list ? ` data-pp="lopen" data-id="${esc(p.id)}"` : ""} aria-label="${esc(p.title + " · " + t.posterView)}"></a>
+      <div class="pp-top"><time>${esc(fmtDate(p.published))}</time><span class="pp-tags">${tags}</span></div>
+      <h2 class="pp-title">${esc(p.title)}</h2>
+      ${byline(p)}
+      <p class="pp-sum">${esc((p.summary || {})[LANG] || "")}</p>
+      ${statsHTML(p)}
+      ${actsHTML(p.id, "in-card")}
+    </article>`;
+  }
+  function emptyHTML() {
+    const t = T(), bc = boxCounts(st.rows || [], mk);
+    let ic = IC.doc, h = t.none, p = "", btns = "";
+    const btn = (a, v, l, cls) => `<button type="button" class="pp-btn${cls ? " " + cls : ""}" data-pp="${a}"${v ? ` data-v="${v}"` : ""}>${esc(l)}</button>`;
+    const gHidden = st.rows.filter((r) => mk.hidden[r.id] && matchGroup(r, st.grp)).length;
+    if (st.box === "saved") { ic = IC.bm; h = t.emSavedT; p = t.emSavedP; btns = btn("box", "", t.boxAll); }
+    else if (st.box === "hidden") { ic = IC.x; h = t.emHiddenT; p = t.emHiddenP; btns = btn("box", "", t.boxAll); }
+    else if (bc.hidden && gHidden) { ic = IC.x; h = t.emAllHiddenT; p = t.emAllHiddenP; btns = btn("box", "hidden", t.viewHidden(gHidden)) + (st.grp ? btn("grp", "all", t.allTopics, "ghost") : ""); }
+    else btns = st.grp ? btn("grp", "all", t.allTopics) : "";
+    return `<div class="pp-empty pp-empty-box glass"><span class="pp-em-ic" aria-hidden="true">${ic}</span><h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ""}${btns ? `<div class="pp-em-btns">${btns}</div>` : ""}</div>`;
+  }
+  const ubBtn = (v, ic, label, cls) => `<button type="button" class="pp-ubtn${cls ? " " + cls : ""}" data-pp="${v === "save" ? "lsave" : v === "exit" ? "lexit" : "ucopy"}" data-v="${v}" data-l="${esc(label)}">${ic}<span>${esc(label)}</span></button>`;
+  // Saved view: share the reading list as a link, or copy it as BibTeX / Markdown
+  function ubarHTML() {
+    if (st.list || st.box !== "saved" || !st.rows || !savedPapers().length) return "";
+    const t = T();
+    return `<div class="pp-ubar" role="group" aria-label="${esc(t.ubL)}">${ubBtn("list", IC.share, t.ubShare)}${ubBtn("bib", IC.doc, t.ubBib)}${ubBtn("md", IC.list, t.ubMd)}</div>`;
+  }
+  // shared reading list banner: save all, copy BibTeX / Markdown, leave the list
+  function listBarHTML(n) {
+    const t = T();
+    return `<div class="pp-lbar" role="region" aria-label="${esc(t.lbL)}"><p class="pp-lb-t"><span class="pp-lb-ic" aria-hidden="true">${IC.list}</span><b>${esc(t.lbT(n))}</b></p>
+      <div class="pp-ubar pp-ub-in">${ubBtn("save", IC.bm, t.lbSave, "pri")}${ubBtn("bib", IC.doc, t.ubBib)}${ubBtn("md", IC.list, t.ubMd)}${ubBtn("exit", IC.back, t.lbAll, "ghost")}</div></div>`;
+  }
+  function flashBtn(btn, label, ok) {
+    const sp = btn && btn.querySelector("span"); if (!sp) return;
+    clearTimeout(btn._ft); sp.textContent = label; btn.classList.toggle("done", !!ok); btn.classList.toggle("bad", !ok);
+    btn._ft = setTimeout(() => { if (btn.isConnected) { sp.textContent = btn.dataset.l; btn.classList.remove("done", "bad"); } }, 1800);
+  }
+  function copyList(kind, btn) {
+    const papers = st.list ? cur() : savedPapers(); if (!papers.length) return;
+    const txt = kind === "list" ? buildListUrl(papers.map((p) => p.id)) : kind === "bib" ? buildBibtex(papers) : buildMarkdown(papers, LANG);
+    copyText(txt).then((ok) => flashBtn(btn, ok ? T().copied : T().copyFail, ok));
+  }
+  function saveAllShared(btn) {
+    const ids = st.list || []; if (!ids.length) return;
+    for (const id of ids) if (!mk.saved[id]) toggleMark(mk, "save", id);
+    marksStore(); refreshChips();
+    document.querySelectorAll(".pp-act").forEach((a) => paintAct(a, a.dataset.id));
+    flashBtn(btn, T().lbSaved(ids.length), true);
+  }
+  function boxNoteHTML(n) {
+    if (!st.box || st.view === "car") return "";
+    return `<p class="pp-boxnote" role="status"><span class="pp-bn-ic" aria-hidden="true">${st.box === "hidden" ? IC.x : IC.bm}</span><b>${esc(T().boxNote(n, st.box))}</b><span class="pp-bn-sy sy-${sy.status}">${esc(syLabel())}</span></p>`;
+  }
+  function listHTML() {
+    const t = T();
+    if (!st.rows) {
+      if (st.err) return `${headHTML(0, " ")}<div class="pp-empty glass"><p>${esc(t.err)}</p><button type="button" class="pp-btn" data-pp="retry">${esc(t.retry)}</button></div>`;
+      return `${headHTML(0, t.loading)}<div class="pp-grid">${'<div class="pp-card glass pp-skel"><i></i><i></i><i></i><i></i></div>'.repeat(4)}</div>`;
+    }
+    const list = cur();
+    return `${headHTML(st.rows.length)}${controlsHTML(st.rows)}
+      ${st.list ? listBarHTML(list.length) : ubarHTML()}
+      ${!list.length ? emptyHTML() : st.view === "car" ? posterHTML(list) : `${boxNoteHTML(list.length)}<div class="pp-grid">${list.map(cardHTML).join("")}</div>`}
+      <p class="pp-note">${esc(t.note)}</p>`;
+  }
+  // ---------- carousel ----------
+  const firstAuthor = (p) => T().etal(String((p.authors || [])[0] || "").split(" ").slice(-1)[0] || "?");
+  // both pictures sit stacked in the slide and crossfade; each has its own doodle layer
+  // ---------- carousel: one paper per screen, browsed by hand ----------
+  const mod = (i, n) => ((i % n) + n) % n;
+  const defMedia = (p) => { const m = mediaOf(p); return m.fig1 ? "fig1" : m.concept ? "concept" : ""; };
+  // first one or two affiliations, each cut at a word boundary; "+N" for the rest
+  function affShort(p) {
+    const a = (p && Array.isArray(p.affiliations) ? p.affiliations : []).map(str).filter(Boolean);
+    const cut = (s) => (s.length > 40 ? s.slice(0, 40).replace(/\s+\S*$/, "") + "…" : s);
+    return a.length ? cut(a[0]) + (a[1] ? ` · ${cut(a[1])}` : "") + (a.length > 2 ? ` +${a.length - 2}` : "") : "";
+  }
+  function figHTML(p, k, on) {
+    const x = mediaOf(p)[k]; if (!x) return "";
+    const isF = k === "fig1", t = T();
+    const alt = isF ? x.caption.slice(0, 200) : ((x.alt || {})[LANG] || "");
+    return `<button type="button" class="dk-fig${on ? " on" : ""}" data-pp="czoom" data-m="${k}" aria-label="${esc(`${t.enlarge} · ${isF ? t.fig1Lab : t.conceptLab}`)}"${on ? "" : ' aria-hidden="true" tabindex="-1"'}><img src="${esc(x.url)}" alt="${esc(alt)}" decoding="async" draggable="false" width="${+x.w || (isF ? 800 : 1152)}" height="${+x.h || (isF ? 500 : 864)}"></button>`;
+  }
+  function mediaHTML(p, k) {
+    const m = mediaOf(p);
+    if (!m.concept && !m.fig1) return `<div class="dk-media dk-none"><p>${esc(p.title)}</p></div>`;
+    return `<div class="dk-media${k === "fig1" ? " light" : ""}">${figHTML(p, "fig1", k === "fig1")}${figHTML(p, "concept", k === "concept")}</div>`;
+  }
+  // text band: date · affiliation · eval scope · tags, title, summary, stats + Details
+  function textHTML(p) {
+    const t = T(), href = `#car=${encodeURIComponent(p.id)}`, ec = normEvalCheck(p), aff = affShort(p);
+    const tags = (p.subtags || []).slice(0, 2).map((x) => `<span class="pp-t">${esc(tagLabel(x, LANG))}</span>`).join("");
+    return `<div class="dk-text">
+        <div class="dk-top"><time>${esc(fmtDate(p.published))}</time>${aff ? `<span class="dk-aff" title="${esc((p.affiliations || []).join(" · "))}">${esc(aff)}</span>` : ""}${ec ? `<span class="dk-scope" title="${esc(ec.hint[LANG])}">${IC.scope}<span>${esc(ec.label[LANG])}</span></span>` : ""}${tags ? `<span class="pp-tags">${tags}</span>` : ""}</div>
+        <h2 class="dk-title"><a class="pp-go" href="${href}">${esc(p.title)}</a></h2>
+        <p class="dk-sum">${esc((p.summary || {})[LANG] || "")}</p>
+        <div class="dk-foot">${statsHTML(p)}<a class="dk-go pp-go" href="${href}"><span>${esc(t.details)}</span>${IC.chev}</a></div>
+      </div>`;
+  }
+  const slideHTML = (p, k) => `<article class="dk-card glass" data-id="${esc(p.id)}" role="group" aria-roledescription="slide">${mediaHTML(p, k)}${textHTML(p)}</article>`;
+  function togHTML(p, k) {
+    const m = mediaOf(p); if (!(m.fig1 && m.concept)) return "";
+    const t = T();
+    return `<div class="dk-seg" role="group" aria-label="${esc(t.mediaLabel)}">${[["fig1", t.mFig1S, t.fig1Lab], ["concept", t.mConceptS, t.conceptLab]].map(([v, l, ti]) => `<button type="button" data-pp="cmedia" data-v="${v}" class="${k === v ? "on" : ""}" aria-pressed="${k === v}" title="${esc(ti)}">${esc(l)}</button>`).join("")}</div>`;
+  }
+  function carHTML(list) {
+    const t = T(), n = list.length;
+    st.ci = mod(st.ci, n);
+    const p = list[st.ci];
+    if (!mediaOf(p)[st.carMedia]) st.carMedia = defMedia(p);
+    return `<section class="pp-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
+      <div class="dk-stage" id="dkStage">${slideHTML(p, st.carMedia)}</div>
+      <div class="dk-bar">
+        <button type="button" class="dk-nav" data-pp="cstep" data-d="-1" aria-label="${esc(t.prevS)}"${n < 2 ? " disabled" : ""}>${IC.back}</button>
+        <span class="dk-cnt" id="dkCnt" aria-live="polite"><b>${st.ci + 1}</b> / ${n}</span>
+        <span class="dk-track" id="dkTrack" aria-hidden="true"><i style="width:${(((st.ci + 1) / n) * 100).toFixed(2)}%"></i></span>
+        <button type="button" class="dk-nav" data-pp="cstep" data-d="1" aria-label="${esc(t.nextS)}"${n < 2 ? " disabled" : ""}>${IC.chev}</button>
+        <div class="dk-tog" id="dkTog">${togHTML(p, st.carMedia)}</div>
+      </div>
+    </section>`;
+  }
+  // ---------- carousel: every paper of the current list as a pure HTML/CSS poster (row.poster; numbers and p.N come from the paper) ----------
+  // No pictures and no SVG charts inside a poster: flows, tiles, stacked bars, bar charts and scales are plain HTML/CSS.
+  // ‹ › / ←→ / swipe move between papers; the pill bar, 1-4 / 0 / Esc and tapping a section move the spotlight inside one poster.
+  const PS = {
+    ko: {
+      evAria: (ti, n) => `${ti} 근거 ${n}개 보기`, evSec: (n, ti) => `${["①", "②", "③", "④"][n - 1]} ${ti}의 근거`, evLim: "저자가 밝힌 한계",
+      steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], stepsS: ["전체", "구성", "주장", "평가", "한계"],
+      jumpT: "논문 바로가기", jumpOpen: "논문 목록 열기", jumpClose: "닫기", goP: (i, ti) => `${i}번 논문 · ${ti}`, prevTo: "이전", nextTo: "다음",
+      prevP: "이전 논문", nextP: "다음 논문", shareL: "공유", shareMenuL: "공유 옵션", shareT: "공유하기", xT: "X에 공유", xS: "미리보기 카드와 함께 게시", ogAlt: (t) => `링크 미리보기 카드: ${t}`, linkT: "링크 복사", linkS: "미리보기 카드가 붙는 링크", posterT: "포스터 전체 공유", posterS: "포스터 전체 · 고해상도 PNG", copied: "복사됨", saved: "저장됨", shared: "공유됨", loadingImg: "이미지 불러오는 중…", imgFail: "불러오기 실패 · 다시 시도", tapAgain: "준비됨 · 한 번 더 누르기", copyFail: "복사 실패", papersL: "논문 이동", stepsLabel: "포스터 섹션",
+      cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계",
+      rpT: "재현성 체크", rpYes: "공개", rpProm: "공개 예정", rpNo: "명시 없음",
+    },
+    en: {
+      evAria: (ti, n) => `Show ${n} pieces of evidence for ${ti}`, evSec: (n, ti) => `Evidence for ${["①", "②", "③", "④"][n - 1]} ${ti}`, evLim: "Author-stated limitation",
+      steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], stepsS: ["All", "Setup", "Claims", "Eval", "Limits"],
+      jumpT: "Jump to a paper", jumpOpen: "Open the paper list", jumpClose: "Close", goP: (i, ti) => `Paper ${i} · ${ti}`, prevTo: "Prev", nextTo: "Next",
+      prevP: "Previous paper", nextP: "Next paper", shareL: "Share", shareMenuL: "Share options", shareT: "Share", xT: "Post on X", xS: "Post it with the preview card", ogAlt: (t) => `Link preview card: ${t}`, linkT: "Copy link", linkS: "Link with a preview card", posterT: "Share full poster", posterS: "Whole poster · high-res PNG", copied: "Copied", saved: "Saved", shared: "Shared", loadingImg: "Loading image…", imgFail: "Couldn't load · try again", tapAgain: "Ready · tap again", copyFail: "Copy failed", papersL: "Paper navigation", stepsLabel: "Poster sections",
+      cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations",
+      rpT: "Reproducibility checklist", rpYes: "Public", rpProm: "Promised", rpNo: "Not stated",
+    },
+  };
+  const PS_DT = [{ ko: "핵심 아이디어 & 구성", en: "Core Idea & Setup" }, { ko: "핵심 주장", en: "Key Claims" }, { ko: "평가 현실 체크", en: "Eval Reality Check" }, { ko: "한계 & 재현성", en: "Limitations & Reproducibility" }];
+  // a short name for tooltips and the jump list: the part before a colon / dash, else the first words
+  function shortTitle(t) {
+    let s = String(t || "").replace(/\s+/g, " ").trim();
+    const m = s.match(/^(.{3,40}?)\s*(?::|—|–| - )\s/);
+    if (m) s = m[1];
+    if (s.length <= 34) return s;
+    const cut = s.slice(0, 34), sp = cut.lastIndexOf(" ");
+    return (sp > 14 ? cut.slice(0, sp) : cut).replace(/(?:[\s,;:·–—-]+(?:and|or|of|the|for|to|a|an|in|on|with|vs|at|by|from|is|are|do|does|can|how|via))+$/i, "").replace(/[\s,;:·–—-]+$/, "") + "…";
+  }
+  const pst = () => PS[LANG === "en" ? "en" : "ko"];
+  const lt = (x) => (typeof x === "string" ? x : x ? x[LANG === "en" ? "en" : "ko"] || x.en || x.ko || "" : "");
+  const posterList = () => (st.view === "car" ? cur() : []);
+  const posterPaper = () => { const l = posterList(); return l.length ? l[mod(st.ci, l.length)] : null; };
+  // a paper without a compiled poster still gets one: summary, key claims, eval check, limitations and reproducibility
+  function autoPoster(p) {
+    const cl = claimsOf(p);
+    return { oneliner: null, guides: null, computePill: null, computeShort: null, sections: [
+      { n: 1, title: PS_DT[0], blocks: [{ t: "summary" }], ev: cl.filter((c) => c.type === "s").map((c) => c.key), evidence: [] },
+      { n: 2, title: PS_DT[1], blocks: [{ t: "claims" }], ev: cl.filter((c) => c.type === "k").map((c) => c.key), evidence: [] },
+      { n: 3, title: PS_DT[2], blocks: [{ t: "eval" }], ev: [], evidence: [] },
+      { n: 4, title: PS_DT[3], blocks: [{ t: "lims" }, { t: "repro" }], ev: [], evidence: [] }] };
+  }
+  const posterOf = (p) => normPoster(p) || autoPoster(p);
+  const pgLink = (p, n, label) => { const u = pdfPage(p, n); const l = label || T().pgPill(n); return u ? `<a class="ps-pg" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(T().pgOpen(n))}">${esc(l)}</a>` : `<span class="ps-pg">${esc(l)}</span>`; };
+  function psEvidence(p, P, n) {
+    if (n === 4) return P.sections[3].evidence.map((e) => Object.assign({}, e, { ctext: e.claim, ctype: "l" }));
+    const cl = claimsOf(p), items = [], seen = new Set();
+    for (const k of P.sections[n - 1].ev) {
+      const c = cl.find((x) => x.key === k); if (!c) continue;
+      for (const e of c.evidence) { if (seen.has(e.img)) continue; seen.add(e.img); items.push(Object.assign({}, e, { ctype: c.type, ctext: { en: c.en, ko: c.ko } })); }
+    }
+    return items;
+  }
+  function openPosterEvidence(n, from) {
+    const p = posterPaper(); if (!p || !(n >= 1 && n <= 4)) return;
+    const P = posterOf(p), t = T(), s = pst(), items = psEvidence(p, P, n), cnt = items.length, multi = cnt > 1;
+    if (!cnt) return;
+    const title = lt(P.sections[n - 1].title);
+    const cards = items.map((e, i) => {
+      const pdf = pdfPage(p, e.page);
+      const rects = e.rects.map((r) => `<i style="left:${(r[0] * 100).toFixed(2)}%;top:${(r[1] * 100).toFixed(2)}%;width:${((r[2] - r[0]) * 100).toFixed(2)}%;height:${((r[3] - r[1]) * 100).toFixed(2)}%"></i>`).join("");
+      const it = e.interp ? e.interp[LANG] : "";
+      const cl = e.ctext ? e.ctext[LANG] : "";
+      const cll = e.ctype === "l" ? s.evLim : e.ctype ? t.evClaim(e.ctype) : "";
+      return `<article class="pp-fc" data-i="${i}" aria-roledescription="card" aria-label="${esc(t.cardOf(i + 1, cnt))}"${i ? ' aria-hidden="true"' : ""}>
+        ${cl ? `<div class="pp-evc ps-evclaim"><small>${esc(cll)}</small><p>${esc(cl)}</p></div>` : ""}
+        <div class="pp-evm"><span class="pp-evpt" style="--c:var(--g-${PGROUP[e.part] || "other"})">${esc(t.partL[e.part] || t.partL.other)}</span><span class="pp-evl">${esc(evLabel(Object.assign({}, e, { secTitle: "" }), LANG))}${e.secTitle && e.section !== "Abstract" ? ` <span class="pp-evst">${esc(e.secTitle)}</span>` : ""}</span>${multi ? `<span class="pp-fcn">${esc(t.cardOf(i + 1, cnt))}</span>` : ""}</div>
+        ${it ? `<div class="pp-fci"><span class="pp-fcil">${esc(t.interp)}</span><p>${esc(it)}</p></div>` : ""}
+        <button type="button" class="pp-evimg" data-fz="${i}" aria-label="${esc(t.zoomC)}" style="aspect-ratio:${e.w} / ${e.h}"><img src="${esc(e.img)}" alt="" width="${e.w}" height="${e.h}" decoding="async"><span class="pp-evr" aria-hidden="true">${rects}</span><span class="pp-fzi" aria-hidden="true">${IC.zoom}</span></button>
+        ${LANG === "ko" && e.ko ? `<div class="pp-fqt"><div class="pp-fqs" role="group" aria-label="${esc(t.qView)}"><button type="button" data-fq="tr" aria-pressed="true">${esc(t.tr)}</button><button type="button" data-fq="orig" aria-pressed="false">${esc(t.orig)}</button></div>
+          <p class="pp-evko pp-fq-tr">${esc(e.ko)}</p><blockquote class="pp-evq pp-fq-orig" lang="en">${esc(showQuote(e.quote))}</blockquote></div>`
+        : `<blockquote class="pp-evq" lang="en">${esc(showQuote(e.quote))}</blockquote>`}
+        ${pdf ? `<a class="pp-fcpdf" href="${esc(pdf)}" target="_blank" rel="noopener">${esc(t.evPdf(e.page))}${IC.ext}</a>` : ""}
+      </article>`;
+    }).join("");
+    const pills = multi ? `<div class="pp-fpills" role="tablist" aria-label="${esc(t.cardsL)}">${items.map((e, i) => `<button type="button" role="tab" data-fj="${i}" aria-selected="${i ? "false" : "true"}" aria-label="${esc(t.goCard(evLabel(e, LANG)))}"><b>${i + 1}</b>p.${e.page}${e.section && e.section !== "Abstract" ? ` <small>${esc(e.section)}</small>` : e.section === "Abstract" ? ` <small>${esc(LANG === "ko" ? "초록" : "Abs.")}</small>` : ""}</button>`).join("")}</div>` : "";
+    const ctl = multi ? `<div class="pp-fctl"><button type="button" class="pp-fb" data-fs="-1" aria-label="${esc(t.prevC)}">${IC.back}</button><span class="pp-fcount" aria-live="polite"><b>1</b> / ${cnt}</span><button type="button" class="pp-fb" data-fs="1" aria-label="${esc(t.nextC)}">${IC.chev}</button></div><p class="pp-fhint">${esc(t.tapNext)}</p>` : "";
+    openOverlay(`<section class="pp-panel pp-evpanel ps-evpanel" role="dialog" aria-modal="true" aria-labelledby="ppEvT" data-sec="${n}" data-id="${esc(p.id)}">
+      <header class="pp-ph"><p class="pp-eyb" id="ppEvT">${IC.ev}${esc(s.evSec(n, title))}</p><button type="button" class="pp-x-btn" data-close="1" aria-label="${esc(t.close)}">${IC.x}</button></header>
+      <div class="pp-pbody">
+        <div class="pp-deck${multi ? " multi" : " single"}" data-n="${cnt}" style="--n:${cnt}">${pills}<div class="pp-fstack" tabindex="${multi ? 0 : -1}">${cards}</div>${ctl}</div>
+        <p class="pp-evn">${esc(t.evNote)}</p></div>
+    </section>`, "pp-ev", from);
+    if (ovl) { mountDeck(ovl.el.querySelector(".pp-deck")); ovl.lang = LANG; ovl.poster = { n, from, id: p.id }; }
+  }
+  // ----- poster blocks -----
+  function blockHead(p, b, extra) {
+    const pg = b.page ? pgLink(p, b.page, b.pageLabel ? lt(b.pageLabel) : "") : "";
+    if (!b.title && !pg && !extra) return "";
+    return `<div class="ps-bt"><span>${esc(lt(b.title))}</span>${extra || ""}${pg}</div>`;
+  }
+  const capHTML = (p, b) => (b.cap ? `<p class="ps-cap">${esc(lt(b.cap))}${b.capPage ? " " + pgLink(p, b.capPage) : ""}</p>` : "");
+  // Stat-tile value width in "digit units": digits are tabular (~0.6em in the display font), so the CSS can size
+  // the value from the tile's own width (container query units) and keep wide values such as 445,000+ inside the card.
+  const TILE_EM = { " ": 0.25, ",": 0.3, ".": 0.3, ":": 0.3, "·": 0.36, "/": 0.4, "−": 0.5, "-": 0.4, "–": 0.55, "~": 0.6, "×": 0.6, "+": 0.62, "<": 0.62, ">": 0.62, "≤": 0.62, "≥": 0.62, "%": 0.8 };
+  function tileUnits(v) {
+    let u = 0;
+    for (const ch of String(v == null ? "" : v).trim()) {
+      if (/[0-9]/.test(ch)) u += 0.6;
+      else if (TILE_EM[ch] != null) u += TILE_EM[ch];
+      else if (/[A-Z]/.test(ch)) u += 0.72;
+      else if (/[a-z]/.test(ch)) u += 0.58;
+      else u += 0.95;
+    }
+    return Math.max(1, Math.ceil((u / 0.6) * 10) / 10);
+  }
+  function blockHTML(p, P, b) {
+    const t = T(), s = pst();
+    switch (b.t) {
+      case "summary": return `<p class="ps-sum">${esc((p.summary || {})[LANG] || "")}</p>`;
+      case "flow": {
+        const head = b.title || b.page ? `<div class="ps-bt ps-flowh"><span>${esc(lt(b.title))}</span>${b.page ? pgLink(p, b.page) : ""}</div>` : "";
+        return `${head}<ol class="ps-flow">${b.steps.map((x, i) => `<li class="ps-fl"><b>${esc(lt(x.a))}</b><small>${esc(lt(x.b))}</small>${i < 2 ? `<span class="ps-arr" aria-hidden="true"></span>` : ""}</li>`).join("")}</ol>`;
+      }
+      case "tiles": {
+        const tiles = `<div class="ps-tiles n-${b.items.length}">${b.items.map((x) => `<div class="ps-tile"><b style="--vn:${tileUnits(x.v)}">${esc(x.v)}</b><span>${esc(lt(x.l))}</span>${x.page ? `<em class="ps-tilepg">${pgLink(p, x.page)}</em>` : ""}</div>`).join("")}</div>`;
+        if (b.title) return `<div class="ps-blk">${blockHead(p, b)}${tiles}</div>`;
+        return `<div class="ps-tilewrap">${tiles}${b.page ? `<p class="ps-src">${pgLink(p, b.page)}</p>` : ""}</div>`;
+      }
+      case "split": {
+        const tot = b.segs.reduce((a, x) => a + x.n, 0);
+        const pc = (x) => (x.n / tot) * 100;
+        return `<div class="ps-blk">${blockHead(p, b)}
+          <div class="ps-stack" role="img" aria-label="${esc(b.segs.map((x) => `${lt(x.l)} ${x.n} (${pc(x).toFixed(1)}%)`).join(", "))}">${b.segs.map((x, i) => `<i class="sg-${i}${pc(x) < 12 ? " ps-sm" : ""}" style="width:${pc(x).toFixed(2)}%"><b>${esc(x.n.toLocaleString("en-US"))}</b></i>`).join("")}</div>
+          <div class="ps-leg">${b.segs.map((x, i) => `<span><i class="sg-${i}"></i>${esc(lt(x.l))} <b>${esc(x.n.toLocaleString("en-US"))}</b> · ${pc(x).toFixed(1)}%</span>`).join("")}</div>${capHTML(p, b)}</div>`;
+      }
+      case "bars": {
+        const w = (v) => ((v / b.max) * 100).toFixed(2);
+        if (b.style === "plain") {
+          return `<div class="ps-blk">${blockHead(p, b)}<ul class="ps-hbars ${b.cols === 2 ? "ps-dom" : ""}">${b.items.map((x) => `<li class="${x.hi ? "hi" : ""}"><span class="ps-hl">${esc(lt(x.l))}</span><span class="ps-ht"><i style="width:${w(x.v)}%"></i></span><b class="ps-hv">${esc(barVal(b, x, LANG))}</b></li>`).join("")}</ul>${capHTML(p, b)}</div>`;
+        }
+        const vals = b.items.map((x) => barVal(b, x, LANG)), lw = Math.max(40, Math.max(...vals.map((v) => v.length)) * 10 + 6);
+        const key = b.ref ? `<span class="ps-refkey"><i></i>${esc(lt(b.ref.l))}</span>` : "";
+        return `<div class="ps-blk ps-lbblk">${blockHead(p, b, key)}
+          <ol class="ps-lb ${b.num ? "" : "nonum"}" style="--lv:${lw}px">${b.items.map((x, i) => `<li class="${x.hi ? "top" : ""}">${b.num ? `<span class="ps-rk">${i + 1}</span>` : ""}<span class="ps-nm"><b>${esc(lt(x.l))}</b>${x.sub ? `<small>${esc(lt(x.sub))}</small>` : ""}</span>
+            <span class="ps-lt"><i style="width:${w(x.v)}%"></i>${b.ref ? `<em class="ps-ref" style="left:${w(b.ref.v)}%" aria-hidden="true"></em>` : ""}</span><b class="ps-lv">${esc(vals[i])}</b></li>`).join("")}</ol>${capHTML(p, b)}</div>`;
+      }
+      case "scale": {
+        const pos = (v) => (((v - b.min) / (b.max - b.min)) * 100);
+        const best = b.marks.find((m) => m.k === "best"), ref = b.marks.find((m) => m.k === "ref");
+        const lab = (m) => `<span class="ps-lab ${m.k}" style="left:${Math.min(90, Math.max(10, pos(m.v))).toFixed(2)}%"><b>${m.v}</b><small>${esc(lt(m.l))}</small></span>`;
+        const aria = [`${b.min}${b.lo ? " " + lt(b.lo) : ""}`].concat(b.marks.map((m) => `${m.v} ${lt(m.l)}`), [`${b.max}${b.hi ? " " + lt(b.hi) : ""}`]).join(", ");
+        return `<div class="ps-blk ps-scaleblk">${blockHead(p, b)}
+          <div class="ps-scale" role="img" aria-label="${esc(aria)}">
+            <div class="ps-sc-top">${best ? lab(best) : ""}${ref ? lab(ref) : ""}</div>
+            <div class="ps-sc-track">${best ? `<i class="ps-sc-fill" style="width:${pos(best.v).toFixed(2)}%"></i>` : ""}<i class="ps-sc-m zero" style="left:0%"></i>${best ? `<i class="ps-sc-m best" style="left:${pos(best.v).toFixed(2)}%"></i>` : ""}${ref ? `<i class="ps-sc-m ref" style="left:${pos(ref.v).toFixed(2)}%"></i>` : ""}<i class="ps-sc-m end" style="left:100%"></i></div>
+            <div class="ps-sc-bot"><span class="ps-lab0"><b>${b.min}</b>${b.lo ? `<small>${esc(lt(b.lo))}</small>` : ""}</span><span class="ps-lab100"><b>${b.max}</b>${b.hi ? `<small>${esc(lt(b.hi))}</small>` : ""}</span></div>
+          </div>${capHTML(p, b)}</div>`;
+      }
+      case "claims": {
+        const cl = claimsOf(p).filter((c) => c.type === "k");
+        const kps = cl.length ? cl.map((c) => ({ text: c[LANG], pages: [...new Set(c.evidence.map((e) => e.page))].sort((a, z) => a - z) }))
+          : ((p.key_points || {})[LANG] || []).map((k) => ({ text: k, pages: [] }));
+        if (!kps.length) return "";
+        return `<ol class="ps-claims">${kps.slice(0, 3).map((k, i) => `<li><span class="ps-ci" aria-hidden="true">${i + 1}</span><p>${esc(k.text)}</p><span class="ps-pgs">${k.pages.slice(0, 3).map((n) => pgLink(p, n)).join("")}</span></li>`).join("")}</ol>`;
+      }
+      case "bullets":
+        return `<div class="ps-blk">${blockHead(p, b)}<ul class="ps-buls">${b.items.map((x) => `<li><p>${esc(lt(x.t))}</p>${x.page ? pgLink(p, x.page) : ""}</li>`).join("")}</ul>${capHTML(p, b)}</div>`;
+      case "eval": {
+        const ec = normEvalCheck(p); if (!ec) return "";
+        return `<div class="ps-ev">
+          <div class="ps-scoperow"><span class="pp-spill">${esc(ec.label[LANG])}</span><span class="ps-hint">${esc(ec.hint[LANG])}</span></div>
+          <p class="ps-ehead">${esc(ec.headline[LANG])}</p>
+          ${ec.setup ? `<p class="ps-esetup">${esc(ec.setup[LANG])}</p>` : ""}
+          ${ec.pages.length ? `<span class="ps-pgs">${ec.pages.map((n) => pgLink(p, n)).join("")}</span>` : ""}</div>`;
+      }
+      case "lims": {
+        const lm = normLimits(p);
+        const inner = lm && lm.items.length ? `<ul class="ps-lims">${lm.items.map((x) => `<li><p>${esc(x[LANG])}</p>${x.page ? pgLink(p, x.page) : ""}</li>`).join("")}</ul>`
+          : `<p class="ps-lmnone">${esc(t.lmNone)}</p>`;
+        return `<div class="ps-blk ps-limblk"><div class="ps-bt"><span>${esc(s.limT)}</span></div>${inner}</div>`;
+      }
+      case "repro": {
+        const rp = normRepro(p), chk = [];
+        for (const k of ["code", "weights", "data"]) {
+          const it = rp && rp.items.find((x) => x.k === k);
+          const ok = !!it && it.status === "public", prom = !!it && it.status === "promised";
+          const inner = `<i class="ps-ck ${ok ? "ok" : prom ? "prom" : "no"}" aria-hidden="true">${ok ? "✓" : prom ? "…" : "–"}</i><span class="ps-ckk">${esc(t.rpK[k])}</span><b class="ps-ckv">${esc(ok ? s.rpYes : prom ? s.rpProm : s.rpNo)}</b>`;
+          chk.push(it && it.url ? `<li><a class="ps-ckr" href="${esc(it.url)}" target="_blank" rel="noopener">${inner}${IC.ext}</a></li>` : `<li><span class="ps-ckr">${inner}${it && it.page ? pgLink(p, it.page) : ""}</span></li>`);
+        }
+        const cv = P.computeShort ? lt(P.computeShort) : rp && rp.compute ? rp.compute[LANG] : "";
+        chk.push(`<li class="ps-ckc"><span class="ps-ckr"><i class="ps-ck ${cv ? "info" : "no"}" aria-hidden="true">${cv ? "◷" : "–"}</i><span class="ps-ckk">${esc(t.rpComp)}</span><b class="ps-ckv">${esc(cv || s.rpNo)}</b>${rp && rp.compute && rp.compute.page ? pgLink(p, rp.compute.page) : ""}</span></li>`);
+        return `<div class="ps-blk"><div class="ps-bt"><span>${esc(s.rpT)}</span></div><ul class="ps-chks">${chk.join("")}</ul></div>`;
+      }
+      case "two": return `<div class="ps-two ${b.blocks[0].t === "eval" ? "ps-ev2" : ""}">${b.blocks.map((x) => blockHTML(p, P, x)).join("")}</div>`;
+    }
+    return "";
+  }
+  function psSecHTML(p, P, sec) {
+    const s = pst(), t = T(), n = sec.n, ti = lt(sec.title), cnt = psEvidence(p, P, n).length;
+    const btn = cnt ? `<button type="button" class="ps-evb" data-pp="psev" data-s="${n}" aria-haspopup="dialog" aria-label="${esc(s.evAria(ti, cnt))}">${IC.ev}<span>${esc(t.ev)}</span><b>${cnt}</b></button>` : "";
+    return `<section class="ps-sec ps-s${n}" data-ps-sec="${n}" data-step="${n}" aria-label="${esc(ti)}"><div class="ps-sh"><h3 class="ps-h"><span class="ps-n" aria-hidden="true">${["①", "②", "③", "④"][n - 1]}</span><span>${esc(ti)}</span></h3>${btn}</div>${sec.blocks.map((b) => blockHTML(p, P, b)).join("")}</section>`;
+  }
+  function posterArticle(p, P) {
+    const t = T(), s = pst(), ec = normEvalCheck(p), rp = normRepro(p), lk = p.links || {};
+    const uArxiv = safeUrl(lk.arxiv), uPdf = safeUrl(lk.pdf), uRead = uArxiv || uPdf;
+    const affs = (p.affiliations || []).join(" · ");
+    const ic = { code: IC.code, weights: IC.cube, data: IC.db }, pills = [];
+    for (const it of headRepro(rp)) {
+      const k = it.k;
+      if (it.status === "public") pills.push(it.url ? `<a class="ps-rp ok" href="${esc(it.url)}" target="_blank" rel="noopener">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpYes)}</span>${IC.ext}</a>` : `<span class="ps-rp ok">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpYes)}</span></span>`);
+      else pills.push(`<span class="ps-rp prom">${ic[k]}<span>${esc(t.rpK[k])} ${esc(s.rpProm)}</span></span>`);
+    }
+    // direct reading links first: arXiv · PDF · Hugging Face · Project (only the ones the paper has)
+    const reads = [["arxiv", uArxiv, t.arxiv], ["pdf", uPdf, t.pdf], ["hf", safeUrl(lk.hf), t.hfPage], ["project", safeUrl(lk.project), t.project]]
+      .filter((x) => x[1]).map(([k, u, l]) => `<a class="ps-rd ps-rd-${k}" href="${esc(u)}" target="_blank" rel="noopener">${k === "hf" ? IC.up : k === "project" ? IC.ext : IC.doc}<span>${esc(l)}</span>${k === "hf" || k === "project" ? "" : IC.ext}</a>`);
+    if (reads.length) pills.unshift(`<span class="ps-rds" role="group" aria-label="${esc(t.readL)}">${reads.join("")}</span>`);
+    const cp = P.computePill ? lt(P.computePill) : rp && rp.compute ? rp.compute[LANG] : "";
+    if (cp) pills.push(`<span class="ps-rp comp">${IC.chip}<span>${esc(t.rpComp)} · ${esc(cp)}</span></span>`);
+    return `<article class="ps-poster glass" data-id="${esc(p.id)}" data-focus="${st.ps}" role="group" aria-roledescription="slide" aria-label="${esc(p.title)}">
+          <header class="ps-head">
+            <div class="ps-htop"><span class="ps-scope">${IC.scope}<span>${esc(ec ? ec.label[LANG] : t.tag)}</span></span>
+              ${uArxiv ? `<a class="ps-id ps-idl" href="${esc(uArxiv)}" target="_blank" rel="noopener" aria-label="arXiv ${esc(p.id)}">arXiv ${esc(p.id)} · ${esc(p.published)}${IC.ext}</a>` : `<span class="ps-id">arXiv ${esc(p.id)} · ${esc(p.published)}</span>`}</div>
+            <h2 class="ps-title">${uRead ? `<a href="${esc(uRead)}" target="_blank" rel="noopener">${esc(p.title)}</a>` : esc(p.title)}</h2>
+            ${P.oneliner ? `<p class="ps-oneliner"><span>${esc(lt(P.oneliner))}</span></p>` : ""}
+            <p class="ps-by"><span>${esc(t.authors(p.authors, p.author_count || p.authors.length))}</span>${affs ? `<span class="ps-aff">${esc(affs)}</span>` : ""}</p>
+            <div class="ps-hbot"><div class="ps-rps">${pills.join("")}</div></div>
+          </header>
+          <div class="ps-grid">${P.sections.map((x) => psSecHTML(p, P, x)).join("")}</div>
+        </article>`;
+  }
+  const DOCK_IC = () => [IC.grid, IC.layers, IC.spark, IC.shield, IC.warn];
+  function psTipHTML(list, i, dir) {
+    const s = pst(), q = list[mod(i + dir, list.length)];
+    return `<small>${esc(dir < 0 ? s.prevTo : s.nextTo)}</small><span>${esc(shortTitle(q.title))}</span>`;
+  }
+  const storyHTML = (list) => list.map((q, i) => `<button type="button" class="ps-seg${i < st.ci ? " past" : ""}${i === st.ci ? " on" : ""}" data-pp="psjump" data-i="${i}" title="${esc((i + 1) + " · " + shortTitle(q.title))}" aria-label="${esc(pst().goP(i + 1, shortTitle(q.title)))}"${i === st.ci ? ' aria-current="true"' : ""}><i></i></button>`).join("");
+  function posterHTML(list) {
+    const t = T(), s = pst(), n = list.length;
+    st.ci = mod(st.ci, n);
+    const p = list[st.ci], P = posterOf(p), step = st.ps, dis = n < 2 ? " disabled" : "", ic = DOCK_IC();
+    return `<section class="pp-car ps-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
+      <div class="ps-top">
+        <div class="ps-story" id="psStory" role="group" aria-label="${esc(s.papersL)}">${storyHTML(list)}</div>
+        <div class="ps-pn" role="group" aria-label="${esc(s.papersL)}">
+          <button type="button" class="ps-nav" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}</button>
+          <button type="button" class="ps-cnt" id="psCnt" data-pp="psjumpopen" aria-haspopup="dialog" aria-label="${esc(s.jumpOpen + " · " + s.cnt(st.ci + 1, n))}"${dis}><b>${st.ci + 1}</b> / ${n}</button>
+          <button type="button" class="ps-nav" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}</button>
+        </div>
+        ${actsHTML(p.id, "ps-act", "psAct")}
+        <div class="ps-shw"><button type="button" class="ps-share" id="psShare" data-pp="psshare" aria-haspopup="dialog" aria-expanded="false" aria-controls="psShareMenu" aria-label="${esc(s.shareL)}" title="${esc(s.shareL)}">${IC.up}</button><span class="ps-copied" id="psCopied" role="status" aria-live="polite"></span></div>
+      </div>
+      <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
+      <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
+      <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
+      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" aria-label="${esc(s.stepsLabel)}">${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</nav>
+    </section>`;
+  }
+  // the poster area fills what is left of the screen; the poster itself scrolls inside it, the floating dock rides on top of it
+  function fitPoster() {
+    const sec = document.querySelector(".ps-car"); if (!sec) return;
+    const vh = root.innerHeight, top = sec.getBoundingClientRect().top + root.scrollY;
+    sec.style.setProperty("--ps-h", Math.max(300, Math.round(vh - top - 8)) + "px");
+  }
+  // dock: the lit item is the spotlighted section, or - in the overview - the section currently in view (scroll-spy)
+  function psDockPaint() {
+    const dock = document.getElementById("psDock"); if (!dock) return;
+    const act = st.ps || st.spy;
+    dock.classList.toggle("spot", st.ps > 0);
+    dock.querySelectorAll(".ps-dk").forEach((b) => { const k = +b.dataset.s; b.classList.toggle("on", k === act); b.setAttribute("aria-pressed", String(k === st.ps)); });
+  }
+  let spyHold = 0; // while the poster glides back to the top, the dock keeps showing Overview instead of flickering through sections
+  function psSpy() {
+    const box = document.getElementById("psScroll"); if (!box || st.ps || performance.now() < spyHold) return;
+    let k = 0;
+    if (box.scrollTop > 8) {
+      const bt = box.getBoundingClientRect().top, h = box.clientHeight, y0 = bt + h * 0.12, y1 = bt + h * 0.62;
+      let best = 0, last = 0;
+      box.querySelectorAll(".ps-sec[data-ps-sec]").forEach((el) => {
+        const r = el.getBoundingClientRect(), ov = Math.min(r.bottom, y1) - Math.max(r.top, y0);
+        last = +el.dataset.psSec;
+        if (ov > best + 8) { best = ov; k = +el.dataset.psSec; }
+      });
+      if (box.scrollTop + h >= box.scrollHeight - 6) k = last;
+    }
+    if (k !== st.spy) { st.spy = k; psDockPaint(); }
+  }
+  let spyRaf = 0;
+  function psSpyLater() { if (spyRaf) return; spyRaf = requestAnimationFrame(() => { spyRaf = 0; psSpy(); }); }
+  function psPaint(scroll) {
+    const post = psCur(); if (!post) return;
+    const k = st.ps;
+    post.dataset.focus = String(k);
+    psDockPaint();
+    const box = document.getElementById("psScroll"); if (!box || !scroll) return;
+    const beh = reduced() ? "auto" : "smooth";
+    if (!k) { box.scrollTo({ top: 0, behavior: beh }); return; }
+    const el = post.querySelector(`.ps-sec[data-ps-sec="${k}"]`); if (!el) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 10;
+    box.scrollTo({ top: Math.max(0, top), behavior: beh });
+  }
+  function psGo(k) { st.ps = Math.max(0, Math.min(4, k | 0)); st.spy = 0; spyHold = st.ps ? 0 : performance.now() + 1100; psPaint(true); if (!st.ps) setTimeout(psSpy, 1150); }
+  const psCur = () => document.querySelector("#psScroll > .ps-poster:not(.ps-leaving)");
+  // ---------- paper-to-paper transition: the same directional vertical cover as the X explore carousel (app.css "carousel v2") ----------
+  // next (→, next, swipe left, a later paper in the story bar / jump list): the current poster sinks down (moves down 14% of the
+  // visible poster area, scales to .94, fades) while the next poster comes in from above on top of it and covers it.
+  // previous (←, prev, swipe right, an earlier paper): the current poster rises up and fades on top while the previous poster rises from below.
+  // Transform + opacity only, .46 s in / .44 s out, cubic-bezier(.25,.9,.3,1); reduced motion: a simple crossfade.
+  const PS_SLIDE_MS = 440;
+  let psAnimT = 0;
+  function psRetire(box, old, kind) {
+    // a poster still sliding out from an earlier, faster change goes at once
+    box.querySelectorAll(":scope > .ps-leaving").forEach((n) => { if (n !== old) n.remove(); });
+    const from = getComputedStyle(old).transform, fromOp = getComputedStyle(old).opacity;
+    const drag = old.style.translate; // mid-drag feedback (touch) continues into the exit instead of snapping
+    const sc = box.scrollTop; // read before the poster leaves the flow (taking it out resets the scroll position)
+    old.getAnimations().forEach((a) => { try { a.cancel(); } catch (e) { /* ignore */ } });
+    clearTimeout(old._tswT);
+    old.style.transition = ""; old.style.translate = ""; old.style.opacity = "";
+    old.classList.remove("ps-cover-in", "ps-rise-in");
+    old.classList.add("ps-leaving");
+    old.classList.toggle("ps-leave-prev", kind === "prev");
+    // pin the leaving poster where it is on screen and clip it to the visible slice of the poster, so it leaves like a full-screen card
+    const cs = getComputedStyle(box), vh = box.clientHeight;
+    old.style.top = (parseFloat(cs.paddingTop) || 0) - sc + "px";
+    old.style.clipPath = "inset(" + sc + "px 0 " + Math.max(0, old.offsetHeight - sc - vh) + "px 0)";
+    old.style.left = (parseFloat(cs.paddingLeft) || 0) + "px";
+    old.style.width = old.offsetWidth + "px";
+    box.style.setProperty("--ps-vh", vh + "px");
+    let start = { transform: "none", opacity: 1 };
+    if (from && from !== "none") start.transform = from;
+    const op = parseFloat(fromOp); if (isFinite(op)) start.opacity = op;
+    let moved = 0;
+    try { const m = new DOMMatrixReadOnly(start.transform === "none" ? undefined : start.transform); moved = Math.abs(m.m42) / Math.max(1, vh); } catch (e) { moved = 0; }
+    const dur = Math.round(PS_SLIDE_MS * Math.max(0.35, 1 - moved));
+    const ease = "cubic-bezier(.25, .9, .3, 1)";
+    const dx = drag ? "translateX(" + drag.split(" ")[0] + ") " : "";
+    if (old.animate) {
+      if (reduced()) old.animate([{ opacity: start.opacity }, { opacity: 0 }], { duration: 300, easing: "ease", fill: "forwards" });
+      else if (kind === "prev") old.animate([start, { transform: dx + "translate3d(0, " + (-vh) + "px, 0)", opacity: 0 }], { duration: dur, easing: ease, fill: "forwards" });
+      else old.animate([start, { transform: dx + "translate3d(0, " + (vh * 0.14).toFixed(1) + "px, 0) scale(.94)", opacity: 0 }], { duration: dur, easing: ease, fill: "forwards" });
+    }
+    old.setAttribute("aria-hidden", "true");
+    old.inert = true;
+    let gone = false;
+    const done = () => { if (gone) return; gone = true; old.remove(); if (!box.querySelector(":scope > .ps-leaving")) { box.classList.remove("ps-anim"); box.style.removeProperty("--ps-vh"); } };
+    setTimeout(done, PS_SLIDE_MS + 260);
+  }
+  // show paper i (previous / next / story segment / jump list); the spotlight goes back to the overview and the poster to its top
+  function psShow(i, d) {
+    const list = posterList(), n = list.length; if (!n) return;
+    const was = st.ci;
+    i = mod(i, n); if (i === st.ci && !d) return;
+    closeShare();
+    // direction of the transition: the button / key / swipe direction, else where the target sits in the list
+    const dir = d || (i === was ? 0 : i > was ? 1 : -1);
+    st.ci = i; st.ps = 0; st.spy = 0;
+    const sec = document.querySelector(".ps-car"); if (!sec) { render(); return; }
+    const act = document.activeElement, inFl = act && act.closest && act.closest(".ps-side"), inPn = act && act.closest && act.closest(".ps-pn");
+    const box = document.getElementById("psScroll"), p = list[st.ci], P = posterOf(p), s = pst();
+    const old = box && psCur();
+    const slide = !!(box && old && dir && old.animate);
+    if (box) {
+      if (slide) {
+        psRetire(box, old, dir < 0 ? "prev" : "next");
+        old.insertAdjacentHTML("afterend", posterArticle(p, P));
+        const fresh = psCur();
+        fresh.classList.add(dir < 0 ? "ps-rise-in" : "ps-cover-in");
+        fresh.addEventListener("animationend", (e) => { if (e.target === fresh) fresh.classList.remove("ps-cover-in", "ps-rise-in"); });
+        box.classList.add("ps-anim");
+        clearTimeout(psAnimT);
+        psAnimT = setTimeout(() => { if (box.isConnected && !box.querySelector(":scope > .ps-leaving")) { box.classList.remove("ps-anim"); box.style.removeProperty("--ps-vh"); } }, PS_SLIDE_MS + 320);
+      } else { box.querySelectorAll(":scope > .ps-leaving").forEach((x) => x.remove()); box.classList.remove("ps-anim"); box.innerHTML = posterArticle(p, P); }
+      box.scrollTop = 0;
+    }
+    const c = document.getElementById("psCnt"); if (c) { c.innerHTML = `<b>${st.ci + 1}</b> / ${n}`; c.setAttribute("aria-label", s.jumpOpen + " · " + s.cnt(st.ci + 1, n)); }
+    document.querySelectorAll("#psStory .ps-seg").forEach((b, j) => { b.classList.toggle("on", j === st.ci); b.classList.toggle("past", j < st.ci); if (j === st.ci) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+    const tp = document.getElementById("psTipP"), tn = document.getElementById("psTipN");
+    if (tp) tp.innerHTML = psTipHTML(list, st.ci, -1);
+    if (tn) tn.innerHTML = psTipHTML(list, st.ci, 1);
+    psPaint(false);
+    document.querySelectorAll("#psAct .pp-act").forEach((b) => paintAct(b, p.id));
+    const post = psCur();
+    if (!slide && post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    syncHash();
+    if (d && (inFl || inPn)) { const b = document.querySelector(inFl ? `.ps-side[data-d="${d}"]` : `.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
+  }
+  // Share sheet (button in .ps-top): a frosted dialog, like the X-news share sheet, showing the X-style link preview
+  // (the 1200x630 og card of the static share page + domain / title / one-liner), then Copy link, Post on X and Share full poster.
+  // "Copy link" copies the static share page (rich 1200x630 preview card, redirects to #car=<id>);
+  // "Share full poster" fetches the full-height poster PNG from HF and hands it to the Web Share API (files) or downloads it
+  let shareTimer = 0;
+  function copyText(txt) {
+    return new Promise((res) => {
+      const fb = () => {
+        try {
+          const ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+          document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+          const ok = document.execCommand && document.execCommand("copy"); ta.remove(); res(!!ok);
+        } catch (e) { res(false); }
+      };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(() => res(true), fb); return; } } catch (e) { /* fall through */ }
+      fb();
+    });
+  }
+  const POSTER_IMG = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/poster-img/";
+  const OG_IMG = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/";
+  const shareUrlOf = (p) => location.origin + location.pathname.replace(/[^/]*$/, "") + "p/" + encodeURIComponent(p.id) + "/" + (LANG === "en" ? "en/" : ""); // static share page: og:image card, then redirects to #car=<id>
+  const ogImgUrl = (id, lang) => OG_IMG + encodeURIComponent(id) + (lang === "en" ? "-en" : "") + ".jpg?v=2";
+  const oneLinerOf = (p) => { const P = posterOf(p); return P && P.oneliner ? String(lt(P.oneliner) || "").trim() : ""; };
+  // X post text: title, then the one-liner; kept short so title + text + the link (counted as 23) stay well inside 280
+  function xTextOf(p) {
+    const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "").replace(/[\s,;:·\-–—]+$/, "") + "…" : s);
+    const t = cut(String(p.title || "").trim(), 110), one = cut(oneLinerOf(p), 90);
+    return one ? t + "\n" + one : t;
+  }
+  const xIntentOf = (p) => "https://x.com/intent/tweet?text=" + encodeURIComponent(xTextOf(p)) + "&url=" + encodeURIComponent(shareUrlOf(p));
+  const posterImgUrl = (id, lang) => POSTER_IMG + encodeURIComponent(id) + "-" + (lang === "en" ? "en" : "ko") + ".png";
+  const posterFiles = new Map(); // "<id>-<lang>" -> Promise<File>, prefetched when the sheet opens so navigator.share keeps the tap's user activation
+  function posterFile(id, lang) {
+    const k = id + "-" + lang;
+    if (!posterFiles.has(k)) {
+      const pr = fetch(posterImgUrl(id, lang), { mode: "cors", credentials: "omit" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+        .then((b) => new File([b.type === "image/png" ? b : b.slice(0, b.size, "image/png")], id + "-poster-" + lang + ".png", { type: "image/png" }));
+      pr.catch(() => posterFiles.delete(k));
+      posterFiles.set(k, pr);
+    }
+    return posterFiles.get(k);
+  }
+  let shareMenu = null;
+  const IC_XL = '<svg class="pp-i ps-xl" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
+  function closeShare(focus) {
+    if (!shareMenu) return;
+    const m = shareMenu; shareMenu = null;
+    clearTimeout(m.t1); clearTimeout(m.t2);
+    m.el.remove();
+    document.documentElement.classList.remove("ps-sheet-open");
+    const b = document.getElementById("psShare"); if (b) { b.setAttribute("aria-expanded", "false"); if (focus) b.focus({ preventScroll: true }); }
+  }
+  function smState(btn, state, sub) {
+    if (!btn) return;
+    btn.dataset.st = state || "";
+    const s = btn.querySelector("small"); if (s && sub != null) s.textContent = sub;
+  }
+  function flashShare(msg, ok) {
+    const b = document.getElementById("psShare"), pill = document.getElementById("psCopied"); if (!b || !pill) return;
+    clearTimeout(shareTimer);
+    b.classList.toggle("ok", ok); b.innerHTML = ok ? IC.check : IC.up;
+    pill.textContent = msg; pill.classList.toggle("bad", !ok); pill.classList.add("show");
+    shareTimer = setTimeout(() => { const b2 = document.getElementById("psShare"), p2 = document.getElementById("psCopied"); if (b2) { b2.classList.remove("ok"); b2.innerHTML = IC.up; } if (p2) p2.classList.remove("show"); }, 1600);
+  }
+  function openShare() {
+    const p = posterPaper(), b = document.getElementById("psShare"); if (!p || !b || sheet || ovl) return;
+    closeShare();
+    const s = pst(), lang = LANG === "en" ? "en" : "ko", one = oneLinerOf(p);
+    const el = document.createElement("div");
+    el.className = "ps-sheet ps-shm"; el.id = "psShareMenu"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "psShT"); el.lang = LANG;
+    const act = (k, tag, cls, ic, t, sub) => "<" + tag + (tag === "a" ? ' href="' + esc(xIntentOf(p)) + '" target="_blank" rel="noopener noreferrer"' : ' type="button"') + ' class="ps-shb ' + cls + '" data-sm="' + k + '"><span class="ps-shbic">' + ic + '</span><span class="ps-shbt"><b>' + esc(t) + "</b><small>" + esc(sub) + "</small></span></" + tag + ">";
+    el.innerHTML = '<div class="ps-sbd"></div><div class="ps-spanel ps-shpanel"><div class="ps-sgrab" aria-hidden="true"></div>' +
+      '<div class="ps-shd"><b id="psShT">' + esc(s.shareT) + '</b><button type="button" class="ps-sx" aria-label="' + esc(s.jumpClose) + '">' + IC.x + "</button></div>" +
+      '<div class="ps-shbody"><div class="ps-xc"><div class="ps-xcimg"><img src="' + esc(ogImgUrl(p.id, lang)) + '" alt="' + esc(s.ogAlt(p.title)) + '" width="1200" height="630" decoding="async"></div>' +
+      '<div class="ps-xcmeta"><span class="ps-xdom">openpick.dev</span><b class="ps-xct">' + esc(p.title) + "</b>" + (one ? '<span class="ps-xco">' + esc(one) + "</span>" : "") + "</div></div>" +
+      '<div class="ps-shacts">' + act("link", "button", "primary", IC.share, s.linkT, s.linkS) + act("x", "a", "", IC_XL, s.xT, s.xS) + act("poster", "button", "wide", IC.img, s.posterT, s.posterS) + "</div></div></div>";
+    document.body.appendChild(el);
+    const m = { el, id: p.id, lang, t1: 0, t2: 0 };
+    shareMenu = m;
+    b.setAttribute("aria-expanded", "true");
+    document.documentElement.classList.add("ps-sheet-open");
+    const img = el.querySelector(".ps-xcimg img"), frame = el.querySelector(".ps-xcimg");
+    const loaded = () => frame.classList.add("ok");
+    if (img.complete && img.naturalWidth) loaded(); else { img.addEventListener("load", loaded); img.addEventListener("error", () => frame.classList.add("bad")); }
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".ps-sbd, .ps-sx")) { closeShare(true); return; }
+      const it = e.target.closest("[data-sm]"); if (!it) return;
+      if (it.dataset.sm === "link") shareLink(p, it);
+      else if (it.dataset.sm === "poster") sharePoster(p, it);
+    });
+    posterFile(p.id, lang).catch(() => {}); // warm the image so the tap that shares it still counts as a user gesture
+    requestAnimationFrame(() => { el.classList.add("show"); const f = el.querySelector('[data-sm="link"]'); if (f) f.focus({ preventScroll: true }); });
+  }
+  function shareLink(p, btn) {
+    const s = pst();
+    copyText(shareUrlOf(p)).then((ok) => {
+      if (!shareMenu || !shareMenu.el.contains(btn)) return;
+      const m = shareMenu, ic = btn.querySelector(".ps-shbic");
+      smState(btn, ok ? "ok" : "bad", s.linkS);
+      if (ic) ic.innerHTML = ok ? IC.check : IC.share;
+      const bb = btn.querySelector("b"); if (bb) bb.textContent = ok ? s.copied : s.copyFail;
+      clearTimeout(m.t1);
+      m.t1 = setTimeout(() => { if (shareMenu !== m || !btn.isConnected) return; smState(btn, "", s.linkS); if (ic) ic.innerHTML = IC.share; if (bb) bb.textContent = s.linkT; }, 1800);
+    });
+  }
+  function sharePoster(p, btn) {
+    const s = pst(), lang = LANG === "en" ? "en" : "ko";
+    if (btn.dataset.st === "busy") return;
+    smState(btn, "busy", s.loadingImg);
+    const done = (msg) => {
+      smState(btn, "ok", msg);
+      const m = shareMenu; if (!m) return;
+      clearTimeout(m.t2);
+      m.t2 = setTimeout(() => { if (shareMenu === m && btn.isConnected) { smState(btn, "", s.posterS); flashShare(msg, true); } }, 900);
+    };
+    posterFile(p.id, lang).then((file) => {
+      const data = { files: [file], title: p.title, url: shareUrlOf(p) };
+      if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        return navigator.share(data).then(() => done(s.shared), (err) => {
+          if (err && err.name === "AbortError") { smState(btn, "", s.posterS); return; }
+          if (err && err.name === "NotAllowedError") { smState(btn, "ready", s.tapAgain); return; } // the fetch outlived the tap's activation: the file is cached, the next tap shares at once
+          throw err;
+        });
+      }
+      const a = document.createElement("a"), u = URL.createObjectURL(file);
+      a.href = u; a.download = file.name; a.rel = "noopener"; a.style.display = "none";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+      done(s.saved);
+    }).catch(() => smState(btn, "bad", s.imgFail));
+  }
+  function psShare() { if (shareMenu) closeShare(true); else openShare(); }
+  function psPaper(d) { const n = posterList().length; if (n < 2) return; psShow(st.ci + d, d); }
+  function psJump(i) { psShow(i, 0); }
+  // quick paper jump: a frosted sheet listing every paper of the current list; one tap jumps, Esc / backdrop closes
+  let sheet = null;
+  function openSheet(from) {
+    const list = posterList(), n = list.length; if (n < 2 || sheet || ovl) return;
+    const s = pst(), el = document.createElement("div");
+    el.className = "ps-sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", s.jumpT); el.lang = LANG;
+    const items = list.map((q, i) => {
+      const P = posterOf(q), one = P && P.oneliner ? lt(P.oneliner) : "";
+      return `<li><button type="button" class="ps-sit${i === st.ci ? " on" : ""}" data-i="${i}"${i === st.ci ? ' aria-current="true"' : ""}><span class="ps-sn">${i + 1}</span><span class="ps-stx"><b>${esc(shortTitle(q.title))}</b>${one ? `<em>${esc(one)}</em>` : ""}</span></button></li>`;
+    }).join("");
+    el.innerHTML = `<div class="ps-sbd"></div><div class="ps-spanel"><div class="ps-sgrab" aria-hidden="true"></div><div class="ps-shd"><b>${esc(s.jumpT)}</b><span>${n}</span><button type="button" class="ps-sx" aria-label="${esc(s.jumpClose)}">${IC.x}</button></div><ol class="ps-slist">${items}</ol></div>`;
+    sheet = { el, from: from || null };
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".ps-sbd, .ps-sx")) { closeSheet(); return; }
+      const it = e.target.closest(".ps-sit"); if (!it) return;
+      const i = +it.dataset.i; closeSheet(true); psJump(i);
+      const c = document.getElementById("psCnt"); if (c) c.focus({ preventScroll: true });
+    });
+    document.body.appendChild(el);
+    document.documentElement.classList.add("ps-sheet-open");
+    const on = el.querySelector(".ps-sit.on"); if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "center" }); }
+    requestAnimationFrame(() => el.classList.add("show"));
+  }
+  function closeSheet(quiet) {
+    if (!sheet) return;
+    const { el, from } = sheet; sheet = null;
+    el.remove(); document.documentElement.classList.remove("ps-sheet-open");
+    if (!quiet) { const b = from && document.contains(from) ? from : document.getElementById("psCnt"); if (b) b.focus({ preventScroll: true }); }
+  }
+  function soonHTML() {
+    const t = T();
+    const admin = Flags && Flags.isAdmin();
+    return `<section class="pp-soon glass" role="status">
+      <div class="pp-soon-ic" aria-hidden="true">${IC.doc}</div>
+      <p class="eyebrow">OPEN-PICK · PAPERS</p>
+      <h1>${esc(t.soonT)}</h1>
+      <p class="pp-soon-p">${esc(t.soonP)}</p>
+      ${admin ? `<p class="pp-soon-a">${esc(t.soonAdmin)}</p>` : ""}
+      <a class="pp-btn" href="/">${IC.back}${esc(t.soonBtn)}</a>
+    </section>`;
+  }
+  function render() {
+    closeShare();
+    const view = $view(); if (!view) return;
+    closeSheet(true);
+    document.body.dataset.gate = st.gate;
+    if (st.gate === "wait") { view.innerHTML = `<div class="pp-view"><div class="pp-gate-wait" aria-hidden="true"><i></i><i></i><i></i></div></div>`; return; }
+    if (st.gate === "soon") { view.innerHTML = `<div class="pp-view pp-view-soon">${soonHTML()}</div>`; return; }
+    load();
+    legacyPaperHash();
+    applyListHash();
+    applyCarHash();
+    view.innerHTML = `<div class="pp-view${st.rows && st.view === "car" ? " pp-car-mode" : ""}">${listHTML()}</div>`;
+    document.title = T().doc;
+    mountCar();
+    syncHash();
+    st.sig = st.rows ? cur().map((q) => q.id).join(",") : "";
+  }
+  // ---------- overlays: evidence pop-out and figure lightbox (attached to <body>, outside the re-rendered view) ----------
+  let ovl = null;
+  function closeOverlay(instant) {
+    if (!ovl) return;
+    const o = ovl; ovl = null;
+    document.documentElement.classList.remove("pp-lock");
+    const done = () => { o.el.remove(); if (o.back && document.contains(o.back)) o.back.focus({ preventScroll: true }); };
+    if (instant || reduced()) return done();
+    o.el.classList.remove("in"); o.el.classList.add("out");
+    setTimeout(done, 260);
+  }
+  function openOverlay(html, cls, from) {
+    closeOverlay(true);
+    const el = document.createElement("div");
+    el.className = `pp-ovl ${cls}`;
+    el.innerHTML = `<div class="pp-ovl-bg" data-close="1"></div>${html}`;
+    document.body.appendChild(el);
+    const panel = el.querySelector(".pp-panel");
+    // the panel grows out of the tapped chip
+    if (from && panel) {
+      const r = from.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+      panel.style.transformOrigin = `${Math.round(r.left + r.width / 2 - pr.left)}px ${Math.round(r.top + r.height / 2 - pr.top)}px`;
+    }
+    ovl = { el, back: from || null };
+    document.documentElement.classList.add("pp-lock");
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-close]")) { e.preventDefault(); closeOverlay(); return; }
+      const img = e.target.closest(".pp-lbimg"); if (img) el.classList.toggle("zoomed");
+    });
+    void el.offsetWidth; el.classList.add("in");
+    const x = el.querySelector(".pp-x-btn"); if (x) x.focus({ preventScroll: true });
+  }
+  // ---------- evidence cards: switching to another card is a plain 150 ms crossfade ----------
+  let deck = null;
+  function mountDeck(el) {
+    if (!el) { deck = null; return; }
+    const cards = Array.from(el.querySelectorAll(".pp-fc")), n = cards.length;
+    deck = { el, cards, n, cur: 0 };
+    layDeck();
+    const stack = el.querySelector(".pp-fstack");
+    el.addEventListener("click", (e) => {
+      const z = e.target.closest("[data-fz]"); if (z) { e.preventDefault(); zoomCrop(z); return; }
+      const q = e.target.closest("[data-fq]");
+      if (q) { e.preventDefault(); const o = q.dataset.fq === "orig"; el.classList.toggle("pp-show-orig", o); el.querySelectorAll("[data-fq]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.fq === "orig") === o))); return; }
+      const s = e.target.closest("[data-fs]"); if (s) { e.preventDefault(); deckGo(+s.dataset.fs); return; }
+      const j = e.target.closest("[data-fj]"); if (j) { e.preventDefault(); deckTo(+j.dataset.fj); return; }
+      if (n > 1 && e.target.closest(".pp-fstack") && !e.target.closest("a, button") && !(root.getSelection && String(root.getSelection()).length)) deckGo(1);
+    });
+    if (n < 2) return;
+    let sx = 0, sy = 0, on = false, moved = false;
+    stack.addEventListener("pointerdown", (e) => { if (e.button) return; on = true; moved = false; sx = e.clientX; sy = e.clientY; });
+    stack.addEventListener("pointermove", (e) => { if (on && Math.abs(e.clientX - sx) > 10) moved = true; });
+    stack.addEventListener("pointerup", (e) => {
+      if (!on) return; on = false;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { deck.swallow = true; setTimeout(() => { if (deck) deck.swallow = false; }, 60); deckGo(dx < 0 ? 1 : -1); }
+    });
+    stack.addEventListener("pointercancel", () => { on = false; });
+    stack.addEventListener("click", (e) => { if (deck && deck.swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+  }
+  function layDeck() {
+    const d = deck; if (!d) return;
+    d.cards.forEach((c, i) => {
+      const k = deckDepth(i, d.cur, d.n);
+      c.dataset.d = k > 3 ? 3 : k;
+      c.style.zIndex = String(d.n - k);
+      c.setAttribute("aria-hidden", k ? "true" : "false");
+      c.inert = !!k;
+    });
+    const cnt = d.el.querySelector(".pp-fcount b"); if (cnt) cnt.textContent = String(d.cur + 1);
+    d.el.querySelectorAll("[data-fj]").forEach((b) => { const on = +b.dataset.fj === d.cur; b.setAttribute("aria-selected", on ? "true" : "false"); b.classList.toggle("on", on); });
+  }
+  function deckGo(dir) { if (deck && deck.n > 1) deckTo(deckStep(deck.cur, deck.n, dir)); }
+  function deckTo(j) {
+    const d = deck; if (!d || d.n < 2 || j === d.cur) return;
+    // a press during a crossfade simply retargets it to the newly chosen card
+    d.cur = j; layDeck();
+    const sc = d.el.closest(".pp-pbody"), top = d.el.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
+    if (sc && top < 0) sc.scrollBy({ top: top - 8, behavior: reduced() ? "auto" : "smooth" });
+  }
+  function zoomCrop(btn) {
+    if (!ovl) return;
+    const img = btn.querySelector("img"); if (!img) return;
+    const z = document.createElement("div");
+    z.className = "pp-fzoom"; z.setAttribute("role", "dialog"); z.setAttribute("aria-label", T().zoomC);
+    z.innerHTML = `<div class="pp-fzbox">${btn.innerHTML.replace(/<span class="pp-fzi"[\s\S]*?<\/span>$/, "")}</div><button type="button" class="pp-x-btn" aria-label="${esc(T().close)}">${IC.x}</button>`;
+    const box = z.querySelector(".pp-fzbox"); box.style.aspectRatio = btn.style.aspectRatio;
+    const close = () => { z.remove(); btn.focus({ preventScroll: true }); };
+    z.addEventListener("click", (e) => { e.stopPropagation(); close(); });
+    z.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); } });
+    ovl.el.appendChild(z); void z.offsetWidth; z.classList.add("in");
+    z.querySelector(".pp-x-btn").focus({ preventScroll: true });
+  }
+  function openZoom(p, which, from) {
+    const t = T(), m = mediaOf(p);
+    const isFig = which === "fig1" && m.fig1; if (!isFig && !m.concept) return;
+    const src = isFig ? m.fig1.url : m.concept.url;
+    const cap = isFig ? `<p class="pp-fcap" lang="en">${esc(m.fig1.caption)}</p><p class="pp-credit">${esc(t.credit(firstAuthor(p), p.id))} · <a href="${esc(safeUrl(m.fig1.source_url) || (p.links || {}).arxiv || "")}" target="_blank" rel="noopener">${esc(t.openPaper)}${IC.ext}</a></p>`
+      : `<p class="pp-credit">${esc(t.conceptBy)}</p>`;
+    openOverlay(`<section class="pp-panel pp-lbpanel" role="dialog" aria-modal="true" aria-label="${esc(isFig ? t.fig1Lab : t.conceptLab)}">
+      <header class="pp-ph"><p class="pp-eyb"><span class="pp-badge ${isFig ? "f" : "c"}">${esc(isFig ? t.fig1Lab : t.conceptLab)}</span></p><button type="button" class="pp-x-btn" data-close="1" aria-label="${esc(t.close)}">${IC.x}</button></header>
+      <div class="pp-pbody"><div class="pp-lbimg${isFig ? " light" : ""}"><img src="${esc(src)}" alt="${esc(isFig ? m.fig1.caption.slice(0, 300) : ((m.concept.alt || {})[LANG] || ""))}"></div>${cap}</div>
+    </section>`, "pp-lb", from);
+  }
+
+  // ---------- carousel controller: buttons, ← →, horizontal swipe; nothing moves by itself, slides change with a plain 150 ms crossfade ----------
+  const car = { el: null, fading: false, swipedAt: 0 };
+  const FIG_FIRST = { concept: 2, fig1: 30 }; // layout weighs the picture shape of Figure 1 far above the concept art
+  const carList = () => (st.view === "car" ? cur() : []);
+  const centerP = () => { const l = carList(); return l.length ? l[mod(st.ci, l.length)] : null; };
+  // tallest text band of the list at this width: the stacked/split choice must not change from slide to slide
+  function measureText(sec, W, list) {
+    const box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true"); box.style.cssText = `position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;width:${Math.round(W)}px`;
+    box.innerHTML = list.slice(0, 80).map(textHTML).join("");
+    sec.appendChild(box);
+    let h = 0; box.querySelectorAll(".dk-text").forEach((x) => { h = Math.max(h, x.getBoundingClientRect().height); });
+    box.remove();
+    return h;
+  }
+  // the card fills what is left of the screen above the control bar; stacked or side-by-side, whichever shows the picture bigger
+  function fitCar() {
+    if (document.querySelector(".ps-car")) { fitPoster(); return; }
+    const sec = document.querySelector(".pp-car"), mode = document.querySelector(".pp-view.pp-car-mode");
+    if (!sec || !mode) return;
+    const list = carList(); if (!list.length) return;
+    const wide = root.innerWidth >= 900;
+    const vh = root.innerHeight, top = sec.getBoundingClientRect().top + root.scrollY;
+    const bar = sec.querySelector(".dk-bar"), barH = (bar ? bar.offsetHeight : 46) + 10;
+    const padB = parseFloat(getComputedStyle(mode).paddingBottom) || 0;
+    const minH = vh <= 480 ? 180 : wide ? 300 : 250;
+    const H = Math.max(minH, Math.round(vh - top - 4 - padB - barH));
+    sec.style.setProperty("--card-h", H + "px");
+    sec.classList.remove("dk-split", "dk-short", "dk-tiny", "dk-low");
+    const W = sec.getBoundingClientRect().width, infoW = infoWidth(W);
+    const pick = pickSplit({ W, H, textH: measureText(sec, W, list), infoW, bias: 0.12, minH: Math.min(230, minH), padS: 14, padT: 10, padB: 10, aspects: listAspects(list, FIG_FIRST) });
+    sec.style.setProperty("--dk-info", infoW + "px");
+    sec.classList.toggle("dk-split", pick.split);
+    sec.dataset.pick = `${pick.stacked}/${pick.side}`;
+    if (pick.split) { sec.classList.toggle("dk-low", H < 270); fitSplitText(); return; }
+    clearSplitText();
+    if (H < 430) sec.classList.add("dk-short");
+    if (!wide && H < 330) sec.classList.add("dk-tiny");
+  }
+  // split layout: the summary takes the whole lines that fit between the title and the Details button (ellipsis on the last)
+  function clearSplitText() { document.querySelectorAll("#dkStage .dk-sum, #dkStage .dk-title").forEach((s) => { s.style.removeProperty("-webkit-line-clamp"); s.style.removeProperty("display"); }); }
+  function fitSplitText() {
+    if (!document.querySelector(".pp-car.dk-split")) return;
+    document.querySelectorAll("#dkStage .dk-text").forEach((tx) => {
+      const sum = tx.querySelector(".dk-sum"); if (!sum || !sum.textContent.trim()) return;
+      const title = tx.querySelector(".dk-title");
+      sum.style.removeProperty("display"); sum.style.setProperty("-webkit-line-clamp", "1");
+      if (title) title.style.removeProperty("-webkit-line-clamp");
+      const cs = getComputedStyle(tx), gap = parseFloat(cs.rowGap) || 0;
+      const kids = [...tx.children].filter((k) => k !== sum && getComputedStyle(k).display !== "none");
+      const used = kids.reduce((a, k) => a + k.offsetHeight, 0) + gap * kids.length + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const lh = parseFloat(getComputedStyle(sum).lineHeight) || 22;
+      const n = sumLines(tx.clientHeight - used - 6, lh, 12);
+      if (n < 1) sum.style.display = "none"; else sum.style.setProperty("-webkit-line-clamp", String(n));
+      // still too tall (long title on a very short screen): the title gives up lines, the Details button always stays
+      if (!title) return;
+      for (let k = 2; k >= 1 && tx.scrollHeight > tx.clientHeight + 1; k--) title.style.setProperty("-webkit-line-clamp", String(k));
+    });
+  }
+  function warm() { // preload the pictures of the neighbouring papers
+    const list = carList(); if (list.length < 2) return;
+    [-1, 1, 2].forEach((k) => { const m = mediaOf(list[mod(st.ci + k, list.length)]); [m.fig1, m.concept].forEach((x) => { if (x) { const i = new Image(); i.src = x.url; } }); });
+  }
+  function mountCar() {
+    car.el = document.getElementById("dkStage"); car.fading = false;
+    if (!car.el) { fitPoster(); if (document.querySelector(".ps-poster")) psPaint(st.ps > 0); return; }
+    fitCar(); warm();
+  }
+  // paint the current paper into the stage and refresh counter, progress track and picture toggle
+  function paintNow() {
+    const list = carList(), stage = document.getElementById("dkStage"); if (!stage || !list.length) return;
+    const n = list.length; st.ci = mod(st.ci, n);
+    const p = list[st.ci];
+    if (!mediaOf(p)[st.carMedia]) st.carMedia = defMedia(p);
+    stage.innerHTML = slideHTML(p, st.carMedia);
+    const cnt = document.getElementById("dkCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${n}`;
+    const tr = document.querySelector("#dkTrack i"); if (tr) tr.style.width = (((st.ci + 1) / n) * 100).toFixed(2) + "%";
+    const tg = document.getElementById("dkTog"); if (tg) tg.innerHTML = togHTML(p, st.carMedia);
+    fitSplitText(); warm();
+  }
+  // out 75 ms, swap, in 75 ms; presses during the fade only move the target, the swap shows the latest
+  function show() {
+    const stage = document.getElementById("dkStage"); if (!stage) return;
+    if (reduced() || !stage.animate) { paintNow(); return; }
+    if (car.fading) return;
+    car.fading = true;
+    const out = stage.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 75, easing: "ease-in", fill: "forwards" });
+    let done = false;
+    const swap = () => {
+      if (done) return; done = true;
+      paintNow(); out.cancel(); car.fading = false;
+      const s2 = document.getElementById("dkStage"); if (s2 && s2.animate) s2.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 75, easing: "ease-out" });
+    };
+    out.finished.then(swap, swap); setTimeout(swap, 400);
+  }
+  function step(d) {
+    const list = carList(); if (list.length < 2) return;
+    st.ci = mod(st.ci + d, list.length);
+    st.carMedia = defMedia(list[st.ci]); // every paper opens on Figure 1 (concept art only when there is none)
+    const cnt = document.getElementById("dkCnt"); if (cnt) cnt.innerHTML = `<b>${st.ci + 1}</b> / ${list.length}`;
+    const tr = document.querySelector("#dkTrack i"); if (tr) tr.style.width = (((st.ci + 1) / list.length) * 100).toFixed(2) + "%";
+    show();
+  }
+  function setMedia(k) {
+    const p = centerP(); if (!p || !mediaOf(p)[k]) return;
+    st.carMedia = k;
+    const sec = document.querySelector(".pp-car"); if (!sec) return;
+    sec.querySelectorAll(".dk-fig").forEach((b) => { const on = b.dataset.m === k; b.classList.toggle("on", on); if (on) { b.removeAttribute("aria-hidden"); b.removeAttribute("tabindex"); } else { b.setAttribute("aria-hidden", "true"); b.tabIndex = -1; } });
+    const md = sec.querySelector(".dk-media"); if (md) md.classList.toggle("light", k === "fig1");
+    sec.querySelectorAll(".dk-seg button").forEach((b) => { const on = b.dataset.v === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  }
+  // horizontal swipe on the card (touch / pen); a swipe never counts as a tap on the picture
+  function wireCar(view) {
+    let d = null;
+    view.addEventListener("pointerdown", (e) => {
+      const stage = e.target.closest && e.target.closest("#dkStage");
+      if (!stage || e.pointerType === "mouse" || (e.button != null && e.button > 0)) { d = null; return; }
+      d = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    const up = (e) => {
+      const s = d; d = null;
+      if (!s || s.id !== e.pointerId || e.type === "pointercancel") return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.4) { car.swipedAt = performance.now(); step(dx < 0 ? 1 : -1); }
+    };
+    view.addEventListener("pointerup", up); view.addEventListener("pointercancel", () => { d = null; });
+    // poster: a horizontal swipe on the poster moves to the next / previous paper; vertical moves scroll the poster.
+    // Pen keeps the simple pointer swipe; touch uses the X explore carousel's touch swipe below (drag feedback + direction lock).
+    let ps = null;
+    view.addEventListener("pointerdown", (e) => {
+      const box = e.target.closest && e.target.closest("#psScroll");
+      if (!box || e.pointerType !== "pen" || (e.button != null && e.button > 0) || e.target.closest(".ps-rps, .ps-dock, .ps-top, .ps-side")) { ps = null; return; }
+      ps = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    view.addEventListener("pointerup", (e) => {
+      const s = ps; ps = null;
+      if (!s || s.id !== e.pointerId) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { car.swipedAt = performance.now(); psPaper(dx < 0 ? 1 : -1); }
+    });
+    view.addEventListener("pointercancel", () => { ps = null; });
+    // touch swipe, same as the X explore carousel: touchstart / touchmove / touchend / touchcancel, one finger only. Once the finger
+    // has moved ~11px the gesture is locked: mostly vertical -> the poster scrolls as usual; clearly horizontal -> the poster follows
+    // the finger a little (up to 64px, slight fade), and on release a swipe past 48px (or a quick flick) moves to the next / previous paper.
+    const tsw = { s: null };
+    const TSW_LOCK = 11, TSW_DIST = 48, TSW_FLICK = 32;
+    const tswBlocked = () => !!(shareMenu || sheet || ovl) || posterList().length < 2;
+    function tswInnerScrolls(target, card, dx) {
+      for (let el = target; el && el !== card && el.nodeType === 1; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+          const ox = getComputedStyle(el).overflowX;
+          if (ox === "auto" || ox === "scroll") {
+            const max = el.scrollWidth - el.clientWidth;
+            if (dx < 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 1) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function tswClear(card, animate) {
+      if (!card) return;
+      clearTimeout(card._tswT);
+      if (animate && card.isConnected && !reduced()) {
+        card.style.transition = "translate .2s cubic-bezier(.2,.8,.2,1), opacity .2s ease";
+        card.style.translate = ""; card.style.opacity = "";
+        card._tswT = setTimeout(() => { card.style.transition = ""; card.style.translate = ""; card.style.opacity = ""; }, 240);
+      } else { card.style.transition = ""; card.style.translate = ""; card.style.opacity = ""; }
+    }
+    function tswAbort() { const s = tsw.s; tsw.s = null; if (s && s.moved) tswClear(s.card, true); }
+    view.addEventListener("touchstart", (e) => {
+      if (tsw.s) { tswAbort(); return; } // a second finger (pinch) ends the gesture
+      if (e.touches.length !== 1 || tswBlocked()) return;
+      const t = e.target;
+      const box = t.closest && t.closest("#psScroll");
+      const card = box && psCur();
+      if (!card || !card.contains(t) || (t.closest && t.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"))) return;
+      const p = e.touches[0];
+      tsw.s = { id: p.identifier, x: p.clientX, y: p.clientY, t: performance.now(), card, target: t, lock: "", moved: false };
+    }, { passive: true });
+    view.addEventListener("touchmove", (e) => {
+      const s = tsw.s;
+      if (!s) return;
+      if (e.touches.length !== 1) { tswAbort(); return; }
+      const p = e.touches[0];
+      if (p.identifier !== s.id) return;
+      const dx = p.clientX - s.x, dy = p.clientY - s.y;
+      if (!s.lock) {
+        const ax = Math.abs(dx), ay = Math.abs(dy);
+        if (Math.max(ax, ay) < TSW_LOCK) return;
+        if (ay >= ax) s.lock = "v";
+        else if (ax > ay * 1.25) s.lock = tswInnerScrolls(s.target, s.card, dx) ? "inner" : "h";
+        else if (Math.max(ax, ay) > 26) s.lock = "v"; // diagonal: leave it to the page
+        else return;
+      }
+      if (s.lock !== "h") return;
+      if (e.cancelable) e.preventDefault();
+      const card = s.card;
+      if (!card.isConnected) return;
+      if (!s.moved) { clearTimeout(card._tswT); card.style.transition = ""; }
+      s.moved = true;
+      const follow = Math.max(-64, Math.min(64, dx * 0.32));
+      card.style.translate = follow.toFixed(1) + "px 0";
+      card.style.opacity = String(1 - Math.min(0.16, Math.abs(dx) / 1000));
+    }, { passive: false });
+    view.addEventListener("touchend", (e) => {
+      const s = tsw.s;
+      if (!s) return;
+      tsw.s = null;
+      const p = [...e.changedTouches].find((c) => c.identifier === s.id) || e.changedTouches[0];
+      const dx = p ? p.clientX - s.x : 0, dy = p ? p.clientY - s.y : 0;
+      const dt = performance.now() - s.t;
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      let lock = s.lock;
+      if (!lock && Math.max(ax, ay) >= TSW_LOCK) lock = ax > ay * 1.25 ? (tswInnerScrolls(s.target, s.card, dx) ? "inner" : "h") : "v";
+      const flick = dt <= 280 && ax >= TSW_FLICK && ax / Math.max(dt, 1) >= 0.3;
+      const go = lock === "h" && (ax >= TSW_DIST || flick) && ax > ay * 1.25 && !tswBlocked();
+      if (go) {
+        tswClear(s.card, false);
+        car.swipedAt = performance.now();
+        psPaper(dx < 0 ? 1 : -1);
+        return;
+      }
+      if (s.moved) tswClear(s.card, true);
+    });
+    view.addEventListener("touchcancel", tswAbort);
+  }
+  function setGate(g) { if (st.gate === g) return; st.gate = g; render(); }
+  function decide() { setGate(Flags && Flags.on("papers") ? "open" : "soon"); }
+
+  // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기) ----------
+  // Same model as the X explore view: Like toggles in place; Save toggles in place (a saved paper stays in the carousel and is collected under
+  // "담은 논문"); Dismiss removes the paper from the default view, slides the carousel on to the next one and offers Undo, and the dismissed
+  // papers can be viewed and restored under "버린 논문". Save and Dismiss exclude each other.
+  // Storage: localStorage (works signed out), plus cross-device sync through public.paper_state (see the sync section below).
+  const MK_KEY = "openpick-papers-marks-v1";
+  let mk = (() => { try { return normMarks(JSON.parse(localStorage.getItem(MK_KEY) || "null")); } catch (e) { return emptyMarks(); } })();
+  function marksStore() { try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* quota or private mode */ } syNote(); }
+  const actLabel = (k, on) => { const t = T(); return k === "like" ? t.like : k === "save" ? (on ? t.saveOn : t.save) : on ? t.hideOn : t.hide; };
+  const ACT_IC = { like: () => IC.heart, save: () => IC.bm, hide: () => IC.x };
+  function actBtn(k, id) {
+    const on = !!mk[MARK_FIELDS[k]][id], l = actLabel(k, on);
+    return `<button type="button" class="pp-act ${k}${on ? " on" : ""}" data-pp="mark" data-k="${k}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc(l)}" title="${esc(l)}">${ACT_IC[k]()}<span>${esc(l)}</span></button>`;
+  }
+  const actsHTML = (id, cls, elId) => `<div class="pp-acts ${cls}"${elId ? ` id="${elId}"` : ""} role="group" aria-label="${esc(T().actsL)}">${["like", "save", "hide"].map((k) => actBtn(k, id)).join("")}</div>`;
+  function paintAct(b, id) {
+    const k = b.dataset.k, on = !!mk[MARK_FIELDS[k]][id], l = actLabel(k, on);
+    b.dataset.id = id; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", l); b.title = l;
+    const sp = b.querySelector("span"); if (sp) sp.textContent = l;
+  }
+  const paintActsFor = (id) => document.querySelectorAll(`.pp-act[data-id="${id}"]`).forEach((b) => paintAct(b, id));
+  function popAct(b, burst) {
+    if (!b || reduced()) return;
+    b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+    if (burst) { const s = document.createElement("span"); s.className = "pp-burst"; s.setAttribute("aria-hidden", "true"); s.innerHTML = "<i></i><i></i><i></i><i></i><i></i><i></i>"; b.appendChild(s); setTimeout(() => s.remove(), 700); }
+  }
+
+  // ----- toast with Undo (same look as the X explore toast) -----
+  let toastEl = null, toastT = 0, toastUndo = null;
+  function hideToast() { clearTimeout(toastT); toastUndo = null; if (toastEl) toastEl.hidden = true; }
+  function toast(msg, undo, bad) {
+    const t = T();
+    if (!toastEl) {
+      toastEl = document.createElement("div"); toastEl.className = "pp-toast"; toastEl.id = "ppToast"; toastEl.setAttribute("role", "status"); toastEl.setAttribute("aria-live", "polite"); toastEl.hidden = true;
+      toastEl.addEventListener("click", (e) => { if (e.target.closest("[data-pp=undo]") && toastUndo) { const f = toastUndo; hideToast(); f(); } });
+      document.body.appendChild(toastEl);
+    }
+    toastUndo = undo || null;
+    toastEl.classList.toggle("above-dock", st.view === "car" && !!document.querySelector(".ps-dock"));
+    toastEl.innerHTML = `<span class="pp-tico${bad ? " bad" : ""}">${bad ? IC.x : IC.check}</span><span class="pp-tmsg">${esc(msg)}</span>${undo ? `<button type="button" data-pp="undo">${esc(t.undo)}</button>` : ""}`;
+    toastEl.hidden = false; toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
+    clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 5200 : 2600);
+  }
+
+  // ----- applying a mark -----
+  const curPosterId = () => { const el = psCur(); return el ? el.dataset.id || "" : ""; };
+  const byId = (id) => (st.rows ? st.rows.find((r) => r.id === id) : null);
+  function psNavState(n) { document.querySelectorAll(".ps-nav, .ps-side, .ps-cnt").forEach((b) => { b.disabled = n < 2; }); }
+  // the list under the carousel changed (dismiss / restore / remote change): rebuild the story bar and slide to the paper at index i
+  function psResync(i, dir) {
+    const list = posterList(), n = list.length;
+    if (!n || !document.getElementById("psScroll")) { render(); return; }
+    const story = document.getElementById("psStory"); if (story) story.innerHTML = storyHTML(list);
+    psNavState(n);
+    psShow(i, dir || 1);
+    st.sig = list.map((q) => q.id).join(",");
+  }
+  function markPaper(id, kind, from) {
+    const p = byId(id); if (!p || !MARK_FIELDS[kind]) return;
+    const t = T();
+    const idx = st.view === "car" ? posterList().findIndex((q) => q.id === id) : -1;
+    const prev = { liked: !!mk.liked[id], saved: !!mk.saved[id], hidden: !!mk.hidden[id] };
+    const on = toggleMark(mk, kind, id);
+    marksStore();
+    paintActsFor(id); refreshChips();
+    if (kind === "like") { if (on) popAct(from, true); return; }
+    popAct(from, false);
+    const stays = st.list ? true : inBox(id, mk, st.box);
+    const msg = kind === "save" ? (on ? t.toastSaved : t.toastUnsaved) : on ? t.toastHidden : t.toastRestored;
+    toast(msg, !stays || (kind === "hide" && on) ? () => undoMarks(id, prev) : null, kind === "hide" && on);
+    if (stays) return;
+    if (st.view === "car" && idx >= 0 && document.getElementById("psScroll")) { const n = posterList().length; if (n) psResync(idx % n, 1); else render(); }
+    else leaveCard(id);
+  }
+  // list view: the card shrinks away, then the grid is rebuilt
+  function leaveCard(id) {
+    const card = document.querySelector(`.pp-card:has(.pp-act[data-id="${id}"])`);
+    if (!card || reduced() || !card.animate) { render(); return; }
+    const a = card.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.94)" }], { duration: 180, easing: "ease-in", fill: "forwards" });
+    let done = false; const go = () => { if (done) return; done = true; render(); };
+    a.finished.then(go, go); setTimeout(go, 400);
+  }
+  function undoMarks(id, prev) {
+    for (const f of ["liked", "saved", "hidden"]) { if (prev[f]) mk[f][id] = true; else delete mk[f][id]; }
+    marksStore(); hideToast(); refreshChips();
+    const i = cur().findIndex((q) => q.id === id);
+    if (i < 0) { render(); return; }
+    if (st.view === "car" && document.getElementById("psScroll")) { st.ci = i; psResync(i, -1); }
+    else { st.ci = i; render(); }
+    paintActsFor(id);
+  }
+  function setBox(v) { st.box = v && st.box !== v ? v : ""; st.ci = 0; st.ps = 0; hideToast(); render(); }
+  // marks changed from outside (another tab, another device): refresh chips and buttons, rebuild only when the visible list changed
+  function marksChanged() {
+    if (st.gate !== "open" || !st.rows) return;
+    refreshChips();
+    const sig = cur().map((q) => q.id).join(",");
+    if (sig !== st.sig) {
+      const keep = curPosterId(), list = cur(), i = list.findIndex((q) => q.id === keep);
+      st.ci = i >= 0 ? i : Math.min(st.ci, Math.max(0, list.length - 1)); st.ps = i >= 0 ? st.ps : 0;
+      render();
+    } else document.querySelectorAll(".pp-act").forEach((b) => paintAct(b, b.dataset.id));
+  }
+  if (typeof root.addEventListener === "function") root.addEventListener("storage", (e) => { if (e.key !== MK_KEY) return; try { mk = normMarks(JSON.parse(e.newValue || "null")); } catch (err) { return; } marksChanged(); });
+
+  // ---------- cross-device sync ----------
+  // Same pure merge as the X explore view (sync-core.js: last write wins per mark, an un-save / un-dismiss is a real write that beats an older
+  // "true"), but kept in its OWN table, public.paper_state (one row per user, same RLS), so paper marks can never collide with X post ids and an
+  // X client rewriting its user_state document can never drop them. The Supabase session is the one the home page signs in with; a signed-out
+  // browser just keeps its marks in localStorage.
+  const SYNC_KEY = "openpick-papers-sync-v1", SYNC_TABLE = "paper_state";
+  const sy = { doc: null, client: null, user: null, status: "local", busy: false, again: false, pushT: 0, retryT: 0, fails: 0, lastSync: 0, lastPull: 0, channel: null };
+  const syView = () => ({ liked: mk.liked, saved: mk.saved, hidden: mk.hidden, seen: {} });
+  function syStore() { try { localStorage.setItem(SYNC_KEY, JSON.stringify({ doc: sy.doc, lastSync: sy.lastSync })); } catch (e) { /* ignore */ } }
+  function syInit() {
+    if (!SyncCore || sy.doc) return;
+    let meta = null; try { meta = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); } catch (e) { meta = null; }
+    if (meta && meta.doc) { sy.doc = SyncCore.normalize(meta.doc); sy.lastSync = meta.lastSync || 0; }
+    else { sy.doc = SyncCore.applyLocal(SyncCore.emptyDoc(), syView(), Date.now(), { legacy: true }).doc; syStore(); }
+  }
+  const syLabel = () => { const t = T(); return !sy.user ? t.syLocal : sy.status === "syncing" ? t.syBusy : sy.status === "offline" ? t.syOff : sy.status === "error" ? t.syErr : t.syDone; };
+  function syPaint() { document.querySelectorAll(".pp-bn-sy").forEach((el) => { el.textContent = syLabel(); el.className = "pp-bn-sy sy-" + sy.status; }); }
+  function sySet(v) { sy.status = v; syPaint(); }
+  function sySchedule(ms) { clearTimeout(sy.pushT); sy.pushT = setTimeout(syCycle, ms); }
+  // called after every local change
+  function syNote() {
+    if (!SyncCore) return;
+    syInit();
+    const r = SyncCore.applyLocal(sy.doc, syView(), Date.now());
+    if (!r.changed) return;
+    sy.doc = r.doc; syStore();
+    if (sy.user) sySchedule(1200);
+  }
+  function syAdopt(merged) {
+    sy.doc = merged; syStore();
+    const v = SyncCore.project(merged), keys = (m) => Object.keys(m).sort().join(",");
+    let ch = false;
+    for (const f of ["liked", "saved", "hidden"]) if (keys(mk[f]) !== keys(v[f])) { mk[f] = v[f]; ch = true; }
+    if (ch) { mk = normMarks(mk); try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* ignore */ } marksChanged(); }
+  }
+  async function syCycle() {
+    if (!SyncCore || !sy.client || !sy.user) return;
+    if (sy.busy) { sy.again = true; return; }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { sySet("offline"); return; }
+    sy.busy = true; clearTimeout(sy.pushT); clearTimeout(sy.retryT);
+    try {
+      let pushed = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const sel = await sy.client.from(SYNC_TABLE).select("state, updated_at").maybeSingle();
+        if (sel.error) throw sel.error;
+        const row = sel.data;
+        const merged = SyncCore.prune(SyncCore.merge(sy.doc, row ? row.state : null), Date.now());
+        syAdopt(merged); // no await between merge and adopt, so a local edit is never lost
+        if (row && SyncCore.same(merged, row.state)) { pushed = merged; break; }
+        sySet("syncing");
+        let res;
+        if (!row) res = await sy.client.from(SYNC_TABLE).insert({ state: merged }).select("updated_at");
+        else res = await sy.client.from(SYNC_TABLE).update({ state: merged }).eq("user_id", sy.user.id).eq("updated_at", row.updated_at).select("updated_at");
+        if (res.error) { if (res.error.code === "23505") continue; throw res.error; } // another device created the row first: merge again
+        if (res.data && res.data.length) { pushed = merged; break; }
+        // 0 rows: another device wrote in between, loop to merge again
+      }
+      if (!pushed) throw new Error("busy");
+      sy.fails = 0; sy.lastSync = Date.now(); syStore(); sySet("synced");
+      if (!SyncCore.same(sy.doc, pushed)) sy.again = true; // edits made while we were talking to the server
+    } catch (e) {
+      sy.fails++;
+      const off = (typeof navigator !== "undefined" && navigator.onLine === false) || /fetch|network|load failed/i.test(String((e && e.message) || e));
+      sySet(off ? "offline" : "error");
+      sy.retryT = setTimeout(syCycle, Math.min(120000, 8000 * 2 ** Math.min(sy.fails, 4)));
+    } finally {
+      sy.busy = false;
+      if (sy.again) { sy.again = false; sySchedule(1200); }
+    }
+  }
+  function syStart(client, user) {
+    if (!SyncCore || !client || !user || typeof client.from !== "function") return;
+    if (sy.user && sy.user.id === user.id) return;
+    syInit(); sy.client = client; sy.user = user; sySet("syncing"); syCycle();
+    try {
+      let t = 0;
+      sy.channel = client.channel("paper_state_" + user.id)
+        .on("postgres_changes", { event: "*", schema: "public", table: SYNC_TABLE, filter: "user_id=eq." + user.id }, (pl) => {
+          if (SyncCore.isEcho && SyncCore.isEcho(pl, sy.doc)) return; // our own write, or a no-op from elsewhere
+          clearTimeout(t); t = setTimeout(syCycle, 400);
+        }).subscribe();
+    } catch (e) { sy.channel = null; }
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - sy.lastPull > 4000) { sy.lastPull = Date.now(); syCycle(); } });
+    root.addEventListener("online", () => syCycle());
+  }
+
+  // ----- session check: the same Supabase session as the home page, asked fresh from the server -----
+  function loadLib() {
+    if (root.supabase && root.supabase.createClient) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = SB_LIB; s.integrity = SB_SRI; s.crossOrigin = "anonymous"; s.async = true;
+      s.onload = () => res(); s.onerror = () => rej(new Error("lib"));
+      document.head.appendChild(s);
+    });
+  }
+  async function verify() {
+    let hasSession = false;
+    try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
+    if (!hasSession) { Flags.setAdmin(false); return decide(); }
+    try {
+      await loadLib();
+      const c = root.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+      const { data } = await c.auth.getSession();
+      const user = data && data.session && data.session.user;
+      if (!user) { Flags.setAdmin(false); return decide(); }
+      syStart(c, user);
+      const r = await c.rpc("is_admin");
+      if (!r.error) Flags.setAdmin(r.data === true, user.id); // unreachable: keep this browser's cached answer, like the home page
+    } catch (e) { /* offline: the cached answer stays */ }
+    decide();
+  }
+
+  // ----- chrome: language toggle, home link -----
+  function moveLangPill() {
+    const bar = document.getElementById("langToggle"); if (!bar) return;
+    const on = bar.querySelector("button.on"), pill = bar.querySelector(".lang-ind");
+    if (!on || !pill) return;
+    const br = bar.getBoundingClientRect(), orr = on.getBoundingClientRect();
+    pill.style.width = `${orr.width}px`;
+    pill.style.transform = `translateX(${orr.left - br.left - bar.clientLeft}px)`;
+  }
+  function applyLang() {
+    document.documentElement.lang = LANG;
+    document.body.dataset.lang = LANG;
+    document.querySelectorAll("#langToggle button[data-lang]").forEach((b) => { const on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    const h = document.querySelector("#ppHome span"); if (h) h.textContent = T().home;
+    requestAnimationFrame(moveLangPill);
+  }
+  function setLang(l) {
+    if (l !== "ko" && l !== "en") return;
+    LANG = l; try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* ignore */ }
+    applyLang(); render();
+    // poster evidence modal: re-open it in the new language, on the same card
+    if (ovl && ovl.poster && ovl.lang !== LANG) {
+      const pe = ovl.poster, cur = deck ? deck.cur : 0, back = ovl.back;
+      openPosterEvidence(pe.n, back && document.contains(back) ? back : document.querySelector(`.ps-evb[data-s="${pe.n}"]`));
+      if (cur && deck) deckTo(cur);
+    }
+  }
+  function wire() {
+    const view = $view();
+    view.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
+      const a = el.dataset.pp;
+      if (a === "sort") { st.sort = el.dataset.v; st.ci = 0; st.ps = 0; render(); }
+      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.ci = 0; st.ps = 0; if (el.classList.contains("pp-btn")) st.box = ""; render(); }
+      else if (a === "retry") { st.err = ""; load(); render(); }
+      else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
+      else if (a === "box") { setBox(el.dataset.v || ""); }
+      else if (a === "ucopy") { copyList(el.dataset.v, el); }
+      else if (a === "lsave") { saveAllShared(el); }
+      else if (a === "lexit") { exitList(); }
+      else if (a === "lopen") { e.preventDefault(); const i = cur().findIndex((q) => q.id === el.dataset.id); if (i >= 0) { st.view = "car"; st.ci = i; st.ps = 0; render(); } }
+      else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
+      else if (a === "cstep") { step(+el.dataset.d); }
+      else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps ? 0 : k); }
+      else if (a === "psev") { e.stopPropagation(); openPosterEvidence(+el.dataset.s, el); }
+      else if (a === "pspaper") { psPaper(+el.dataset.d); }
+      else if (a === "psshare") { psShare(); }
+      else if (a === "psjump") { psJump(+el.dataset.i); }
+      else if (a === "psjumpopen") { openSheet(el); }
+      else if (a === "cmedia") { setMedia(el.dataset.v === "concept" ? "concept" : "fig1"); }
+      else if (a === "czoom") { if (performance.now() - car.swipedAt < 400) return; const p = centerP(); if (p) openZoom(p, el.dataset.m === "concept" ? "concept" : "fig1", el); }
+      else if (a === "zoom") { const p = centerP(); if (p) openZoom(p, el.dataset.z, el); }
+    });
+    wireCar(view);
+    // poster: tapping a section spotlights it, tapping the spotlighted one again goes back to the overview (links and buttons keep their own action)
+    view.addEventListener("click", (e) => {
+      const sec = e.target.closest && e.target.closest(".ps-sec"); if (!sec || e.target.closest("a, button")) return;
+      if (performance.now() - car.swipedAt < 400) return;
+      const k = +sec.dataset.psSec; psGo(k === st.ps ? 0 : k);
+    });
+    view.addEventListener("click", (e) => {
+      if (e.target.closest("#dkStage") && performance.now() - car.swipedAt < 400) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    // Back from a poster opened out of the list (list card -> #car=<id>) returns to the list entry, whose URL has no hash: show the list again
+    root.addEventListener("hashchange", () => { closeOverlay(true); legacyPaperHash(); if (!(location.hash || "").slice(1) && st.view === "car" && document.querySelector(".ps-poster")) st.view = "list"; render(); });
+    document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
+    document.addEventListener("keydown", (e) => {
+      if (shareMenu) { // the share sheet owns the keyboard: Esc closes, Tab stays inside, Left/Right close it and change paper
+        const f = [...shareMenu.el.querySelectorAll("button, a[href]")];
+        if (e.key === "Escape") { e.preventDefault(); closeShare(true); }
+        else if (e.key === "Tab") { if (f.length) { const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const i = f.indexOf(document.activeElement); if (f.length) { e.preventDefault(); f[mod(i + (e.key === "ArrowDown" ? 1 : -1), f.length)].focus(); } }
+        else { closeShare(); if (e.key === "ArrowLeft" || e.key === "ArrowRight") return void psPaper(e.key === "ArrowLeft" ? -1 : 1); }
+        return; }
+      if (sheet) { // the jump sheet owns the keyboard: Esc closes it; arrows and digits never reach the poster behind it
+        if (e.key === "Escape") { e.preventDefault(); closeSheet(); }
+        else if (e.key === "Tab") { const f = [...sheet.el.querySelectorAll("button")]; if (f.length) { const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const f = [...sheet.el.querySelectorAll(".ps-sit")], i = f.indexOf(document.activeElement); if (f.length) { e.preventDefault(); f[mod(i + (e.key === "ArrowDown" ? 1 : -1), f.length)].focus(); } }
+        return;
+      }
+      if (ovl) {
+        const zm = ovl.el.querySelector(".pp-fzoom");
+        if (e.key === "Escape") { e.preventDefault(); if (zm) { zm.remove(); return; } closeOverlay(); return; }
+        if (!zm && deck && deck.n > 1 && ovl.el.contains(deck.el) && !e.target.closest("a, input, textarea, select")) {
+          if (e.key === "ArrowRight" || (e.key === " " && !e.target.closest("button"))) { e.preventDefault(); deckGo(1); }
+          else if (e.key === "ArrowLeft") { e.preventDefault(); deckGo(-1); }
+        }
+        return;
+      }
+      if (e.target.closest("input, textarea, select")) return;
+      if (st.view === "car" && document.querySelector(".ps-poster")) {
+        if (e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.key === "ArrowLeft") { e.preventDefault(); psPaper(-1); }
+        else if (e.key === "ArrowRight") { e.preventDefault(); psPaper(1); }
+        else if (/^[1-4]$/.test(e.key)) { e.preventDefault(); psGo(+e.key); }
+        else if (e.key === "0" || (e.key === "Escape" && st.ps)) { e.preventDefault(); psGo(0); }
+        return;
+      }
+      if (st.view === "car" && car.el) {
+        if (e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
+        return;
+      }
+    });
+    view.addEventListener("scroll", (e) => { if (e.target && e.target.id === "psScroll") psSpyLater(); }, true);
+    view.addEventListener("scrollend", (e) => { if (e.target && e.target.id === "psScroll") { spyHold = 0; psSpy(); } }, true);
+    root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
+  }
+  function start() {
+    if (!Flags) { st.gate = "soon"; applyLang(); render(); return; }
+    Flags.init();
+    applyLang();
+    wire();
+    // a quiet placeholder until the server answers; no paper data is fetched before it says admin + flag on
+    render();
+    Flags.subscribe(decide);
+    verify();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  return core;
+});

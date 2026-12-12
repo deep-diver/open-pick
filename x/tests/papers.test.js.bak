@@ -1,0 +1,524 @@
+// node x/tests/papers.test.js
+const assert = require("assert");
+const P = require("../papers/papers.js");
+const Flags = require("../flags.js");
+let n = 0; const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error("FAIL", name); throw e; } };
+const row = (o) => JSON.stringify(Object.assign({ id: "2612.00001", title: "T", authors: ["A"], subtags: [], x_posts: [], hf_upvotes: 0, traction: 0, published: "2026-12-01" }, o));
+
+t("parse skips blank, broken and duplicate lines, and rows without id/title", () => {
+  const txt = [row({ id: "a" }), "", "{broken", row({ id: "a", title: "dup" }), JSON.stringify({ id: "b" }), row({ id: "c", subtags: null, x_posts: "x", hf_upvotes: "7" })].join("\n");
+  const r = P.parseJSONL(txt);
+  assert.deepStrictEqual(r.map((x) => x.id), ["a", "c"]);
+  assert.strictEqual(r[0].title, "T");
+  assert.deepStrictEqual(r[1].subtags, []); assert.deepStrictEqual(r[1].x_posts, []); assert.strictEqual(r[1].hf_upvotes, 7);
+});
+t("newest sorts by published date, then traction", () => {
+  const r = P.parseJSONL([row({ id: "old", published: "2026-11-30", traction: 900 }), row({ id: "new1", published: "2026-12-08", traction: 5 }), row({ id: "new2", published: "2026-12-08", traction: 50 })].join("\n"));
+  assert.deepStrictEqual(P.sortPapers(r, "new").map((x) => x.id), ["new2", "new1", "old"]);
+});
+t("trending weighs traction against age", () => {
+  const now = Date.parse("2026-12-11T00:00:00Z");
+  const r = P.parseJSONL([row({ id: "old-big", published: "2026-11-27", traction: 100 }), row({ id: "new-small", published: "2026-12-10", traction: 30 }), row({ id: "new-tiny", published: "2026-12-10", traction: 2 })].join("\n"));
+  const s = P.sortPapers(r, "trend", now).map((x) => x.id);
+  assert.strictEqual(s[s.length - 1], "new-tiny");
+  assert.ok(P.trendScore(r[0], now) > 0);
+  assert.notStrictEqual(P.sortPapers(r, "trend", now), r); // a copy, input untouched
+});
+t("filter chips are all + the three curation axes, matched on the row's axes", () => {
+  assert.deepStrictEqual(P.GROUPS.map((g) => g.k), ["all", "research_agents", "eval_benchmarks", "rsi"]);
+  assert.deepStrictEqual(P.GROUPS.map((g) => g.ko), ["전체", "리서치 에이전트", "평가·벤치마크", "자가개선(RSI)"]);
+  assert.deepStrictEqual(P.GROUPS.map((g) => g.en), ["All", "Research Agents", "Evaluation", "RSI"]);
+  const a = { axes: ["research-agent", "eval-methodology", "rsi"], subtags: ["safety"] }, b = { axes: ["rsi"], subtags: ["benchmark"] }, c = { axes: ["eval-methodology"], subtags: [] };
+  assert.ok(P.matchGroup(a, "research_agents") && P.matchGroup(a, "eval_benchmarks") && P.matchGroup(a, "rsi"));
+  assert.ok(P.matchGroup(b, "rsi") && !P.matchGroup(b, "eval_benchmarks") && !P.matchGroup(b, "research_agents")); // axes win over subtags
+  assert.ok(P.matchGroup(c, "") && P.matchGroup(c, "all") && !P.matchGroup(c, "nope"));
+  const n = P.groupCounts([a, b, c]);
+  assert.deepStrictEqual(n, { all: 3, research_agents: 1, eval_benchmarks: 2, rsi: 2 });
+  assert.strictEqual(P.tagLabel("rl", "en"), "RL"); assert.strictEqual(P.tagLabel("unknown-tag", "ko"), "unknown-tag");
+});
+t("a row without axes falls back to its subtags and never throws", () => {
+  const old = { subtags: ["benchmark", "research-agent"] };
+  assert.ok(P.matchGroup(old, "eval_benchmarks") && P.matchGroup(old, "research_agents") && !P.matchGroup(old, "rsi"));
+  assert.ok(P.matchGroup({ axes: [], subtags: ["self-improvement"] }, "rsi"));
+  assert.ok(!P.matchGroup({}, "rsi") && P.matchGroup({}, "all"));
+  assert.strictEqual(P.groupCounts([{}, old]).all, 2);
+  assert.ok(P.matchGroup({ axes: ["eval_benchmarks".replace("eval_benchmarks", "eval_methodology")] }, "eval_benchmarks")); // underscore spelling tolerated
+});
+t("data URL is the public HF dataset file", () => { assert.ok(/^https:\/\/huggingface\.co\/datasets\/chansung\/open-pick-media\/resolve\/main\/papers\/papers\.jsonl$/.test(P.DATA_URL)); });
+t("papers is a preview flag: off for non-admins, on for admin + master", () => {
+  Flags._reset(); Flags.init("");
+  assert.strictEqual(Flags.REGISTRY.papers.stage, "preview");
+  Flags.setMaster(true); assert.strictEqual(Flags.on("papers"), false);
+  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("papers"), true);
+  Flags.setFlag("papers", false); assert.strictEqual(Flags.on("papers"), false);
+  Flags._reset();
+});
+// ---- evidence / Figure 1 / concept data shape ----
+const A = P.ASSET + "2612.00001/";
+const ev = (o) => Object.assign({ quote: "We introduce X, a benchmark.", ko: "X를 소개한다.", page: 3, section: "§1", img: A + "ev_s0_0.webp", w: 900, h: 240, rects: [[0.03, 0.35, 0.97, 0.45]] }, o);
+const paper = (claims, media) => ({ id: "2612.00001", links: { pdf: "https://arxiv.org/pdf/2612.00001" }, claims, media });
+t("claims keep only well-formed claims with at least one valid evidence part", () => {
+  const p = paper([
+    { key: "s0", type: "s", en: "X is a benchmark.", ko: "X는 벤치마크야.", evidence: [ev()] },
+    { key: "s1", type: "s", en: "No evidence.", ko: "근거 없음", evidence: [] },
+    { key: "k0", type: "s", en: "type/key mismatch", ko: "", evidence: [ev()] },
+    { key: "k1", type: "k", en: "Bad parts dropped", ko: "", evidence: [ev({ page: 0 }), ev({ img: "https://evil.example/x.webp" }), ev({ quote: " " }), ev({ w: 0 }), ev({ page: 2.5 }), ev({ page: 7, rects: [[0.5, 0.1, 0.2, 0.3], [0, 0, 1, 1], [0, 0, 1.2, 1], "x"] })] },
+    { key: "zz", type: "k", en: "bad key", ko: "", evidence: [ev()] },
+    null,
+  ]);
+  const c = P.claimsOf(p);
+  assert.deepStrictEqual(c.map((x) => x.key), ["s0", "k1"]);
+  assert.strictEqual(c[1].ko, "Bad parts dropped"); // falls back to English
+  assert.strictEqual(c[1].evidence.length, 1); assert.strictEqual(c[1].evidence[0].page, 7);
+  assert.deepStrictEqual(c[1].evidence[0].rects, [[0, 0, 1, 1]]); // inverted / out-of-range / junk rects removed
+  assert.deepStrictEqual(P.claimsOf({ id: "x" }), []); assert.deepStrictEqual(P.claimsOf(null), []);
+});
+t("evidence assets must sit in this paper's own asset folder", () => {
+  assert.strictEqual(P.normEvidence(ev({ img: P.ASSET + "2612.99999/ev_s0_0.webp" }), "2612.00001"), null);
+  assert.strictEqual(P.normEvidence(ev({ img: A + 'x".webp' }), "2612.00001"), null);
+  assert.ok(P.normEvidence(ev(), "2612.00001"));
+});
+t("evidence label, PDF page link and quote display", () => {
+  assert.strictEqual(P.evLabel({ page: 3, section: "§4.2" }, "ko"), "p. 3 · §4.2");
+  assert.strictEqual(P.evLabel({ page: 1, section: "Abstract" }, "ko"), "p. 1 · 초록");
+  assert.strictEqual(P.evLabel({ page: 1, section: "Abstract" }, "en"), "p. 1 · Abstract");
+  assert.strictEqual(P.evLabel({ page: 9, section: "" }, "en"), "p. 9");
+  assert.strictEqual(P.pdfPage(paper([]), 4), "https://arxiv.org/pdf/2612.00001#page=4");
+  assert.strictEqual(P.pdfPage({ links: { pdf: "javascript:alert(1)" } }, 4), "");
+  assert.strictEqual(P.pdfPage(paper([]), 0), "");
+  assert.strictEqual(P.showQuote("and so on."), "…and so on."); assert.strictEqual(P.showQuote("We show."), "We show.");
+});
+t("media: generated concept illustration must be the paper's own concept.webp; legacy SVG sketches are not shown; Figure 1 needs a caption; foreign URLs are ignored", () => {
+  const ok = P.mediaOf(paper([], { concept_img: { url: A + "concept.webp", w: 1152, h: 864, alt: { en: "a", ko: "b" } }, concept: { en: A + "concept.en.svg", ko: A + "concept.ko.svg" }, fig1: { url: A + "fig1.webp", caption: "Figure 1: x", w: 10, h: 5 } }));
+  assert.ok(ok.concept && ok.fig1); assert.strictEqual(ok.concept.url, A + "concept.webp");
+  const legacy = P.mediaOf(paper([], { concept: { en: A + "concept.en.svg", ko: A + "concept.ko.svg", alt: { en: "a", ko: "b" } } }));
+  assert.strictEqual(legacy.concept, null);
+  const bad = P.mediaOf(paper([], { concept_img: { url: "https://elsewhere.example/concept.webp" }, fig1: { url: "https://elsewhere.example/f.webp", caption: "Figure 1" } }));
+  assert.strictEqual(bad.concept, null); assert.strictEqual(bad.fig1, null);
+  const other = P.mediaOf(paper([], { concept_img: { url: P.ASSET + "2612.99999/concept.webp" } }));
+  assert.strictEqual(other.concept, null);
+  assert.deepStrictEqual(P.mediaOf({ id: "x" }), { concept: null, fig1: null });
+});
+t("concept illustration label says it is AI-generated, in KO and EN", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  assert.ok(src.includes('conceptLab: "개념 일러스트 (AI 생성)"'));
+  assert.ok(src.includes('conceptLab: "Concept illustration (AI-generated)"'));
+  assert.ok(!src.includes("concept.en.svg") && !src.includes(".concept[LANG]"));
+});
+t("evidence keeps its section role and title; spread map counts distinct main-body pages per part", () => {
+  const e = P.normEvidence(ev({ part: "results", sec_title: "Main results" }), "2612.00001");
+  assert.strictEqual(e.part, "results"); assert.strictEqual(e.secTitle, "Main results");
+  assert.strictEqual(P.normEvidence(ev({ part: "bogus" }), "2612.00001").part, "other");
+  assert.strictEqual(P.evLabel({ page: 5, section: "§4", secTitle: "Results" }, "en"), "p. 5 · §4 Results");
+  const p = Object.assign(paper([
+    { key: "s0", type: "s", en: "a", ko: "a", evidence: [ev({ page: 1, section: "Abstract", part: "abstract" }), ev({ page: 6, part: "results" })] },
+    { key: "k0", type: "k", en: "b", ko: "b", evidence: [ev({ page: 2, part: "intro" }), ev({ page: 6, part: "method" }), ev({ page: 9, part: "discussion" })] },
+  ]), { body_pages: 12 });
+  const sp = P.evSpread(p);
+  assert.strictEqual(sp.body, 12); assert.strictEqual(sp.distinct, 4); assert.strictEqual(sp.quotes, 5);
+  assert.deepStrictEqual(sp.pages.map((q) => q.page), [1, 2, 6, 9]);
+  assert.deepStrictEqual(sp.pages[2].groups.sort(), ["method", "results"]);
+  assert.strictEqual(sp.groups.intro, 2); assert.strictEqual(sp.groups.disc, 1);
+  assert.strictEqual(P.evSpread(Object.assign({}, p, { body_pages: 3 })).body, 9); // never shorter than the last cited page
+  assert.deepStrictEqual(P.claimPages(P.claimsOf(p)[1]), [2, 6, 9]);
+});
+t("doodle notes: normalised boxes, known shapes, EN+KO labels, at most four per picture", () => {
+  const n = (o) => Object.assign({ x: 0.1, y: 0.2, w: 0.3, h: 0.2, s: "c", en: "Label", ko: "라벨" }, o);
+  const p = { doodles: { concept: [n(), n({ x: 0.9, w: 0.3 }), n({ s: "z" }), n({ ko: " " }), n({ y: -0.1 }), n({ s: "a" }), n({ s: "u" }), n(), n()], fig1: "x" } };
+  const d = P.doodlesOf(p, "concept");
+  assert.strictEqual(d.length, 4); assert.deepStrictEqual(d.map((x) => x.s), ["c", "a", "u", "c"]);
+  assert.deepStrictEqual(P.doodlesOf(p, "fig1"), []); assert.deepStrictEqual(P.doodlesOf({}, "concept"), []);
+});
+t("rotation: concept 5 s then Figure 1 15 s by default; a single picture uses its own time", () => {
+  const both = P.rotPlan({ concept: {}, fig1: {} });
+  assert.strictEqual(both.total, 20000); assert.strictEqual(both.at(0), "concept"); assert.strictEqual(both.at(4999), "concept"); assert.strictEqual(both.at(5000), "fig1");
+  assert.strictEqual(both.start("fig1"), 5000); assert.strictEqual(both.start("concept"), 0);
+  const one = P.rotPlan({ concept: null, fig1: {} });
+  assert.strictEqual(one.total, 15000); assert.strictEqual(one.at(5000), "fig1");
+  assert.strictEqual(P.rotPlan({ concept: {}, fig1: null }).total, 5000);
+  assert.strictEqual(P.rotPlan({}).seq.length, 0);
+});
+t("timer setting: custom seconds per picture, clamped to 2-30 s, bad values fall back to the defaults", () => {
+  assert.deepStrictEqual(P.normTimers(null), { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(P.normTimers('{"concept":8,"fig1":20}'), { concept: 8, fig1: 20 });
+  assert.deepStrictEqual(P.normTimers({ concept: 1, fig1: 99 }), { concept: 2, fig1: 30 });
+  assert.deepStrictEqual(P.normTimers({ concept: "x", fig1: -3 }), { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(P.normTimers("{broken"), { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(P.normTimers({ concept: 7.4 }), { concept: 7, fig1: 15 });
+  const pl = P.rotPlan({ concept: {}, fig1: {} }, { concept: 3, fig1: 30 });
+  assert.strictEqual(pl.total, 33000); assert.strictEqual(pl.at(2999), "concept"); assert.strictEqual(pl.at(3000), "fig1"); assert.strictEqual(pl.start("fig1"), 3000);
+  assert.deepStrictEqual(P.ROT_LIM, { min: 2, max: 30 });
+});
+t("picture captions: EN+KO line per picture, missing text falls back, absent caption is null", () => {
+  const p = { doodles: { caption: { concept: { en: "This illustration shows A.", ko: "이 그림은 A를 보여줘." }, fig1: { en: "This figure shows B." } } } };
+  assert.deepStrictEqual(P.captionOf(p, "concept"), { en: "This illustration shows A.", ko: "이 그림은 A를 보여줘." });
+  assert.deepStrictEqual(P.captionOf(p, "fig1"), { en: "This figure shows B.", ko: "This figure shows B." });
+  assert.strictEqual(P.captionOf({}, "concept"), null); assert.strictEqual(P.captionOf({ doodles: { caption: { concept: { en: " " } } } }, "concept"), null);
+});
+t("evidence interpretation: EN+KO note per quote, each side falls back, trimmed and capped, absent is null", () => {
+  assert.deepStrictEqual(P.interpOf({ interp_en: " Page 3 gives the number. ", interp_ko: "3쪽에 숫자가 나와." }), { en: "Page 3 gives the number.", ko: "3쪽에 숫자가 나와." });
+  assert.deepStrictEqual(P.interpOf({ interp_en: "Only English." }), { en: "Only English.", ko: "Only English." });
+  assert.deepStrictEqual(P.interpOf({ interp_ko: "한국어만." }), { en: "한국어만.", ko: "한국어만." });
+  assert.strictEqual(P.interpOf({}), null); assert.strictEqual(P.interpOf(null), null); assert.strictEqual(P.interpOf({ interp_en: "  ", interp_ko: 5 }), null);
+  assert.strictEqual(P.interpOf({ interp_en: "a".repeat(900), interp_ko: "가".repeat(900) }).en.length, 400);
+  assert.strictEqual(P.interpOf({ interp_en: "a".repeat(900), interp_ko: "가".repeat(900) }).ko.length, 260);
+});
+t("evidence card carries its interpretation; a quote without one still shows (interp null)", () => {
+  const A = P.ASSET + "2612.00001/ev_s0_0.webp";
+  const base = { quote: "We find X.", page: 3, w: 800, h: 200, img: A };
+  assert.deepStrictEqual(P.normEvidence(Object.assign({ interp_en: "It shows X.", interp_ko: "X를 보여 줘." }, base), "2612.00001").interp, { en: "It shows X.", ko: "X를 보여 줘." });
+  assert.strictEqual(P.normEvidence(base, "2612.00001").interp, null);
+});
+t("flashcard deck: next/prev loop around, depth counts cards behind the front one", () => {
+  assert.strictEqual(P.deckStep(0, 4, 1), 1); assert.strictEqual(P.deckStep(3, 4, 1), 0); assert.strictEqual(P.deckStep(0, 4, -1), 3);
+  assert.strictEqual(P.deckStep(2, 4, -1), 1); assert.strictEqual(P.deckStep(0, 1, 1), 0); assert.strictEqual(P.deckStep(5, 0, 1), 0);
+  assert.deepStrictEqual([0, 1, 2, 3].map((i) => P.deckDepth(i, 0, 4)), [0, 1, 2, 3]);
+  assert.deepStrictEqual([0, 1, 2, 3].map((i) => P.deckDepth(i, 2, 4)), [2, 3, 0, 1]);
+  assert.strictEqual(P.deckDepth(0, 0, 0), 0);
+});
+t("repro badges: public/promised kept, bad status and non-https URLs dropped, compute needs both languages, missing listed", () => {
+  const r = P.normRepro({ repro: { code: { status: "public", url: "https://github.com/a/b", page: 1 }, weights: { status: "promised", url: "javascript:alert(1)" },
+    data: { status: "maybe", url: "https://x.y" }, compute_en: " 8x H100 ", compute_ko: "H100 8장", compute_page: 0 } });
+  assert.deepStrictEqual(r.items, [{ k: "code", status: "public", url: "https://github.com/a/b", page: 1 }, { k: "weights", status: "promised", url: "", page: null }]);
+  assert.deepStrictEqual(r.compute, { en: "8x H100", ko: "H100 8장", page: null });
+  assert.deepStrictEqual(r.missing, ["data"]);
+  assert.strictEqual(P.normRepro({ repro: { compute_en: "x" } }).compute, null);
+  assert.deepStrictEqual(P.normRepro({ repro: {} }), { items: [], compute: null, missing: ["code", "weights", "data"] });
+  assert.strictEqual(P.normRepro({}), null); assert.strictEqual(P.normRepro(null), null);
+});
+t("eval reality check: scope enum with KO/EN label, headline required, setup optional, pages are positive ints", () => {
+  const e = P.normEvalCheck({ eval_check: { scope: "both", headline_en: " Score in harness H. ", headline_ko: "하네스 H 점수야.", setup_en: "3 seeds", setup_ko: "시드 3개", page: [7, "8", 0, 9] } });
+  assert.strictEqual(e.scope, "both"); assert.deepStrictEqual(e.label, { ko: "모델 + 하네스", en: "Model + harness" });
+  assert.deepStrictEqual(e.headline, { en: "Score in harness H.", ko: "하네스 H 점수야." }); assert.deepStrictEqual(e.setup, { en: "3 seeds", ko: "시드 3개" });
+  assert.deepStrictEqual(e.pages, [7, 9]);
+  assert.strictEqual(P.normEvalCheck({ eval_check: { scope: "vibes", headline_en: "a", headline_ko: "b" } }), null);
+  assert.strictEqual(P.normEvalCheck({ eval_check: { scope: "model", headline_en: "a", headline_ko: " " } }), null);
+  assert.strictEqual(P.normEvalCheck({ eval_check: { scope: "study", headline_en: "a", headline_ko: "b" } }).setup, null);
+  assert.deepStrictEqual(Object.keys(P.SCOPES), ["model", "harness", "both", "benchmark", "survey", "study"]);
+  for (const k in P.SCOPES) assert.ok(P.SCOPES[k].ko && P.SCOPES[k].en && P.SCOPES[k].hko && P.SCOPES[k].hen);
+});
+t("author-stated limitations: up to 3 bilingual items with optional page; empty list means none stated; absent field is null", () => {
+  const l = P.normLimits({ limitations: { items: [{ en: "One run.", ko: "한 번만 돌렸어.", page: 10 }, { en: "No KO", page: 3 }, { en: "b", ko: "나", page: -1 }, { en: "c", ko: "다" }, { en: "d", ko: "라" }] } });
+  assert.deepStrictEqual(l.items, [{ en: "One run.", ko: "한 번만 돌렸어.", page: 10 }, { en: "b", ko: "나", page: null }, { en: "c", ko: "다", page: null }]);
+  assert.strictEqual(l.noneStated, false);
+  assert.deepStrictEqual(P.normLimits({ limitations: { items: [], none_stated: true } }), { items: [], noneStated: true });
+  assert.strictEqual(P.normLimits({}), null);
+});
+t("split carousel: summary lines are whole lines that fit, capped, never negative", () => {
+  assert.strictEqual(P.sumLines(100, 24, 8), 4);
+  assert.strictEqual(P.sumLines(95.6, 24, 8), 4);
+  assert.strictEqual(P.sumLines(500, 24, 8), 8);
+  assert.strictEqual(P.sumLines(10, 24, 8), 0);
+  assert.strictEqual(P.sumLines(-40, 24, 8), 0);
+  assert.strictEqual(P.sumLines(100, 0, 8), 0);
+});
+t("pickSplit: split on landscape phones and short wide panes, stacked on portrait phones", () => {
+  const A = [[4 / 3, 5], [2.13, 15]], o = (W, H, textH) => ({ W, H, textH, infoW: P.infoWidth(W), padS: 14, padT: 54, padB: 66, aspects: A });
+  assert.strictEqual(P.pickSplit(o(624, 250, 200)).split, true);   // 667x375 landscape phone
+  assert.strictEqual(P.pickSplit(o(296, 330, 200)).split, false);  // 320x568 portrait phone
+  assert.strictEqual(P.pickSplit(o(366, 580, 220)).split, false);  // 390x844 portrait phone
+  assert.strictEqual(P.pickSplit(o(1158, 430, 150)).split, true);  // 1280x600 short desktop
+});
+t("pickSplit: a narrow figure favours the split, a very wide figure the stacked band on a square screen", () => {
+  const o = (a) => ({ W: 827, H: 690, textH: 150, infoW: P.infoWidth(827), padS: 14, padT: 54, padB: 66, aspects: [[a, 1]] });
+  assert.strictEqual(P.pickSplit(o(0.8)).split, true);
+  assert.strictEqual(P.pickSplit(o(3)).split, false);
+  const r = P.pickSplit(o(1.4)); assert.ok(r.stacked > 0 && r.side > 0);
+  assert.deepStrictEqual(P.pickSplit({ W: 800, H: 600, textH: 100, infoW: 300, padS: 0, padT: 0, padB: 0, aspects: [] }), { split: false, stacked: 0, side: 0 });
+});
+t("infoWidth: compact on tablets, 360-420px on desktops", () => {
+  assert.strictEqual(P.infoWidth(500), 236);
+  assert.strictEqual(P.infoWidth(827), Math.round(827 * 0.38));
+  assert.strictEqual(P.infoWidth(1158), 371);
+  assert.strictEqual(P.infoWidth(1600), 420);
+});
+t("listAspects: concept and median Figure 1 shape weighted by the timers", () => {
+  const A = P.listAspects([], { concept: 5, fig1: 15 });
+  assert.deepStrictEqual(A, [[4 / 3, 5], [1.8, 15]]);
+});
+t("pickSplit: minH lets a very short landscape screen still split (default needs 230px)", () => {
+  const o = { W: 844, H: 196, textH: 150, infoW: 320, padS: 14, padT: 10, padB: 10, aspects: [[1.8, 1]] };
+  assert.strictEqual(P.pickSplit(o).split, false);
+  assert.strictEqual(P.pickSplit(Object.assign({ minH: 180 }, o)).split, true);
+});
+t("carousel is manual: no auto-advance, timer bar, timing popover or doodle overlay left in the page script", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  for (const k of ["requestAnimationFrame(tick", "ppProg", "pp-prog", "pp-set", "pp-dd", "pp-dcap", "setPaused", "TIMER_KEY"]) assert.ok(!src.includes(k), k);
+  assert.ok(src.includes("defMedia") && src.includes('class="dk-bar"'));
+});
+t("normPoster keeps a valid poster and drops unknown/invalid blocks", () => {
+  const L = (s) => ({ ko: s + "k", en: s });
+  const sec = (i, extra) => Object.assign({ title: L("S" + i), blocks: [{ t: "summary" }, { t: "nope" }, { t: "bars", title: L("b"), max: 10, items: [{ l: "a", v: 5 }, { l: "b", v: 11 }] }] }, extra || {});
+  const p = { id: "2612.00001", poster: { v: 1, oneliner: L("one"), guides: [L("g"), L("g"), L("g"), L("g")], sections: [sec(1, { ev: ["s0", "k1", "bad"] }), sec(2), sec(3), sec(4, { evidence: [{ quote: "q", w: 10, h: 5, img: P.ASSET + "2612.00001/lim_0.webp", page: 3, claim: L("c") }, { quote: "q", w: 10, h: 5, img: "https://evil.example/x.webp", page: 1, claim: L("c") }] })] } };
+  const n = P.normPoster(p);
+  assert.ok(n); assert.strictEqual(n.oneliner.en, "one"); assert.strictEqual(n.sections.length, 4);
+  assert.deepStrictEqual(n.sections[0].ev, ["s0", "k1"]);
+  assert.deepStrictEqual(n.sections[0].blocks.map((b) => b.t), ["summary"]); // unknown type dropped; bars with only one in-range item dropped
+  assert.strictEqual(n.sections[3].evidence.length, 1); assert.strictEqual(n.sections[3].evidence[0].claim.ko, "ck");
+  assert.strictEqual(P.normPoster({ id: "x", poster: Object.assign({}, p.poster, { v: 2 }) }), null);
+  assert.strictEqual(P.normPoster({ id: "x", poster: Object.assign({}, p.poster, { sections: p.poster.sections.slice(0, 3) }) }), null);
+  assert.strictEqual(P.normPoster({ id: "x" }), null);
+});
+t("normPoster: nested two-blocks, split/scale guards", () => {
+  const L = (s) => ({ ko: s, en: s });
+  const base = (blocks) => ({ id: "2612.00001", poster: { v: 1, oneliner: L("o"), sections: [0, 1, 2, 3].map((i) => ({ title: L("t" + i), blocks: i ? [{ t: "summary" }] : blocks })) } });
+  let n = P.normPoster(base([{ t: "two", blocks: [{ t: "split", title: L("s"), segs: [{ n: 4, l: L("a") }, { n: 1, l: L("b") }] }, { t: "scale", title: L("c"), min: 0, max: 100, marks: [{ v: 40, k: "best", l: L("x") }, { v: 60, k: "ref", l: L("y") }], page: 3 }] }]));
+  assert.deepStrictEqual(n.sections[0].blocks[0].blocks.map((b) => b.t), ["split", "scale"]);
+  n = P.normPoster(base([{ t: "split", title: L("s"), segs: [{ n: 4, l: L("a") }] }]));
+  assert.strictEqual(n, null); // only block invalid -> section empty -> no poster
+  n = P.normPoster(base([{ t: "scale", title: L("c"), min: 0, max: 100, marks: [{ v: 140, k: "best", l: L("x") }] }, { t: "summary" }]));
+  assert.deepStrictEqual(n.sections[0].blocks.map((b) => b.t), ["summary"]);
+});
+t("barVal formats label, prefix, decimals and unit", () => {
+  assert.strictEqual(P.barVal({ dp: 2, prefix: "$" }, { v: 26.26 }, "en"), "$26.26");
+  assert.strictEqual(P.barVal({ unit: { ko: "점", en: " pts" } }, { v: 39.6 }, "ko"), "39.6점");
+  assert.strictEqual(P.barVal({}, { v: 45, d: "45/48" }, "en"), "45/48");
+  assert.strictEqual(P.barVal({}, { v: 20 }, "en"), "20");
+});
+t("poster source: generic renderer, no prototype badge, paper navigation wired", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  assert.ok(!src.includes("ps-proto") && !src.includes("psMove") && !src.includes("posterOn"));
+  assert.ok(src.includes('data-pp="pspaper"') && src.includes("function psPaper"));
+});
+t("shortTitle: part before the colon, else the first words, never a dangling connector", () => {
+  assert.strictEqual(P.shortTitle("RSI-Exam 1.0: Benchmarking Recursive Self-Improvement through Executable Research"), "RSI-Exam 1.0");
+  assert.strictEqual(P.shortTitle("Short Name"), "Short Name");
+  const f = P.shortTitle("Fantastic ML Discoveries and Where to Find Them for Everyone");
+  assert.ok(f.length <= 35 && f.endsWith("…") && !/\b(and|of|the|to|for)…$/.test(f), f);
+  assert.ok(!/\b(and|of|the|to)…$/.test(P.shortTitle("Agentic Group Evolution of Frontier Scientific Discovery and the Hidden Things")));
+  assert.strictEqual(P.shortTitle("Recursive Collective Intelligence: Emergence on an Equal-Budget Ladder"), "Recursive Collective Intelligence");
+  assert.strictEqual(P.shortTitle(""), "");
+});
+t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; old bottom bar and hint text are gone", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8"), html = fs.readFileSync(path.join(__dirname, "..", "papers", "index.html"), "utf8");
+  for (const k of ['data-pp="psjump"', 'data-pp="psjumpopen"', "function openSheet", "function closeSheet", "function psSpy", 'class="ps-side prev"', 'id="psDock"', "scrollend"]) assert.ok(src.includes(k), k);
+  assert.ok(!src.includes("ps-guide") && !src.includes("guideText") && !src.includes("ps-bar") && !src.includes("ps-steps"));
+  assert.ok(!css.includes(".ps-guide") && !css.includes(".ps-bar") && !css.includes(".ps-steps"));
+  // dock icons live outside the pure HTML/CSS poster article
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
+  assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
+  assert.ok(/papers\.css\?v=27/.test(html) && /papers\.js\?v=26/.test(html));
+});
+t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
+  const fs = require("fs"), path = require("path");
+  const fnOf = (name) => src.slice(src.indexOf("function " + name), src.indexOf("\n  }\n", src.indexOf("function " + name)));
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  for (const k of ["function applyCarHash", "function syncHash", "#car=", "history.replaceState", 'data-pp="psshare"', "navigator.clipboard.writeText", "execCommand", "링크 복사", "Copy link", "포스터 전체 공유", "Share full poster", "복사됨", "Copied", "저장됨", "Saved", '"p/" + encodeURIComponent(p.id)', 'aria-haspopup="dialog" aria-expanded']) assert.ok(src.includes(k), k);
+  assert.ok(!/history\.pushState/.test(src));
+  assert.ok(css.includes(".ps-share") && css.includes(".ps-copied"));
+  assert.ok(css.includes(".ps-shm") && css.includes(".ps-xc") && css.includes("aspect-ratio: 1200 / 630") && css.includes(".ps-xcmeta") && css.includes(".ps-shacts") && /backdrop-filter/.test(css.slice(css.indexOf(".ps-spanel"))) && css.includes('.ps-shb[data-st="busy"]'));
+  assert.ok(!css.includes(".ps-smenu"), "the text-only popover is gone");
+  // sheet: an X-style link preview (og card image + openpick.dev / title / one-liner strip), actions below; closed by backdrop, x, Escape, paper navigation (psShow) and re-render
+  const os = fnOf("openShare");
+  for (const k of ['role", "dialog', "ps-sbd", "ps-sx", "ps-xcimg", "ogImgUrl(p.id, lang)", 'ps-xdom">openpick.dev', "ps-xct", "ps-xco", "psShT", 'data-sm="link"', 'act("x", "a"']) assert.ok(os.includes(k), k);
+  assert.ok(os.indexOf("ps-xc") < os.indexOf("ps-shacts"), "preview card above the actions");
+  assert.ok(src.includes('"https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/"') && src.includes('(lang === "en" ? "-en" : "") + ".jpg?v=2"'));
+  for (const k of ["공유하기", "X에 공유", "Post on X", 'target="_blank" rel="noopener noreferrer"', '"https://x.com/intent/tweet?text=" + encodeURIComponent(xTextOf(p)) + "&url=" + encodeURIComponent(shareUrlOf(p))']) assert.ok(src.includes(k), k);
+  assert.ok(fnOf("psShow").includes("closeShare()") && fnOf("render").includes("closeShare()"));
+  assert.ok(src.includes("if (shareMenu) { // the share sheet owns the keyboard") && src.includes('if (e.key === "Escape") { e.preventDefault(); closeShare(true); }') && os.includes('e.target.closest(".ps-sbd, .ps-sx")'));
+  assert.ok(fnOf("shareLink").includes("s.copied") && fnOf("shareLink").includes("IC.check") && !fnOf("shareLink").includes("closeShare"), "copy flips to Copied and keeps the preview open");
+  // full poster: HF poster-img PNG as a File; Web Share with files when canShare says yes (AbortError ignored), else a Blob download
+  assert.ok(src.includes('"https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/poster-img/"'));
+  const sp = fnOf("sharePoster"), pf = fnOf("posterFile");
+  assert.ok(pf.includes('new File([') && pf.includes('"-poster-" + lang + ".png"') && pf.includes('type: "image/png"'));
+  assert.ok(sp.includes("navigator.canShare({ files: [file] })") && sp.includes("navigator.share(data)") && sp.includes('"AbortError"') && sp.includes("URL.createObjectURL(file)") && sp.includes("a.download = file.name") && sp.includes("s.imgFail"));
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(!art.includes("psshare") && !art.includes("IC.share") && !art.includes("<svg") && !art.includes("<img"));
+  const top = src.slice(src.indexOf('<div class="ps-top">'), src.indexOf('<div class="ps-scroll"'));
+  assert.ok(top.includes("ps-pn") && top.includes("ps-share") && top.indexOf("ps-pn") < top.indexOf("ps-share"));
+});
+t("share pages papers/p/<id>/: rich og card per language (1200x630 jpg on HF, <id>.jpg / <id>-en.jpg, ?v=2), twitter summary_large_image, instant redirect to /papers/#car=<id>", () => {
+  const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "papers", "p");
+  const ids = fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => fs.statSync(path.join(dir, x)).isDirectory()) : [];
+  assert.ok(ids.length >= 1);
+  for (const id of ids) for (const [sub, go] of [["", "../../#car=" + id], ["en", "../../../?lang=en#car=" + id]]) {
+    const h = fs.readFileSync(path.join(dir, id, sub, "index.html"), "utf8");
+    const img = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/" + id + (sub ? "-en" : "") + ".jpg?v=2";
+    for (const k of ['property="og:image" content="' + img + '"', 'name="twitter:image" content="' + img + '"', 'og:image:width" content="1200"', 'og:image:height" content="630"', 'name="twitter:card" content="summary_large_image"',
+      'name="twitter:title"', 'name="twitter:description"', 'property="og:title"', 'property="og:description"', 'http-equiv="refresh" content="0; url=' + go + '"', 'location.replace("' + go + '")']) assert.ok(h.includes(k), id + " " + sub + " " + k);
+    assert.ok(!/content="">/.test(h));
+  }
+});
+
+// ---- marks: Like / Save / Dismiss (공감 · 담기 · 버리기) ----
+const Sync = require("../sync-core.js");
+t("marks: Save and Dismiss exclude each other, Like is independent, toggling twice undoes", () => {
+  const m = P.emptyMarks();
+  assert.strictEqual(P.toggleMark(m, "like", "2612.00001"), true);
+  assert.strictEqual(P.toggleMark(m, "save", "2612.00001"), true);
+  assert.deepStrictEqual([!!m.liked["2612.00001"], !!m.saved["2612.00001"], !!m.hidden["2612.00001"]], [true, true, false]);
+  assert.strictEqual(P.toggleMark(m, "hide", "2612.00001"), true); // dismiss clears save, keeps like
+  assert.deepStrictEqual([!!m.liked["2612.00001"], !!m.saved["2612.00001"], !!m.hidden["2612.00001"]], [true, false, true]);
+  assert.strictEqual(P.toggleMark(m, "save", "2612.00001"), true); // save clears dismiss
+  assert.deepStrictEqual([!!m.saved["2612.00001"], !!m.hidden["2612.00001"]], [true, false]);
+  assert.strictEqual(P.toggleMark(m, "save", "2612.00001"), false);
+  assert.strictEqual(P.toggleMark(m, "nope", "x"), false); assert.strictEqual(P.toggleMark(m, "like", ""), false);
+});
+t("marks: normMarks keeps only true flags on well-formed ids and never both saved and dismissed", () => {
+  const m = P.normMarks({ liked: { "2612.00001": true, "bad id": true, "2612.00002": false }, saved: { "2612.00003": true }, hidden: { "2612.00003": true, "2612.00004": 1 }, junk: 1 });
+  assert.deepStrictEqual(Object.keys(m.liked), ["2612.00001"]);
+  assert.deepStrictEqual(Object.keys(m.saved), []); assert.deepStrictEqual(Object.keys(m.hidden), ["2612.00003"]);
+  assert.deepStrictEqual(P.normMarks(null), P.emptyMarks()); assert.deepStrictEqual(P.normMarks("x"), P.emptyMarks());
+});
+t("marks: boxes - default hides dismissed, saved / hidden show only those; counts follow the rows", () => {
+  const m = P.normMarks({ liked: { a: true }, saved: { b: true, c: true }, hidden: { d: true } });
+  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "")), ["a", "b", "c", "e"]);
+  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "saved")), ["b", "c"]);
+  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "hidden")), ["d"]);
+  assert.deepStrictEqual(P.boxCounts([{ id: "a" }, { id: "b" }, { id: "d" }, { id: "zz" }], m), { saved: 1, hidden: 1, liked: 1 });
+});
+t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
+  assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
+  const view = (o) => Object.assign({ liked: {}, saved: {}, hidden: {}, seen: {} }, o);
+  const a = Sync.applyLocal(Sync.emptyDoc(), view({ saved: { "2612.00001": true }, liked: { "2612.00002": true } }), 1000).doc;
+  const b = Sync.applyLocal(Sync.emptyDoc(), view({ hidden: { "2612.00003": true } }), 2000).doc;
+  let merged = Sync.merge(a, b), p = Sync.project(merged);
+  assert.deepStrictEqual([Object.keys(p.saved), Object.keys(p.liked), Object.keys(p.hidden)], [["2612.00001"], ["2612.00002"], ["2612.00003"]]);
+  // device A un-saves later: the newer false beats B's older true
+  const a2 = Sync.applyLocal(merged, view({ liked: { "2612.00002": true }, hidden: { "2612.00003": true } }), 3000).doc;
+  p = Sync.project(Sync.merge(merged, a2)); assert.deepStrictEqual(Object.keys(p.saved), []);
+  // an older true from a stale device does not resurrect it
+  p = Sync.project(Sync.merge(Sync.merge(merged, a2), a)); assert.deepStrictEqual(Object.keys(p.saved), []);
+  // restore from the dismissed box
+  const a3 = Sync.applyLocal(a2, view({ liked: { "2612.00002": true } }), 4000).doc;
+  p = Sync.project(Sync.merge(Sync.merge(merged, a2), a3)); assert.deepStrictEqual(Object.keys(p.hidden), []);
+  // a paper id can never be mistaken for an X post id by the X document (X ids are 18-19 digit numbers; arXiv ids contain a dot)
+  assert.ok(!/^\d{15,}$/.test("2612.00001"));
+});
+t("marks: the papers page keeps its marks in its own keys and table, never in the X explore keys or user_state", () => {
+  const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "../papers/papers.js"), "utf8");
+  assert.ok(src.includes('"openpick-papers-marks-v1"') && src.includes('"openpick-papers-sync-v1"') && src.includes('"paper_state"'));
+  assert.ok(!/from\("user_state"\)/.test(src) && !src.includes('"openpick-x-sync-v1"'));
+  const mig = fs.readFileSync(require("path").join(__dirname, "../../supabase/migrations/20261212050000_paper_state.sql"), "utf8");
+  assert.ok(/create table if not exists public\.paper_state/.test(mig) && /enable row level security/.test(mig) && /auth\.uid\(\)\) = user_id/.test(mig) && !/drop table|drop column|alter table public\.user_state/i.test(mig));
+});
+t("marks: the carousel buttons sit in the top strip, outside the poster (full-poster PNG stays pure) and the page loads sync-core", () => {
+  const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "../papers/papers.js"), "utf8"), html = fs.readFileSync(require("path").join(__dirname, "../papers/index.html"), "utf8");
+  const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
+  assert.ok(!/actsHTML|pp-act/.test(poster));
+  assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=26/.test(html));
+});
+// ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
+t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  for (const k of ["detailHTML", "openId", "goList", "openEvidence(", "evMini", "figsHTML", "spreadHTML", "xpostHTML", "reproHTML", "evalHTML", "limitsHTML", "in-detail", "lastDetail", "fromList", 'data-pp="back"', 'data-pp="step"']) assert.ok(!src.includes(k), k);
+  assert.ok(!/#paper=\$\{/.test(src) && !src.includes('href="#paper='), "nothing links to #paper= any more");
+  for (const k of [".pp-detail", ".pp-dnav", ".pp-back", ".pp-art", ".pp-dtitle", ".in-detail", ".pp-kp", ".pp-abs", ".pp-lks"]) assert.ok(!css.includes(k), k);
+  for (const k of ["function openPosterEvidence", 'data-pp="psev"', "ps-evpanel"]) assert.ok(src.includes(k), k);
+});
+t("legacy #paper=<id> is rewritten to #car=<id> (replaceState) before the carousel hash is applied, on load and on hashchange", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  const lg = src.slice(src.indexOf("function legacyPaperHash"), src.indexOf("\n  }\n", src.indexOf("function legacyPaperHash")));
+  assert.ok(lg.includes("/^#paper=([\\w.\\-]+)/") && lg.includes("history.replaceState") && lg.includes('"#car=" + encodeURIComponent'), lg);
+  const rd = src.slice(src.indexOf("function render() {"), src.indexOf("\n  }\n", src.indexOf("function render() {")));
+  assert.ok(rd.indexOf("legacyPaperHash();") >= 0 && rd.indexOf("legacyPaperHash();") < rd.indexOf("applyCarHash();"), "render normalises before applying #car=");
+  assert.ok(/hashchange", \(\) => \{ closeOverlay\(true\); legacyPaperHash\(\); render\(\); \}/.test(src));
+});
+t("poster header: title, arXiv badge and read pills (arXiv · PDF · Hugging Face · Project) open the original paper in a new tab", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(art.includes('<h2 class="ps-title">${uRead ? `<a href="${esc(uRead)}" target="_blank" rel="noopener">'), "title links to arXiv (or PDF)");
+  assert.ok(art.includes("uRead = uArxiv || uPdf;"));
+  assert.ok(art.includes('<a class="ps-id ps-idl" href="${esc(uArxiv)}" target="_blank" rel="noopener"'), "arXiv badge is a link");
+  for (const k of ['["arxiv", uArxiv, t.arxiv]', '["pdf", uPdf, t.pdf]', '["hf", safeUrl(lk.hf), t.hfPage]', '["project", safeUrl(lk.project), t.project]', '.filter((x) => x[1])', 'target="_blank" rel="noopener">${k === "hf"', 'class="ps-rds"']) assert.ok(art.includes(k), k);
+  assert.ok(art.indexOf("pills.unshift(") < art.indexOf("const cp ="), "read pills come first in the pill row");
+  assert.ok(css.includes(".ps-rd ") && css.includes(".ps-rds") && css.includes("a.ps-idl"));
+});
+t("list view: a card click goes to that paper's carousel poster (#car=<id>); card actions sit above the card link", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const card = src.slice(src.indexOf("function cardHTML"), src.indexOf("function emptyHTML"));
+  assert.ok(card.includes('<a class="pp-hit" href="#car=${encodeURIComponent(p.id)}"') && card.includes("t.posterView"));
+  assert.ok(card.includes('actsHTML(p.id, "in-card")'));
+  assert.ok(/\.pp-acts\.in-card \{[^}]*z-index: 2/.test(css) && /\.pp-hit \{[^}]*z-index: 1/.test(css));
+  assert.ok(src.includes('posterView: "포스터 보기"') && src.includes('posterView: "View poster"'));
+});
+
+// ---- v26/v27: reading list (share link, BibTeX, Markdown), shared-list mode, Fold density ----
+const mkp = (o) => Object.assign({ id: "2612.12838", title: "RSI-Exam 1.0: Benchmarking", authors: ["Xinyu Ye", "Kaiwen Xiong"], author_count: 2, published: "2026-12-08", summary: { ko: "요약 문장", en: "Summary sentence" } }, o);
+t("parseListHash keeps the URL's order, drops duplicates, junk and unknown ids, tolerates encoding and versions", () => {
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968,2611.24578"), ["2611.39968", "2611.24578"]);
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968%2C2611.24578,2611.39968,abc,,../x,2611.1,26111.39968,2612.12838v2"), ["2611.39968", "2611.24578", "2612.12838"]);
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968,2611.24578,2612.00001", ["2612.00001", "2611.39968"]), ["2611.39968", "2612.00001"]); // unknown ids ignored, order kept
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968,2611.24578", new Set(["2611.24578"])), ["2611.24578"]);
+  for (const h of ["", "#car=2611.39968", "#list=", "#list=%E0%A4%A", null, undefined]) assert.deepStrictEqual(P.parseListHash(h), []);
+  const many = Array.from({ length: 150 }, (_, i) => "2612." + String(10000 + i)).join(",");
+  assert.strictEqual(P.parseListHash("#list=" + many).length, 100);
+});
+t("buildListUrl builds the canonical share link and round-trips through parseListHash", () => {
+  assert.strictEqual(P.buildListUrl(["2611.39968", "2611.24578"]), "https://openpick.dev/papers/#list=2611.39968,2611.24578");
+  assert.strictEqual(P.buildListUrl(["2611.39968", "bad", "2611.39968"]), "https://openpick.dev/papers/#list=2611.39968");
+  assert.strictEqual(P.buildListUrl(["2611.39968"], "http://x.test/papers/"), "http://x.test/papers/#list=2611.39968");
+  const ids = ["2612.12838", "2611.24578", "2611.39968"], url = P.buildListUrl(ids);
+  assert.deepStrictEqual(P.parseListHash(url.slice(url.indexOf("#"))), ids);
+});
+t("buildBibtex: valid @misc entries with clean keys, escaped specials, others for truncated author lists", () => {
+  const b = P.buildBibtex([mkp({ title: "Agents {at} R&D: 100% of $x_1 #1 ~ ^ \\ " }), mkp({ id: "2611.39968", authors: ["José Ñandú", "Li Wei"], author_count: 5, published: "2026-11-02", title: "Second" })]);
+  const entries = b.trim().split("\n\n");
+  assert.strictEqual(entries.length, 2);
+  assert.ok(entries[0].startsWith("@misc{ye2026_261212838,\n"));
+  assert.ok(entries[0].includes("  title={Agents \\{at\\} R\\&D: 100\\% of \\$x\\_1 \\#1 \\textasciitilde{} \\textasciicircum{} \\textbackslash{}},"), entries[0]);
+  assert.ok(entries[0].includes("  author={Xinyu Ye and Kaiwen Xiong},") && entries[0].includes("  year={2026},"));
+  assert.ok(entries[0].includes("  eprint={2612.12838},\n  archivePrefix={arXiv},\n  url={https://arxiv.org/abs/2612.12838}\n}"));
+  assert.ok(entries[1].startsWith("@misc{wei2026_261139968,") && entries[1].includes("author={José Ñandú and Li Wei and others},"), entries[1]);
+  assert.strictEqual(P.buildBibtex([]), ""); assert.strictEqual(P.buildBibtex(null), "");
+  assert.strictEqual(P.bibKey(mkp({ authors: ["Ünal"], published: "" })), "unal_261212838");
+  assert.strictEqual(P.bibKey(mkp({ authors: [] })), "paper2026_261212838");
+  assert.notStrictEqual(P.bibKey(mkp()), P.bibKey(mkp({ id: "2612.12839" })));
+});
+t("buildMarkdown: one bullet per paper with a valid arXiv link, the one-liner in the UI language and the arXiv id", () => {
+  const poster = { oneliner: { ko: "한 줄 요약", en: "One liner" }, sections: [1, 2, 3, 4].map((n) => ({ n, title: { ko: "ㄱ", en: "a" }, blocks: [{ t: "summary" }] })) };
+  const a = mkp({ title: "A [B] *C* _d_", poster }), b = mkp({ id: "2611.39968", title: "Plain" });
+  const en = P.buildMarkdown([a, b], "en").trim().split("\n"), ko = P.buildMarkdown([a, b], "ko").trim().split("\n");
+  assert.strictEqual(en.length, 2);
+  assert.ok(/^- \*\*\[[^\n]+\]\(https:\/\/arxiv\.org\/abs\/2612\.12838\)\*\* — .+ \(\x60arXiv:2612\.12838\x60\)$/.test(en[0]), en[0]);
+  assert.ok(en[0].includes("[A \\[B\\] \\*C\\* \\_d\\_]"), en[0]);
+  assert.ok(ko[0].includes("— " + P.oneLineOf(a, "ko") + " (\x60arXiv:2612.12838\x60)") && en[0].includes("— " + P.oneLineOf(a, "en") + " ("));
+  assert.strictEqual(en[1], "- **[Plain](https://arxiv.org/abs/2611.39968)** — Summary sentence (\x60arXiv:2611.39968\x60)"); // no poster: falls back to the summary
+  assert.strictEqual(P.buildMarkdown([mkp({ summary: {} })], "en").trim(), "- **[RSI-Exam 1.0: Benchmarking](https://arxiv.org/abs/2612.12838)** (\x60arXiv:2612.12838\x60)");
+  assert.strictEqual(P.buildMarkdown([], "ko"), "");
+});
+t("poster header shows only positive reproducibility pills: public or promised, never a 'not stated' pill", () => {
+  const rp = P.normRepro({ repro: { code: { status: "public", url: "https://github.com/a/b" }, data: { status: "none" }, weights: { status: "promised" } } });
+  assert.deepStrictEqual(P.headRepro(rp).map((x) => x.k + ":" + x.status), ["code:public", "weights:promised"]);
+  assert.deepStrictEqual(P.headRepro(P.normRepro({ repro: {} })), []); assert.deepStrictEqual(P.headRepro(null), []);
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(art.includes("headRepro(rp)") && !art.includes("ps-rp miss") && !art.includes("s.rpNo"), "no 'not stated' pill in the header");
+});
+t("saved toolbar + shared list banner: wired to the pure helpers, in both views, KO and EN labels", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  for (const s of ['ubShare: "리딩 리스트 공유"', 'ubBib: "BibTeX 복사"', 'ubMd: "Markdown 복사"', 'copied: "복사됨"', 'lbSave: "내 장바구니에 담기"', 'lbAll: "전체 논문 보기"', "공유된 리딩 리스트 · §{n}편", "담았어 (§{n}편)",
+    'ubShare: "Share list"', 'ubBib: "Copy BibTeX"', 'ubMd: "Copy Markdown"', 'copied: "Copied"', 'lbSave: "Save all to my list"', 'lbAll: "Show all papers"', "Shared reading list · §{n} paper", "Saved (§{n})"]) assert.ok(src.includes(s.replace("§{", "$" + "{")), s);
+  const ub = src.slice(src.indexOf("function ubarHTML"), src.indexOf("function flashBtn"));
+  assert.ok(ub.includes('st.box !== "saved"') && ub.includes("savedPapers().length"), "only in the Saved box with at least one paper");
+  const lr = src.slice(src.indexOf("function listHTML"), src.indexOf("// ---------- carousel"));
+  assert.ok(lr.includes("st.list ? listBarHTML(list.length) : ubarHTML()"), "banner / toolbar sit above both the grid and the carousel");
+  assert.ok(src.includes("buildListUrl(papers.map((p) => p.id))") && src.includes("buildBibtex(papers)") && src.includes("buildMarkdown(papers, LANG)"));
+  assert.ok(src.includes("setTimeout(() => { if (btn.isConnected)") && src.includes("}, 1800)"), "flips back after ~1.8s");
+  const ap = src.slice(src.indexOf("function applyListHash"), src.indexOf("function exitList"));
+  assert.ok(ap.includes("parseListHash(h, st.rows.map((r) => r.id))") && ap.includes('st.grp = ""; st.box = ""') && ap.includes("else if (st.list)"), ap);
+  assert.ok(src.includes("if (st.list) { const m = new Map(st.rows.map((r) => [r.id, r])); return st.list.map((id) => m.get(id)).filter(Boolean); }"), "list order, ignores dismissed marks");
+  assert.ok(src.includes("if (!st.rows || st.list) return;"), "the poster never rewrites #list= into #car=");
+  const sv = src.slice(src.indexOf("function saveAllShared"), src.indexOf("function boxNoteHTML"));
+  assert.ok(sv.includes("marksStore()") && sv.includes('toggleMark(mk, "save", id)'), "Save all writes the marks (and so syncs)");
+  assert.ok(/applyListHash\(\);\s+applyCarHash\(\);/.test(src), "list hash first, then the carousel hash");
+  for (const s of [".pp-ubar", ".pp-ubtn", ".pp-lbar", ".pp-ubtn.done"]) assert.ok(css.includes(s), s);
+});
+t("Fold density: compact top chrome (title row folded away, toggles + chips on one row) and a slimmer dock", () => {
+  const fs = require("fs"), path = require("path");
+  const css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const v27 = css.slice(css.indexOf("v27: Galaxy Z Fold 7"));
+  assert.ok(v27.includes("@media (min-width: 600px) and (max-width: 899px) and (min-height: 561px)") && v27.includes(".pp-view.pp-car-mode > .pp-head { display: none; }"));
+  assert.ok(/\.pp-view\.pp-car-mode \.pp-chips[^{]*\{ grid-column: 2; \}/.test(v27) && /\.ps-dock \{ height: 40px;/.test(v27));
+});
+
+console.log(`papers: ${n} tests passed`);

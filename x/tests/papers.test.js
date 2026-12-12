@@ -299,7 +299,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=26/.test(html) && /papers\.js\?v=25/.test(html));
+  assert.ok(/papers\.css\?v=27/.test(html) && /papers\.js\?v=26/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -399,7 +399,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=25/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=26/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -417,7 +417,7 @@ t("legacy #paper=<id> is rewritten to #car=<id> (replaceState) before the carous
   assert.ok(lg.includes("/^#paper=([\\w.\\-]+)/") && lg.includes("history.replaceState") && lg.includes('"#car=" + encodeURIComponent'), lg);
   const rd = src.slice(src.indexOf("function render() {"), src.indexOf("\n  }\n", src.indexOf("function render() {")));
   assert.ok(rd.indexOf("legacyPaperHash();") >= 0 && rd.indexOf("legacyPaperHash();") < rd.indexOf("applyCarHash();"), "render normalises before applying #car=");
-  assert.ok(/hashchange", \(\) => \{ closeOverlay\(true\); legacyPaperHash\(\); render\(\); \}/.test(src));
+  assert.ok(/hashchange", \(\) => \{ closeOverlay\(true\); legacyPaperHash\(\);[^\n]*render\(\); \}\);/.test(src));
 });
 t("poster header: title, arXiv badge and read pills (arXiv · PDF · Hugging Face · Project) open the original paper in a new tab", () => {
   const fs = require("fs"), path = require("path");
@@ -439,4 +439,86 @@ t("list view: a card click goes to that paper's carousel poster (#car=<id>); car
   assert.ok(/\.pp-acts\.in-card \{[^}]*z-index: 2/.test(css) && /\.pp-hit \{[^}]*z-index: 1/.test(css));
   assert.ok(src.includes('posterView: "포스터 보기"') && src.includes('posterView: "View poster"'));
 });
+
+// ---- v26/v27: reading list (share link, BibTeX, Markdown), shared-list mode, Fold density ----
+const mkp = (o) => Object.assign({ id: "2612.12838", title: "RSI-Exam 1.0: Benchmarking", authors: ["Xinyu Ye", "Kaiwen Xiong"], author_count: 2, published: "2026-12-08", summary: { ko: "요약 문장", en: "Summary sentence" } }, o);
+t("parseListHash keeps the URL's order, drops duplicates, junk and unknown ids, tolerates encoding and versions", () => {
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968,2611.24578"), ["2611.39968", "2611.24578"]);
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968%2C2611.24578,2611.39968,abc,,../x,2611.1,26111.39968,2612.12838v2"), ["2611.39968", "2611.24578", "2612.12838"]);
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968,2611.24578,2612.00001", ["2612.00001", "2611.39968"]), ["2611.39968", "2612.00001"]); // unknown ids ignored, order kept
+  assert.deepStrictEqual(P.parseListHash("#list=2611.39968,2611.24578", new Set(["2611.24578"])), ["2611.24578"]);
+  for (const h of ["", "#car=2611.39968", "#list=", "#list=%E0%A4%A", null, undefined]) assert.deepStrictEqual(P.parseListHash(h), []);
+  const many = Array.from({ length: 150 }, (_, i) => "2612." + String(10000 + i)).join(",");
+  assert.strictEqual(P.parseListHash("#list=" + many).length, 100);
+});
+t("buildListUrl builds the canonical share link and round-trips through parseListHash", () => {
+  assert.strictEqual(P.buildListUrl(["2611.39968", "2611.24578"]), "https://openpick.dev/papers/#list=2611.39968,2611.24578");
+  assert.strictEqual(P.buildListUrl(["2611.39968", "bad", "2611.39968"]), "https://openpick.dev/papers/#list=2611.39968");
+  assert.strictEqual(P.buildListUrl(["2611.39968"], "http://x.test/papers/"), "http://x.test/papers/#list=2611.39968");
+  const ids = ["2612.12838", "2611.24578", "2611.39968"], url = P.buildListUrl(ids);
+  assert.deepStrictEqual(P.parseListHash(url.slice(url.indexOf("#"))), ids);
+});
+t("buildBibtex: valid @misc entries with clean keys, escaped specials, others for truncated author lists", () => {
+  const b = P.buildBibtex([mkp({ title: "Agents {at} R&D: 100% of $x_1 #1 ~ ^ \\ " }), mkp({ id: "2611.39968", authors: ["José Ñandú", "Li Wei"], author_count: 5, published: "2026-11-02", title: "Second" })]);
+  const entries = b.trim().split("\n\n");
+  assert.strictEqual(entries.length, 2);
+  assert.ok(entries[0].startsWith("@misc{ye2026_261212838,\n"));
+  assert.ok(entries[0].includes("  title={Agents \\{at\\} R\\&D: 100\\% of \\$x\\_1 \\#1 \\textasciitilde{} \\textasciicircum{} \\textbackslash{}},"), entries[0]);
+  assert.ok(entries[0].includes("  author={Xinyu Ye and Kaiwen Xiong},") && entries[0].includes("  year={2026},"));
+  assert.ok(entries[0].includes("  eprint={2612.12838},\n  archivePrefix={arXiv},\n  url={https://arxiv.org/abs/2612.12838}\n}"));
+  assert.ok(entries[1].startsWith("@misc{nandu2026_261139968,") && entries[1].includes("author={José Ñandú and Li Wei and others},"), entries[1]);
+  assert.strictEqual(P.buildBibtex([]), ""); assert.strictEqual(P.buildBibtex(null), "");
+  assert.strictEqual(P.bibKey(mkp({ authors: ["Ünal"], published: "" })), "unal_261212838");
+  assert.strictEqual(P.bibKey(mkp({ authors: [] })), "paper2026_261212838");
+  assert.notStrictEqual(P.bibKey(mkp()), P.bibKey(mkp({ id: "2612.12839" })));
+});
+t("buildMarkdown: one bullet per paper with a valid arXiv link, the one-liner in the UI language and the arXiv id", () => {
+  const poster = { oneliner: { ko: "한 줄 요약", en: "One liner" }, sections: [1, 2, 3, 4].map((n) => ({ n, title: { ko: "ㄱ", en: "a" }, blocks: [{ t: "summary" }] })) };
+  const a = mkp({ title: "A [B] *C* _d_", poster }), b = mkp({ id: "2611.39968", title: "Plain" });
+  const en = P.buildMarkdown([a, b], "en").trim().split("\n"), ko = P.buildMarkdown([a, b], "ko").trim().split("\n");
+  assert.strictEqual(en.length, 2);
+  assert.ok(/^- \*\*\[[^\n]+\]\(https:\/\/arxiv\.org\/abs\/2612\.12838\)\*\* — .+ \(\x60arXiv:2612\.12838\x60\)$/.test(en[0]), en[0]);
+  assert.ok(en[0].includes("[A \\[B\\] \\*C\\* \\_d\\_]"), en[0]);
+  assert.ok(ko[0].includes("— " + P.oneLineOf(a, "ko") + " (\x60arXiv:2612.12838\x60)") && en[0].includes("— " + P.oneLineOf(a, "en") + " ("));
+  assert.strictEqual(en[1], "- **[Plain](https://arxiv.org/abs/2611.39968)** — Summary sentence (\x60arXiv:2611.39968\x60)"); // no poster: falls back to the summary
+  assert.strictEqual(P.buildMarkdown([mkp({ summary: {} })], "en").trim(), "- **[RSI-Exam 1.0: Benchmarking](https://arxiv.org/abs/2612.12838)** (\x60arXiv:2612.12838\x60)");
+  assert.strictEqual(P.buildMarkdown([], "ko"), "");
+});
+t("poster header shows only positive reproducibility pills: public or promised, never a 'not stated' pill", () => {
+  const rp = P.normRepro({ repro: { code: { status: "public", url: "https://github.com/a/b" }, data: { status: "none" }, weights: { status: "promised" } } });
+  assert.deepStrictEqual(P.headRepro(rp).map((x) => x.k + ":" + x.status), ["code:public", "weights:promised"]);
+  assert.deepStrictEqual(P.headRepro(P.normRepro({ repro: {} })), []); assert.deepStrictEqual(P.headRepro(null), []);
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(art.includes("headRepro(rp)") && !art.includes("ps-rp miss") && !art.includes("s.rpNo"), "no 'not stated' pill in the header");
+});
+t("saved toolbar + shared list banner: wired to the pure helpers, in both views, KO and EN labels", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  for (const s of ['ubShare: "리딩 리스트 공유"', 'ubBib: "BibTeX 복사"', 'ubMd: "Markdown 복사"', 'copied: "복사됨"', 'lbSave: "내 장바구니에 담기"', 'lbAll: "전체 논문 보기"', "공유된 리딩 리스트 · §{n}편", "담았어 (§{n}편)",
+    'ubShare: "Share list"', 'ubBib: "Copy BibTeX"', 'ubMd: "Copy Markdown"', 'copied: "Copied"', 'lbSave: "Save all to my list"', 'lbAll: "Show all papers"', "Shared reading list · §{n} paper", "Saved (§{n})"]) assert.ok(src.includes(s.replace("§{", "$" + "{")), s);
+  const ub = src.slice(src.indexOf("function ubarHTML"), src.indexOf("function flashBtn"));
+  assert.ok(ub.includes('st.box !== "saved"') && ub.includes("savedPapers().length"), "only in the Saved box with at least one paper");
+  const lr = src.slice(src.indexOf("function listHTML"), src.indexOf("// ---------- carousel"));
+  assert.ok(lr.includes("st.list ? listBarHTML(list.length) : ubarHTML()"), "banner / toolbar sit above both the grid and the carousel");
+  assert.ok(src.includes("buildListUrl(papers.map((p) => p.id))") && src.includes("buildBibtex(papers)") && src.includes("buildMarkdown(papers, LANG)"));
+  assert.ok(src.includes("setTimeout(() => { if (btn.isConnected)") && src.includes("}, 1800)"), "flips back after ~1.8s");
+  const ap = src.slice(src.indexOf("function applyListHash"), src.indexOf("function exitList"));
+  assert.ok(ap.includes("parseListHash(h, st.rows.map((r) => r.id))") && ap.includes('st.grp = ""; st.box = ""') && ap.includes("else if (st.list)"), ap);
+  assert.ok(src.includes("if (st.list) { const m = new Map(st.rows.map((r) => [r.id, r])); return st.list.map((id) => m.get(id)).filter(Boolean); }"), "list order, ignores dismissed marks");
+  assert.ok(src.includes("if (!st.rows || st.list) return;"), "the poster never rewrites #list= into #car=");
+  const sv = src.slice(src.indexOf("function saveAllShared"), src.indexOf("function boxNoteHTML"));
+  assert.ok(sv.includes("marksStore()") && sv.includes('toggleMark(mk, "save", id)'), "Save all writes the marks (and so syncs)");
+  assert.ok(/applyListHash\(\);\s+applyCarHash\(\);/.test(src), "list hash first, then the carousel hash");
+  for (const s of [".pp-ubar", ".pp-ubtn", ".pp-lbar", ".pp-ubtn.done"]) assert.ok(css.includes(s), s);
+});
+t("Fold density: compact top chrome (title row folded away, toggles + chips on one row) and a slimmer dock", () => {
+  const fs = require("fs"), path = require("path");
+  const css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const v27 = css.slice(css.indexOf("v27: Galaxy Z Fold 7"));
+  assert.ok(v27.includes("@media (min-width: 600px) and (max-width: 899px) and (min-height: 561px)") && v27.includes(".pp-view.pp-car-mode > .pp-head { display: none; }"));
+  assert.ok(/\.pp-view\.pp-car-mode \.pp-chips[^{]*\{ grid-column: 2; \}/.test(v27) && /\.ps-dock \{ height: 40px;/.test(v27));
+});
+
 console.log(`papers: ${n} tests passed`);
