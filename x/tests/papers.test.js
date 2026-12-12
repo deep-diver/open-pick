@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=31/.test(html) && /papers.js\?v=30/.test(html));
+  assert.ok(/papers\.css\?v=32/.test(html) && /papers.js\?v=31/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -410,7 +410,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=30/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=31/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -547,7 +547,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=31/.test(html) && /papers.js\?v=30/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=32/.test(html) && /papers.js\?v=31/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
@@ -601,6 +601,106 @@ t("dialogs: role=dialog + aria-modal, Escape / backdrop / close button, focus tr
   assert.ok(/e\.key === "Escape"[^\n]*hdrClose/.test(src) && /data-hd="close"/.test(src) && /e\.key === "Tab"/.test(src));
   assert.ok(/addEventListener\("keydown", hdrKeys, true\)/.test(src) && /Arrow\(Left\|Right\)\|\[0-9\]/.test(src));
   assert.ok(/aria-label="' \+ esc\(c\.close\)/.test(src));
+});
+
+// ---- v32: hands-free walkthrough (carousel poster): section -> top-level block spotlight ----
+const fakeEl = (cls, kids, text) => ({ classList: { contains: (c) => cls.split(" ").includes(c) }, cls, children: kids || [], textContent: text != null ? text : (kids || []).map((k) => k.textContent).join(" ") });
+t("walkthrough blocks: direct children only, header skipped, titled flow = 1 block, two-column row and claim cards split, never deeper", () => {
+  const li = (x) => fakeEl("", [fakeEl("ps-ci", [], "1"), fakeEl("", [], x)]);
+  const sec1 = fakeEl("ps-sec", [fakeEl("ps-sh", [], "① Setup"), fakeEl("ps-sum", [], "summary"), fakeEl("ps-bt ps-flowh", [], "Flow"), fakeEl("ps-flow", [li("a"), li("b"), li("c")]), fakeEl("ps-tilewrap", [fakeEl("ps-tiles", [fakeEl("ps-tile", [], "1"), fakeEl("ps-tile", [], "2")])])]);
+  const g1 = P.walkBlocks(sec1);
+  assert.deepStrictEqual(g1.map((g) => g.map((e) => e.cls)), [["ps-sum"], ["ps-bt ps-flowh", "ps-flow"], ["ps-tilewrap"]]);
+  const sec2 = fakeEl("ps-sec", [fakeEl("ps-sh", [], "② Claims"), fakeEl("ps-claims", [li("c1"), li("c2"), li("c3")]), fakeEl("ps-blk ps-lbblk", [fakeEl("ps-bt", [], "bars"), fakeEl("ps-lb", [li("x"), li("y")])])]);
+  assert.strictEqual(P.walkBlocks(sec2).length, 4, "3 claim cards + the bar card");
+  const sec3 = fakeEl("ps-sec", [fakeEl("ps-sh", [], "③"), fakeEl("ps-two ps-ev2", [fakeEl("ps-ev", [], "eval"), fakeEl("ps-blk", [fakeEl("ps-buls", [li("p"), li("q")])])])]);
+  assert.deepStrictEqual(P.walkBlocks(sec3).map((g) => g[0].cls), ["ps-ev", "ps-blk"], "one block per column, bullets inside stay inside");
+  const flowNoTitle = fakeEl("ps-sec", [fakeEl("ps-sh"), fakeEl("ps-flow", [li("a")])]);
+  assert.strictEqual(P.walkBlocks(flowNoTitle).length, 1);
+  const many = fakeEl("ps-sec", [fakeEl("ps-sh")].concat([1, 2, 3, 4, 5, 6, 7].map((i) => fakeEl("ps-blk", [], "b" + i))));
+  const gm = P.walkBlocks(many);
+  assert.strictEqual(gm.length, P.WALK.maxBlocks); assert.strictEqual(gm[4].length, 3, "extra trailing blocks merge into the last one");
+  assert.deepStrictEqual(P.walkBlocks(null), []); assert.deepStrictEqual(P.walkBlocks(fakeEl("ps-sec", [fakeEl("ps-sh")])), []);
+});
+t("walkthrough blocks over every live poster layout (summary/flow/tiles/split/bars/bullets/claims/scale/two/eval/lims/repro): 1-5 blocks per section", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  // rendered block classes, as blockHTML() writes them
+  for (const k of ['class="ps-sum"', 'class="ps-bt ps-flowh"', 'class="ps-flow"', 'class="ps-tilewrap"', 'class="ps-blk', 'class="ps-claims"', 'class="ps-two', 'class="ps-ev"', 'class="ps-sh"']) assert.ok(src.includes(k), k);
+  const L = (k) => fakeEl(k, [], k);
+  const lay = { summary: () => [L("ps-sum")], flow: () => [L("ps-flow")], "flow*": () => [L("ps-bt ps-flowh"), L("ps-flow")], tiles: () => [L("ps-tilewrap")], "tiles*": () => [L("ps-blk")], split: () => [L("ps-blk")], bars: () => [L("ps-blk ps-lbblk")], bullets: () => [L("ps-blk")], scale: () => [L("ps-blk ps-scaleblk")],
+    claims: () => [fakeEl("ps-claims", [L("li"), L("li"), L("li")])], lims: () => [L("ps-blk ps-limblk")], repro: () => [L("ps-blk")], eval: () => [L("ps-ev")] };
+  const two = (a, b) => [fakeEl("ps-two", [].concat(lay[a](), lay[b]()))];
+  // the section layouts used by the 17 live papers (papers.jsonl, 2026-12-12)
+  const secs = [["summary", "flow", "tiles"], ["summary", "flow", "tiles", "split", "bars"], ["summary", "flow*", "tiles"], ["summary", "flow*", "bullets"], ["summary", "flow", "tiles", "bullets"], ["claims", "bars"], ["claims", "scale"], ["claims", "tiles"], ["claims", "split"], [["eval", "tiles"]], [["eval", "bars"]], [["eval", "bullets"]], ["lims", "repro"], [["lims", "tiles"], "repro"]];
+  for (const s of secs) {
+    const kids = [L("ps-sh")].concat(...s.map((x) => (Array.isArray(x) ? two(x[0], x[1]) : lay[x]())));
+    const g = P.walkBlocks(fakeEl("ps-sec", kids));
+    assert.ok(g.length >= 1 && g.length <= 5, JSON.stringify(s) + " -> " + g.length);
+    assert.ok(g.every((els) => els.every((e) => e.cls !== "ps-sh")), "header never a block");
+  }
+});
+t("walkthrough dwell: reading-paced from text length, clamped to 2.6-5.2 s", () => {
+  assert.strictEqual(P.walkDwell(0), 2600); assert.strictEqual(P.walkDwell(-5), 2600); assert.strictEqual(P.walkDwell("x"), 2600);
+  assert.strictEqual(P.walkDwell(60), 1700 + 60 * 24);
+  assert.strictEqual(P.walkDwell(100), 4100);
+  assert.strictEqual(P.walkDwell(5000), 5200);
+  assert.ok(P.walkDwell(80) < P.walkDwell(120), "longer text stays longer");
+  assert.strictEqual(P.walkTextLen([{ textContent: "  a  b \n c " }, { textContent: "dd" }, null]), 5 + 2);
+});
+t("walkthrough steps: top -> S1B1 -> S1B2 ... -> next section -> done after the last block (back to the paper top), empty sections skipped", () => {
+  const c = [3, 2, 2, 2];
+  const seq = []; let s = -1, b = -1;
+  for (let i = 0; i < 20; i++) { const n = P.walkNext(c, s, b); if (n.done) { seq.push("done"); break; } seq.push(n.s + ":" + n.b); s = n.s; b = n.b; }
+  assert.deepStrictEqual(seq, ["0:0", "0:1", "0:2", "1:0", "1:1", "2:0", "2:1", "3:0", "3:1", "done"]);
+  assert.deepStrictEqual(P.walkNext([0, 2, 0, 1], -1, -1), { s: 1, b: 0, done: false });
+  assert.deepStrictEqual(P.walkNext([0, 2, 0, 1], 1, 1), { s: 3, b: 0, done: false });
+  assert.deepStrictEqual(P.walkNext([], -1, -1), { s: -1, b: -1, done: true });
+  assert.deepStrictEqual(P.walkNext(null), { s: -1, b: -1, done: true });
+  assert.deepStrictEqual(P.walkNext([2, 2], 1, 1), { s: -1, b: -1, done: true });
+});
+t("walkthrough auto-scroll: stays when the block is inside the safe zone, centres it above the dock, top-aligns a tall block, clamps", () => {
+  const z = { scrollTop: 300, safeTop: 100, safeBottom: 600, max: 2000 };
+  assert.strictEqual(P.walkScrollY(Object.assign({}, z, { top: 150, bottom: 400 })), 300, "already visible: no motion");
+  assert.strictEqual(P.walkScrollY(Object.assign({}, z, { top: 700, bottom: 900 })), 300 + (700 - (100 + 150)), "below the dock: centred");
+  assert.strictEqual(P.walkScrollY(Object.assign({}, z, { top: 650, bottom: 1400 })), 300 + 550, "taller than the zone: top at the zone top");
+  assert.strictEqual(P.walkScrollY(Object.assign({}, z, { top: -900, bottom: -800 })), 0, "never above 0");
+  assert.strictEqual(P.walkScrollY(Object.assign({}, z, { top: 5000, bottom: 5100 })), 2000, "never past the end");
+  assert.strictEqual(P.walkScrollY({ scrollTop: 40, top: NaN, bottom: 1, safeTop: 0, safeBottom: 10, max: 9 }), 40);
+});
+t("walkthrough pause hooks: wheel, real finger drag (>10px), scrollbar drag and scroll keys count as the reader taking over; taps and our own scrolls do not", () => {
+  const g = P.walkUserGesture;
+  assert.ok(g({ type: "wheel", deltaY: 30 })); assert.ok(!g({ type: "wheel", deltaY: 0, deltaX: 0 }));
+  assert.ok(g({ type: "touchmove", dx: 0, dy: -24 })); assert.ok(!g({ type: "touchmove", dx: 3, dy: 4 }), "a tap's jitter is not a scroll");
+  assert.ok(g({ type: "pointerdown", onScrollbar: true })); assert.ok(!g({ type: "pointerdown", onScrollbar: false }));
+  for (const k of ["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " "]) assert.ok(g({ type: "keydown", key: k }), k);
+  assert.ok(!g({ type: "keydown", key: " ", inControl: true }), "Space on a button presses it");
+  assert.ok(!g({ type: "keydown", key: "ArrowLeft" }) && !g({ type: "scroll" }) && !g(null));
+});
+t("walkthrough controller wiring: Play/Pause in the dock (KO/EN labels, aria-pressed), pauses on gestures, dialogs, hidden tab, leaving the carousel; new paper restarts at its top", () => {
+  const src = readX("papers", "papers.js"), css = readX("papers", "papers.css");
+  for (const k of ["자동 읽기 일시정지", "자동 읽기 재생", "Pause walkthrough", "Play walkthrough"]) assert.ok(src.includes(k), k);
+  const btn = src.slice(src.indexOf("function walkBtnHTML()"), src.indexOf("function walkBtnPaint()"));
+  assert.ok(/data-pp="pswalk"/.test(btn) && /aria-pressed="\$\{wk\.run\}"/.test(btn) && /aria-label=/.test(btn) && /title=/.test(btn));
+  assert.ok(/id="psDock"[^\n]*\$\{walkBtnHTML\(\)\}<i class="ps-dsep"/.test(src), "the toggle sits in the floating dock");
+  assert.ok(/a === "pswalk"\) \{ walkToggle\(\); \}/.test(src));
+  const blk = src.slice(src.indexOf("function walkBlocked()"), src.indexOf("function walkClear()"));
+  for (const k of ["document.hidden", "ovl", "sheet", "shareMenu", "hd.sync.open", "hd.help.open", "brandSwMenu"]) assert.ok(blk.includes(k), "holds while " + k);
+  for (const ev of ['addEventListener("wheel"', 'addEventListener("touchmove"', 'addEventListener("pointerdown"', 'addEventListener("visibilitychange", () => { if (!wk.run)']) assert.ok(src.includes(ev), ev);
+  assert.ok(/walkUserGesture\(\{ type: "wheel"[^\n]*walkUser\(\)/.test(src) && /walkUserGesture\(\{ type: "touchmove"[^\n]*walkUser\(\)/.test(src));
+  assert.ok(/function walkUser\(\)[\s\S]{0,260}walkPause\(false\)/.test(src), "a gesture pauses without turning auto-play off");
+  assert.ok(/function walkToggle\(\) \{ if \(wk\.run\) walkPause\(true\); else walkPlay\(\); \}/.test(src), "the button pause is remembered");
+  assert.ok(/if \(nx\.done\) walkTop\(true\); else walkSet\(nx\.s, nx\.b, true\);/.test(src), "after the last block: back to the top of the same paper");
+  assert.ok(/if \(id !== wk\.id\) \{ wk\.id = id; wk\.s = -1; wk\.b = -1; wk\.run = wk\.auto;/.test(src), "a new paper starts at its top and plays when auto is on");
+  assert.ok(/walkMount\(\);\n  \}\n  \/\/ Share sheet/.test(src), "psShow hands over to the walkthrough");
+  assert.ok(/psPaint\(st\.ps > 0\); walkMount\(\); return; \}\n    walkStop\(\);/.test(src), "leaving the poster carousel stops it");
+  assert.ok(/behavior: reduced\(\) \? "auto" : "smooth"/.test(src.slice(src.indexOf("function walkScrollTo"))), "reduced motion: no smooth scroll");
+  assert.ok(/safeBottom: Math\.min\(br\.bottom, dr && dr\.height \? dr\.top : br\.bottom\) - 14/.test(src), "the safe zone ends above the dock");
+  assert.ok(/psGo\(0\); else psGo\(k, bi\);/.test(src), "tapping a block jumps the spotlight to it");
+  assert.ok(/e\.key === "p" \|\| e\.key === "P"/.test(src));
+  for (const k of [".ps-wk", ".ps-dsep", ".ps-wb-on", ".ps-poster[data-walk] .ps-wb:not(.ps-wb-on)", "@keyframes psWkBar", '.ps-poster[data-walk="hold"] .ps-wb-on::after { animation-play-state: paused; }']) assert.ok(css.includes(k), k);
+  const wb = css.slice(css.indexOf(".ps-wb-on {"), css.indexOf(".ps-wb-on {") + 400);
+  assert.ok(!/transform|font-size|font-weight|padding|margin/.test(wb), "spotlight never changes size: no reflow");
+  assert.ok(/@media \(max-width: 959px\), \(max-height: 760px\) \{ \.ps-wk \{ width: 32px; height: 32px; \}/.test(css), "compact dock keeps 32px buttons (40px dock)");
+  assert.ok(/prefers-reduced-motion: reduce\) \{\n  \.ps-wb \{[^\n]*\n  \.ps-wb-on::after \{ display: none; \}/.test(css));
 });
 
 console.log(`papers: ${n} tests passed`);

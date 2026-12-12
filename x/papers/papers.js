@@ -409,7 +409,7 @@
         ["marks", "공감 · 담기 · 버리기", "담은 논문은 '담은 논문'에 모이고, 버린 논문은 목록에서 빠져. 버린 논문도 언제든 되돌릴 수 있어."],
         ["sync", "기기끼리 이어 보기", "위쪽 동기화에서 GitHub나 Google로 로그인하면 폰과 노트북이 같은 표시를 써. 로그인 안 해도 이 브라우저에 저장돼."],
         ["share", "공유하고 내보내기", "담은 논문 탭에서 리딩 리스트 링크를 공유하거나 BibTeX·Markdown으로 복사해. 포스터는 공유 버튼에서 링크나 PNG로 가져가."],
-        ["keys", "단축키", "← → 논문 넘기기 · 1–4 포스터 섹션 · 0 처음으로"],
+        ["keys", "단축키", "가만히 두면 섹션 속 블록을 차례로 짚으며 읽어 줘 · ← → 논문 넘기기 · 1–4 섹션 · 0 처음으로 · P 자동 읽기 재생/정지"],
       ],
     },
     en: {
@@ -434,12 +434,64 @@
         ["marks", "Like · Save · Dismiss", "Saved papers collect under Saved, dismissed ones leave the list. You can restore a dismissed paper any time."],
         ["sync", "Pick up on any device", "Sign in with GitHub or Google under Sync and your phone and laptop share the same marks. Without signing in they stay in this browser."],
         ["share", "Share and export", "On the Saved tab, share a reading-list link or copy it as BibTeX or Markdown. From a poster's share button, grab the link or the PNG."],
-        ["keys", "Shortcuts", "← → switch paper · 1–4 poster sections · 0 back to the top"],
+        ["keys", "Shortcuts", "Leave it be and it walks you through each section block by block · ← → switch paper · 1–4 sections · 0 back to the top · P play/pause the walkthrough"],
       ],
     },
   };
 
-  const core = { BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  // ---- carousel walkthrough: hands-free section -> top-level block spotlight (pure helpers; the controller lives in the page part) ----
+  // Top-level blocks of a poster section = its direct content children (the section header .ps-sh is skipped):
+  //   a titled flow (.ps-flowh + ol.ps-flow) is one block; a two-column row (.ps-two) gives one block per column;
+  //   the key-claims list (.ps-claims) gives one block per claim card; anything else (summary, flow, tiles, a .ps-blk card, eval box) is one block.
+  // Never deeper (no bullets, cells, chips or spans). At most WALK.maxBlocks per section: extra trailing blocks merge into the last one.
+  const WALK = { min: 2600, max: 5200, base: 1700, perChar: 24, top: 2600, maxBlocks: 5, scrollPad: 350 };
+  const hasCls = (el, c) => !!(el && el.classList && el.classList.contains(c));
+  function walkBlocks(sec) {
+    const kids = Array.from((sec && sec.children) || []), out = [];
+    for (let i = 0; i < kids.length; i++) {
+      const el = kids[i];
+      if (!el || hasCls(el, "ps-sh")) continue;
+      if (hasCls(el, "ps-flowh")) { const nx = kids[i + 1]; if (nx && hasCls(nx, "ps-flow")) { out.push([el, nx]); i++; } else out.push([el]); continue; }
+      if (hasCls(el, "ps-two") || hasCls(el, "ps-claims")) { const cs = Array.from(el.children || []); if (cs.length) cs.forEach((c) => out.push([c])); else out.push([el]); continue; }
+      out.push([el]);
+    }
+    if (out.length > WALK.maxBlocks) { const tail = out.splice(WALK.maxBlocks - 1); out.push([].concat(...tail)); }
+    return out;
+  }
+  // reading length of one block (its visible words, whitespace collapsed)
+  const walkTextLen = (els) => (els || []).reduce((n, el) => n + String((el && el.textContent) || "").replace(/\s+/g, " ").trim().length, 0);
+  // reading-paced dwell per block: base + per character, clamped to 2.6-5.2 s
+  function walkDwell(len) { const n = Math.max(0, Number(len) || 0); return Math.round(Math.min(WALK.max, Math.max(WALK.min, WALK.base + n * WALK.perChar))); }
+  // next stop after (s, b): next block of the section, else block 0 of the next non-empty section, else { done } (back to the poster top).
+  // s < 0 means "at the poster top".
+  function walkNext(counts, s, b) {
+    const c = Array.isArray(counts) ? counts.map((x) => Math.max(0, x | 0)) : [];
+    s = Number.isInteger(s) ? s : -1; b = Number.isInteger(b) ? b : -1;
+    if (s >= 0 && s < c.length && b + 1 < c[s]) return { s, b: b + 1, done: false };
+    for (let k = Math.max(0, s + 1); k < c.length; k++) if (c[k] > 0) return { s: k, b: 0, done: false };
+    return { s: -1, b: -1, done: true };
+  }
+  // where to scroll the poster so a block sits in the safe zone (below the top edge, above the floating dock):
+  // already fully inside -> stay; fits -> centred in the zone; taller than the zone -> its top at the zone top. Clamped to [0, max].
+  function walkScrollY(o) {
+    const sc = +o.scrollTop || 0, top = +o.top, bot = +o.bottom, zt = +o.safeTop, zb = +o.safeBottom, max = Math.max(0, +o.max || 0);
+    if (!(isFinite(top) && isFinite(bot) && zb > zt)) return sc;
+    if (top >= zt && bot <= zb) return sc;
+    const h = bot - top, room = zb - zt;
+    const d = h <= room ? top - (zt + (room - h) / 2) : top - zt;
+    return Math.round(Math.max(0, Math.min(max, sc + d)));
+  }
+  // user gestures that mean "I'm reading by hand": wheel, a real finger drag, scrollbar drag, scrolling keys
+  const WALK_KEYS = ["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown", " "];
+  function walkUserGesture(e) {
+    if (!e || !e.type) return false;
+    if (e.type === "wheel") return Math.abs(+e.deltaY || 0) + Math.abs(+e.deltaX || 0) > 0;
+    if (e.type === "touchmove") return Math.abs(+e.dx || 0) > 10 || Math.abs(+e.dy || 0) > 10;
+    if (e.type === "pointerdown") return e.onScrollbar === true;
+    if (e.type === "keydown") return WALK_KEYS.indexOf(e.key) >= 0 && !e.inControl;
+    return false;
+  }
+  const core = { WALK, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -564,6 +616,7 @@
     shield: svg('<path d="M12 3.5l7.5 2.8v5.4c0 4.4-3.1 7.6-7.5 9-4.4-1.4-7.5-4.6-7.5-9V6.3z"/><path d="M8.6 12.2l2.5 2.5 4.4-4.9"/>'),
     list: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'), car: svg('<rect x="6" y="5" width="12" height="14" rx="2.5"/><path d="M2.5 8v8M21.5 8v8"/>'),
   };
+  IC.play = svg('<path d="M8 5.8v12.4L18.2 12z" fill="currentColor"/>'); IC.pause = svg('<path d="M9 6.5v11M15 6.5v11" stroke-width="2.6"/>');
   IC.bm = svg('<path d="M7 3.8h10a1 1 0 0 1 1 1V20.2l-6-4-6 4V4.8a1 1 0 0 1 1-1z"/>');
   IC.undo = svg('<path d="M9.5 6.5L4.5 11.5l5 5"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>');
   // gate: always "open" (/papers is public)
@@ -808,7 +861,7 @@
       steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], stepsS: ["전체", "구성", "주장", "평가", "한계"],
       jumpT: "논문 바로가기", jumpOpen: "논문 목록 열기", jumpClose: "닫기", goP: (i, ti) => `${i}번 논문 · ${ti}`, prevTo: "이전", nextTo: "다음",
       prevP: "이전 논문", nextP: "다음 논문", shareL: "공유", shareMenuL: "공유 옵션", shareT: "공유하기", xT: "X에 공유", xS: "미리보기 카드와 함께 게시", ogAlt: (t) => `링크 미리보기 카드: ${t}`, linkT: "링크 복사", linkS: "미리보기 카드가 붙는 링크", posterT: "포스터 전체 공유", posterS: "포스터 전체 · 고해상도 PNG", copied: "복사됨", saved: "저장됨", shared: "공유됨", loadingImg: "이미지 불러오는 중…", imgFail: "불러오기 실패 · 다시 시도", tapAgain: "준비됨 · 한 번 더 누르기", copyFail: "복사 실패", papersL: "논문 이동", stepsLabel: "포스터 섹션",
-      cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계",
+      cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계", wkPause: "자동 읽기 일시정지", wkPlay: "자동 읽기 재생",
       rpT: "재현성 체크", rpYes: "공개", rpProm: "공개 예정", rpNo: "명시 없음",
     },
     en: {
@@ -816,7 +869,7 @@
       steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], stepsS: ["All", "Setup", "Claims", "Eval", "Limits"],
       jumpT: "Jump to a paper", jumpOpen: "Open the paper list", jumpClose: "Close", goP: (i, ti) => `Paper ${i} · ${ti}`, prevTo: "Prev", nextTo: "Next",
       prevP: "Previous paper", nextP: "Next paper", shareL: "Share", shareMenuL: "Share options", shareT: "Share", xT: "Post on X", xS: "Post it with the preview card", ogAlt: (t) => `Link preview card: ${t}`, linkT: "Copy link", linkS: "Link with a preview card", posterT: "Share full poster", posterS: "Whole poster · high-res PNG", copied: "Copied", saved: "Saved", shared: "Shared", loadingImg: "Loading image…", imgFail: "Couldn't load · try again", tapAgain: "Ready · tap again", copyFail: "Copy failed", papersL: "Paper navigation", stepsLabel: "Poster sections",
-      cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations",
+      cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations", wkPause: "Pause walkthrough", wkPlay: "Play walkthrough",
       rpT: "Reproducibility checklist", rpYes: "Public", rpProm: "Promised", rpNo: "Not stated",
     },
   };
@@ -1046,7 +1099,7 @@
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
       <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
       <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
-      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" aria-label="${esc(s.stepsLabel)}">${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</nav>
+      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" aria-label="${esc(s.stepsLabel)}">${walkBtnHTML()}<i class="ps-dsep" aria-hidden="true"></i>${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</nav>
     </section>`;
   }
   // the poster area fills what is left of the screen; the poster itself scrolls inside it, the floating dock rides on top of it
@@ -1092,7 +1145,111 @@
     const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 10;
     box.scrollTo({ top: Math.max(0, top), behavior: beh });
   }
-  function psGo(k) { st.ps = Math.max(0, Math.min(4, k | 0)); st.spy = 0; spyHold = st.ps ? 0 : performance.now() + 1100; psPaint(true); if (!st.ps) setTimeout(psSpy, 1150); }
+  // spotlight section k (1-4) at its top-level block b, or the poster top (k = 0); the walkthrough keeps going from there if it is playing
+  function psGo(k, b) { k = Math.max(0, Math.min(4, k | 0)); if (k) walkSet(k - 1, Math.max(0, b | 0), true); else walkTop(true); }
+  function psOverview(scroll) { st.ps = 0; st.spy = 0; spyHold = performance.now() + 1100; psPaint(scroll); setTimeout(psSpy, 1150); }
+  // ---------- walkthrough controller: hands-free section -> top-level block spotlight inside the current poster ----------
+  const WALK_KEY = "openpick-papers-walk";
+  const wk = { auto: (() => { try { return localStorage.getItem(WALK_KEY) !== "0"; } catch (e) { return true; } })(), run: false, id: "", s: -1, b: -1, t: 0, ms: 0 };
+  function walkBtnHTML() {
+    const s = pst(), l = wk.run ? s.wkPause : s.wkPlay;
+    return `<button type="button" class="ps-wk${wk.run ? " on" : ""}" id="psWalk" data-pp="pswalk" aria-pressed="${wk.run}" aria-label="${esc(l)}" title="${esc(l)}">${wk.run ? IC.pause : IC.play}</button>`;
+  }
+  function walkBtnPaint() {
+    const b = document.getElementById("psWalk"); if (!b) return;
+    const s = pst(), l = wk.run ? s.wkPause : s.wkPlay;
+    b.classList.toggle("on", wk.run); b.setAttribute("aria-pressed", String(wk.run)); b.setAttribute("aria-label", l); b.title = l; b.innerHTML = wk.run ? IC.pause : IC.play;
+    const post = psCur(); if (post && post.dataset.walk) post.dataset.walk = wk.run ? "run" : "pause";
+  }
+  const walkMap = (post) => (post ? [...post.querySelectorAll(".ps-sec[data-ps-sec]")].map((sec) => walkBlocks(sec)) : []);
+  function walkBlocked() {
+    if (document.hidden || ovl || sheet || shareMenu || hd.sync.open || hd.help.open) return true;
+    const m = document.getElementById("brandSwMenu"); return !!(m && !m.hidden);
+  }
+  function walkClear() { clearTimeout(wk.t); wk.t = 0; }
+  function walkArm(ms) { walkClear(); if (!wk.run) return; wk.ms = ms; wk.t = setTimeout(walkTick, ms); }
+  function walkTick() {
+    wk.t = 0; if (!wk.run) return;
+    const post = psCur(); if (!post || st.view !== "car") { walkStop(); return; }
+    if (walkBlocked()) { if (post.dataset.walk) post.dataset.walk = "hold"; wk.t = setTimeout(walkTick, 700); return; }
+    if (post.dataset.walk === "hold") { walkSet(wk.s, wk.b, true); return; } // a dialog closed: read the block again from the start
+    const nx = walkNext(walkMap(post).map((g) => g.length), wk.s, wk.b);
+    if (nx.done) walkTop(true); else walkSet(nx.s, nx.b, true);
+  }
+  function walkUnpaint(post) {
+    if (!post) return;
+    post.querySelectorAll(".ps-wb").forEach((el) => { el.classList.remove("ps-wb", "ps-wb-on"); el.style.removeProperty("--wk-ms"); });
+    delete post.dataset.walk;
+  }
+  // light section s / block b: the section is spotlighted (others soften), the block gets the accent ring and brighter ink, siblings are subdued
+  function walkSet(s, b, scroll) {
+    const post = psCur(); if (!post) return;
+    const map = walkMap(post);
+    if (!map[s] || !map[s].length) { walkTop(scroll); return; }
+    b = Math.min(Math.max(0, b | 0), map[s].length - 1);
+    wk.s = s; wk.b = b; wk.id = post.dataset.id || wk.id;
+    st.ps = s + 1; st.spy = 0; spyHold = 0;
+    walkUnpaint(post);
+    post.dataset.walk = wk.run ? "run" : "pause";
+    psPaint(false);
+    const ms = walkDwell(walkTextLen(map[s][b]));
+    map[s].forEach((g, i) => g.forEach((el) => { el.classList.add("ps-wb"); if (i === b) { el.style.setProperty("--wk-ms", ms + "ms"); void el.offsetWidth; el.classList.add("ps-wb-on"); } }));
+    const moved = scroll ? walkScrollTo(post, s, map[s][b], b === 0) : false;
+    walkArm(ms + (moved && !reduced() ? WALK.scrollPad : 0));
+  }
+  // back to the poster top: no spotlight, a short breather on the header, then section 1 again
+  function walkTop(scroll) {
+    const post = psCur(); walkClear();
+    wk.s = -1; wk.b = -1;
+    walkUnpaint(post);
+    psOverview(scroll);
+    walkArm(WALK.top + (scroll && !reduced() ? WALK.scrollPad : 0));
+  }
+  function walkZone() {
+    const box = document.getElementById("psScroll"); if (!box) return null;
+    const br = box.getBoundingClientRect(), dock = document.getElementById("psDock"), dr = dock && dock.getBoundingClientRect();
+    return { box, br, safeTop: br.top + 10, safeBottom: Math.min(br.bottom, dr && dr.height ? dr.top : br.bottom) - 14 };
+  }
+  function walkScrollTo(post, s, els, withHead) {
+    const z = walkZone(); if (!z || !els || !els.length) return false;
+    let top = Infinity, bot = -Infinity;
+    els.forEach((el) => { const r = el.getBoundingClientRect(); top = Math.min(top, r.top); bot = Math.max(bot, r.bottom); });
+    if (withHead) { const h = post.querySelector(`.ps-sec[data-ps-sec="${s + 1}"]`); if (h) { const t = h.getBoundingClientRect().top; if (bot - t <= z.safeBottom - z.safeTop) top = t; } }
+    top -= 8; bot += 8; // room for the ring
+    const y = walkScrollY({ scrollTop: z.box.scrollTop, top, bottom: bot, safeTop: z.safeTop, safeBottom: z.safeBottom, max: z.box.scrollHeight - z.box.clientHeight });
+    if (Math.abs(y - z.box.scrollTop) < 2) return false;
+    z.box.scrollTo({ top: y, behavior: reduced() ? "auto" : "smooth" });
+    return true;
+  }
+  function walkStore() { try { localStorage.setItem(WALK_KEY, wk.auto ? "1" : "0"); } catch (e) { /* ignore */ } }
+  // resume: from the current block when it is still on screen, else from the first block in view (or the top breather near the top)
+  function walkResume() {
+    const post = psCur(), z = walkZone(); if (!post || !z) return;
+    const map = walkMap(post), vis = (g) => g.some((el) => { const r = el.getBoundingClientRect(); return r.bottom > z.safeTop + 24 && r.top < z.safeBottom - 24; });
+    if (wk.s >= 0 && map[wk.s] && map[wk.s][wk.b] && vis(map[wk.s][wk.b])) { walkSet(wk.s, wk.b, true); return; }
+    if (z.box.scrollTop <= 8) { walkTop(false); return; }
+    for (let s = 0; s < map.length; s++) for (let b = 0; b < map[s].length; b++) if (vis(map[s][b])) { walkSet(s, b, true); return; }
+    walkTop(true);
+  }
+  function walkPlay() { wk.auto = true; walkStore(); wk.run = true; walkBtnPaint(); walkResume(); }
+  function walkPause(byUser) { wk.run = false; walkClear(); if (byUser) { wk.auto = false; walkStore(); } walkBtnPaint(); }
+  function walkToggle() { if (wk.run) walkPause(true); else walkPlay(); }
+  function walkStop() { wk.run = false; walkClear(); wk.id = ""; wk.s = -1; wk.b = -1; }
+  // the reader took over (wheel / finger drag / scrollbar / scroll keys): stop at once and drop the dimming so nothing fights the thumb
+  function walkUser() {
+    const post = psCur(); if (!post) return;
+    if (!wk.run && !post.dataset.walk) return;
+    if (wk.run) walkPause(false);
+    if (post.dataset.walk) { walkUnpaint(post); st.ps = 0; st.spy = 0; spyHold = 0; psPaint(false); psSpyLater(); }
+  }
+  // a poster was (re)drawn: a new paper starts at its top (and plays if the walkthrough is on); a redraw of the same paper keeps its place
+  function walkMount() {
+    const post = psCur(); if (!post || st.view !== "car") { walkStop(); return; }
+    const id = post.dataset.id || "";
+    if (id !== wk.id) { wk.id = id; wk.s = -1; wk.b = -1; wk.run = wk.auto; walkBtnPaint(); walkTop(false); return; }
+    walkBtnPaint();
+    if (wk.s >= 0) walkSet(wk.s, wk.b, false); else if (wk.run) walkArm(WALK.top);
+  }
   const psCur = () => document.querySelector("#psScroll > .ps-poster:not(.ps-leaving)");
   // ---------- paper-to-paper transition: the same directional vertical cover as the X explore carousel (app.css "carousel v2") ----------
   // next (→, next, swipe left, a later paper in the story bar / jump list): the current poster sinks down (moves down 14% of the
@@ -1177,6 +1334,7 @@
     if (!slide && post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
     syncHash();
     if (d && (inFl || inPn)) { const b = document.querySelector(inFl ? `.ps-side[data-d="${d}"]` : `.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
+    walkMount();
   }
   // Share sheet (button in .ps-top): a frosted dialog, like the X-news share sheet, showing the X-style link preview
   // (the 1200x630 og card of the static share page + domain / title / one-liner), then Copy link, Post on X and Share full poster.
@@ -1526,8 +1684,8 @@
   }
   function mountCar() {
     car.el = document.getElementById("dkStage"); car.fading = false;
-    if (!car.el) { fitPoster(); if (document.querySelector(".ps-poster")) psPaint(st.ps > 0); return; }
-    fitCar(); warm();
+    if (!car.el) { fitPoster(); if (document.querySelector(".ps-poster")) psPaint(st.ps > 0); walkMount(); return; }
+    walkStop(); fitCar(); warm();
   }
   // paint the current paper into the stage and refresh counter, progress track and picture toggle
   function paintNow() {
@@ -2176,7 +2334,8 @@
       else if (a === "lexit") { exitList(); }
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
-      else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps ? 0 : k); }
+      else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps && !wk.run ? 0 : k); }
+      else if (a === "pswalk") { walkToggle(); }
       else if (a === "psev") { e.stopPropagation(); openPosterEvidence(+el.dataset.s, el); }
       else if (a === "pspaper") { psPaper(+el.dataset.d); }
       else if (a === "psshare") { psShare(); }
@@ -2191,7 +2350,9 @@
     view.addEventListener("click", (e) => {
       const sec = e.target.closest && e.target.closest(".ps-sec"); if (!sec || e.target.closest("a, button")) return;
       if (performance.now() - car.swipedAt < 400) return;
-      const k = +sec.dataset.psSec; psGo(k === st.ps ? 0 : k);
+      const k = +sec.dataset.psSec, g = walkBlocks(sec), bi = Math.max(0, g.findIndex((els) => els.some((x) => x.contains(e.target))));
+      // tap a section or one of its blocks: the spotlight jumps there (and the walkthrough carries on from it); tapping the lit block of a paused poster clears it
+      if (!wk.run && k === st.ps && bi === wk.b) psGo(0); else psGo(k, bi);
     });
     view.addEventListener("click", (e) => {
       if (e.target.closest("#dkStage") && performance.now() - car.swipedAt < 400) { e.preventDefault(); e.stopPropagation(); }
@@ -2229,6 +2390,8 @@
         else if (e.key === "ArrowRight") { e.preventDefault(); psPaper(1); }
         else if (/^[1-4]$/.test(e.key)) { e.preventDefault(); psGo(+e.key); }
         else if (e.key === "0" || (e.key === "Escape" && st.ps)) { e.preventDefault(); psGo(0); }
+        else if ((e.key === "p" || e.key === "P") && !e.target.closest("a, button")) { e.preventDefault(); walkToggle(); }
+        else if (walkUserGesture({ type: "keydown", key: e.key, inControl: !!e.target.closest("a, button, [role=menu]") })) walkUser();
         return;
       }
       if (st.view === "car" && car.el) {
@@ -2238,6 +2401,13 @@
       }
     });
     view.addEventListener("scroll", (e) => { if (e.target && e.target.id === "psScroll") psSpyLater(); }, true);
+    // walkthrough vs. the reader: only real gestures pause it (our own smooth scrolls fire none of these)
+    view.addEventListener("wheel", (e) => { if (e.target.closest && e.target.closest("#psScroll") && walkUserGesture({ type: "wheel", deltaX: e.deltaX, deltaY: e.deltaY })) walkUser(); }, { passive: true, capture: true });
+    let wkT0 = null;
+    view.addEventListener("touchstart", (e) => { const t = e.touches[0]; wkT0 = e.touches.length === 1 && e.target.closest && e.target.closest("#psScroll") ? { x: t.clientX, y: t.clientY, done: false } : null; }, { passive: true, capture: true });
+    view.addEventListener("touchmove", (e) => { const t = e.touches[0]; if (!wkT0 || wkT0.done || !t) return; if (walkUserGesture({ type: "touchmove", dx: t.clientX - wkT0.x, dy: t.clientY - wkT0.y })) { wkT0.done = true; walkUser(); } }, { passive: true, capture: true });
+    view.addEventListener("pointerdown", (e) => { const box = e.target; if (!box || box.id !== "psScroll" || e.pointerType !== "mouse") return; const r = box.getBoundingClientRect(); if (walkUserGesture({ type: "pointerdown", onScrollbar: e.clientX > r.left + box.clientWidth })) walkUser(); }, true);
+    document.addEventListener("visibilitychange", () => { if (!wk.run) return; if (document.hidden) { walkClear(); const p = psCur(); if (p && p.dataset.walk) p.dataset.walk = "hold"; } else if (psCur()) walkArm(400); });
     view.addEventListener("scrollend", (e) => { if (e.target && e.target.id === "psScroll") { spyHold = 0; psSpy(); } }, true);
     root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
