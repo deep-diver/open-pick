@@ -114,7 +114,7 @@
       mlTitle: "새 글 소식을 메일로 받을래?", mlLead: "하루 한 번, 아침 8시에 지난 24시간 동안 새로 모은 글만 묶어서 보내. 새 글이 없으면 안 보내.",
       mlCheck: "새 글 업데이트 메일 받기 (하루 한 번)", mlTo: (e) => `받는 주소: ${e}`, mlOk: "확인",
       mlNote: "메일마다 있는 수신 거부 링크나 이 동기화 창에서 언제든 끌 수 있어.",
-      ppEntry: "논문", ppEntryTip: "논문: 에이전틱 AI 연구 논문 모아 보기", rcOpen: "레시피 페이지 열기",
+      rcOpen: "레시피 페이지 열기",
       pvAdmin: "관리자", pvTitle: "프리뷰 기능", pvSub: "공개 전 기능을 이 브라우저에서만 켜 봐. 다른 사람한테는 안 보여.", pvMaster: "프리뷰 기능 켜기", pvMasterSub: "끄면 모두가 보는 화면 그대로야", pvNone: "지금 프리뷰 중인 기능은 없어.", pvStageTag: "프리뷰", pvOnTag: "프리뷰 켜짐",
       mlRow: "업데이트 메일", mlRowSub: "하루 한 번 · 새 글이 있을 때만", mlOn: "메일 받기를 켰어. 다음 아침 8시부터 받아.", mlOff: "메일 받기를 껐어.", mlFail: "저장하지 못했어. 잠시 뒤 다시 해 봐.",
       syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
@@ -240,7 +240,7 @@
       mlTitle: "Get new posts by email?", mlLead: "Once a day at 8 AM KST, one email with only the posts added in the last 24 hours. No new posts, no email.",
       mlCheck: "Email me new post updates (once a day)", mlTo: (e) => `Sent to: ${e}`, mlOk: "Done",
       mlNote: "Turn it off any time with the unsubscribe link in each email or here in the Sync dialog.",
-      ppEntry: "Papers", ppEntryTip: "Papers: agentic AI research papers", rcOpen: "Open the Recipes page",
+      rcOpen: "Open the Recipes page",
       pvAdmin: "Admin", pvTitle: "Preview features", pvSub: "Try features before they are released. Only this browser shows them, nobody else sees them.", pvMaster: "Turn on preview features", pvMasterSub: "Off shows the same site everyone sees", pvNone: "No features in preview right now.", pvStageTag: "Preview", pvOnTag: "Preview on",
       mlRow: "Update emails", mlRowSub: "Once a day · only when there are new posts", mlOn: "Update emails are on. The next one arrives at 8 AM KST.", mlOff: "Update emails are off.", mlFail: "Couldn't save that. Try again in a moment.",
       syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
@@ -324,7 +324,6 @@
     renderNextUpd();
     updateChips();
     moveTabInd(); syncDockH();
-    if (typeof Flags !== "undefined") { syncPapersEntry(); }
   }
   function setLang(lang) {
     if (lang !== "ko" && lang !== "en") return;
@@ -2581,22 +2580,8 @@
     } else if (mk) mk.remove();
     renderSyncBtn();
     if (syncUI.open) renderSyncModal();
-    syncPapersEntry();
   }
-  // "papers" (public): a small shortcut to /papers next to the update countdown, for every visitor
-  const PP_ENTRY_SVG = '<svg class="pp-e-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.8l4.2 4.2v12.8h-12z"/><path d="M14 3.5v4.5h4.5M9.3 12.2h6M9.3 15.8h4"/></svg>';
-  function syncPapersEntry() {
-    let a = $("#ppEntry");
-    const row = $("#nextUpdRow"); if (!row) return;
-    if (!a) {
-      a = document.createElement("a");
-      a.id = "ppEntry"; a.className = "pp-entry"; a.href = "/papers/";
-      const nu = $("#nextUpd");
-      if (nu && nu.parentElement === row) row.insertBefore(a, nu); else row.appendChild(a);
-    }
-    a.innerHTML = `${PP_ENTRY_SVG}<span>${esc(L.ppEntry)}</span>`;
-    a.title = L.ppEntryTip; a.setAttribute("aria-label", L.ppEntryTip);
-  }
+  // the Papers and Recipes shortcuts live in the brand switcher at the top left (x/nav-switch.js); the countdown row has no section pills
   // preview "recipes": reached from the brand switcher (x/nav-switch.js, listed only while Flags.on("recipes")), so the home page has no separate Recipes pill
   // admin = a row in public.admins for this user (server side; clients cannot write it). Preview features need it.
   async function checkAdmin(uid) {

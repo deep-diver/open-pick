@@ -23,8 +23,8 @@ t("all three pages carry the brand section switcher with the right active sectio
   }
 });
 t("every page loads the shared script and the bumped app.css; papers + recipes load flags.js before it", () => {
-  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=1/.test(h) && /app\.css\?v=54/.test(h), file); assert.ok(/flags\.js\?v=4[\s\S]*nav-switch\.js\?v=1/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=1[\s\S]*app\.js\?v=57/.test(rd("index.html")), "home: before app.js");
+  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=1/.test(h) && /app\.css\?v=55/.test(h), file); assert.ok(/flags\.js\?v=4[\s\S]*nav-switch\.js\?v=1/.test(h), file + " flags.js first"); }
+  assert.ok(/nav-switch\.js\?v=1[\s\S]*app\.js\?v=58/.test(rd("index.html")), "home: before app.js");
   assert.ok(/recipes\.css\?v=2/.test(rd("recipes/index.html")) && /papers\.css\?v=31/.test(rd("papers/index.html")));
 });
 t("anonymous / flag off: only X and Papers, on every page (never Recipes)", () => {
@@ -79,9 +79,9 @@ t("shared look lives in app.css; section pills have their own accents; papers.cs
   for (const k of [".bx-btn", ".bx-chev", ".bs-menu", ".bs-it.on", ".bs-pv", 'data-section="papers"', 'data-section="recipes"', "backdrop-filter: blur(26px)"]) assert.ok(css.includes(k), k);
   assert.ok(!/\.pp-bx \{[^}]*padding/.test(rd("papers/papers.css")) && !/\.rc-bx \{[^}]*padding/.test(rd("recipes/recipes.css")));
 });
-t("the home page has no separate Recipes pill any more: the switcher is the only way in (and its extra width never pushes the crowded header past 1280px)", () => {
+t("the home page has no separate Papers / Recipes pills any more: the switcher is the only way in (and its extra width never pushes the crowded header past 1280px)", () => {
   const app = rd("app.js"), css = rd("app.css");
-  assert.ok(!/rcEntry|syncRecipesEntry|rc-entry|RC_ENTRY/.test(app + css));
-  assert.ok(/syncPapersEntry\(\)/.test(app), "the public Papers pill stays");
+  assert.ok(!/rcEntry|syncRecipesEntry|rc-entry|RC_ENTRY|ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + css), "no #ppEntry / #rcEntry pills on /");
+  assert.ok(!/id="(pp|rc)Entry"/.test(rd("index.html")));
 });
 console.log("nav-switch tests ok (" + n + ")");

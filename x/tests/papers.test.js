@@ -60,10 +60,9 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   assert.ok(/Flags\.isAdmin|FL\.setAdmin/.test(src) && !/Flags\.on|FL\.on\(/.test(src), "papers.js only keeps the admin hint fresh for the brand switcher");
   assert.ok(/flags\.js\?v=4/.test(html) && /nav-switch\.js\?v=1/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
-  const entry = app.slice(app.indexOf("function syncPapersEntry"), app.indexOf("// preview \"recipes\""));
-  assert.ok(!entry.includes("Flags.") && entry.includes('href = "/papers/"') && !entry.includes("pp-e-dot"), "home /papers link shows for every visitor");
-  assert.ok(!/ppEntryTip: "[^"]*(preview|프리뷰)/i.test(app), "no (preview) wording on the link");
-  assert.ok(/app\.css\?v=54/.test(home) && /flags\.js\?v=4/.test(home) && /app\.js\?v=57/.test(home) && /app\.css\?v=54/.test(html));
+  assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
+  assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
+  assert.ok(/app\.css\?v=55/.test(home) && /flags\.js\?v=4/.test(home) && /app\.js\?v=58/.test(home) && /app\.css\?v=55/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -548,7 +547,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app\.css\?v=54/.test(html) && /papers\.css\?v=31/.test(html) && /papers\.js\?v=29/.test(html));
+  assert.ok(/\/app\.css\?v=55/.test(html) && /papers\.css\?v=31/.test(html) && /papers\.js\?v=29/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
