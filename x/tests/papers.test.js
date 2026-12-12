@@ -299,7 +299,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=25/.test(html) && /papers\.js\?v=24/.test(html));
+  assert.ok(/papers\.css\?v=26/.test(html) && /papers\.js\?v=25/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -399,6 +399,44 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=24/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=25/.test(html));
+});
+// ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
+t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  for (const k of ["detailHTML", "openId", "goList", "openEvidence(", "evMini", "figsHTML", "spreadHTML", "xpostHTML", "reproHTML", "evalHTML", "limitsHTML", "in-detail", "lastDetail", "fromList", 'data-pp="back"', 'data-pp="step"']) assert.ok(!src.includes(k), k);
+  assert.ok(!/#paper=\$\{/.test(src) && !src.includes('href="#paper='), "nothing links to #paper= any more");
+  for (const k of [".pp-detail", ".pp-dnav", ".pp-back", ".pp-art", ".pp-dtitle", ".in-detail", ".pp-kp", ".pp-abs", ".pp-lks"]) assert.ok(!css.includes(k), k);
+  for (const k of ["function openPosterEvidence", 'data-pp="psev"', "ps-evpanel"]) assert.ok(src.includes(k), k);
+});
+t("legacy #paper=<id> is rewritten to #car=<id> (replaceState) before the carousel hash is applied, on load and on hashchange", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  const lg = src.slice(src.indexOf("function legacyPaperHash"), src.indexOf("\n  }\n", src.indexOf("function legacyPaperHash")));
+  assert.ok(lg.includes("/^#paper=([\\w.\\-]+)/") && lg.includes("history.replaceState") && lg.includes('"#car=" + encodeURIComponent'), lg);
+  const rd = src.slice(src.indexOf("function render() {"), src.indexOf("\n  }\n", src.indexOf("function render() {")));
+  assert.ok(rd.indexOf("legacyPaperHash();") >= 0 && rd.indexOf("legacyPaperHash();") < rd.indexOf("applyCarHash();"), "render normalises before applying #car=");
+  assert.ok(/hashchange", \(\) => \{ closeOverlay\(true\); legacyPaperHash\(\); render\(\); \}/.test(src));
+});
+t("poster header: title, arXiv badge and read pills (arXiv · PDF · Hugging Face · Project) open the original paper in a new tab", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(art.includes('<h2 class="ps-title">${uRead ? `<a href="${esc(uRead)}" target="_blank" rel="noopener">'), "title links to arXiv (or PDF)");
+  assert.ok(art.includes("uRead = uArxiv || uPdf;"));
+  assert.ok(art.includes('<a class="ps-id ps-idl" href="${esc(uArxiv)}" target="_blank" rel="noopener"'), "arXiv badge is a link");
+  for (const k of ['["arxiv", uArxiv, t.arxiv]', '["pdf", uPdf, t.pdf]', '["hf", safeUrl(lk.hf), t.hfPage]', '["project", safeUrl(lk.project), t.project]', '.filter((x) => x[1])', 'target="_blank" rel="noopener">${k === "hf"', 'class="ps-rds"']) assert.ok(art.includes(k), k);
+  assert.ok(art.indexOf("pills.unshift(") < art.indexOf("const cp ="), "read pills come first in the pill row");
+  assert.ok(css.includes(".ps-rd ") && css.includes(".ps-rds") && css.includes("a.ps-idl"));
+});
+t("list view: a card click goes to that paper's carousel poster (#car=<id>); card actions sit above the card link", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const card = src.slice(src.indexOf("function cardHTML"), src.indexOf("function emptyHTML"));
+  assert.ok(card.includes('<a class="pp-hit" href="#car=${encodeURIComponent(p.id)}"') && card.includes("t.posterView"));
+  assert.ok(card.includes('actsHTML(p.id, "in-card")'));
+  assert.ok(/\.pp-acts\.in-card \{[^}]*z-index: 2/.test(css) && /\.pp-hit \{[^}]*z-index: 1/.test(css));
+  assert.ok(src.includes('posterView: "포스터 보기"') && src.includes('posterView: "View poster"'));
 });
 console.log(`papers: ${n} tests passed`);
