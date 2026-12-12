@@ -299,20 +299,26 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=22/.test(html) && /papers\.js\?v=21/.test(html));
+  assert.ok(/papers\.css\?v=23/.test(html) && /papers\.js\?v=22/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
+  const fnOf = (name) => src.slice(src.indexOf("function " + name), src.indexOf("\n  }\n", src.indexOf("function " + name)));
   const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
-  for (const k of ["function applyCarHash", "function syncHash", "#car=", "history.replaceState", 'data-pp="psshare"', "navigator.clipboard.writeText", "execCommand", "링크 복사", "Copy link", "포스터 전체 공유", "Share full poster", "복사됨", "Copied", "저장됨", "Saved", '"p/" + encodeURIComponent(p.id)', 'aria-haspopup="menu"']) assert.ok(src.includes(k), k);
+  for (const k of ["function applyCarHash", "function syncHash", "#car=", "history.replaceState", 'data-pp="psshare"', "navigator.clipboard.writeText", "execCommand", "링크 복사", "Copy link", "포스터 전체 공유", "Share full poster", "복사됨", "Copied", "저장됨", "Saved", '"p/" + encodeURIComponent(p.id)', 'aria-haspopup="dialog" aria-expanded']) assert.ok(src.includes(k), k);
   assert.ok(!/history\.pushState/.test(src));
   assert.ok(css.includes(".ps-share") && css.includes(".ps-copied"));
-  assert.ok(css.includes(".ps-smenu") && /backdrop-filter/.test(css.slice(css.indexOf(".ps-smenu"))) && css.includes('.ps-smi[data-st="busy"]'));
-  // popover: dismissed by outside pointerdown, Escape, paper navigation (psShow) and re-render; placed under the button, clamped to the viewport
-  const fnOf = (name) => src.slice(src.indexOf("function " + name), src.indexOf("\n  }\n", src.indexOf("function " + name)));
+  assert.ok(css.includes(".ps-shm") && css.includes(".ps-xc") && css.includes("aspect-ratio: 1200 / 630") && css.includes(".ps-xcmeta") && css.includes(".ps-shacts") && /backdrop-filter/.test(css.slice(css.indexOf(".ps-spanel"))) && css.includes('.ps-shb[data-st="busy"]'));
+  assert.ok(!css.includes(".ps-smenu"), "the text-only popover is gone");
+  // sheet: an X-style link preview (og card image + openpick.dev / title / one-liner strip), actions below; closed by backdrop, x, Escape, paper navigation (psShow) and re-render
+  const os = fnOf("openShare");
+  for (const k of ['role", "dialog', "ps-sbd", "ps-sx", "ps-xcimg", "ogImgUrl(p.id, lang)", 'ps-xdom">openpick.dev', "ps-xct", "ps-xco", "psShT", 'data-sm="link"', 'act("x", "a"']) assert.ok(os.includes(k), k);
+  assert.ok(os.indexOf("ps-xc") < os.indexOf("ps-shacts"), "preview card above the actions");
+  assert.ok(src.includes('"https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/"') && src.includes('(lang === "en" ? "-en" : "") + ".jpg?v=2"'));
+  for (const k of ["공유하기", "X에 공유", "Post on X", 'target="_blank" rel="noopener noreferrer"', '"https://x.com/intent/tweet?text=" + encodeURIComponent(xTextOf(p)) + "&url=" + encodeURIComponent(shareUrlOf(p))']) assert.ok(src.includes(k), k);
   assert.ok(fnOf("psShow").includes("closeShare()") && fnOf("render").includes("closeShare()"));
-  assert.ok(src.includes("if (shareMenu) { // the share popover owns the keyboard") && src.includes('if (e.key === "Escape") { e.preventDefault(); closeShare(true); }') && fnOf("openShare").includes('addEventListener("pointerdown"'));
-  assert.ok(/Math\.max\(10, Math\.min\(r\.right - w, vw - w - 10\)\)/.test(fnOf("placeShare")));
+  assert.ok(src.includes("if (shareMenu) { // the share sheet owns the keyboard") && src.includes('if (e.key === "Escape") { e.preventDefault(); closeShare(true); }') && os.includes('e.target.closest(".ps-sbd, .ps-sx")'));
+  assert.ok(fnOf("shareLink").includes("s.copied") && fnOf("shareLink").includes("IC.check") && !fnOf("shareLink").includes("closeShare"), "copy flips to Copied and keeps the preview open");
   // full poster: HF poster-img PNG as a File; Web Share with files when canShare says yes (AbortError ignored), else a Blob download
   assert.ok(src.includes('"https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/poster-img/"'));
   const sp = fnOf("sharePoster"), pf = fnOf("posterFile");

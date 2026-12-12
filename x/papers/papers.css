@@ -897,27 +897,71 @@ a.ps-ckr:hover { border-color: var(--line2); }
 .ps-copied { position: absolute; z-index: 8; right: 0; top: calc(100% + 6px); padding: 6px 13px; border-radius: 999px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #0b0b12; background: #7ee2a8; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .16s, transform .16s; }
 .ps-copied.bad { background: #ffb0a8; }
 .ps-copied.show { opacity: 1; transform: none; }
-/* share popover: fixed under the Share button (placed by placeShare, clamped to the viewport); Copy link / Share full poster */
-.ps-smenu { position: fixed; z-index: 60; top: 0; left: 0; width: min(300px, calc(100vw - 20px)); padding: 6px; display: grid; gap: 4px; border-radius: 18px; background: rgba(20, 20, 34, .78); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 22px 50px -14px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .06); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); opacity: 0; transform: translateY(-6px) scale(.98); transform-origin: top right; transition: opacity .16s ease-out, transform .18s cubic-bezier(.2, .9, .25, 1.1); }
-.ps-smenu.in { opacity: 1; transform: none; }
-.ps-smi { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 12px 9px 10px; border: 0; border-radius: 13px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .14s; }
-.ps-smi:hover, .ps-smi:focus-visible { background: rgba(255, 255, 255, .08); outline: none; }
-.ps-smi:focus-visible { box-shadow: inset 0 0 0 2px var(--acc); }
-.ps-smic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #d9dcff; background: rgba(143, 152, 255, .16); border: 1px solid rgba(143, 152, 255, .28); }
-.ps-smic .pp-i { width: 19px; height: 19px; }
-.ps-smt { min-width: 0; display: grid; gap: 2px; }
-.ps-smt b { font-size: 15.5px; line-height: 1.25; font-weight: 700; }
-.ps-smt small { font-size: 13px; line-height: 1.3; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ps-smi[data-st="ok"] .ps-smic { color: #0b0b12; background: #7ee2a8; border-color: #7ee2a8; }
-.ps-smi[data-st="ok"] small { color: #7ee2a8; }
-.ps-smi[data-st="bad"] small { color: #ffb0a8; }
-.ps-smi[data-st="ready"] small { color: #c9ceff; }
-.ps-smi[data-st="busy"] { cursor: progress; }
-.ps-smi[data-st="busy"] .ps-smic .pp-i { opacity: .25; }
-.ps-smi[data-st="busy"] .ps-smic { position: relative; }
-.ps-smi[data-st="busy"] .ps-smic::after { content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(217, 220, 255, .3); border-top-color: #d9dcff; animation: ps-spin .8s linear infinite; }
+/* share sheet: frosted dialog (reuses the jump sheet shell .ps-sheet/.ps-spanel) with an X-style link preview card
+   (1200x630 og image + domain / title / one-liner strip) and the actions below: Copy link, Post on X, Share full poster */
+.ps-spanel.ps-shpanel { width: min(540px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.ps-shbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 20px 20px; }
+.ps-xc { border-radius: 18px; overflow: hidden; background: #000; border: 1px solid rgb(47, 51, 54); box-shadow: 0 18px 44px -22px rgba(0, 0, 0, .9); }
+.ps-xcimg { position: relative; aspect-ratio: 1200 / 630; background: #16181c; overflow: hidden; }
+.ps-xcimg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(255, 255, 255, .03) 20%, rgba(255, 255, 255, .11) 50%, rgba(255, 255, 255, .03) 80%); background-size: 220% 100%; animation: ps-shim 1.4s linear infinite; }
+.ps-xcimg.ok::before, .ps-xcimg.bad::before { display: none; }
+.ps-xcimg img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .28s ease-out; }
+.ps-xcimg.ok img { opacity: 1; }
+@keyframes ps-shim { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.ps-xcmeta { display: grid; gap: 3px; padding: 11px 14px 12px; background: #000; border-top: 1px solid rgb(47, 51, 54); text-align: left; }
+.ps-xdom { font-size: 14px; line-height: 1.3; color: rgb(113, 118, 123); }
+.ps-xct { font-size: 15.5px; line-height: 1.35; font-weight: 600; color: rgb(231, 233, 234); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-xco { font-size: 14.5px; line-height: 1.35; color: rgb(113, 118, 123); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-shacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.ps-shb { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 58px; padding: 8px 13px 8px 10px; border-radius: 16px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .06); color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .16s, border-color .16s, transform .16s; }
+.ps-shb:hover { background: rgba(255, 255, 255, .11); border-color: rgba(255, 255, 255, .22); }
+.ps-shb:active { transform: scale(.985); }
+.ps-shb:focus-visible, .ps-shm .ps-sx:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ps-shb.wide { grid-column: 1 / -1; }
+.ps-shb.primary { background: #fff; color: #0b0b12; border-color: #fff; }
+.ps-shb.primary:hover { background: #f1f2ff; }
+.ps-shbic { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: #e7e9ea; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); }
+.ps-shb.primary .ps-shbic { color: #0b0b12; background: rgba(11, 11, 18, .08); border-color: rgba(11, 11, 18, .1); }
+.ps-shbic .pp-i { width: 19px; height: 19px; }
+.ps-shbic .ps-xl { width: 17px; height: 17px; }
+.ps-shbt { min-width: 0; display: grid; gap: 2px; }
+.ps-shbt b { font-size: 15.5px; line-height: 1.25; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-shbt small { font-size: 12.5px; line-height: 1.3; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-shb.primary .ps-shbt small { color: rgba(11, 11, 18, .62); }
+.ps-shb[data-st="ok"] .ps-shbic { color: #0b0b12; background: #7ee2a8; border-color: #7ee2a8; }
+.ps-shb[data-st="ok"] .ps-shbt b { color: #7ee2a8; }
+.ps-shb.primary[data-st="ok"] .ps-shbt b { color: #0b0b12; }
+.ps-shb[data-st="bad"] .ps-shbt small { color: #ffb0a8; }
+.ps-shb[data-st="ready"] .ps-shbt small { color: #c9ceff; }
+.ps-shb[data-st="busy"] { cursor: progress; }
+.ps-shb[data-st="busy"] .ps-shbic { position: relative; }
+.ps-shb[data-st="busy"] .ps-shbic .pp-i { opacity: .2; }
+.ps-shb[data-st="busy"] .ps-shbic::after { content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(217, 220, 255, .3); border-top-color: #d9dcff; animation: ps-spin .8s linear infinite; }
 @keyframes ps-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .ps-smenu { transition: none; } .ps-smi[data-st="busy"] .ps-smic::after { animation-duration: 2.4s; } }
+@media (max-width: 599px) {
+  .ps-spanel.ps-shpanel { width: 100%; max-height: 92vh; max-height: 92dvh; }
+  .ps-shbody { padding: 2px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 380px) {
+  .ps-shacts { gap: 8px; }
+  .ps-shb { gap: 8px; padding: 8px 9px 8px 8px; }
+  .ps-shbic { width: 34px; height: 34px; }
+  .ps-shbt b { font-size: 14.5px; }
+  .ps-shbt small { font-size: 12px; }
+}
+@media (max-width: 440px) { /* phones: subtitles wrap instead of being cut with an ellipsis */
+  .ps-shbt small { white-space: normal; overflow: visible; text-overflow: clip; word-break: keep-all; }
+  .ps-shb { padding-top: 9px; padding-bottom: 9px; }
+}
+/* short screens (landscape phones, small fold heights): tighten the sheet so the preview and all actions fit without scrolling */
+@media (max-height: 640px) {
+  .ps-shm .ps-shd { padding-top: 10px; padding-bottom: 8px; }
+  .ps-shbody { padding-bottom: 14px; }
+  .ps-xcmeta { padding: 8px 12px 9px; gap: 2px; }
+  .ps-shacts { margin-top: 12px; gap: 8px; }
+  .ps-shb { min-height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .ps-xcimg::before { animation: none; } .ps-xcimg img { transition: none; } .ps-shb[data-st="busy"] .ps-shbic::after { animation-duration: 2.4s; } }
 .ps-nav:disabled, .ps-cnt:disabled, .ps-side:disabled { opacity: .35; cursor: default; }
 .ps-cnt { flex: none; height: 28px; min-width: 62px; padding: 0 10px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; color: var(--ink3); background: rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; transition: background .15s; -webkit-tap-highlight-color: transparent; }
 .ps-cnt:hover:not(:disabled) { background: rgba(143, 152, 255, .24); }
