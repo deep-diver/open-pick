@@ -45,13 +45,24 @@ t("a row without axes falls back to its subtags and never throws", () => {
   assert.ok(P.matchGroup({ axes: ["eval_benchmarks".replace("eval_benchmarks", "eval_methodology")] }, "eval_benchmarks")); // underscore spelling tolerated
 });
 t("data URL is the public HF dataset file", () => { assert.ok(/^https:\/\/huggingface\.co\/datasets\/chansung\/open-pick-media\/resolve\/main\/papers\/papers\.jsonl$/.test(P.DATA_URL)); });
-t("papers is a preview flag: off for non-admins, on for admin + master", () => {
+t("papers is public: on for everyone (signed out, no admin, no master switch), not listed as a preview flag", () => {
   Flags._reset(); Flags.init("");
-  assert.strictEqual(Flags.REGISTRY.papers.stage, "preview");
-  Flags.setMaster(true); assert.strictEqual(Flags.on("papers"), false);
-  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("papers"), true);
-  Flags.setFlag("papers", false); assert.strictEqual(Flags.on("papers"), false);
+  assert.strictEqual(Flags.REGISTRY.papers.stage, "public");
+  assert.strictEqual(Flags.isAdmin(), false); assert.strictEqual(Flags.master(), false);
+  assert.strictEqual(Flags.on("papers"), true);
+  assert.ok(!Flags.list().some((f) => f.name === "papers"));
   Flags._reset();
+});
+t("papers page has no preview gate: no Flags, no is_admin call, no coming-soon view, public poster PNG url is cache-busted; home entry is not flag-gated", () => {
+  const fs = require("fs"), path = require("path"), rd = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const src = rd("papers/papers.js"), html = rd("papers/index.html"), app = rd("app.js"), home = rd("index.html");
+  assert.ok(!/Flags|is_admin|soonHTML|setGate|gate: "(wait|soon)"/.test(src), "papers.js has no gate");
+  assert.ok(!/flags\.js/.test(html), "papers/index.html does not load flags.js");
+  assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
+  const entry = app.slice(app.indexOf("function syncPapersEntry"), app.indexOf("// admin = a row in public.admins"));
+  assert.ok(!entry.includes("Flags.") && entry.includes('href = "/papers/"') && !entry.includes("pp-e-dot"), "home /papers link shows for every visitor");
+  assert.ok(!/ppEntryTip: "[^"]*(preview|프리뷰)/i.test(app), "no (preview) wording on the link");
+  assert.ok(/app\.css\?v=52/.test(home) && /flags\.js\?v=3/.test(home) && /app\.js\?v=55/.test(home) && /app\.css\?v=52/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -299,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=27/.test(html) && /papers\.js\?v=26/.test(html));
+  assert.ok(/papers\.css\?v=28/.test(html) && /papers\.js\?v=27/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -399,7 +410,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*flags\.js[\s\S]*papers\.js\?v=26/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers\.js\?v=27/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {

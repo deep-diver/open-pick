@@ -39,4 +39,5 @@ t("subscribers fire on change, unsubscribe works", () => {
   assert.strictEqual(c, 2); off(); Flags.setMaster(false); assert.strictEqual(c, 2);
 });
 t("list() only holds preview flags", () => { Flags.init(""); assert(Flags.list().every((f) => Flags.REGISTRY[f.name].stage === "preview")); });
+t("papers is a public flag: always on, never in the preview panel", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.papers.stage, "public"); assert.strictEqual(Flags.on("papers"), true); assert.ok(!Flags.list().some((f) => f.name === "papers")); });
 console.log("flags tests ok (" + n + ")");

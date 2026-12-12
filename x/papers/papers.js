@@ -1,6 +1,5 @@
-/* open-pick · /papers (preview flag "papers"): agentic AI research papers from Hugging Face Daily Papers, arXiv and X.
-   The page checks the signed-in session with the server (public.is_admin) and the "papers" preview flag; only then does it
-   download papers.jsonl. Everyone else gets a short "coming soon" note and no paper data.
+/* open-pick · /papers (public): agentic AI research papers from Hugging Face Daily Papers, arXiv and X.
+   No gate: every visitor (signed out or in) gets the papers at once. A stored session is only used for the cross-device sync of Like / Save / Dismiss.
    Data: papers/papers.jsonl in the HF dataset chansung/open-pick-media (one paper per line; schema in the collector runbook).
    Reading list: /papers/#list=<id>,<id>,... opens a shared list (only those papers, banner with Save all / BibTeX / Markdown); the Saved view copies the same link, BibTeX or Markdown.
    Deep link: /papers/#car=<arXiv id> opens the carousel on that paper's poster (a legacy #paper=<id> is rewritten to #car=<id>). Pure helpers (parse/sort/filter) are exported for node tests. */
@@ -381,11 +380,10 @@
   const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js";
   const SB_SRI = "sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV";
   const SB_AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
-  const Flags = root.Flags;
   const I = {
     ko: {
       doc: "논문 · open-pick", home: "홈",
-      eyebrow: "PAPERS · AGENTIC AI", title: "에이전틱 AI 논문", tag: "프리뷰",
+      eyebrow: "PAPERS · AGENTIC AI", title: "에이전틱 AI 논문", tag: "논문",
       sub: (n, d) => `Hugging Face Daily Papers, arXiv, X에서 모은 에이전트 연구 ${n}편${d ? ` · ${d} 업데이트` : ""}`,
       trending: "트렌딩", newest: "최신", all: "전체", sortLabel: "정렬", fltLabel: "큐레이션 축",
       loading: "논문을 불러오는 중…", err: "논문 목록을 못 불러왔어.", retry: "다시 시도", none: "이 주제의 논문이 아직 없어.",
@@ -418,12 +416,10 @@
       emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
       syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
       boxNote: (n, k) => `${k === "hidden" ? "버린" : "담은"} 논문 ${n}편`,
-      soonT: "준비 중이야", soonP: "에이전틱 AI 연구 논문을 모아 보는 페이지를 만들고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
-      soonAdmin: "관리자 계정이야. 홈의 동기화 창 > 프리뷰 기능에서 마스터 스위치와 ‘논문 페이지’를 켜면 보여.",
     },
     en: {
       doc: "Papers · open-pick", home: "Home",
-      eyebrow: "PAPERS · AGENTIC AI", title: "Agentic AI papers", tag: "Preview",
+      eyebrow: "PAPERS · AGENTIC AI", title: "Agentic AI papers", tag: "Papers",
       sub: (n, d) => `${n} agent research papers from Hugging Face Daily Papers, arXiv and X${d ? ` · updated ${d}` : ""}`,
       trending: "Trending", newest: "Newest", all: "All", sortLabel: "Sort", fltLabel: "Curation axis",
       loading: "Loading papers…", err: "Couldn't load the papers.", retry: "Try again", none: "No papers on this topic yet.",
@@ -456,8 +452,6 @@
       emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
       syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
       boxNote: (n, k) => `${n} ${k === "hidden" ? "dismissed" : "saved"} paper${n === 1 ? "" : "s"}`,
-      soonT: "Coming soon", soonP: "We're building a page that collects agentic AI research papers. It will open here when it's ready.", soonBtn: "Back to open-pick",
-      soonAdmin: "You're an admin. Turn on the master switch and “Papers page” under Sync > Preview features on the home page to see it.",
     },
   };
   function detectLang() {
@@ -503,11 +497,11 @@
   };
   IC.bm = svg('<path d="M7 3.8h10a1 1 0 0 1 1 1V20.2l-6-4-6 4V4.8a1 1 0 0 1 1-1z"/>');
   IC.undo = svg('<path d="M9.5 6.5L4.5 11.5l5 5"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>');
-  // gate: "wait" (checking the session), "open" (admin + flag), "soon" (everyone else)
+  // gate: always "open" (/papers is public)
   const VIEW_KEY = "openpick-papers-view";
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
-  const st = { spy: 0, gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", meta: null,
+  const st = { spy: 0, gate: "open", rows: null, err: "", loading: false, sort: "trend", grp: "", meta: null,
     view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", box: "", sig: "", list: null, listRaw: "" };
   const $view = () => document.getElementById("view");
 
@@ -569,7 +563,7 @@
   function headHTML(n, sub) {
     const t = T(); const d = st.meta ? fmtDate(st.meta.slice(0, 10)) : "";
     return `<header class="pp-head"><p class="eyebrow">${esc(t.eyebrow)}</p>
-      <h1>${esc(t.title)} <span class="pp-tag">${IC.flask}${esc(t.tag)}</span></h1>
+      <h1>${esc(t.title)}</h1>
       <p class="pp-sub">${esc(sub || t.sub(n, d))}</p></header>`;
   }
   // curation-axis chips (counts follow the box in view) + the Saved / Dismissed boxes, pinned to the right end
@@ -1145,7 +1139,7 @@
     return one ? t + "\n" + one : t;
   }
   const xIntentOf = (p) => "https://x.com/intent/tweet?text=" + encodeURIComponent(xTextOf(p)) + "&url=" + encodeURIComponent(shareUrlOf(p));
-  const posterImgUrl = (id, lang) => POSTER_IMG + encodeURIComponent(id) + "-" + (lang === "en" ? "en" : "ko") + ".png";
+  const posterImgUrl = (id, lang) => POSTER_IMG + encodeURIComponent(id) + "-" + (lang === "en" ? "en" : "ko") + ".png?v=2";
   const posterFiles = new Map(); // "<id>-<lang>" -> Promise<File>, prefetched when the sheet opens so navigator.share keeps the tap's user activation
   function posterFile(id, lang) {
     const k = id + "-" + lang;
@@ -1278,25 +1272,11 @@
     el.remove(); document.documentElement.classList.remove("ps-sheet-open");
     if (!quiet) { const b = from && document.contains(from) ? from : document.getElementById("psCnt"); if (b) b.focus({ preventScroll: true }); }
   }
-  function soonHTML() {
-    const t = T();
-    const admin = Flags && Flags.isAdmin();
-    return `<section class="pp-soon glass" role="status">
-      <div class="pp-soon-ic" aria-hidden="true">${IC.doc}</div>
-      <p class="eyebrow">OPEN-PICK · PAPERS</p>
-      <h1>${esc(t.soonT)}</h1>
-      <p class="pp-soon-p">${esc(t.soonP)}</p>
-      ${admin ? `<p class="pp-soon-a">${esc(t.soonAdmin)}</p>` : ""}
-      <a class="pp-btn" href="/">${IC.back}${esc(t.soonBtn)}</a>
-    </section>`;
-  }
   function render() {
     closeShare();
     const view = $view(); if (!view) return;
     closeSheet(true);
     document.body.dataset.gate = st.gate;
-    if (st.gate === "wait") { view.innerHTML = `<div class="pp-view"><div class="pp-gate-wait" aria-hidden="true"><i></i><i></i><i></i></div></div>`; return; }
-    if (st.gate === "soon") { view.innerHTML = `<div class="pp-view pp-view-soon">${soonHTML()}</div>`; return; }
     load();
     legacyPaperHash();
     applyListHash();
@@ -1638,8 +1618,6 @@
     });
     view.addEventListener("touchcancel", tswAbort);
   }
-  function setGate(g) { if (st.gate === g) return; st.gate = g; render(); }
-  function decide() { setGate(Flags && Flags.on("papers") ? "open" : "soon"); }
 
   // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기) ----------
   // Same model as the X explore view: Like toggles in place; Save toggles in place (a saved paper stays in the carousel and is collected under
@@ -1842,21 +1820,18 @@
       document.head.appendChild(s);
     });
   }
+  // /papers is public: nothing waits for the session. A stored session is only used to start the cross-device sync of the marks.
   async function verify() {
     let hasSession = false;
     try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
-    if (!hasSession) { Flags.setAdmin(false); return decide(); }
+    if (!hasSession) return;
     try {
       await loadLib();
       const c = root.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
       const { data } = await c.auth.getSession();
       const user = data && data.session && data.session.user;
-      if (!user) { Flags.setAdmin(false); return decide(); }
-      syStart(c, user);
-      const r = await c.rpc("is_admin");
-      if (!r.error) Flags.setAdmin(r.data === true, user.id); // unreachable: keep this browser's cached answer, like the home page
-    } catch (e) { /* offline: the cached answer stays */ }
-    decide();
+      if (user) syStart(c, user);
+    } catch (e) { /* offline: the marks stay local */ }
   }
 
   // ----- chrome: language toggle, home link -----
@@ -1972,13 +1947,9 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }
   function start() {
-    if (!Flags) { st.gate = "soon"; applyLang(); render(); return; }
-    Flags.init();
     applyLang();
     wire();
-    // a quiet placeholder until the server answers; no paper data is fetched before it says admin + flag on
     render();
-    Flags.subscribe(decide);
     verify();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

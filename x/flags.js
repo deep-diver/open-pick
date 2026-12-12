@@ -39,10 +39,11 @@
       desc_en: "Shows a small PREVIEW tab at the top edge, to check that the switch works."
     },
     // Papers page (/papers): agentic AI research papers from Hugging Face Daily Papers, arXiv and X
+    // public since 2026-12-12: always on for everyone (promoted from preview; the entry can be deleted once nothing calls Flags.on("papers"))
     "papers": {
-      stage: "preview",
+      stage: "public",
       ko: "논문 페이지", en: "Papers page",
-      desc_ko: "/papers 에서 에이전틱 AI 연구 논문을 모아 봐. 홈 위쪽에 바로가기가 생겨.",
+      desc_ko: "/papers 에서 에이전틱 AI 연구 논문을 모아 봐. 홈 위쪽에 바로가기가 있어.",
       desc_en: "Agentic AI research papers at /papers, with a shortcut at the top of the home page."
     }
   };
