@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>논문 · open-pick</title>
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="description" content="open-pick 논문: 에이전틱 AI 연구 논문 모음 (준비 중) · Agentic AI research papers (coming soon)." />
+  <meta name="description" content="open-pick 논문: 에이전틱 AI 연구 논문 모음 · Agentic AI research papers." />
   <meta name="theme-color" content="#06060b" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="open-pick" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="application-name" content="open-pick" />
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -34,5 +40,6 @@
   <main id="view" aria-live="polite"></main>
   <script src="/sync-core.js?v=22"></script>
   <script src="/papers/papers.js?v=27"></script>
+  <script>if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});</script>
 </body>
 </html>
