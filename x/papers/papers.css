@@ -47,6 +47,8 @@
 .pp-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--pp-bleed)); padding: 2px var(--pp-bleed) 4px; scroll-padding-inline: var(--pp-bleed); }
 .pp-chips::-webkit-scrollbar { display: none; }
 .pp-chip { flex: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 15px; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink2); background: rgba(255, 255, 255, .05); border: 1px solid var(--line); white-space: nowrap; transition: background .2s, color .2s, border-color .2s; }
+.pp-cs { display: none; }
+@media (max-width: 480px) { .pp-chips .pp-cl { display: none; } .pp-chips .pp-cs { display: inline; } .pp-chips .pp-chip { padding: 0 12px; gap: 6px; } }
 .pp-chip b { font-family: var(--f-disp); font-size: 13px; font-weight: 700; opacity: .6; font-variant-numeric: tabular-nums; }
 .pp-chip:hover { border-color: var(--line2); color: var(--ink); }
 .pp-chip.on { background: rgba(143, 152, 255, .2); border-color: rgba(143, 152, 255, .65); color: #fff; }
@@ -886,6 +888,15 @@ a.ps-ckr:hover { border-color: var(--line2); }
 .ps-nav { flex: none; width: 30px; height: 28px; border: 0; border-radius: 999px; display: grid; place-items: center; padding: 0; cursor: pointer; color: var(--ink2); background: transparent; transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent; }
 .ps-nav:hover { color: var(--ink); background: rgba(255, 255, 255, .1); }
 .ps-nav .pp-i { width: 16px; height: 16px; }
+.ps-shw { position: relative; flex: none; display: flex; align-items: center; }
+.ps-share { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 999px; cursor: pointer; color: var(--ink2); background: rgba(14, 14, 24, .72); border: 1px solid var(--line); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: background .15s, color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+.ps-share:hover { color: var(--ink); background: rgba(143, 152, 255, .24); }
+.ps-share .pp-i { width: 17px; height: 17px; }
+.ps-share.ok { color: #0b0b12; background: #7ee2a8; border-color: #7ee2a8; }
+.ps-share:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ps-copied { position: absolute; z-index: 8; right: 0; top: calc(100% + 6px); padding: 6px 13px; border-radius: 999px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; color: #0b0b12; background: #7ee2a8; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .16s, transform .16s; }
+.ps-copied.bad { background: #ffb0a8; }
+.ps-copied.show { opacity: 1; transform: none; }
 .ps-nav:disabled, .ps-cnt:disabled, .ps-side:disabled { opacity: .35; cursor: default; }
 .ps-cnt { flex: none; height: 28px; min-width: 62px; padding: 0 10px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; color: var(--ink3); background: rgba(255, 255, 255, .07); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; transition: background .15s; -webkit-tap-highlight-color: transparent; }
 .ps-cnt:hover:not(:disabled) { background: rgba(143, 152, 255, .24); }
@@ -953,6 +964,7 @@ a.ps-ckr:hover { border-color: var(--line2); }
   .ps-top { gap: 8px; }
   .ps-nav { width: 32px; }
   .ps-cnt { min-width: 56px; padding: 0 8px; }
+  .ps-share { width: 32px; height: 32px; }
   .ps-scroll { padding-bottom: 84px; scroll-padding-bottom: 84px; }
 }
 html.ps-sheet-open, html.ps-sheet-open body { overflow: hidden; }

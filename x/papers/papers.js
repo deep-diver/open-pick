@@ -40,23 +40,21 @@
     else a.sort((x, y) => (trendScore(y, now) - trendScore(x, now)) || (y.traction - x.traction) || (x.id < y.id ? 1 : -1));
     return a;
   }
-  // filter groups shown as chips; each maps to one or more stored subtags
+  // filter chips: "all" plus Chansung's three curation axes. Each row carries its axes (axes.json -> papers.jsonl "axes");
+  // a row without them falls back to its stored subtags so a chip never silently drops a paper.
   const GROUPS = [
-    { k: "benchmark", tags: ["benchmark", "evaluation"], ko: "벤치마크", en: "Benchmarks" },
-    { k: "coding", tags: ["coding-agent"], ko: "코딩 에이전트", en: "Coding agents" },
-    { k: "computer", tags: ["computer-use", "gui-agent", "web-agent", "mobile-agent"], ko: "컴퓨터·웹 사용", en: "Computer & web use" },
-    { k: "rl", tags: ["rl", "training", "training-env", "deployment"], ko: "강화학습·학습", en: "RL & training" },
-    { k: "safety", tags: ["safety"], ko: "안전", en: "Safety" },
-    { k: "memory", tags: ["memory", "long-horizon"], ko: "메모리·장기 작업", en: "Memory & long horizon" },
-    { k: "multi", tags: ["multi-agent"], ko: "멀티 에이전트", en: "Multi-agent" },
-    { k: "harness", tags: ["harness", "efficiency"], ko: "하네스·효율", en: "Harness & efficiency" },
-    { k: "research", tags: ["research-agent", "deep-research", "science-agent", "self-improvement"], ko: "연구·딥리서치", en: "Research agents" },
-    { k: "tools", tags: ["tool-use", "skills"], ko: "도구·스킬", en: "Tools & skills" },
+    { k: "all", ko: "전체", en: "All", kos: "전체", ens: "All" },
+    { k: "research_agents", axis: "research-agent", tags: ["research-agent", "deep-research", "science-agent"], ko: "리서치 에이전트", en: "Research Agents", kos: "리서치", ens: "Research" },
+    { k: "eval_benchmarks", axis: "eval-methodology", tags: ["benchmark", "evaluation"], ko: "평가·벤치마크", en: "Evaluation", kos: "평가", ens: "Eval" },
+    { k: "rsi", axis: "rsi", tags: ["self-improvement"], ko: "자가개선(RSI)", en: "RSI", kos: "RSI", ens: "RSI" },
   ];
+  const axisKey = (a) => String(a || "").trim().toLowerCase().replace(/_/g, "-");
   function matchGroup(p, k) {
-    if (!k) return true;
+    if (!k || k === "all") return true;
     const g = GROUPS.find((x) => x.k === k);
-    return !!g && p.subtags.some((t) => g.tags.includes(t));
+    if (!g || !g.axis) return false;
+    if (Array.isArray(p.axes) && p.axes.length) return p.axes.some((a) => axisKey(a) === g.axis);
+    return (p.subtags || []).some((t) => g.tags.includes(t));
   }
   function groupCounts(list) {
     const c = {}; for (const g of GROUPS) c[g.k] = list.filter((p) => matchGroup(p, g.k)).length; return c;
@@ -313,7 +311,7 @@
       doc: "논문 · open-pick", home: "홈",
       eyebrow: "PAPERS · AGENTIC AI", title: "에이전틱 AI 논문", tag: "프리뷰",
       sub: (n, d) => `Hugging Face Daily Papers, arXiv, X에서 모은 에이전트 연구 ${n}편${d ? ` · ${d} 업데이트` : ""}`,
-      trending: "트렌딩", newest: "최신", all: "전체", sortLabel: "정렬", fltLabel: "주제",
+      trending: "트렌딩", newest: "최신", all: "전체", sortLabel: "정렬", fltLabel: "큐레이션 축",
       loading: "논문을 불러오는 중…", err: "논문 목록을 못 불러왔어.", retry: "다시 시도", none: "이 주제의 논문이 아직 없어.",
       authors: (a, n) => (n > a.length ? `${a.join(", ")} 외 ${n - a.length}명` : a.join(", ")),
       hf: "HF 추천", xl: "X 좋아요", code: "코드", back: "목록으로", summary: "한눈에 보기",
@@ -342,7 +340,7 @@
       doc: "Papers · open-pick", home: "Home",
       eyebrow: "PAPERS · AGENTIC AI", title: "Agentic AI papers", tag: "Preview",
       sub: (n, d) => `${n} agent research papers from Hugging Face Daily Papers, arXiv and X${d ? ` · updated ${d}` : ""}`,
-      trending: "Trending", newest: "Newest", all: "All", sortLabel: "Sort", fltLabel: "Topic",
+      trending: "Trending", newest: "Newest", all: "All", sortLabel: "Sort", fltLabel: "Curation axis",
       loading: "Loading papers…", err: "Couldn't load the papers.", retry: "Try again", none: "No papers on this topic yet.",
       authors: (a, n) => (n > a.length ? `${a.join(", ")} +${n - a.length} more` : a.join(", ")),
       hf: "HF upvotes", xl: "X likes", code: "Code", back: "Back to list", summary: "In short",
@@ -399,6 +397,7 @@
     scope: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
     warn: svg('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>'),
     chev: svg('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
+    share: svg('<path d="M10 14a3.6 3.6 0 0 0 5.1 0l3.4-3.4a3.6 3.6 0 0 0-5.1-5.1l-1 1"/><path d="M14 10a3.6 3.6 0 0 0-5.1 0l-3.4 3.4a3.6 3.6 0 0 0 5.1 5.1l1-1"/>'), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
     ev: svg('<path d="M4 5.5h10M4 10h7"/><path d="M13.5 13.5l2.2-6.5 6 6-6.5 2.2z" fill="currentColor" stroke-width="1.2"/><path d="M4 14.5h5M4 19h11"/>'),
     grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
@@ -412,7 +411,7 @@
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { spy: 0, gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
-    view: savedView, ci: 0, carMedia: "fig1", ps: 0 };
+    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "" };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -425,6 +424,27 @@
   }
   const openId = () => { const m = (location.hash || "").match(/^#paper=([\w.\-]+)/); return m ? decodeURIComponent(m[1]) : ""; };
   const cur = () => (st.rows ? sortPapers(st.rows.filter((p) => matchGroup(p, st.grp)), st.sort === "new" ? "new" : "trend") : []);
+  const carId = () => { const m = (location.hash || "").match(/^#car=([\w.\-]+)/); return m ? decodeURIComponent(m[1]) : ""; };
+  // deep link: #car=<id> opens the carousel on that poster; while the carousel is shown the hash follows the poster (replaceState, so Back history stays clean)
+  function applyCarHash() {
+    const cid = carId(); if (!cid || cid === st.carHash) return;
+    st.view = "car";
+    if (!st.rows) return;
+    st.carHash = cid;
+    let list = cur(), i = list.findIndex((p) => p.id === cid);
+    if (i < 0 && st.rows.some((p) => p.id === cid)) { st.grp = ""; list = cur(); i = list.findIndex((p) => p.id === cid); } // a shared link never hides its poster behind a filter
+    if (i >= 0) { st.ci = i; st.ps = 0; st.spy = 0; }
+  }
+  function syncHash() {
+    if (!st.rows) return;
+    if (openId()) { st.carHash = ""; return; }
+    const cid = carId();
+    if (st.view === "car") {
+      const l = cur(); if (!l.length) return;
+      const p = l[mod(st.ci, l.length)]; st.carHash = p.id;
+      if (cid !== p.id) history.replaceState(history.state, "", location.pathname + location.search + "#car=" + encodeURIComponent(p.id));
+    } else if (cid) { st.carHash = ""; history.replaceState(history.state, "", location.pathname + location.search); }
+  }
 
   function headHTML(n, sub) {
     const t = T(); const d = st.meta ? fmtDate(st.meta.slice(0, 10)) : "";
@@ -435,8 +455,8 @@
   function controlsHTML(all) {
     const t = T(), c = groupCounts(all);
     const sort = `<div class="seg pp-sort" role="group" aria-label="${esc(t.sortLabel)}">${[["trend", t.trending], ["new", t.newest]].map(([k, l]) => `<button type="button" data-pp="sort" data-v="${k}" class="${st.sort === k ? "on" : ""}" aria-pressed="${st.sort === k}">${esc(l)}</button>`).join("")}</div>`;
-    const chips = [`<button type="button" class="pp-chip ${!st.grp ? "on" : ""}" data-pp="grp" data-v="" aria-pressed="${!st.grp}">${esc(t.all)}<b>${all.length}</b></button>`]
-      .concat(GROUPS.filter((g) => c[g.k]).map((g) => `<button type="button" class="pp-chip ${st.grp === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${st.grp === g.k}">${esc(g[LANG])}<b>${c[g.k]}</b></button>`));
+    const on = st.grp || "all";
+    const chips = GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`);
     const vw = `<div class="seg pp-sort pp-vw" role="group" aria-label="${esc(t.viewLabel)}">${[["list", t.viewList, IC.list], ["car", t.viewCar, IC.car]].map(([k, l, ic]) => `<button type="button" data-pp="view" data-v="${k}" class="${st.view === k ? "on" : ""}" aria-pressed="${st.view === k}">${ic}<span>${esc(l)}</span></button>`).join("")}</div>`;
     return `<div class="pp-ctl"><div class="pp-segs">${vw}${sort}</div><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chips.join("")}</div></div>`;
   }
@@ -581,7 +601,7 @@
       evAria: (ti, n) => `${ti} 근거 ${n}개 보기`, evSec: (n, ti) => `${["①", "②", "③", "④"][n - 1]} ${ti}의 근거`, evLim: "저자가 밝힌 한계",
       steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], stepsS: ["전체", "구성", "주장", "평가", "한계"],
       jumpT: "논문 바로가기", jumpOpen: "논문 목록 열기", jumpClose: "닫기", goP: (i, ti) => `${i}번 논문 · ${ti}`, prevTo: "이전", nextTo: "다음",
-      prevP: "이전 논문", nextP: "다음 논문", papersL: "논문 이동", stepsLabel: "포스터 섹션",
+      prevP: "이전 논문", nextP: "다음 논문", shareL: "포스터 링크 복사", copied: "복사됨", copyFail: "복사 실패", papersL: "논문 이동", stepsLabel: "포스터 섹션",
       cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계",
       rpT: "재현성 체크", rpYes: "공개", rpProm: "공개 예정", rpNo: "명시 없음",
     },
@@ -589,7 +609,7 @@
       evAria: (ti, n) => `Show ${n} pieces of evidence for ${ti}`, evSec: (n, ti) => `Evidence for ${["①", "②", "③", "④"][n - 1]} ${ti}`, evLim: "Author-stated limitation",
       steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], stepsS: ["All", "Setup", "Claims", "Eval", "Limits"],
       jumpT: "Jump to a paper", jumpOpen: "Open the paper list", jumpClose: "Close", goP: (i, ti) => `Paper ${i} · ${ti}`, prevTo: "Prev", nextTo: "Next",
-      prevP: "Previous paper", nextP: "Next paper", papersL: "Paper navigation", stepsLabel: "Poster sections",
+      prevP: "Previous paper", nextP: "Next paper", shareL: "Copy poster link", copied: "Copied", copyFail: "Copy failed", papersL: "Paper navigation", stepsLabel: "Poster sections",
       cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations",
       rpT: "Reproducibility checklist", rpYes: "Public", rpProm: "Promised", rpNo: "Not stated",
     },
@@ -810,6 +830,7 @@
           <button type="button" class="ps-cnt" id="psCnt" data-pp="psjumpopen" aria-haspopup="dialog" aria-label="${esc(s.jumpOpen + " · " + s.cnt(st.ci + 1, n))}"${dis}><b>${st.ci + 1}</b> / ${n}</button>
           <button type="button" class="ps-nav" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}</button>
         </div>
+        <div class="ps-shw"><button type="button" class="ps-share" id="psShare" data-pp="psshare" aria-label="${esc(s.shareL)}" title="${esc(s.shareL)}">${IC.share}</button><span class="ps-copied" id="psCopied" role="status" aria-live="polite"></span></div>
       </div>
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
       <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
@@ -878,7 +899,34 @@
     psPaint(false);
     const post = document.querySelector(".ps-poster");
     if (post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    syncHash();
     if (d && (inFl || inPn)) { const b = document.querySelector(inFl ? `.ps-side[data-d="${d}"]` : `.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
+  }
+  // 1-click share: copies the poster's share page (rich link-preview card, redirects to #car=<id>), the button shows a check and a short "Copied" pill
+  let shareTimer = 0;
+  function copyText(txt) {
+    return new Promise((res) => {
+      const fb = () => {
+        try {
+          const ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+          document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+          const ok = document.execCommand && document.execCommand("copy"); ta.remove(); res(!!ok);
+        } catch (e) { res(false); }
+      };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(() => res(true), fb); return; } } catch (e) { /* fall through */ }
+      fb();
+    });
+  }
+  function psShare() {
+    const p = posterPaper(); if (!p) return;
+    const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "p/" + encodeURIComponent(p.id) + "/" + (LANG === "en" ? "en/" : ""); // static share page: og:image card, then redirects to #car=<id>
+    copyText(url).then((ok) => {
+      const b = document.getElementById("psShare"), pill = document.getElementById("psCopied"), s = pst(); if (!b || !pill) return;
+      clearTimeout(shareTimer);
+      b.classList.toggle("ok", ok); b.innerHTML = ok ? IC.check : IC.share;
+      pill.textContent = ok ? s.copied : s.copyFail; pill.classList.toggle("bad", !ok); pill.classList.add("show");
+      shareTimer = setTimeout(() => { const b2 = document.getElementById("psShare"), p2 = document.getElementById("psCopied"); if (b2) { b2.classList.remove("ok"); b2.innerHTML = IC.share; } if (p2) p2.classList.remove("show"); }, 1600);
+    });
   }
   function psPaper(d) { const n = posterList().length; if (n < 2) return; psShow(st.ci + d, d); }
   function psJump(i) { psShow(i, 0); }
@@ -1013,6 +1061,7 @@
     if (st.gate === "soon") { view.innerHTML = `<div class="pp-view pp-view-soon">${soonHTML()}</div>`; return; }
     load();
     const id = openId();
+    if (!id) applyCarHash();
     const p = id && st.rows ? st.rows.find((r) => r.id === id) : null;
     const changed = id !== st.lastDetail;
     if (changed) st.absOpen = false;
@@ -1025,6 +1074,7 @@
     if (p) document.title = `${p.title} · open-pick`;
     else document.title = T().doc;
     mountCar();
+    syncHash();
   }
   // ---------- overlays: evidence pop-out and figure lightbox (attached to <body>, outside the re-rendered view) ----------
   let ovl = null;
@@ -1367,7 +1417,7 @@
       const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
       const a = el.dataset.pp;
       if (a === "sort") { st.sort = el.dataset.v; st.ci = 0; st.ps = 0; render(); }
-      else if (a === "grp") { st.grp = el.dataset.v; st.ci = 0; st.ps = 0; render(); }
+      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.ci = 0; st.ps = 0; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "abs") { st.absOpen = !st.absOpen; render(); }
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
@@ -1375,6 +1425,7 @@
       else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps ? 0 : k); }
       else if (a === "psev") { e.stopPropagation(); openPosterEvidence(+el.dataset.s, el); }
       else if (a === "pspaper") { psPaper(+el.dataset.d); }
+      else if (a === "psshare") { psShare(); }
       else if (a === "psjump") { psJump(+el.dataset.i); }
       else if (a === "psjumpopen") { openSheet(el); }
       else if (a === "cmedia") { setMedia(el.dataset.v === "concept" ? "concept" : "fig1"); }

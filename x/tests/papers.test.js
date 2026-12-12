@@ -24,12 +24,25 @@ t("trending weighs traction against age", () => {
   assert.ok(P.trendScore(r[0], now) > 0);
   assert.notStrictEqual(P.sortPapers(r, "trend", now), r); // a copy, input untouched
 });
-t("topic groups map to stored subtags", () => {
-  const p = { subtags: ["gui-agent", "benchmark"] };
-  assert.ok(P.matchGroup(p, "computer")); assert.ok(P.matchGroup(p, "benchmark")); assert.ok(!P.matchGroup(p, "safety")); assert.ok(P.matchGroup(p, ""));
-  const c = P.groupCounts([p, { subtags: ["safety"] }]);
-  assert.strictEqual(c.computer, 1); assert.strictEqual(c.safety, 1); assert.strictEqual(c.coding, 0);
+t("filter chips are all + the three curation axes, matched on the row's axes", () => {
+  assert.deepStrictEqual(P.GROUPS.map((g) => g.k), ["all", "research_agents", "eval_benchmarks", "rsi"]);
+  assert.deepStrictEqual(P.GROUPS.map((g) => g.ko), ["전체", "리서치 에이전트", "평가·벤치마크", "자가개선(RSI)"]);
+  assert.deepStrictEqual(P.GROUPS.map((g) => g.en), ["All", "Research Agents", "Evaluation", "RSI"]);
+  const a = { axes: ["research-agent", "eval-methodology", "rsi"], subtags: ["safety"] }, b = { axes: ["rsi"], subtags: ["benchmark"] }, c = { axes: ["eval-methodology"], subtags: [] };
+  assert.ok(P.matchGroup(a, "research_agents") && P.matchGroup(a, "eval_benchmarks") && P.matchGroup(a, "rsi"));
+  assert.ok(P.matchGroup(b, "rsi") && !P.matchGroup(b, "eval_benchmarks") && !P.matchGroup(b, "research_agents")); // axes win over subtags
+  assert.ok(P.matchGroup(c, "") && P.matchGroup(c, "all") && !P.matchGroup(c, "nope"));
+  const n = P.groupCounts([a, b, c]);
+  assert.deepStrictEqual(n, { all: 3, research_agents: 1, eval_benchmarks: 2, rsi: 2 });
   assert.strictEqual(P.tagLabel("rl", "en"), "RL"); assert.strictEqual(P.tagLabel("unknown-tag", "ko"), "unknown-tag");
+});
+t("a row without axes falls back to its subtags and never throws", () => {
+  const old = { subtags: ["benchmark", "research-agent"] };
+  assert.ok(P.matchGroup(old, "eval_benchmarks") && P.matchGroup(old, "research_agents") && !P.matchGroup(old, "rsi"));
+  assert.ok(P.matchGroup({ axes: [], subtags: ["self-improvement"] }, "rsi"));
+  assert.ok(!P.matchGroup({}, "rsi") && P.matchGroup({}, "all"));
+  assert.strictEqual(P.groupCounts([{}, old]).all, 2);
+  assert.ok(P.matchGroup({ axes: ["eval_benchmarks".replace("eval_benchmarks", "eval_methodology")] }, "eval_benchmarks")); // underscore spelling tolerated
 });
 t("data URL is the public HF dataset file", () => { assert.ok(/^https:\/\/huggingface\.co\/datasets\/chansung\/open-pick-media\/resolve\/main\/papers\/papers\.jsonl$/.test(P.DATA_URL)); });
 t("papers is a preview flag: off for non-admins, on for admin + master", () => {
@@ -286,6 +299,29 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=20/.test(html) && /papers\.js\?v=19/.test(html));
+  assert.ok(/papers\.css\?v=21/.test(html) && /papers\.js\?v=20/.test(html));
+});
+t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  for (const k of ["function applyCarHash", "function syncHash", "#car=", "history.replaceState", 'data-pp="psshare"', "navigator.clipboard.writeText", "execCommand", "포스터 링크 복사", "Copy poster link", "복사됨", "Copied", '"p/" + encodeURIComponent(p.id)']) assert.ok(src.includes(k), k);
+  assert.ok(!/history\.pushState/.test(src));
+  assert.ok(css.includes(".ps-share") && css.includes(".ps-copied"));
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(!art.includes("psshare") && !art.includes("IC.share") && !art.includes("<svg") && !art.includes("<img"));
+  const top = src.slice(src.indexOf('<div class="ps-top">'), src.indexOf('<div class="ps-scroll"'));
+  assert.ok(top.includes("ps-pn") && top.includes("ps-share") && top.indexOf("ps-pn") < top.indexOf("ps-share"));
+});
+t("share pages papers/p/<id>/: og card (1200x630 jpg on HF), twitter summary_large_image, instant redirect to /papers/#car=<id>", () => {
+  const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "papers", "p");
+  const ids = fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => fs.statSync(path.join(dir, x)).isDirectory()) : [];
+  assert.ok(ids.length >= 1);
+  for (const id of ids) for (const [sub, go] of [["", "../../#car=" + id], ["en", "../../../?lang=en#car=" + id]]) {
+    const h = fs.readFileSync(path.join(dir, id, sub, "index.html"), "utf8");
+    const img = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/" + id + ".jpg";
+    for (const k of ['property="og:image" content="' + img + '"', 'name="twitter:image" content="' + img + '"', 'og:image:width" content="1200"', 'og:image:height" content="630"', 'name="twitter:card" content="summary_large_image"',
+      'name="twitter:title"', 'name="twitter:description"', 'property="og:title"', 'property="og:description"', 'http-equiv="refresh" content="0; url=' + go + '"', 'location.replace("' + go + '")']) assert.ok(h.includes(k), id + " " + sub + " " + k);
+    assert.ok(!/content="">/.test(h));
+  }
 });
 console.log(`papers: ${n} tests passed`);
