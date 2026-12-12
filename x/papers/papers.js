@@ -370,7 +370,76 @@
     if (!(lineH > 0) || !(avail > 0)) return 0;
     return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
   }
-  const core = { parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  // ---------- header utilities: Buy Me a Coffee, Sync, Help (pure parts; node-tested) ----------
+  const BMC_URL = "https://buymeacoffee.com/chansung";
+  const RET_KEY = "openpick-papers-return";
+  // Same pattern as the home page (redirectTo = origin + pathname), normalised to the /papers/ directory URL so the login comes back here
+  function oauthRedirectTo(loc) {
+    const p = String((loc && loc.pathname) || "/papers/");
+    return String((loc && loc.origin) || "") + (/^\/papers(\/|$)/.test(p) ? "/papers/" : p);
+  }
+  // the OAuth round trip drops the #hash: only a poster link or a reading-list link is ever put back, nothing else
+  function safeReturnHash(h) {
+    h = String(h || "");
+    if (/^#car=[\w.\-]{1,64}$/.test(h)) return h;
+    if (/^#list=[\d.,]{1,1200}$/.test(h)) return h;
+    return "";
+  }
+  const markCounts = (m) => ({ liked: Object.keys((m && m.liked) || {}).length, saved: Object.keys((m && m.saved) || {}).length, hidden: Object.keys((m && m.hidden) || {}).length });
+  const CHROME_I18N = {
+    ko: {
+      bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", syncLabel: "동기화", close: "닫기", helpBtn: "사용법 보기",
+      syTitle: "기기끼리 이어 보기",
+      syLead: "GitHub나 Google로 로그인하면 폰에서 누른 공감·담기·버리기가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
+      syLeadIn: "로그인돼 있어. 홈에서 쓰는 계정과 같아서, 이 계정으로 연 모든 기기가 같은 표시를 공유해.",
+      stLiked: "공감", stSaved: "담은 논문", stHidden: "버린 논문",
+      syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…",
+      syPrivacy: "저장되는 건 공감·담기·버리기 표시뿐이야. 홈의 동기화와 같은 계정을 쓰니까 어느 쪽에서 로그인해도 이어져.",
+      syNow: "지금 동기화", syLogout: "로그아웃",
+      syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
+      syDone: (t) => "동기화됨 · " + t + " KST", syDoneNow: "동기화됨",
+      syWelcome: "로그인했어. 표시를 합쳤어", syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.",
+      syNotReadyGoogle: "Google 로그인이 아직 준비 중이야. 그동안은 GitHub로 로그인하거나 이 브라우저에 저장하면 돼.",
+      syNotReady: "GitHub 로그인이 아직 준비 중이야. 그동안은 이 브라우저에 저장돼.",
+      syNeedNet: "인터넷 연결을 확인하고 다시 눌러줘.", syLoginFail: "로그인을 끝내지 못했어. 잠시 뒤 다시 해봐.",
+      hpTitle: "논문 모아 보기, 이렇게 써", hpLead: "에이전틱 AI 논문을 매일 골라서 보여주는 곳이야.",
+      hpRows: [
+        ["axes", "딱 세 가지 주제만", "리서치 에이전트 · 평가·벤치마크 방법론 · 자가개선(RSI). 서베이 논문은 빼."],
+        ["daily", "매일 새로 채워", "하루에 많아야 5편이고, 맞는 논문이 없으면 억지로 채우지 않아."],
+        ["marks", "공감 · 담기 · 버리기", "담은 논문은 '담은 논문'에 모이고, 버린 논문은 목록에서 빠져. 버린 논문도 언제든 되돌릴 수 있어."],
+        ["sync", "기기끼리 이어 보기", "위쪽 동기화에서 GitHub나 Google로 로그인하면 폰과 노트북이 같은 표시를 써. 로그인 안 해도 이 브라우저에 저장돼."],
+        ["share", "공유하고 내보내기", "담은 논문 탭에서 리딩 리스트 링크를 공유하거나 BibTeX·Markdown으로 복사해. 포스터는 공유 버튼에서 링크나 PNG로 가져가."],
+        ["keys", "단축키", "← → 논문 넘기기 · 1–4 포스터 섹션 · 0 처음으로"],
+      ],
+    },
+    en: {
+      bmc: "Buy me a coffee", bmcShort: "Coffee", syncLabel: "Sync", close: "Close", helpBtn: "How to use",
+      syTitle: "Pick up on any device",
+      syLead: "Sign in with GitHub or Google and the likes, saves and dismissals you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
+      syLeadIn: "You're signed in. It's the same account as on the home page, so every device using it shares the same marks.",
+      stLiked: "Liked", stSaved: "Saved", stHidden: "Dismissed",
+      syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…",
+      syPrivacy: "Only your like, save and dismiss marks are stored. It's the same account as the home page's Sync, so signing in on either one carries over.",
+      syNow: "Sync now", syLogout: "Sign out",
+      syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
+      syDone: (t) => "Synced · " + t + " KST", syDoneNow: "Synced",
+      syWelcome: "Signed in. Your marks are merged", syBye: "Signed out. The marks in this browser stay put.",
+      syNotReadyGoogle: "Google sign-in isn't switched on yet. Until then, sign in with GitHub or keep your marks in this browser.",
+      syNotReady: "GitHub sign-in isn't switched on yet. Until then your marks stay in this browser.",
+      syNeedNet: "Check your connection and try again.", syLoginFail: "Couldn't finish signing in. Please try again in a moment.",
+      hpTitle: "How to use Papers", hpLead: "A daily pick of agentic AI papers.",
+      hpRows: [
+        ["axes", "Just three topics", "Research Agents · Evaluation and benchmark methodology · Recursive self-improvement (RSI). No survey papers."],
+        ["daily", "Refreshed every day", "At most 5 papers a day, and never padded: if nothing fits, nothing is added."],
+        ["marks", "Like · Save · Dismiss", "Saved papers collect under Saved, dismissed ones leave the list. You can restore a dismissed paper any time."],
+        ["sync", "Pick up on any device", "Sign in with GitHub or Google under Sync and your phone and laptop share the same marks. Without signing in they stay in this browser."],
+        ["share", "Share and export", "On the Saved tab, share a reading-list link or copy it as BibTeX or Markdown. From a poster's share button, grab the link or the PNG."],
+        ["keys", "Shortcuts", "← → switch paper · 1–4 poster sections · 0 back to the top"],
+      ],
+    },
+  };
+
+  const core = { BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -1626,7 +1695,7 @@
   // Storage: localStorage (works signed out), plus cross-device sync through public.paper_state (see the sync section below).
   const MK_KEY = "openpick-papers-marks-v1";
   let mk = (() => { try { return normMarks(JSON.parse(localStorage.getItem(MK_KEY) || "null")); } catch (e) { return emptyMarks(); } })();
-  function marksStore() { try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* quota or private mode */ } syNote(); }
+  function marksStore() { try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* quota or private mode */ } syNote(); hdrPaint(); }
   const actLabel = (k, on) => { const t = T(); return k === "like" ? t.like : k === "save" ? (on ? t.saveOn : t.save) : on ? t.hideOn : t.hide; };
   const ACT_IC = { like: () => IC.heart, save: () => IC.bm, hide: () => IC.x };
   function actBtn(k, id) {
@@ -1740,8 +1809,8 @@
     else { sy.doc = SyncCore.applyLocal(SyncCore.emptyDoc(), syView(), Date.now(), { legacy: true }).doc; syStore(); }
   }
   const syLabel = () => { const t = T(); return !sy.user ? t.syLocal : sy.status === "syncing" ? t.syBusy : sy.status === "offline" ? t.syOff : sy.status === "error" ? t.syErr : t.syDone; };
-  function syPaint() { document.querySelectorAll(".pp-bn-sy").forEach((el) => { el.textContent = syLabel(); el.className = "pp-bn-sy sy-" + sy.status; }); }
-  function sySet(v) { sy.status = v; syPaint(); }
+  function syPaint() { document.querySelectorAll(".pp-bn-sy").forEach((el) => { el.textContent = syLabel(); el.className = "pp-bn-sy sy-" + sy.status; }); hdrPaint(); }
+  function sySet(v) { sy.status = v; syPaint(); if (v === "synced" && sy.welcome) { sy.welcome = false; toast(CH().syWelcome); } }
   function sySchedule(ms) { clearTimeout(sy.pushT); sy.pushT = setTimeout(syCycle, ms); }
   // called after every local change
   function syNote() {
@@ -1757,7 +1826,7 @@
     const v = SyncCore.project(merged), keys = (m) => Object.keys(m).sort().join(",");
     let ch = false;
     for (const f of ["liked", "saved", "hidden"]) if (keys(mk[f]) !== keys(v[f])) { mk[f] = v[f]; ch = true; }
-    if (ch) { mk = normMarks(mk); try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* ignore */ } marksChanged(); }
+    if (ch) { mk = normMarks(mk); try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* ignore */ } marksChanged(); hdrPaint(); }
   }
   async function syCycle() {
     if (!SyncCore || !sy.client || !sy.user) return;
@@ -1785,6 +1854,7 @@
       sy.fails = 0; sy.lastSync = Date.now(); syStore(); sySet("synced");
       if (!SyncCore.same(sy.doc, pushed)) sy.again = true; // edits made while we were talking to the server
     } catch (e) {
+      if (!sy.user) return; // signed out while the request was in flight
       sy.fails++;
       const off = (typeof navigator !== "undefined" && navigator.onLine === false) || /fetch|network|load failed/i.test(String((e && e.message) || e));
       sySet(off ? "offline" : "error");
@@ -1806,11 +1876,158 @@
           clearTimeout(t); t = setTimeout(syCycle, 400);
         }).subscribe();
     } catch (e) { sy.channel = null; }
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - sy.lastPull > 4000) { sy.lastPull = Date.now(); syCycle(); } });
-    root.addEventListener("online", () => syCycle());
+    if (!sy.bound) {
+      sy.bound = true;
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && sy.user && Date.now() - sy.lastPull > 4000) { sy.lastPull = Date.now(); syCycle(); } });
+      root.addEventListener("online", () => syCycle());
+    }
+  }
+  // sign-out: stop the Realtime channel and the retry timers; the marks in this browser (localStorage) are left exactly as they are
+  function syStop() {
+    clearTimeout(sy.pushT); clearTimeout(sy.retryT);
+    try { if (sy.channel && sy.client && sy.client.removeChannel) sy.client.removeChannel(sy.channel); } catch (e) { /* ignore */ }
+    sy.channel = null; sy.user = null; sy.status = "local"; sy.fails = 0; sy.again = false; sy.welcome = false;
+    syPaint();
   }
 
-  // ----- session check: the same Supabase session as the home page, asked fresh from the server -----
+  // ----- header utilities: Buy Me a Coffee, Sync button + modal, Help (?) modal. Look and feel come from /app.css (.bmc-btn, .sync-btn, .guide-btn, .sm-*) -----
+  const CH = () => CHROME_I18N[LANG];
+  const hd = { sync: { open: false, msg: "", kind: "", busy: false, provider: "", last: null }, help: { open: false, last: null }, html: { btn: "", sync: "", help: "" } };
+  const hsvg = (d) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>";
+  const H_IC = {
+    sync: hsvg('<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.2a4.7 4.7 0 0 1-.5 9.3H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    gh: hsvg('<path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/>'),
+    google: '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
+    x: hsvg('<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+    help: hsvg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.6a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9M12 17.2v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    axes: hsvg('<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
+    daily: hsvg('<rect x="4" y="5.5" width="16" height="14.5" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+    marks: hsvg('<path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
+    share: hsvg('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+    keys: hsvg('<rect x="3" y="6.5" width="18" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17 10.5h.01M8 14h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+  };
+  const hAvatar = (u) => { const a = u && u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture); return typeof a === "string" && /^https:\/\//.test(a) ? a : ""; };
+  const hLogin = (u) => { const m = (u && u.user_metadata) || {}; return String(m.user_name || m.preferred_username || m.name || (u && u.email) || ""); };
+  function hStatusText() {
+    const c = CH();
+    if (!sy.user) return c.syLocal;
+    if (sy.status === "syncing") return c.sySyncing;
+    if (sy.status === "offline") return c.syOffline;
+    if (sy.status === "error") return c.syError;
+    return sy.lastSync ? c.syDone(new Date(sy.lastSync).toLocaleTimeString(LANG === "ko" ? "ko-KR" : "en-US", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" })) : c.syDoneNow;
+  }
+  const hDot = () => "sd-" + (sy.status === "local" ? "synced" : sy.status);
+
+  // the three header controls (the static HTML ships Korean labels; this keeps them in the chosen language and shows the sign-in state)
+  function hdrPaintButtons() {
+    const c = CH(), u = sy.user, av = hAvatar(u);
+    const bmc = document.getElementById("bmcBtn");
+    if (bmc) { bmc.setAttribute("aria-label", c.bmc); bmc.title = c.bmc; const t = bmc.querySelector(".bmc-t"); if (t && t.textContent !== c.bmcShort) t.textContent = c.bmcShort; }
+    const gb = document.getElementById("guideBtn");
+    if (gb) { gb.setAttribute("aria-label", c.helpBtn); gb.title = c.helpBtn; }
+    const b = document.getElementById("syncBtn");
+    if (b) {
+      b.className = "sync-btn" + (u ? " in" : "");
+      b.setAttribute("aria-label", c.syncLabel + ": " + hStatusText()); b.title = hStatusText();
+      const h = (u && av ? '<img class="sb-av" alt="" referrerpolicy="no-referrer" src="' + esc(av) + '">' : H_IC.sync) + '<span class="sb-t">' + esc(c.syncLabel) + "</span>" + (u ? '<i class="sdot ' + hDot() + '" aria-hidden="true"></i>' : "");
+      if (hd.html.btn !== h) { hd.html.btn = h; b.innerHTML = h; }
+    }
+  }
+  function hStatsHTML() {
+    const c = CH(), n = markCounts(mk);
+    return '<div class="ppsm-stats" role="group" aria-label="paper_state">' + [["liked", c.stLiked, n.liked], ["saved", c.stSaved, n.saved], ["hidden", c.stHidden, n.hidden]].map(([k, l, v]) => '<div class="ppsm-stat ' + k + '"><b>' + v + "</b><span>" + esc(l) + "</span></div>").join("") + "</div>";
+  }
+  function hSyncModalHTML() {
+    const c = CH(), u = sy.user, av = hAvatar(u), S = hd.sync;
+    const body = u
+      ? '<div class="sm-user"><span class="sm-av">' + (av ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(av) + '">' : H_IC.gh) + '</span><div class="sm-who"><b>' + esc(hLogin(u)) + '</b><span><i class="sdot ' + hDot() + '" aria-hidden="true"></i>' + esc(hStatusText()) + "</span></div></div>" +
+        '<div class="sm-actions"><button type="button" class="sm-btn ghost" data-hd="now"' + (S.busy || sy.status === "syncing" ? " disabled" : "") + ">" + esc(c.syNow) + '</button><button type="button" class="sm-btn ghost danger" data-hd="logout"' + (S.busy ? " disabled" : "") + ">" + esc(c.syLogout) + "</button></div>"
+      : '<div class="sm-logins"><button type="button" class="sm-gh" data-hd="login"' + (S.busy ? " disabled" : "") + ">" + H_IC.gh + "<span>" + esc(S.busy && S.provider === "github" ? c.syWait : c.syLogin) + '</span></button>' +
+        '<button type="button" class="sm-gh" data-hd="login-google"' + (S.busy ? " disabled" : "") + ">" + H_IC.google + "<span>" + esc(S.busy && S.provider === "google" ? c.syWait : c.syLoginGoogle) + "</span></button></div>" +
+        '<p class="sm-note">' + esc(c.syPrivacy) + "</p>";
+    return '<div class="sm-back" data-hd="close"></div><div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="ppSyTitle">' +
+      '<button type="button" class="sm-x" data-hd="close" aria-label="' + esc(c.close) + '">' + H_IC.x + "</button>" +
+      '<div class="sm-orb" aria-hidden="true"><i></i>' + H_IC.sync + "</div>" +
+      '<h2 id="ppSyTitle">' + esc(c.syTitle) + '</h2><p class="sm-lead">' + esc(u ? c.syLeadIn : c.syLead) + "</p>" +
+      hStatsHTML() + body +
+      '<p class="sm-msg ' + esc(S.kind) + '" role="status"' + (S.msg ? "" : " hidden") + ">" + esc(S.msg) + "</p></div>";
+  }
+  function hHelpModalHTML() {
+    const c = CH();
+    const rows = c.hpRows.map(([k, t, d]) => '<li><span class="sm-ic">' + H_IC[k] + '</span><span class="pp-hp-t"><b>' + esc(t) + "</b><small>" + esc(d) + "</small></span></li>").join("");
+    return '<div class="sm-back" data-hd="close"></div><div class="sm-card glass pp-hp" role="dialog" aria-modal="true" aria-labelledby="ppHpTitle">' +
+      '<button type="button" class="sm-x" data-hd="close" aria-label="' + esc(c.close) + '">' + H_IC.x + "</button>" +
+      '<div class="sm-orb" aria-hidden="true"><i></i>' + H_IC.help + "</div>" +
+      '<h2 id="ppHpTitle">' + esc(c.hpTitle) + '</h2><p class="sm-lead">' + esc(c.hpLead) + '</p><ul class="sm-list">' + rows + "</ul></div>";
+  }
+  function hModal(id, key, html, open) {
+    let m = document.getElementById(id);
+    if (!m) {
+      m = document.createElement("div"); m.id = id; m.className = "sm"; m.hidden = true; m.lang = LANG;
+      m.addEventListener("click", hdrModalClick);
+      document.body.appendChild(m);
+    }
+    m.lang = LANG;
+    if (hd.html[key] !== html) { // patch only when something changed; keep the card's scroll and the focused button
+      const card = m.querySelector(".sm-card"), top = card ? card.scrollTop : 0;
+      const fo = document.activeElement && m.contains(document.activeElement) ? document.activeElement.getAttribute("data-hd") : "";
+      hd.html[key] = html; m.innerHTML = html;
+      const c2 = m.querySelector(".sm-card"); if (c2) c2.scrollTop = top;
+      if (fo && open) { const nb = m.querySelector('[data-hd="' + fo + '"]:not([disabled])'); if (nb) nb.focus({ preventScroll: true }); }
+    }
+    return m;
+  }
+  const renderSync = () => hModal("ppSyncModal", "sync", hSyncModalHTML(), hd.sync.open);
+  const renderHelp = () => hModal("ppHelpModal", "help", hHelpModalHTML(), hd.help.open);
+  function hdrPaint() { // anything that changes the sync state or the mark counts lands here
+    hdrPaintButtons();
+    if (hd.sync.open) renderSync();
+  }
+  function hdrOpen(which) {
+    const o = which === "sync" ? hd.sync : hd.help;
+    hdrClose(which === "sync" ? "help" : "sync");
+    o.open = true; o.last = document.activeElement;
+    const m = which === "sync" ? renderSync() : renderHelp();
+    m.hidden = false;
+    const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0;
+    document.body.classList.add("sm-open");
+    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sm-gh, [data-hd=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
+    if (which === "sync") ensureClient().catch(() => { /* shown when the visitor tries to sign in */ }); // load the library now so the login click is instant
+  }
+  function hdrClose(which) {
+    const o = which === "sync" ? hd.sync : hd.help;
+    if (!o.open) return;
+    o.open = false;
+    if (which === "sync") { hd.sync.msg = ""; hd.sync.busy = false; }
+    const m = document.getElementById(which === "sync" ? "ppSyncModal" : "ppHelpModal");
+    if (m) { m.classList.remove("on"); setTimeout(() => { if (!o.open) m.hidden = true; }, 260); }
+    if (!hd.sync.open && !hd.help.open) document.body.classList.remove("sm-open");
+    if (o.last && o.last.focus && document.contains(o.last)) { try { o.last.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function hdrModalClick(e) {
+    const a = e.target.closest("[data-hd]"); if (!a) return;
+    const k = a.dataset.hd;
+    if (k === "close") return hdrClose(hd.help.open ? "help" : "sync");
+    if (k === "login") hdrSignIn("github");
+    else if (k === "login-google") hdrSignIn("google");
+    else if (k === "logout") hdrSignOut();
+    else if (k === "now") { sy.lastPull = Date.now(); syCycle(); }
+  }
+  function hdrKeys(e) {
+    if (!hd.sync.open && !hd.help.open) return;
+    const m = document.getElementById(hd.help.open ? "ppHelpModal" : "ppSyncModal");
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hdrClose(hd.help.open ? "help" : "sync"); }
+    else if (e.key === "Tab" && m) {
+      const els = [...m.querySelectorAll("button:not([disabled])")]; if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    } else if (/^(Arrow(Left|Right)|[0-9])$/.test(e.key)) e.stopPropagation(); // the poster behind the dialog must not move
+  }
+
+  // ----- sign in / out (same Supabase project, key and storage key as the home page, so the session is shared both ways) -----
+  let clientP = null;
   function loadLib() {
     if (root.supabase && root.supabase.createClient) return Promise.resolve();
     return new Promise((res, rej) => {
@@ -1820,17 +2037,89 @@
       document.head.appendChild(s);
     });
   }
-  // /papers is public: nothing waits for the session. A stored session is only used to start the cross-device sync of the marks.
-  async function verify() {
+  function ensureClient() {
+    if (sy.client) return Promise.resolve(sy.client);
+    if (clientP) return clientP;
+    clientP = loadLib().then(() => {
+      const c = root.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sy.client = c;
+      c.auth.onAuthStateChange((ev, session) => { setTimeout(() => onSession(session && session.user ? session.user : null), 0); }); // never await supabase calls in this callback
+      return c;
+    }).catch((e) => { clientP = null; throw e; });
+    return clientP;
+  }
+  function onSession(user) {
+    if (user) { if (!sy.user || sy.user.id !== user.id) syStart(sy.client, user); else sy.user = user; }
+    else if (sy.user) syStop();
+    hdrPaint();
+  }
+  async function hdrSignIn(provider) {
+    provider = provider === "google" ? "google" : "github";
+    const S = hd.sync, c = CH();
+    S.busy = true; S.provider = provider; S.msg = ""; renderSync();
+    try {
+      if (!navigator.onLine) throw new Error("offline");
+      const cl = await ensureClient();
+      try { // is this provider switched on? a missing setup then shows a friendly note instead of a raw error page
+        const r = await fetch(SB_URL + "/auth/v1/settings", { headers: { apikey: SB_KEY } }), j = await r.json();
+        if (j && j.external && j.external[provider] === false) { S.busy = false; S.msg = provider === "google" ? c.syNotReadyGoogle : c.syNotReady; S.kind = "warn"; renderSync(); return; }
+      } catch (e) { /* settings unreachable: try the normal flow anyway */ }
+      try { const h = safeReturnHash(location.hash); if (h) sessionStorage.setItem(RET_KEY, h); else sessionStorage.removeItem(RET_KEY); } catch (e) { /* ignore */ }
+      const { error } = await cl.auth.signInWithOAuth({ provider, options: { redirectTo: oauthRedirectTo(location) } });
+      if (error) throw error;
+      // the browser is now leaving for GitHub or Google and comes back to /papers/
+    } catch (e) {
+      S.busy = false; S.kind = "warn";
+      S.msg = !navigator.onLine || /offline|lib|fetch/i.test(String(e && e.message)) ? CH().syNeedNet : CH().syLoginFail;
+      renderSync();
+    }
+  }
+  async function hdrSignOut() {
+    const S = hd.sync;
+    S.busy = true; renderSync();
+    try { if (sy.client) await sy.client.auth.signOut(); } catch (e) { /* local sign-out below */ }
+    S.busy = false; S.msg = CH().syBye; S.kind = "ok";
+    if (sy.user) onSession(null);
+    renderSync(); hdrPaintButtons();
+  }
+  // returning from GitHub / Google carries ?code=..., or ?error_description=... when the login failed. The #hash does not survive the round trip: put it back before the first render.
+  function authReturn() {
+    const q = new URLSearchParams(location.search), failed = q.get("error_description") || q.get("error");
+    if (!q.has("code") && !failed) return false;
+    if (failed) {
+      hd.sync.msg = CH().syLoginFail; hd.sync.kind = "warn";
+      ["error", "error_description", "error_code"].forEach((k) => q.delete(k));
+      history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+      setTimeout(() => hdrOpen("sync"), 600);
+    }
+    try {
+      const h = safeReturnHash(sessionStorage.getItem(RET_KEY)); sessionStorage.removeItem(RET_KEY);
+      if (h && !location.hash) history.replaceState(history.state, "", location.pathname + location.search + h);
+    } catch (e) { /* ignore */ }
+    if (q.has("code")) sy.welcome = true;
+    return q.has("code");
+  }
+  function hdrWire() {
+    document.getElementById("syncBtn")?.addEventListener("click", () => hdrOpen("sync"));
+    document.getElementById("guideBtn")?.addEventListener("click", () => hdrOpen("help"));
+    document.addEventListener("keydown", hdrKeys, true);
+    root.addEventListener("offline", () => { if (sy.user) sySet("offline"); });
+  }
+
+  // /papers is public: nothing waits for the session. A stored session (or a login redirect coming back) only starts the cross-device sync of the marks.
+  async function verify(codeBack) {
     let hasSession = false;
     try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
-    if (!hasSession) return;
+    if (!hasSession && !codeBack) return;
     try {
-      await loadLib();
-      const c = root.supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+      const c = await ensureClient(); // detectSessionInUrl exchanges the login code
       const { data } = await c.auth.getSession();
+      if (codeBack) { // the one-time code is spent: drop it from the address bar
+        const u = new URLSearchParams(location.search);
+        if (u.has("code")) { u.delete("code"); history.replaceState(history.state, "", location.pathname + (u.toString() ? "?" + u : "") + location.hash); }
+      }
       const user = data && data.session && data.session.user;
-      if (user) syStart(c, user);
+      if (user) onSession(user);
     } catch (e) { /* offline: the marks stay local */ }
   }
 
@@ -1849,6 +2138,7 @@
     document.querySelectorAll("#langToggle button[data-lang]").forEach((b) => { const on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     const h = document.querySelector("#ppHome span"); if (h) h.textContent = T().home;
     requestAnimationFrame(moveLangPill);
+    hdrPaint(); if (hd.help.open) renderHelp();
   }
   function setLang(l) {
     if (l !== "ko" && l !== "en") return;
@@ -1949,8 +2239,10 @@
   function start() {
     applyLang();
     wire();
+    hdrWire();
+    const codeBack = authReturn(); // before the first render: it puts the #hash back
     render();
-    verify();
+    verify(codeBack);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
   return core;

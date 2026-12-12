@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=28/.test(html) && /papers\.js\?v=27/.test(html));
+  assert.ok(/papers\.css\?v=29/.test(html) && /papers\.js\?v=28/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -410,7 +410,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers\.js\?v=27/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers\.js\?v=28/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -530,6 +530,77 @@ t("Fold density: compact top chrome (title row folded away, toggles + chips on o
   const v27 = css.slice(css.indexOf("v27: Galaxy Z Fold 7"));
   assert.ok(v27.includes("@media (min-width: 600px) and (max-width: 899px) and (min-height: 561px)") && v27.includes(".pp-view.pp-car-mode > .pp-head { display: none; }"));
   assert.ok(/\.pp-view\.pp-car-mode \.pp-chips[^{]*\{ grid-column: 2; \}/.test(v27) && /\.ps-dock \{ height: 40px;/.test(v27));
+});
+
+// ---------- header utilities: Buy Me a Coffee, Sync, Help ----------
+const fsH = require("fs"), pathH = require("path");
+const readX = (...p) => fsH.readFileSync(pathH.join(__dirname, "..", ...p), "utf8");
+t("header: the three utility buttons sit in .top-right between Home and KO/EN, with the home page's ids and classes", () => {
+  const html = readX("papers", "index.html");
+  const row = html.slice(html.indexOf('<div class="top-right">'), html.indexOf("</header>"));
+  const order = ['id="ppHome"', 'id="bmcBtn"', 'id="syncBtn"', 'id="guideBtn"', 'id="langToggle"'].map((k) => row.indexOf(k));
+  assert.ok(order.every((i) => i >= 0) && order.every((v, i) => i === 0 || v > order[i - 1]), "order home, coffee, sync, ?, language: " + order);
+  assert.ok(/class="bmc-btn" id="bmcBtn" href="https:\/\/buymeacoffee\.com\/chansung" target="_blank" rel="noopener"/.test(row));
+  assert.ok(/class="sync-btn" id="syncBtn" aria-haspopup="dialog"/.test(row) && /class="guide-btn" id="guideBtn" aria-haspopup="dialog"/.test(row));
+  const home = readX("index.html"); // same link as the home page's header button
+  assert.ok(home.includes('id="bmcBtn" href="https://buymeacoffee.com/chansung"') && P.BMC_URL === "https://buymeacoffee.com/chansung");
+});
+t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
+  const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
+  assert.ok(/\/app\.css\?v=52/.test(html) && /papers\.css\?v=29/.test(html) && /papers\.js\?v=28/.test(html));
+  for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
+  assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
+  assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 480px\)[\s\S]*\.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
+});
+t("header: KO and EN copy has the same keys, the help rows cover axes / daily / marks / sync / share / keys", () => {
+  const ko = P.CHROME_I18N.ko, en = P.CHROME_I18N.en;
+  assert.deepStrictEqual(Object.keys(ko).sort(), Object.keys(en).sort());
+  for (const k of Object.keys(ko)) assert.strictEqual(typeof ko[k], typeof en[k], k);
+  assert.deepStrictEqual(ko.hpRows.map((r) => r[0]), ["axes", "daily", "marks", "sync", "share", "keys"]);
+  assert.deepStrictEqual(en.hpRows.map((r) => r[0]), ko.hpRows.map((r) => r[0]));
+  for (const l of [ko, en]) for (const r of l.hpRows) assert.ok(r.length === 3 && r[1] && r[2]);
+  assert.ok(/RSI/.test(ko.hpRows[0][2]) && /RSI|self-improvement/i.test(en.hpRows[0][2]) && /survey/i.test(en.hpRows[0][2]) && /서베이/.test(ko.hpRows[0][2]));
+  assert.ok(/BibTeX/.test(ko.hpRows[4][2]) && /BibTeX/.test(en.hpRows[4][2]) && /PNG/.test(en.hpRows[4][2]));
+  assert.strictEqual(ko.syDone("10:00"), "동기화됨 · 10:00 KST"); assert.strictEqual(en.syDone("10:00"), "Synced · 10:00 KST");
+});
+t("oauth redirect: same pattern as the home page (origin + pathname), always the /papers/ directory", () => {
+  assert.strictEqual(P.oauthRedirectTo({ origin: "https://openpick.dev", pathname: "/papers/" }), "https://openpick.dev/papers/");
+  assert.strictEqual(P.oauthRedirectTo({ origin: "https://openpick.dev", pathname: "/papers/index.html" }), "https://openpick.dev/papers/");
+  assert.strictEqual(P.oauthRedirectTo({ origin: "https://openpick.dev", pathname: "/papers" }), "https://openpick.dev/papers/");
+  assert.strictEqual(P.oauthRedirectTo({ origin: "http://localhost:8000", pathname: "/papers/" }), "http://localhost:8000/papers/");
+  const src = readX("papers", "papers.js"), home = readX("app.js");
+  assert.ok(/signInWithOAuth\(\{ provider, options: \{ redirectTo: oauthRedirectTo\(location\) \} \}\)/.test(src));
+  assert.ok(home.includes("redirectTo: location.origin + location.pathname"));
+});
+t("oauth return: only a poster or reading-list hash is put back after the login round trip", () => {
+  assert.strictEqual(P.safeReturnHash("#car=2612.12838"), "#car=2612.12838");
+  assert.strictEqual(P.safeReturnHash("#list=2612.12838,2612.00001"), "#list=2612.12838,2612.00001");
+  for (const bad of ["", null, undefined, "#car=", "#car=a b", "#car=<script>", "#x=1", "#list=abc", "https://evil.example/", "#car=" + "a".repeat(80), "#access_token=1"]) assert.strictEqual(P.safeReturnHash(bad), "", String(bad));
+});
+t("sync modal numbers: counts of liked / saved / dismissed marks", () => {
+  assert.deepStrictEqual(P.markCounts({ liked: { a: true, b: true }, saved: { a: true }, hidden: {} }), { liked: 2, saved: 1, hidden: 0 });
+  assert.deepStrictEqual(P.markCounts(null), { liked: 0, saved: 0, hidden: 0 });
+  assert.deepStrictEqual(P.markCounts(P.emptyMarks()), { liked: 0, saved: 0, hidden: 0 });
+});
+t("auth wiring: same Supabase project, key and session storage key as the home page; PKCE; sign-in, sign-out, session restore and Realtime stop", () => {
+  const src = readX("papers", "papers.js"), home = readX("app.js");
+  for (const k of ["SB_URL", "SB_KEY", "SB_AUTH_KEY", "SB_LIB", "SB_SRI"]) { const m = src.match(new RegExp("const " + k + ' = "([^"]+)"')), h = home.match(new RegExp("const " + k + ' = "([^"]+)"')); assert.ok(m && h && m[1] === h[1], k + " matches the home page"); }
+  assert.ok(/flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true/.test(src), "the login code is exchanged on return");
+  assert.ok(/onAuthStateChange\(\(ev, session\) => \{ setTimeout\(/.test(src), "never await supabase calls inside the auth callback");
+  assert.ok(/async function hdrSignOut\(\)[\s\S]*auth\.signOut\(\)[\s\S]*onSession\(null\)/.test(src));
+  const stop = src.slice(src.indexOf("function syStop()"), src.indexOf("function syStop()") + 700);
+  assert.ok(/removeChannel\(sy\.channel\)/.test(stop) && /sy\.user = null/.test(stop), "sign-out stops the Realtime subscription");
+  assert.ok(!/removeItem|setItem/.test(stop), "local marks are kept on sign-out");
+  assert.ok(/function authReturn\(\)/.test(src) && /authReturn\(\);[^]*render\(\);\s+verify\(codeBack\)/.test(src), "the hash is restored before the first render");
+  assert.ok(/function syPaint\(\) \{[^\n]*hdrPaint\(\); \}/.test(src), "sync status updates repaint the button and dialog");
+  assert.ok(/marksStore\(\) \{[^\n]*syNote\(\); hdrPaint\(\); \}/.test(src), "mark changes update the counts");
+});
+t("dialogs: role=dialog + aria-modal, Escape / backdrop / close button, focus trap, arrows blocked behind the dialog", () => {
+  const src = readX("papers", "papers.js");
+  assert.strictEqual((src.match(/role="dialog" aria-modal="true" aria-labelledby="pp(Sy|Hp)Title"/g) || []).length, 2);
+  assert.ok(/e\.key === "Escape"[^\n]*hdrClose/.test(src) && /data-hd="close"/.test(src) && /e\.key === "Tab"/.test(src));
+  assert.ok(/addEventListener\("keydown", hdrKeys, true\)/.test(src) && /Arrow\(Left\|Right\)\|\[0-9\]/.test(src));
+  assert.ok(/aria-label="' \+ esc\(c\.close\)/.test(src));
 });
 
 console.log(`papers: ${n} tests passed`);
