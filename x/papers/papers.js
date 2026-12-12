@@ -397,6 +397,7 @@
     scope: svg('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
     warn: svg('<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.3"/>'),
     chev: svg('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
+    up: svg('<path d="M12 14.5V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 12.5v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>'), img: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8.5 8.5"/>'),
     share: svg('<path d="M10 14a3.6 3.6 0 0 0 5.1 0l3.4-3.4a3.6 3.6 0 0 0-5.1-5.1l-1 1"/><path d="M14 10a3.6 3.6 0 0 0-5.1 0l-3.4 3.4a3.6 3.6 0 0 0 5.1 5.1l1-1"/>'), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
     ev: svg('<path d="M4 5.5h10M4 10h7"/><path d="M13.5 13.5l2.2-6.5 6 6-6.5 2.2z" fill="currentColor" stroke-width="1.2"/><path d="M4 14.5h5M4 19h11"/>'),
@@ -601,7 +602,7 @@
       evAria: (ti, n) => `${ti} 근거 ${n}개 보기`, evSec: (n, ti) => `${["①", "②", "③", "④"][n - 1]} ${ti}의 근거`, evLim: "저자가 밝힌 한계",
       steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], stepsS: ["전체", "구성", "주장", "평가", "한계"],
       jumpT: "논문 바로가기", jumpOpen: "논문 목록 열기", jumpClose: "닫기", goP: (i, ti) => `${i}번 논문 · ${ti}`, prevTo: "이전", nextTo: "다음",
-      prevP: "이전 논문", nextP: "다음 논문", shareL: "포스터 링크 복사", copied: "복사됨", copyFail: "복사 실패", papersL: "논문 이동", stepsLabel: "포스터 섹션",
+      prevP: "이전 논문", nextP: "다음 논문", shareL: "공유", shareMenuL: "공유 옵션", linkT: "링크 복사", linkS: "미리보기 카드가 붙는 링크", posterT: "포스터 전체 공유", posterS: "포스터 전체 · 고해상도 PNG", copied: "복사됨", saved: "저장됨", shared: "공유됨", loadingImg: "이미지 불러오는 중…", imgFail: "불러오기 실패 · 다시 시도", tapAgain: "준비됨 · 한 번 더 누르기", copyFail: "복사 실패", papersL: "논문 이동", stepsLabel: "포스터 섹션",
       cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계",
       rpT: "재현성 체크", rpYes: "공개", rpProm: "공개 예정", rpNo: "명시 없음",
     },
@@ -609,7 +610,7 @@
       evAria: (ti, n) => `Show ${n} pieces of evidence for ${ti}`, evSec: (n, ti) => `Evidence for ${["①", "②", "③", "④"][n - 1]} ${ti}`, evLim: "Author-stated limitation",
       steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], stepsS: ["All", "Setup", "Claims", "Eval", "Limits"],
       jumpT: "Jump to a paper", jumpOpen: "Open the paper list", jumpClose: "Close", goP: (i, ti) => `Paper ${i} · ${ti}`, prevTo: "Prev", nextTo: "Next",
-      prevP: "Previous paper", nextP: "Next paper", shareL: "Copy poster link", copied: "Copied", copyFail: "Copy failed", papersL: "Paper navigation", stepsLabel: "Poster sections",
+      prevP: "Previous paper", nextP: "Next paper", shareL: "Share", shareMenuL: "Share options", linkT: "Copy link", linkS: "Link with a preview card", posterT: "Share full poster", posterS: "Whole poster · high-res PNG", copied: "Copied", saved: "Saved", shared: "Shared", loadingImg: "Loading image…", imgFail: "Couldn't load · try again", tapAgain: "Ready · tap again", copyFail: "Copy failed", papersL: "Paper navigation", stepsLabel: "Poster sections",
       cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations",
       rpT: "Reproducibility checklist", rpYes: "Public", rpProm: "Promised", rpNo: "Not stated",
     },
@@ -830,7 +831,7 @@
           <button type="button" class="ps-cnt" id="psCnt" data-pp="psjumpopen" aria-haspopup="dialog" aria-label="${esc(s.jumpOpen + " · " + s.cnt(st.ci + 1, n))}"${dis}><b>${st.ci + 1}</b> / ${n}</button>
           <button type="button" class="ps-nav" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}</button>
         </div>
-        <div class="ps-shw"><button type="button" class="ps-share" id="psShare" data-pp="psshare" aria-label="${esc(s.shareL)}" title="${esc(s.shareL)}">${IC.share}</button><span class="ps-copied" id="psCopied" role="status" aria-live="polite"></span></div>
+        <div class="ps-shw"><button type="button" class="ps-share" id="psShare" data-pp="psshare" aria-haspopup="menu" aria-expanded="false" aria-controls="psShareMenu" aria-label="${esc(s.shareL)}" title="${esc(s.shareL)}">${IC.up}</button><span class="ps-copied" id="psCopied" role="status" aria-live="polite"></span></div>
       </div>
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
       <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
@@ -886,6 +887,7 @@
   function psShow(i, d) {
     const list = posterList(), n = list.length; if (!n) return;
     i = mod(i, n); if (i === st.ci && !d) return;
+    closeShare();
     st.ci = i; st.ps = 0; st.spy = 0;
     const sec = document.querySelector(".ps-car"); if (!sec) { render(); return; }
     const act = document.activeElement, inFl = act && act.closest && act.closest(".ps-side"), inPn = act && act.closest && act.closest(".ps-pn");
@@ -902,7 +904,8 @@
     syncHash();
     if (d && (inFl || inPn)) { const b = document.querySelector(inFl ? `.ps-side[data-d="${d}"]` : `.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
   }
-  // 1-click share: copies the poster's share page (rich link-preview card, redirects to #car=<id>), the button shows a check and a short "Copied" pill
+  // Share popover (button in .ps-top): "Copy link" copies the static share page (rich 1200x630 preview card, redirects to #car=<id>);
+  // "Share full poster" fetches the full-height poster PNG from HF and hands it to the Web Share API (files) or downloads it
   let shareTimer = 0;
   function copyText(txt) {
     return new Promise((res) => {
@@ -917,17 +920,94 @@
       fb();
     });
   }
-  function psShare() {
-    const p = posterPaper(); if (!p) return;
-    const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "p/" + encodeURIComponent(p.id) + "/" + (LANG === "en" ? "en/" : ""); // static share page: og:image card, then redirects to #car=<id>
-    copyText(url).then((ok) => {
-      const b = document.getElementById("psShare"), pill = document.getElementById("psCopied"), s = pst(); if (!b || !pill) return;
-      clearTimeout(shareTimer);
-      b.classList.toggle("ok", ok); b.innerHTML = ok ? IC.check : IC.share;
-      pill.textContent = ok ? s.copied : s.copyFail; pill.classList.toggle("bad", !ok); pill.classList.add("show");
-      shareTimer = setTimeout(() => { const b2 = document.getElementById("psShare"), p2 = document.getElementById("psCopied"); if (b2) { b2.classList.remove("ok"); b2.innerHTML = IC.share; } if (p2) p2.classList.remove("show"); }, 1600);
+  const POSTER_IMG = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/poster-img/";
+  const shareUrlOf = (p) => location.origin + location.pathname.replace(/[^/]*$/, "") + "p/" + encodeURIComponent(p.id) + "/" + (LANG === "en" ? "en/" : ""); // static share page: og:image card, then redirects to #car=<id>
+  const posterImgUrl = (id, lang) => POSTER_IMG + encodeURIComponent(id) + "-" + (lang === "en" ? "en" : "ko") + ".png";
+  const posterFiles = new Map(); // "<id>-<lang>" -> Promise<File>, prefetched when the popover opens so navigator.share keeps the tap's user activation
+  function posterFile(id, lang) {
+    const k = id + "-" + lang;
+    if (!posterFiles.has(k)) {
+      const pr = fetch(posterImgUrl(id, lang), { mode: "cors", credentials: "omit" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+        .then((b) => new File([b.type === "image/png" ? b : b.slice(0, b.size, "image/png")], id + "-poster-" + lang + ".png", { type: "image/png" }));
+      pr.catch(() => posterFiles.delete(k));
+      posterFiles.set(k, pr);
+    }
+    return posterFiles.get(k);
+  }
+  let shareMenu = null;
+  function placeShare() {
+    if (!shareMenu) return;
+    const b = document.getElementById("psShare"); if (!b) return closeShare();
+    const r = b.getBoundingClientRect(), m = shareMenu.el, vw = document.documentElement.clientWidth, w = m.offsetWidth;
+    m.style.top = Math.round(r.bottom + 8) + "px";
+    m.style.left = Math.round(Math.max(10, Math.min(r.right - w, vw - w - 10))) + "px";
+  }
+  function closeShare(focus) {
+    if (!shareMenu) return;
+    const m = shareMenu; shareMenu = null;
+    document.removeEventListener("pointerdown", m.out, true); root.removeEventListener("resize", m.out); root.removeEventListener("scroll", m.out, true);
+    m.el.remove();
+    const b = document.getElementById("psShare"); if (b) { b.setAttribute("aria-expanded", "false"); if (focus) b.focus({ preventScroll: true }); }
+  }
+  function smState(btn, state, sub) {
+    if (!btn) return;
+    btn.dataset.st = state || "";
+    const s = btn.querySelector("small"); if (s) s.textContent = sub;
+  }
+  function flashShare(msg, ok) {
+    const b = document.getElementById("psShare"), pill = document.getElementById("psCopied"); if (!b || !pill) return;
+    clearTimeout(shareTimer);
+    b.classList.toggle("ok", ok); b.innerHTML = ok ? IC.check : IC.up;
+    pill.textContent = msg; pill.classList.toggle("bad", !ok); pill.classList.add("show");
+    shareTimer = setTimeout(() => { const b2 = document.getElementById("psShare"), p2 = document.getElementById("psCopied"); if (b2) { b2.classList.remove("ok"); b2.innerHTML = IC.up; } if (p2) p2.classList.remove("show"); }, 1600);
+  }
+  function openShare() {
+    const p = posterPaper(), b = document.getElementById("psShare"); if (!p || !b) return;
+    closeShare();
+    const s = pst(), lang = LANG === "en" ? "en" : "ko";
+    const el = document.createElement("div");
+    el.className = "ps-smenu"; el.id = "psShareMenu"; el.setAttribute("role", "menu"); el.setAttribute("aria-label", s.shareMenuL);
+    el.innerHTML = '<button type="button" role="menuitem" class="ps-smi" data-sm="link"><span class="ps-smic">' + IC.share + '</span><span class="ps-smt"><b>' + esc(s.linkT) + "</b><small>" + esc(s.linkS) + "</small></span></button>" +
+      '<button type="button" role="menuitem" class="ps-smi" data-sm="poster"><span class="ps-smic">' + IC.img + '</span><span class="ps-smt"><b>' + esc(s.posterT) + "</b><small>" + esc(s.posterS) + "</small></span></button>";
+    document.body.appendChild(el);
+    const m = { el, id: p.id, lang, out: (e) => { if (e.type === "pointerdown" && (el.contains(e.target) || e.target.closest("#psShare"))) return; if (e.type === "scroll" && el.contains(e.target)) return; closeShare(); } };
+    shareMenu = m;
+    b.setAttribute("aria-expanded", "true");
+    placeShare();
+    document.addEventListener("pointerdown", m.out, true); root.addEventListener("resize", m.out); root.addEventListener("scroll", m.out, true);
+    el.addEventListener("click", (e) => { const it = e.target.closest("[data-sm]"); if (it) (it.dataset.sm === "link" ? shareLink : sharePoster)(p, it); });
+    posterFile(p.id, lang).catch(() => {}); // warm the image so the tap that shares it still counts as a user gesture
+    requestAnimationFrame(() => { el.classList.add("in"); const f = el.querySelector("button"); if (f) f.focus({ preventScroll: true }); });
+  }
+  function shareLink(p, btn) {
+    const s = pst();
+    copyText(shareUrlOf(p)).then((ok) => {
+      smState(btn, ok ? "ok" : "bad", ok ? s.copied : s.copyFail);
+      if (ok) setTimeout(() => { if (shareMenu && shareMenu.el.contains(btn)) closeShare(true); flashShare(s.copied, true); }, 650);
     });
   }
+  function sharePoster(p, btn) {
+    const s = pst(), lang = LANG === "en" ? "en" : "ko";
+    if (btn.dataset.st === "busy") return;
+    smState(btn, "busy", s.loadingImg);
+    const done = (msg) => { smState(btn, "ok", msg); setTimeout(() => { if (shareMenu && shareMenu.el.contains(btn)) closeShare(true); flashShare(msg, true); }, 650); };
+    posterFile(p.id, lang).then((file) => {
+      const data = { files: [file], title: p.title, url: shareUrlOf(p) };
+      if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        return navigator.share(data).then(() => done(s.shared), (err) => {
+          if (err && err.name === "AbortError") { smState(btn, "", s.posterS); return; }
+          if (err && err.name === "NotAllowedError") { smState(btn, "ready", s.tapAgain); return; } // the fetch outlived the tap's activation: the file is cached, the next tap shares at once
+          throw err;
+        });
+      }
+      const a = document.createElement("a"), u = URL.createObjectURL(file);
+      a.href = u; a.download = file.name; a.rel = "noopener"; a.style.display = "none";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+      done(s.saved);
+    }).catch(() => smState(btn, "bad", s.imgFail));
+  }
+  function psShare() { if (shareMenu) closeShare(true); else openShare(); }
   function psPaper(d) { const n = posterList().length; if (n < 2) return; psShow(st.ci + d, d); }
   function psJump(i) { psShow(i, 0); }
   // quick paper jump: a frosted sheet listing every paper of the current list; one tap jumps, Esc / backdrop closes
@@ -1054,6 +1134,7 @@
     </section>`;
   }
   function render() {
+    closeShare();
     const view = $view(); if (!view) return;
     closeSheet(true);
     document.body.dataset.gate = st.gate;
@@ -1458,6 +1539,8 @@
     root.addEventListener("hashchange", () => { closeOverlay(true); if (!openId()) st.fromList = false; render(); });
     document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", (e) => {
+      if (shareMenu) { // the share popover owns the keyboard: Esc closes, Up/Down move between its two items, Left/Right close it and change paper
+        if (e.key === "Escape") { e.preventDefault(); closeShare(true); } else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const f = [...shareMenu.el.querySelectorAll("button")], i = f.indexOf(document.activeElement); e.preventDefault(); f[mod(i + (e.key === "ArrowDown" ? 1 : -1), f.length)].focus(); } else if (e.key === "Tab") closeShare(); else { closeShare(); if (e.key === "ArrowLeft" || e.key === "ArrowRight") return void psPaper(e.key === "ArrowLeft" ? -1 : 1); } return; }
       if (sheet) { // the jump sheet owns the keyboard: Esc closes it; arrows and digits never reach the poster behind it
         if (e.key === "Escape") { e.preventDefault(); closeSheet(); }
         else if (e.key === "Tab") { const f = [...sheet.el.querySelectorAll("button")]; if (f.length) { const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }

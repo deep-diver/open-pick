@@ -299,26 +299,37 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=21/.test(html) && /papers\.js\?v=20/.test(html));
+  assert.ok(/papers\.css\?v=22/.test(html) && /papers\.js\?v=21/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
   const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
-  for (const k of ["function applyCarHash", "function syncHash", "#car=", "history.replaceState", 'data-pp="psshare"', "navigator.clipboard.writeText", "execCommand", "포스터 링크 복사", "Copy poster link", "복사됨", "Copied", '"p/" + encodeURIComponent(p.id)']) assert.ok(src.includes(k), k);
+  for (const k of ["function applyCarHash", "function syncHash", "#car=", "history.replaceState", 'data-pp="psshare"', "navigator.clipboard.writeText", "execCommand", "링크 복사", "Copy link", "포스터 전체 공유", "Share full poster", "복사됨", "Copied", "저장됨", "Saved", '"p/" + encodeURIComponent(p.id)', 'aria-haspopup="menu"']) assert.ok(src.includes(k), k);
   assert.ok(!/history\.pushState/.test(src));
   assert.ok(css.includes(".ps-share") && css.includes(".ps-copied"));
+  assert.ok(css.includes(".ps-smenu") && /backdrop-filter/.test(css.slice(css.indexOf(".ps-smenu"))) && css.includes('.ps-smi[data-st="busy"]'));
+  // popover: dismissed by outside pointerdown, Escape, paper navigation (psShow) and re-render; placed under the button, clamped to the viewport
+  const fnOf = (name) => src.slice(src.indexOf("function " + name), src.indexOf("\n  }\n", src.indexOf("function " + name)));
+  assert.ok(fnOf("psShow").includes("closeShare()") && fnOf("render").includes("closeShare()"));
+  assert.ok(src.includes("if (shareMenu) { // the share popover owns the keyboard") && src.includes('if (e.key === "Escape") { e.preventDefault(); closeShare(true); }') && fnOf("openShare").includes('addEventListener("pointerdown"'));
+  assert.ok(/Math\.max\(10, Math\.min\(r\.right - w, vw - w - 10\)\)/.test(fnOf("placeShare")));
+  // full poster: HF poster-img PNG as a File; Web Share with files when canShare says yes (AbortError ignored), else a Blob download
+  assert.ok(src.includes('"https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/poster-img/"'));
+  const sp = fnOf("sharePoster"), pf = fnOf("posterFile");
+  assert.ok(pf.includes('new File([') && pf.includes('"-poster-" + lang + ".png"') && pf.includes('type: "image/png"'));
+  assert.ok(sp.includes("navigator.canShare({ files: [file] })") && sp.includes("navigator.share(data)") && sp.includes('"AbortError"') && sp.includes("URL.createObjectURL(file)") && sp.includes("a.download = file.name") && sp.includes("s.imgFail"));
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("psshare") && !art.includes("IC.share") && !art.includes("<svg") && !art.includes("<img"));
   const top = src.slice(src.indexOf('<div class="ps-top">'), src.indexOf('<div class="ps-scroll"'));
   assert.ok(top.includes("ps-pn") && top.includes("ps-share") && top.indexOf("ps-pn") < top.indexOf("ps-share"));
 });
-t("share pages papers/p/<id>/: og card (1200x630 jpg on HF), twitter summary_large_image, instant redirect to /papers/#car=<id>", () => {
+t("share pages papers/p/<id>/: rich og card per language (1200x630 jpg on HF, <id>.jpg / <id>-en.jpg, ?v=2), twitter summary_large_image, instant redirect to /papers/#car=<id>", () => {
   const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "papers", "p");
   const ids = fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => fs.statSync(path.join(dir, x)).isDirectory()) : [];
   assert.ok(ids.length >= 1);
   for (const id of ids) for (const [sub, go] of [["", "../../#car=" + id], ["en", "../../../?lang=en#car=" + id]]) {
     const h = fs.readFileSync(path.join(dir, id, sub, "index.html"), "utf8");
-    const img = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/" + id + ".jpg";
+    const img = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/" + id + (sub ? "-en" : "") + ".jpg?v=2";
     for (const k of ['property="og:image" content="' + img + '"', 'name="twitter:image" content="' + img + '"', 'og:image:width" content="1200"', 'og:image:height" content="630"', 'name="twitter:card" content="summary_large_image"',
       'name="twitter:title"', 'name="twitter:description"', 'property="og:title"', 'property="og:description"', 'http-equiv="refresh" content="0; url=' + go + '"', 'location.replace("' + go + '")']) assert.ok(h.includes(k), id + " " + sub + " " + k);
     assert.ok(!/content="">/.test(h));
