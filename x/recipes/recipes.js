@@ -1,7 +1,9 @@
-/* open-pick · /recipes (preview flag "recipes"): agent-ready ML training & systems playbooks.
-   Engineers steer coding agents (Claude Code, Codex, Cursor) instead of hand-writing ML boilerplate, so every recipe card says
-   when to reach for it, which knobs and traps to pin for the agent, the verified numbers (quoted from the source, with caveats),
-   how to check the agent got it right, and carries a paste-ready agent brief (KO / EN).
+/* open-pick · /recipes (preview flag "recipes"): post-training (SFT & RL) practical guides.
+   Scope is post-training only: which open-source SFT / RL frameworks are mainstream and when to pick which (pick cards carry a
+   framework matrix with live GitHub stars / releases), plus hands-on SFT and RL playbooks. Engineers steer coding agents
+   (Claude Code, Codex, Cursor) instead of hand-writing ML boilerplate, so every card says when to reach for it, which rules and
+   traps to pin for the agent, the documented numbers (with caveats), how to check the agent got it right, and carries a
+   paste-ready agent brief (KO / EN).
    Gate: the page checks the signed-in session with the server (public.is_admin) and the "recipes" preview flag; only then does it
    download recipes.json. Everyone else gets a short "coming soon" card and no recipe data.
    Deep link: /recipes/#car=<id> opens the carousel on that recipe. Pure helpers are exported for node tests (x/tests/recipes.test.js). */
@@ -11,17 +13,34 @@
   else root.OpenPickRecipes = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
-  const DATA_URL = "/recipes/recipes.json?v=1";
+  const DATA_URL = "/recipes/recipes.json?v=2";
   const MARKS_KEY = "openpick-recipes-marks-v1";
-  const CATS = ["pretrain", "posttrain", "systems", "inference", "postmortem"];
-  const CAT_LABEL = {
-    pretrain: { ko: "사전학습", en: "Pretraining" }, posttrain: { ko: "Post-training/RL", en: "Post-training/RL" },
-    systems: { ko: "시스템·커널", en: "Systems & kernels" }, inference: { ko: "추론·서빙", en: "Inference & serving" }, postmortem: { ko: "장애 분석", en: "Postmortems" },
-  };
+  // post-training only: framework pick guides, SFT playbooks, RL / RLVR playbooks
+  const CATS = ["pick", "sft", "rl"];
+  const CAT_LABEL = { pick: { ko: "프레임워크 선택", en: "Stack Pick" }, sft: { ko: "SFT", en: "SFT" }, rl: { ko: "RL · RLVR", en: "RL · RLVR" } };
   const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
   const str = (v) => (typeof v === "string" ? v.trim() : "");
   const okL = (x) => (x && typeof x === "object" && str(x.ko) && str(x.en) ? { ko: str(x.ko), en: str(x.en) } : null);
   const httpsUrl = (u) => (/^https:\/\/[^\s"'<>]+$/.test(str(u)) ? str(u) : "");
+  // pick-card framework matrix: { cols: {ko:[..], en:[..]}, rows: [{ name, url, stars, ver, verDate, skip, cells: {ko:[..], en:[..]} }] }.
+  // Anything malformed drops the whole matrix (the card still renders), a bad row is skipped.
+  function normMatrix(m) {
+    if (!m || typeof m !== "object" || !m.cols) return null;
+    const ck = (Array.isArray(m.cols.ko) ? m.cols.ko : []).map(str), ce = (Array.isArray(m.cols.en) ? m.cols.en : []).map(str);
+    if (!ck.length || ck.length !== ce.length || ck.some((x) => !x) || ce.some((x) => !x)) return null;
+    const rows = (Array.isArray(m.rows) ? m.rows : []).map((r) => {
+      if (!r || typeof r !== "object" || !str(r.name) || !httpsUrl(r.url) || !r.cells) return null;
+      const ko = (Array.isArray(r.cells.ko) ? r.cells.ko : []).map(str), en = (Array.isArray(r.cells.en) ? r.cells.en : []).map(str);
+      if (ko.length !== ck.length || en.length !== ck.length || ko.some((x) => !x) || en.some((x) => !x)) return null;
+      const stars = Number.isFinite(r.stars) && r.stars >= 0 ? Math.round(r.stars) : null;
+      return { name: str(r.name), url: httpsUrl(r.url), stars, ver: str(r.ver).slice(0, 32), verDate: /^\d{4}-\d\d-\d\d$/.test(str(r.verDate)) ? str(r.verDate) : "", skip: r.skip === true, cells: { ko, en } };
+    }).filter(Boolean);
+    return rows.length ? { cols: { ko: ck, en: ce }, rows } : null;
+  }
+  function normRefs(a) {
+    return (Array.isArray(a) ? a : []).map((x) => { const l = okL(x), u = httpsUrl(x && x.url); return l && u ? { ko: l.ko, en: l.en, url: u } : null; }).filter(Boolean).slice(0, 6);
+  }
+  const fmtStars = (n) => (!Number.isFinite(n) ? "" : n >= 1000 ? "★" + (Math.round(n / 100) / 10).toFixed(1).replace(/\.0$/, "") + "k" : "★" + n);
   // one recipe from recipes.json, or null when anything required is missing (a broken entry never reaches the page)
   function normRecipe(r) {
     if (!r || typeof r !== "object" || !ID_RE.test(str(r.id)) || CATS.indexOf(r.cat) < 0) return null;
@@ -34,8 +53,10 @@
     const verify = (Array.isArray(r.verify) ? r.verify : []).map((v) => { const l = okL(v); return l ? { ko: l.ko, en: l.en, kind: v.kind === "derived" ? "derived" : "src" } : null; }).filter(Boolean);
     if (!verify.length) return null;
     return { id: str(r.id), cat: r.cat, title, oneLiner, heroStat, when, delta, brief, knobs, verify, caveat: okL(r.caveat),
-      source: str(r.source), srcTitle: str(r.srcTitle), author: str(r.author), date: /^\d{4}-\d\d-\d\d$/.test(str(r.date)) ? str(r.date) : "", url, codeUrl: httpsUrl(r.codeUrl) };
+      source: str(r.source), srcTitle: str(r.srcTitle), author: str(r.author), date: /^\d{4}-\d\d-\d\d$/.test(str(r.date)) ? str(r.date) : "", url, codeUrl: httpsUrl(r.codeUrl),
+      matrix: normMatrix(r.matrix), refs: normRefs(r.refs) };
   }
+  const docDate = (doc) => (doc && /^\d{4}-\d\d-\d\d$/.test(str(doc.updated)) ? str(doc.updated) : "");
   function normDoc(doc) {
     const list = doc && Array.isArray(doc.recipes) ? doc.recipes : Array.isArray(doc) ? doc : [];
     const seen = {}, out = [];
@@ -68,7 +89,7 @@
   const safeReturnHash = (h) => (carIdOf(h) ? String(h) : "");
   const fmtDate = (s, lang) => { const m = String(s || "").match(/^(\d{4})-(\d\d)-(\d\d)$/); if (!m) return ""; return lang === "en" ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : m[1] + "." + m[2] + "." + m[3]; };
 
-  const core = { DATA_URL, MARKS_KEY, CATS, CAT_LABEL, normRecipe, normDoc, normMarks, toggleSave, filterRecipes, catCounts, savedCount, carIdOf, carUrl, step, briefOf, gateOf, oauthRedirectTo, safeReturnHash, fmtDate };
+  const core = { DATA_URL, MARKS_KEY, CATS, CAT_LABEL, normRecipe, normDoc, normMatrix, normRefs, fmtStars, docDate, normMarks, toggleSave, filterRecipes, catCounts, savedCount, carIdOf, carUrl, step, briefOf, gateOf, oauthRedirectTo, safeReturnHash, fmtDate };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -82,33 +103,37 @@
   const I = {
     ko: {
       doc: "레시피 · open-pick", home: "홈",
-      eyebrow: "RECIPES · AGENT-READY ML PLAYBOOKS", title: "에이전트에게 맡기는 ML 레시피", tag: "프리뷰",
-      sub: (n) => "모델 학습·최적화·서빙의 실전 레시피 " + n + "개. 코드 대신, 에이전트한테 무엇을 못 박고 어떻게 검증할지만 골라 담았어.",
-      all: "전체", saved: (n) => "담은 레시피 (" + n + ")", list: "목록", car: "캐러셀", viewLabel: "보기", catLabel: "분야",
-      when: "언제 꺼내 쓰나", knobs: "에이전트에게 못 박을 노브 · 함정", delta: "검증 수치 · 주의점", verify: "적용 후 검증 체크", caveat: "주의",
-      src: "원문 지표", derived: "추가 점검", srcTip: "원문이 직접 보고한 지표", derivedTip: "원문의 실패 패턴에서 뽑은 추가 점검 (원문에 직접 나오진 않아)",
+      eyebrow: "RECIPES · POST-TRAINING PRACTICAL GUIDES", title: "사후학습(SFT·RL) 실전 가이드", tag: "프리뷰",
+      sub: (n) => "SFT·RL 사후학습 실전 가이드 " + n + "개. 어떤 오픈소스 프레임워크를 언제 고를지, 에이전트한테 무엇을 못 박고 어떻게 검증할지만 담았어.",
+      checked: (d) => "스타·버전·링크 " + d + " 실측",
+      all: "전체", saved: (n) => "담은 가이드 (" + n + ")", list: "목록", car: "캐러셀", viewLabel: "보기", catLabel: "분야",
+      when: "언제 꺼내 쓰나", knobs: "에이전트에게 못 박을 규칙 · 함정", delta: "근거 수치 · 주의점", verify: "적용 후 검증 체크", caveat: "주의",
+      matrix: "한눈에 비교", fw: "프레임워크", refs: "같이 볼 문서", skip: "비추천", rel: (v, d) => v + (d ? " · " + d : ""),
+      src: "문서 근거", derived: "추가 점검", srcTip: "링크한 문서가 직접 다루는 지표·설정", derivedTip: "문서의 실패 패턴에서 뽑은 추가 점검 (문서에 직접 나오진 않아)",
       copy: "에이전트 지시문 복사", copied: "복사됨! CC/Codex에 붙여넣어", copyFail: "복사가 막혔어. 미리보기에서 직접 골라 복사해",
       preview: "지시문 미리보기", previewHide: "미리보기 닫기", save: "담기", savedOn: "담김", link: "링크 복사", linkDone: "링크 복사됨", orig: "원문", code: "코드",
-      loading: "레시피를 불러오는 중…", err: "레시피를 못 불러왔어.", retry: "다시 시도", none: "이 분야엔 아직 레시피가 없어.",
-      noneSaved: "아직 담은 레시피가 없어. 카드의 '담기'를 눌러 모아 봐.", showAll: "전체 레시피 보기",
-      prev: "이전 레시피", next: "다음 레시피", of: (i, n) => i + " / " + n, goTo: (i, t) => i + "번째 레시피: " + t,
-      soonT: "준비 중이야", soonP: "모델 학습·서빙 레시피를 에이전트에게 바로 맡길 수 있게 정리하고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
+      loading: "가이드를 불러오는 중…", err: "가이드를 못 불러왔어.", retry: "다시 시도", none: "이 분야엔 아직 가이드가 없어.",
+      noneSaved: "아직 담은 가이드가 없어. 카드의 '담기'를 눌러 모아 봐.", showAll: "전체 가이드 보기",
+      prev: "이전 가이드", next: "다음 가이드", of: (i, n) => i + " / " + n, goTo: (i, t) => i + "번째 가이드: " + t,
+      soonT: "준비 중이야", soonP: "SFT·RL 사후학습 실전 가이드를 에이전트에게 바로 맡길 수 있게 정리하고 있어. 다 되면 여기서 열게.", soonBtn: "open-pick 홈으로",
       soonAdmin: "관리자 계정이야. 홈의 동기화 창 > 프리뷰 기능에서 마스터 스위치와 ‘레시피 페이지’를 켜면 보여.",
       by: "출처",
     },
     en: {
       doc: "Recipes · open-pick", home: "Home",
-      eyebrow: "RECIPES · AGENT-READY ML PLAYBOOKS", title: "ML recipes for your coding agent", tag: "Preview",
-      sub: (n) => n + " field-tested recipes for training, optimizing and serving models. No code walls: just what to pin for your agent and how to verify it.",
+      eyebrow: "RECIPES · POST-TRAINING PRACTICAL GUIDES", title: "Post-training (SFT & RL) practical guides", tag: "Preview",
+      sub: (n) => n + " practical guides to SFT and RL post-training: which open-source framework to pick and when, what to pin for your coding agent, and how to verify it.",
+      checked: (d) => "Stars, versions and links checked " + d,
       all: "All", saved: (n) => "Saved (" + n + ")", list: "List", car: "Carousel", viewLabel: "View", catLabel: "Category",
-      when: "When to reach for it", knobs: "Knobs & traps to pin for the agent", delta: "Verified numbers & caveats", verify: "Checks after the agent is done", caveat: "Caveat",
-      src: "source metric", derived: "extra check", srcTip: "A metric the source itself reports", derivedTip: "An extra check built from the source's failure modes (not stated by the source)",
+      when: "When to reach for it", knobs: "Rules & traps to pin for the agent", delta: "Grounded numbers & caveats", verify: "Checks after the agent is done", caveat: "Caveat",
+      matrix: "At a glance", fw: "Framework", refs: "Further reading", skip: "Avoid", rel: (v, d) => v + (d ? " · " + d : ""),
+      src: "documented", derived: "extra check", srcTip: "A metric or setting the linked docs cover directly", derivedTip: "An extra check built from the docs' failure modes (not stated by the docs)",
       copy: "Copy Agent Brief", copied: "Copied! Paste into CC / Codex", copyFail: "Copy was blocked. Select it in the preview instead",
       preview: "Preview brief", previewHide: "Hide brief", save: "Save", savedOn: "Saved", link: "Copy link", linkDone: "Link copied", orig: "Source", code: "Code",
-      loading: "Loading recipes…", err: "Couldn't load the recipes.", retry: "Try again", none: "No recipes in this category yet.",
-      noneSaved: "Nothing saved yet. Tap Save on a card to collect it here.", showAll: "Show all recipes",
-      prev: "Previous recipe", next: "Next recipe", of: (i, n) => i + " / " + n, goTo: (i, t) => "Recipe " + i + ": " + t,
-      soonT: "Coming soon", soonP: "We're packaging model training and serving recipes so you can hand them straight to a coding agent. It opens here when it's ready.", soonBtn: "Back to open-pick",
+      loading: "Loading guides…", err: "Couldn't load the guides.", retry: "Try again", none: "No guides in this category yet.",
+      noneSaved: "Nothing saved yet. Tap Save on a card to collect it here.", showAll: "Show all guides",
+      prev: "Previous guide", next: "Next guide", of: (i, n) => i + " / " + n, goTo: (i, t) => "Guide " + i + ": " + t,
+      soonT: "Coming soon", soonP: "We're packaging SFT and RL post-training guides so you can hand them straight to a coding agent. It opens here when it's ready.", soonBtn: "Back to open-pick",
       soonAdmin: "You're an admin. Turn on the master switch and “Recipes page” under Sync > Preview features on the home page to see it.",
       by: "Source",
     },
@@ -117,35 +142,37 @@
     ko: {
       bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", syncLabel: "동기화", close: "닫기", helpBtn: "사용법 보기",
       syTitle: "기기끼리 이어 보기", syLead: "GitHub나 Google로 로그인하면 홈과 논문의 공감·담기가 기기끼리 이어져. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
-      syLeadIn: "로그인돼 있어. 홈·논문과 같은 계정이야.", syRecipes: "레시피 ‘담기’는 프리뷰라 아직 이 브라우저에만 저장돼.",
-      stSaved: "담은 레시피", syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…", syLogout: "로그아웃",
+      syLeadIn: "로그인돼 있어. 홈·논문과 같은 계정이야.", syRecipes: "가이드 ‘담기’는 프리뷰라 아직 이 브라우저에만 저장돼.",
+      stSaved: "담은 가이드", syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…", syLogout: "로그아웃",
       syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.", syNeedNet: "인터넷 연결을 확인하고 다시 눌러줘.", syLoginFail: "로그인을 끝내지 못했어. 잠시 뒤 다시 해봐.",
       syNotReadyGoogle: "Google 로그인이 아직 준비 중이야. 그동안은 GitHub로 로그인해 줘.", syNotReady: "GitHub 로그인이 아직 준비 중이야.",
-      hpTitle: "레시피, 이렇게 써", hpLead: "코드는 에이전트가 짜. 사람은 무엇을 못 박고 어떻게 검증할지만 알면 돼.",
+      hpTitle: "레시피, 이렇게 써", hpLead: "코드는 에이전트가 짜. 사람은 어떤 프레임워크로 갈지, 무엇을 못 박고 어떻게 검증할지만 정하면 돼.",
       hpRows: [
-        ["when", "언제 꺼내 쓰나", "지금 겪는 병목이나 실패 패턴이 카드 첫 블록과 맞는지부터 봐."],
-        ["pin", "노브 · 함정 못 박기", "에이전트가 대충 맡기면 틀리는 하이퍼파라미터·정밀도·병렬화 제약만 골라 놨어."],
-        ["num", "수치는 원문 그대로", "전후 수치는 원문에서 그대로 옮겼고, 범위·주의점도 같이 적었어. 부풀린 숫자는 없어."],
-        ["check", "검증 체크", "‘원문 지표’는 원문이 직접 보고한 것, ‘추가 점검’은 원문의 실패 패턴에서 뽑은 점검이야."],
-        ["copy", "에이전트 지시문 복사", "버튼 하나로 목표·노브·검증 기준·출처가 담긴 지시문을 복사해서 Claude Code·Codex·Cursor에 붙여넣어."],
+        ["when", "언제 꺼내 쓰나", "지금 상황(GPU 수·모델 크기·데이터)이 카드 첫 블록과 맞는지부터 봐."],
+        ["grid", "한눈에 비교", "‘프레임워크 선택’ 카드엔 이럴 때 · 백엔드 · 건너뛸 때 비교표가 있어. 스타·버전은 GitHub에서 실측한 값이야."],
+        ["pin", "규칙 · 함정 못 박기", "에이전트가 대충 정하면 틀리는 기본값·템플릿·병렬화·롤아웃 설정만 골라 놨어."],
+        ["num", "수치는 문서 그대로", "기본값과 벤치 수치는 공식 문서·메인테이너 가이드에서 그대로 옮겼고, 범위·주의점도 같이 적었어."],
+        ["check", "검증 체크", "‘문서 근거’는 링크한 문서가 직접 다루는 지표, ‘추가 점검’은 실패 패턴에서 뽑은 점검이야."],
+        ["copy", "에이전트 지시문 복사", "버튼 하나로 목표·비교표·규칙·검증 기준·출처가 담긴 지시문을 복사해서 Claude Code·Codex·Cursor에 붙여넣어."],
         ["keys", "담기 · 공유 · 단축키", "‘담기’로 모으고 ‘링크 복사’로 카드 하나를 공유해. 캐러셀에선 ← → 나 스와이프로 넘겨."],
       ],
     },
     en: {
       bmc: "Buy me a coffee", bmcShort: "Coffee", syncLabel: "Sync", close: "Close", helpBtn: "How to use",
       syTitle: "Pick up on any device", syLead: "Sign in with GitHub or Google and your likes and saves on the home and Papers pages follow you across devices. Without signing in, everything still works in this browser.",
-      syLeadIn: "You're signed in, with the same account as the home and Papers pages.", syRecipes: "Recipe saves are a preview feature and stay in this browser for now.",
-      stSaved: "Saved recipes", syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…", syLogout: "Sign out",
+      syLeadIn: "You're signed in, with the same account as the home and Papers pages.", syRecipes: "Guide saves are a preview feature and stay in this browser for now.",
+      stSaved: "Saved guides", syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…", syLogout: "Sign out",
       syBye: "Signed out. The marks in this browser stay put.", syNeedNet: "Check your connection and try again.", syLoginFail: "Couldn't finish signing in. Please try again in a moment.",
       syNotReadyGoogle: "Google sign-in isn't switched on yet. Sign in with GitHub for now.", syNotReady: "GitHub sign-in isn't switched on yet.",
-      hpTitle: "How to use Recipes", hpLead: "Your agent writes the code. You only need to know what to pin and how to verify it.",
+      hpTitle: "How to use Recipes", hpLead: "Your agent writes the code. You decide which framework, what to pin, and how to verify it.",
       hpRows: [
-        ["when", "When to reach for it", "Check that your bottleneck or failure pattern matches the card's first block."],
-        ["pin", "Pin the knobs & traps", "Only the hyperparameters, precision and parallelism constraints an agent gets wrong when left unspecified."],
-        ["num", "Numbers as the source states", "Before/after numbers are quoted from the source, with scope and caveats. Nothing is inflated."],
-        ["check", "Verification checks", "\"Source metric\" is reported by the source itself; \"extra check\" is derived from the source's failure modes."],
-        ["copy", "Copy Agent Brief", "One tap copies a brief with goal, knobs, verification criteria and source, ready for Claude Code, Codex or Cursor."],
-        ["keys", "Save · share · keys", "Save recipes to collect them, Copy link to share one card. In the carousel use ← → or swipe."],
+        ["when", "When to reach for it", "Check that your situation (GPU count, model size, data) matches the card's first block."],
+        ["grid", "At a glance", "Stack Pick cards carry a when / backend / skip-it matrix. Stars and versions are checked live on GitHub."],
+        ["pin", "Pin the rules & traps", "Only the defaults, templates, parallelism and rollout settings an agent gets wrong when left unspecified."],
+        ["num", "Numbers as documented", "Defaults and benchmark numbers come straight from official docs and maintainer guides, with scope and caveats."],
+        ["check", "Verification checks", "\"Documented\" means the linked docs cover it directly; \"extra check\" is derived from known failure modes."],
+        ["copy", "Copy Agent Brief", "One tap copies a brief with goal, matrix, rules, verification criteria and sources, ready for Claude Code, Codex or Cursor."],
+        ["keys", "Save · share · keys", "Save guides to collect them, Copy link to share one card. In the carousel use ← → or swipe."],
       ],
     },
   };
@@ -176,22 +203,23 @@
     pin: svg('<path d="M9 3.5h6l-1 5 3.5 3.5h-11L10 8.5z"/><path d="M12 12v8.5"/>'),
     num: svg('<path d="M4.5 19.5h15M7 16V11M12 16V6.5M17 16V9"/>'),
     shield: svg('<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m8.8 12 2.3 2.3 4.3-4.6"/>'),
+    grid: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M9 9.5v10M14.8 9.5v10"/>'),
     warn: svg('<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 17v.1"/>'),
   };
-  const BLOCK_IC = { when: IC.when, knobs: IC.pin, delta: IC.num, verify: IC.shield };
+  const BLOCK_IC = { when: IC.when, knobs: IC.pin, delta: IC.num, verify: IC.shield, matrix: IC.grid };
 
   let mk = { saved: {} };
   try { mk = normMarks(JSON.parse(localStorage.getItem(MARKS_KEY) || "{}")); } catch (e) { mk = { saved: {} }; }
   const saveMarks = () => { try { localStorage.setItem(MARKS_KEY, JSON.stringify(mk)); } catch (e) { /* private mode */ } };
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
-  const st = { gate: "wait", checked: false, rows: null, err: "", loading: false, cat: "", box: false, view: savedView, ci: 0, open: {} };
+  const st = { gate: "wait", checked: false, rows: null, updated: "", err: "", loading: false, cat: "", box: false, view: savedView, ci: 0, open: {} };
   const $view = () => document.getElementById("view");
 
   function load() {
     if (st.rows || st.loading || st.gate !== "open") return; // never fetched before the gate is open
     st.loading = true;
     fetch(DATA_URL, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
-      .then((j) => { st.rows = normDoc(j); st.loading = false; applyCarHash(); render(); })
+      .then((j) => { st.rows = normDoc(j); st.updated = docDate(j); st.loading = false; applyCarHash(); render(); })
       .catch(() => { st.loading = false; st.err = "load"; render(); });
   }
   const cur = () => filterRecipes(st.rows || [], st.cat, mk, st.box);
@@ -210,7 +238,7 @@
     const t = T();
     return '<header class="rc-head"><p class="eyebrow">' + esc(t.eyebrow) + "</p>" +
       "<h1><span class=\"rc-h1t\">" + esc(t.title) + '</span> <span class="rc-tag">' + IC.flask + esc(t.tag) + "</span></h1>" +
-      '<p class="rc-sub">' + esc(t.sub(n)) + "</p></header>";
+      '<p class="rc-sub">' + esc(t.sub(n)) + "</p>" + (st.updated ? '<p class="rc-chk">' + IC.check + "<span>" + esc(t.checked(fmtDate(st.updated, LANG))) + "</span></p>" : "") + "</header>";
   }
   function controlsHTML() {
     const t = T(), all = st.rows || [], c = catCounts(all, mk, st.box), ns = savedCount(all, mk);
@@ -222,18 +250,34 @@
   function blockHTML(k, title, inner) {
     return '<section class="rc-blk rc-b-' + k + '"><h3><span class="rc-bi">' + BLOCK_IC[k] + "</span>" + esc(title) + "</h3>" + inner + "</section>";
   }
+  function matrixHTML(r) {
+    const t = T(), m = r.matrix; if (!m) return "";
+    const cols = m.cols[LANG];
+    const head = '<div class="rc-mx-h" role="row"><span role="columnheader">' + esc(t.fw) + "</span>" + cols.map((c) => '<span role="columnheader">' + esc(c) + "</span>").join("") + "</div>";
+    const rows = m.rows.map((w) => {
+      const meta = [fmtStars(w.stars), w.ver].filter(Boolean).join(" · ");
+      return '<div class="rc-mx-r' + (w.skip ? " skip" : "") + '" role="row"><div class="rc-mx-n" role="rowheader"><a href="' + esc(w.url) + '" target="_blank" rel="noopener">' + esc(w.name) + IC.ext + "</a>" +
+        (meta ? '<span class="rc-mx-m"' + (w.verDate ? ' title="' + esc(t.rel(w.ver, w.verDate)) + '"' : "") + ">" + esc(meta) + "</span>" : "") + (w.skip ? '<em class="rc-mx-x">' + esc(t.skip) + "</em>" : "") + "</div>" +
+        w.cells[LANG].map((c, i) => '<div class="rc-mx-c" role="cell"><b class="rc-mx-l">' + esc(cols[i]) + "</b><span>" + esc(c) + "</span></div>").join("") + "</div>";
+    }).join("");
+    return blockHTML("matrix", t.matrix, '<div class="rc-mx" role="table" aria-label="' + esc(L(r.title)) + '">' + head + rows + "</div>");
+  }
+  function refsHTML(r) {
+    const t = T(); if (!r.refs || !r.refs.length) return "";
+    return '<div class="rc-refs"><b>' + esc(t.refs) + "</b><ul>" + r.refs.map((x) => '<li><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x[LANG]) + IC.ext + "</a></li>").join("") + "</ul></div>";
+  }
   function cardHTML(r) {
     const t = T(), saved = !!mk.saved[r.id], open = !!st.open[r.id];
     const meta = [r.source, fmtDate(r.date, LANG)].filter(Boolean).map(esc).join(" · ");
     const knobs = "<ul class=\"rc-knobs\">" + r.knobs[LANG].map((k) => "<li>" + esc(k) + "</li>").join("") + "</ul>";
-    const delta = '<p class="rc-delta">' + esc(L(r.delta)) + "</p>" + (r.caveat ? '<p class="rc-cav"><b>' + IC.warn + esc(t.caveat) + "</b>" + esc(L(r.caveat)) + "</p>" : "");
+    const delta = '<p class="rc-delta">' + esc(L(r.delta)) + "</p>" + (r.caveat ? '<p class="rc-cav"><b>' + IC.warn + esc(t.caveat) + "</b>" + esc(L(r.caveat)) + "</p>" : "") + refsHTML(r);
     const verify = '<ul class="rc-ver">' + r.verify.map((v) => '<li class="rc-v-' + v.kind + '"><span class="rc-vk" aria-hidden="true">' + IC.check + '</span><span class="rc-vt">' + esc(v[LANG]) + ' <em title="' + esc(v.kind === "src" ? t.srcTip : t.derivedTip) + '">' + esc(v.kind === "src" ? t.src : t.derived) + "</em></span></li>").join("") + "</ul>";
     return '<article class="rc-card glass" data-id="' + esc(r.id) + '" data-cat="' + esc(r.cat) + '">' +
       '<header class="rc-ch"><div class="rc-meta"><span class="rc-cat rc-c-' + esc(r.cat) + '">' + esc(L(CAT_LABEL[r.cat])) + '</span><span class="rc-src">' + meta + "</span></div>" +
       '<p class="rc-hero">' + esc(L(r.heroStat)) + "</p>" +
       '<h2 class="rc-title"><a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(L(r.title)) + "</a></h2>" +
       '<p class="rc-one">' + esc(L(r.oneLiner)) + "</p></header>" +
-      '<div class="rc-body">' + blockHTML("when", t.when, '<p class="rc-when">' + esc(L(r.when)) + "</p>") + blockHTML("knobs", t.knobs, knobs) + blockHTML("delta", t.delta, delta) + blockHTML("verify", t.verify, verify) + "</div>" +
+      '<div class="rc-body">' + matrixHTML(r) + blockHTML("when", t.when, '<p class="rc-when">' + esc(L(r.when)) + "</p>") + blockHTML("knobs", t.knobs, knobs) + blockHTML("delta", t.delta, delta) + blockHTML("verify", t.verify, verify) + "</div>" +
       '<div class="rc-act"><button type="button" class="rc-copy" data-rc="copy" data-id="' + esc(r.id) + '">' + IC.copy + '<span>' + esc(t.copy) + "</span></button>" +
       '<button type="button" class="rc-ab rc-pv' + (open ? " on" : "") + '" data-rc="brief" data-id="' + esc(r.id) + '" aria-expanded="' + open + '" aria-controls="rcBrief-' + esc(r.id) + '">' + IC.eye + "<span>" + esc(open ? t.previewHide : t.preview) + "</span></button>" +
       '<button type="button" class="rc-ab rc-save' + (saved ? " on" : "") + '" data-rc="save" data-id="' + esc(r.id) + '" aria-pressed="' + saved + '">' + IC.bm + "<span>" + esc(saved ? t.savedOn : t.save) + "</span></button>" +

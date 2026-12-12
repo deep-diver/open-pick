@@ -58,11 +58,11 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   const src = rd("papers/papers.js"), html = rd("papers/index.html"), app = rd("app.js"), home = rd("index.html");
   assert.ok(!/soonHTML|setGate|gate: "(wait|soon)"|Flags\.on\(|data-gate/.test(src), "papers.js has no gate and never branches on a preview flag");
   assert.ok(/Flags\.isAdmin|FL\.setAdmin/.test(src) && !/Flags\.on|FL\.on\(/.test(src), "papers.js only keeps the admin hint fresh for the brand switcher");
-  assert.ok(/flags\.js\?v=4/.test(html) && /nav-switch\.js\?v=1/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
+  assert.ok(/flags\.js\?v=5/.test(html) && /nav-switch\.js\?v=2/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app\.css\?v=55/.test(home) && /flags\.js\?v=4/.test(home) && /app\.js\?v=58/.test(home) && /app\.css\?v=55/.test(html));
+  assert.ok(/app\.css\?v=55/.test(home) && /flags\.js\?v=5/.test(home) && /app\.js\?v=58/.test(home) && /app\.css\?v=55/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";

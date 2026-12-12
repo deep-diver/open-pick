@@ -1,684 +1,1248 @@
 {
- "version": 1,
+ "version": 2,
  "updated": "2026-12-12",
- "note": "Curated from verified sources (all url/codeUrl return HTTP 200 as of 2026-12-12). verify[].kind: src = metric the source reports; derived = suggested check built from the source's failure modes.",
+ "scope": "post-training (SFT, RL)",
+ "note": "Post-training practical guides. Every url / codeUrl / refs[].url / matrix row url returned HTTP 200 on 2026-12-12; stars and releases come from the GitHub API on that date. verify[].kind: src = documented by the linked source; derived = suggested check.",
  "cats": {
-  "pretrain": {
-   "ko": "사전학습",
-   "en": "Pretraining"
+  "pick": {
+   "ko": "프레임워크 선택",
+   "en": "Stack Pick"
   },
-  "posttrain": {
-   "ko": "Post-training/RL",
-   "en": "Post-training / RL"
+  "sft": {
+   "ko": "SFT",
+   "en": "SFT"
   },
-  "systems": {
-   "ko": "시스템·커널",
-   "en": "Systems & kernels"
-  },
-  "inference": {
-   "ko": "추론·서빙",
-   "en": "Inference & serving"
-  },
-  "postmortem": {
-   "ko": "장애 분석",
-   "en": "Postmortem"
+  "rl": {
+   "ko": "RL · RLVR",
+   "en": "RL · RLVR"
   }
  },
  "recipes": [
   {
-   "id": "nvfp4-moe-training",
-   "cat": "pretrain",
+   "id": "pick-sft-stack",
+   "cat": "pick",
    "title": {
-    "ko": "MoE 학습을 4비트로 끝까지: NVFP4 forward + MXFP8 backward",
-    "en": "End-to-end 4-bit MoE training: NVFP4 forward, MXFP8 backward"
+    "ko": "SFT 프레임워크, 상황별로 이렇게 골라",
+    "en": "Picking an SFT framework for your situation"
    },
    "oneLiner": {
-    "ko": "전부 NVFP4로 바꾸면 효율이 크게 무너져. 4비트는 전문가 레이어 forward에만 쓰고 나머지는 MXFP8로 두는 게 핵심이야.",
-    "en": "Going full NVFP4 hurts badly. Keep 4-bit to the expert layers' forward pass and run the rest in MXFP8."
+    "ko": "GPU 한 장 LoRA면 Unsloth, 학습 루프를 코드로 만져야 하면 TRL, YAML 하나로 멀티노드면 Axolotl, 노코드·웹 UI면 LLaMA-Factory, MoE 풀 파인튜닝이면 Megatron 계열(ms-swift, NeMo Automodel). torchtune으로는 새로 시작하지 마.",
+    "en": "One GPU + LoRA: Unsloth. Need to touch the training loop in code: TRL. One YAML for multi-node: Axolotl. No-code / web UI: LLaMA-Factory. Full fine-tuning of MoE: the Megatron family (ms-swift, NeMo Automodel). Don't start anything new on torchtune."
    },
+   "heroStat": {
+    "ko": "6개 스택 비교 · torchtune 개발 종료",
+    "en": "6 stacks compared · torchtune wound down"
+   },
+   "when": {
+    "ko": "새 SFT 프로젝트를 시작할 때, 또는 지금 쓰는 스택이 GPU 수나 모델 크기(특히 MoE)를 못 따라올 때.",
+    "en": "Starting a new SFT project, or your current stack can't keep up with your GPU count or model size (MoE in particular)."
+   },
+   "matrix": {
+    "cols": {
+     "ko": [
+      "이럴 때",
+      "백엔드 · 강점",
+      "건너뛸 때"
+     ],
+     "en": [
+      "Reach for it when",
+      "Backend · strengths",
+      "Skip it when"
+     ]
+    },
+    "rows": [
+     {
+      "name": "Unsloth",
+      "url": "https://github.com/unslothai/unsloth",
+      "stars": 83537,
+      "ver": "v0.1.934-beta",
+      "verDate": "2026-12-12",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "GPU 1장·Colab에서 LoRA/QLoRA로 빠르게 반복",
+        "자체 커널, 공식 주장 2배 빠르고 VRAM 70%↓. Studio 웹 UI, GRPO·DPO도 지원",
+        "수십 GPU 풀 파인튜닝이 본업일 때"
+       ],
+       "en": [
+        "Fast LoRA / QLoRA iteration on one GPU or Colab",
+        "Custom kernels; claims 2× faster with 70% less VRAM. Studio web UI; GRPO and DPO too",
+        "Your real job is full fine-tuning across dozens of GPUs"
+       ]
+      }
+     },
+     {
+      "name": "TRL",
+      "url": "https://github.com/huggingface/trl",
+      "stars": 19969,
+      "ver": "v1.20.0",
+      "verDate": "2026-12-09",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "loss·데이터 콜레이터·루프를 코드로 직접 고쳐야 할 때",
+        "Transformers Trainer 위의 얇은 래퍼. Accelerate로 DDP·DeepSpeed·FSDP, PEFT 통합",
+        "수백B MoE 풀 SFT(병렬화를 직접 짜야 해)"
+       ],
+       "en": [
+        "You need to change the loss, collator or loop in code",
+        "Thin wrapper over the Transformers Trainer; DDP / DeepSpeed / FSDP via Accelerate; PEFT built in",
+        "Full SFT of a several-hundred-B MoE (you'd hand-build the parallelism)"
+       ]
+      }
+     },
+     {
+      "name": "Axolotl",
+      "url": "https://github.com/axolotl-ai-cloud/axolotl",
+      "stars": 12788,
+      "ver": "v0.21.1",
+      "verDate": "2026-10-27",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "YAML 하나로 멀티 GPU·멀티노드·긴 컨텍스트",
+        "FSDP2(FSDP1 제거)·DeepSpeed ZeRO 1–3, Ulysses/Ring CP, EP, MoE LoRA 커널",
+        "trainer 코드를 자주 뜯어고쳐야 할 때"
+       ],
+       "en": [
+        "One YAML for multi-GPU, multi-node and long context",
+        "FSDP2 (FSDP1 removed), DeepSpeed ZeRO 1–3, Ulysses / Ring CP, EP, MoE LoRA kernels",
+        "You keep patching trainer code"
+       ]
+      }
+     },
+     {
+      "name": "LLaMA-Factory",
+      "url": "https://github.com/hiyouga/LlamaFactory",
+      "stars": 76517,
+      "ver": "v0.9.5",
+      "verDate": "2026-05-30",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "팀원이 노코드 CLI·웹 UI(LLaMA Board)로 100+ 모델을 돌릴 때",
+        "DeepSpeed, FSDP+QLoRA, Megatron-core(mcore_adapter), neat_packing",
+        "RL이 핵심일 때(RL은 별도 EasyR1)"
+       ],
+       "en": [
+        "Teammates run 100+ models from a no-code CLI or web UI (LLaMA Board)",
+        "DeepSpeed, FSDP + QLoRA, Megatron-core (mcore_adapter), neat_packing",
+        "RL is the main event (RL lives in the separate EasyR1)"
+       ]
+      }
+     },
+     {
+      "name": "ms-swift",
+      "url": "https://github.com/modelscope/ms-swift",
+      "stars": 16303,
+      "ver": "v4.6.2",
+      "verDate": "2026-12-07",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "Qwen 계열 day-0, MoE를 Megatron으로 풀 SFT",
+        "transformers·Megatron 백엔드, TP/PP/CP/EP. 5.0(12/9 발표)은 USE_SWIFT_V5=1로 한 CLI",
+        "HF↔mcore 가중치 변환이 부담일 때"
+       ],
+       "en": [
+        "Day-0 Qwen support; full SFT of MoE on Megatron",
+        "transformers and Megatron backends, TP / PP / CP / EP. 5.0 (announced Dec 9) unifies the CLI behind USE_SWIFT_V5=1",
+        "HF ↔ mcore weight conversion is a burden"
+       ]
+      }
+     },
+     {
+      "name": "NeMo Automodel",
+      "url": "https://github.com/NVIDIA-NeMo/Automodel",
+      "stars": 1155,
+      "ver": "v0.7.0",
+      "verDate": "2026-10-21",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "초대형 MoE·VLM 신모델을 day-0로 파인튜닝",
+        "FSDP2 + EP/PP/CP, GB200·H100 모델별 레시피",
+        "GPU 한두 장짜리 실험"
+       ],
+       "en": [
+        "Day-0 fine-tuning of new giant MoE / VLM models",
+        "FSDP2 + EP / PP / CP, per-model recipes for GB200 and H100",
+        "One- or two-GPU experiments"
+       ]
+      }
+     },
+     {
+      "name": "torchtune",
+      "url": "https://github.com/meta-pytorch/torchtune",
+      "stars": 5832,
+      "ver": "v0.6.1",
+      "verDate": "2025-04-07",
+      "skip": true,
+      "cells": {
+       "ko": [
+        "새 프로젝트로는 쓰지 마",
+        "README: 2025년에 개발 종료, 더 이상 유지보수 안 함",
+        "항상. 기존 레시피 참고용으로만"
+       ],
+       "en": [
+        "Not for new projects",
+        "README: development wound down in 2025, no longer maintained",
+        "Always; read old recipes for reference only"
+       ]
+      }
+     }
+    ]
+   },
+   "knobs": {
+    "ko": [
+     "GPU 1장(또는 Colab)에서 LoRA/QLoRA로 빨리 돌려 볼 거면 Unsloth. 같은 노트북 흐름으로 GRPO까지 이어 갈 수 있어.",
+     "loss나 콜레이터를 코드로 바꿔야 하면 TRL SFTTrainer. Transformers Trainer 위의 얇은 래퍼라서 디버깅 지식이 그대로 통해.",
+     "설정 파일 하나로 멀티노드·긴 컨텍스트를 돌릴 거면 Axolotl(FSDP2 전용). 팀원이 웹 UI로 돌려야 하면 LLaMA-Factory.",
+     "MoE 풀 파인튜닝이나 수백B급은 Megatron 계열(ms-swift Megatron-SWIFT, NeMo Automodel)로 가. ZeRO3로 버티면 10배 가까이 느려질 수 있어."
+    ],
+    "en": [
+     "Quick LoRA / QLoRA runs on one GPU (or Colab): Unsloth. The same notebook flow carries on into GRPO.",
+     "Need to change the loss or collator in code: TRL SFTTrainer. It's a thin wrapper over the Transformers Trainer, so your debugging knowledge carries over.",
+     "One config file for multi-node and long context: Axolotl (FSDP2 only). Teammates need a web UI: LLaMA-Factory.",
+     "Full fine-tuning of MoE or several-hundred-B models: the Megatron family (ms-swift Megatron-SWIFT, NeMo Automodel). Limping along on ZeRO3 can be close to 10× slower."
+    ]
+   },
+   "delta": {
+    "ko": "2026-12-12 실측: Unsloth ★83.5k, LLaMA-Factory ★76.5k, TRL ★20k(v1.20.0), ms-swift ★16.3k(v4.6.2), Axolotl ★12.8k(v0.21.1). ms-swift 벤치에서 Qwen3-30B-A3B 풀 SFT(2노드 16×A800, 8K)는 Megatron 9.6 s/it, ZeRO3 91.2 s/it, ZeRO2는 OOM이었어.",
+    "en": "Checked 2026-12-12: Unsloth ★83.5k, LLaMA-Factory ★76.5k, TRL ★20k (v1.20.0), ms-swift ★16.3k (v4.6.2), Axolotl ★12.8k (v0.21.1). In ms-swift's benchmark, full SFT of Qwen3-30B-A3B (2 nodes, 16× A800, 8K) ran at 9.6 s/it on Megatron vs 91.2 s/it on ZeRO3; ZeRO2 hit OOM."
+   },
+   "caveat": {
+    "ko": "스타 수는 인기 지표일 뿐 품질 보증이 아니야. 속도·VRAM 절감 수치는 각 프로젝트가 직접 잰 값이라 우리 모델과 시퀀스 길이로 다시 재 봐야 해.",
+    "en": "Stars measure popularity, not quality. Speed and VRAM numbers are each project's own measurements, so re-measure them on our model and sequence lengths."
+   },
+   "verify": [
+    {
+     "ko": "후보 두 스택으로 같은 데이터·시드 100 step 스모크 런: tokens/s · 피크 VRAM · loss 곡선 비교",
+     "en": "100-step smoke run on two candidate stacks, same data and seed: tokens/s, peak VRAM, loss curve",
+     "kind": "derived"
+    },
+    {
+     "ko": "고른 스택의 최근 릴리스·커밋 날짜 확인(유지보수 중인지)",
+     "en": "Check the chosen stack's latest release and commit dates (is it maintained?)",
+     "kind": "derived"
+    },
+    {
+     "ko": "체크포인트를 HF 포맷으로 export해서 vLLM에 바로 올라가는지",
+     "en": "Checkpoint exports to HF format and loads in vLLM as-is",
+     "kind": "derived"
+    }
+   ],
+   "source": "ms-swift docs · GitHub",
+   "srcTitle": "Megatron-SWIFT quick start (benchmark)",
+   "author": "ModelScope",
+   "date": "",
+   "url": "https://swift.readthedocs.io/en/latest/Megatron-SWIFT/Quick-start.html",
+   "codeUrl": "",
+   "refs": [
+    {
+     "ko": "torchtune 유지보수 종료 공지",
+     "en": "torchtune: the future of torchtune",
+     "url": "https://github.com/meta-pytorch/torchtune/issues/2883"
+    },
+    {
+     "ko": "Axolotl 멀티 GPU 문서",
+     "en": "Axolotl multi-GPU docs",
+     "url": "https://docs.axolotl.ai/docs/multi-gpu.html"
+    },
+    {
+     "ko": "TRL SFTTrainer 문서",
+     "en": "TRL SFTTrainer docs",
+     "url": "https://huggingface.co/docs/trl/sft_trainer"
+    }
+   ],
+   "brief": {
+    "ko": "# 작업 지시: SFT 프레임워크, 상황별로 이렇게 골라\n\n## 목표\n우리 SFT 작업에 맞는 프레임워크를 아래 비교표 기준으로 고르고, 후보 두 개로 짧은 스모크 런을 돌려 근거를 남겨줘.\n\n## 언제 쓰는 가이드인지\n새 SFT 프로젝트를 시작할 때, 또는 지금 쓰는 스택이 GPU 수나 모델 크기(특히 MoE)를 못 따라올 때.\n\n## 프레임워크 비교표 (2026-12-12 기준 실측)\n| 프레임워크 | 이럴 때 | 백엔드 · 강점 | 건너뛸 때 |\n|---|---|---|---|\n| Unsloth (★83.5k · v0.1.934-beta) https://github.com/unslothai/unsloth | GPU 1장·Colab에서 LoRA/QLoRA로 빠르게 반복 | 자체 커널, 공식 주장 2배 빠르고 VRAM 70%↓. Studio 웹 UI, GRPO·DPO도 지원 | 수십 GPU 풀 파인튜닝이 본업일 때 |\n| TRL (★20k · v1.20.0) https://github.com/huggingface/trl | loss·데이터 콜레이터·루프를 코드로 직접 고쳐야 할 때 | Transformers Trainer 위의 얇은 래퍼. Accelerate로 DDP·DeepSpeed·FSDP, PEFT 통합 | 수백B MoE 풀 SFT(병렬화를 직접 짜야 해) |\n| Axolotl (★12.8k · v0.21.1) https://github.com/axolotl-ai-cloud/axolotl | YAML 하나로 멀티 GPU·멀티노드·긴 컨텍스트 | FSDP2(FSDP1 제거)·DeepSpeed ZeRO 1–3, Ulysses/Ring CP, EP, MoE LoRA 커널 | trainer 코드를 자주 뜯어고쳐야 할 때 |\n| LLaMA-Factory (★76.5k · v0.9.5) https://github.com/hiyouga/LlamaFactory | 팀원이 노코드 CLI·웹 UI(LLaMA Board)로 100+ 모델을 돌릴 때 | DeepSpeed, FSDP+QLoRA, Megatron-core(mcore_adapter), neat_packing | RL이 핵심일 때(RL은 별도 EasyR1) |\n| ms-swift (★16.3k · v4.6.2) https://github.com/modelscope/ms-swift | Qwen 계열 day-0, MoE를 Megatron으로 풀 SFT | transformers·Megatron 백엔드, TP/PP/CP/EP. 5.0(12/9 발표)은 USE_SWIFT_V5=1로 한 CLI | HF↔mcore 가중치 변환이 부담일 때 |\n| NeMo Automodel (★1.2k · v0.7.0) https://github.com/NVIDIA-NeMo/Automodel | 초대형 MoE·VLM 신모델을 day-0로 파인튜닝 | FSDP2 + EP/PP/CP, GB200·H100 모델별 레시피 | GPU 한두 장짜리 실험 |\n| torchtune (★5.8k · v0.6.1) https://github.com/meta-pytorch/torchtune | 새 프로젝트로는 쓰지 마 | README: 2025년에 개발 종료, 더 이상 유지보수 안 함 | 항상. 기존 레시피 참고용으로만 |\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- GPU 1장(또는 Colab)에서 LoRA/QLoRA로 빨리 돌려 볼 거면 Unsloth. 같은 노트북 흐름으로 GRPO까지 이어 갈 수 있어.\n- loss나 콜레이터를 코드로 바꿔야 하면 TRL SFTTrainer. Transformers Trainer 위의 얇은 래퍼라서 디버깅 지식이 그대로 통해.\n- 설정 파일 하나로 멀티노드·긴 컨텍스트를 돌릴 거면 Axolotl(FSDP2 전용). 팀원이 웹 UI로 돌려야 하면 LLaMA-Factory.\n- MoE 풀 파인튜닝이나 수백B급은 Megatron 계열(ms-swift Megatron-SWIFT, NeMo Automodel)로 가. ZeRO3로 버티면 10배 가까이 느려질 수 있어.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 후보 두 스택으로 같은 데이터·시드 100 step 스모크 런: tokens/s · 피크 VRAM · loss 곡선 비교 (추가 점검)\n- [ ] 고른 스택의 최근 릴리스·커밋 날짜 확인(유지보수 중인지) (추가 점검)\n- [ ] 체크포인트를 HF 포맷으로 export해서 vLLM에 바로 올라가는지 (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\n2026-12-12 실측: Unsloth ★83.5k, LLaMA-Factory ★76.5k, TRL ★20k(v1.20.0), ms-swift ★16.3k(v4.6.2), Axolotl ★12.8k(v0.21.1). ms-swift 벤치에서 Qwen3-30B-A3B 풀 SFT(2노드 16×A800, 8K)는 Megatron 9.6 s/it, ZeRO3 91.2 s/it, ZeRO2는 OOM이었어.\n\n## 주의 · 범위\n스타 수는 인기 지표일 뿐 품질 보증이 아니야. 속도·VRAM 절감 수치는 각 프로젝트가 직접 잰 값이라 우리 모델과 시퀀스 길이로 다시 재 봐야 해.\n\n## 출처\n- Megatron-SWIFT quick start (benchmark) (ms-swift docs · GitHub · ModelScope)\n- https://swift.readthedocs.io/en/latest/Megatron-SWIFT/Quick-start.html\n- torchtune 유지보수 종료 공지: https://github.com/meta-pytorch/torchtune/issues/2883\n- Axolotl 멀티 GPU 문서: https://docs.axolotl.ai/docs/multi-gpu.html\n- TRL SFTTrainer 문서: https://huggingface.co/docs/trl/sft_trainer\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Picking an SFT framework for your situation\n\n## Goal\nPick the framework for our SFT job using the matrix below, then run a short smoke test on the top two candidates and record the evidence.\n\n## When this applies\nStarting a new SFT project, or your current stack can't keep up with your GPU count or model size (MoE in particular).\n\n## Framework matrix (checked 2026-12-12)\n| Framework | Reach for it when | Backend · strengths | Skip it when |\n|---|---|---|---|\n| Unsloth (★83.5k · v0.1.934-beta) https://github.com/unslothai/unsloth | Fast LoRA / QLoRA iteration on one GPU or Colab | Custom kernels; claims 2× faster with 70% less VRAM. Studio web UI; GRPO and DPO too | Your real job is full fine-tuning across dozens of GPUs |\n| TRL (★20k · v1.20.0) https://github.com/huggingface/trl | You need to change the loss, collator or loop in code | Thin wrapper over the Transformers Trainer; DDP / DeepSpeed / FSDP via Accelerate; PEFT built in | Full SFT of a several-hundred-B MoE (you'd hand-build the parallelism) |\n| Axolotl (★12.8k · v0.21.1) https://github.com/axolotl-ai-cloud/axolotl | One YAML for multi-GPU, multi-node and long context | FSDP2 (FSDP1 removed), DeepSpeed ZeRO 1–3, Ulysses / Ring CP, EP, MoE LoRA kernels | You keep patching trainer code |\n| LLaMA-Factory (★76.5k · v0.9.5) https://github.com/hiyouga/LlamaFactory | Teammates run 100+ models from a no-code CLI or web UI (LLaMA Board) | DeepSpeed, FSDP + QLoRA, Megatron-core (mcore_adapter), neat_packing | RL is the main event (RL lives in the separate EasyR1) |\n| ms-swift (★16.3k · v4.6.2) https://github.com/modelscope/ms-swift | Day-0 Qwen support; full SFT of MoE on Megatron | transformers and Megatron backends, TP / PP / CP / EP. 5.0 (announced Dec 9) unifies the CLI behind USE_SWIFT_V5=1 | HF ↔ mcore weight conversion is a burden |\n| NeMo Automodel (★1.2k · v0.7.0) https://github.com/NVIDIA-NeMo/Automodel | Day-0 fine-tuning of new giant MoE / VLM models | FSDP2 + EP / PP / CP, per-model recipes for GB200 and H100 | One- or two-GPU experiments |\n| torchtune (★5.8k · v0.6.1) https://github.com/meta-pytorch/torchtune | Not for new projects | README: development wound down in 2025, no longer maintained | Always; read old recipes for reference only |\n\n## Pinned knobs & traps (do not change on your own)\n- Quick LoRA / QLoRA runs on one GPU (or Colab): Unsloth. The same notebook flow carries on into GRPO.\n- Need to change the loss or collator in code: TRL SFTTrainer. It's a thin wrapper over the Transformers Trainer, so your debugging knowledge carries over.\n- One config file for multi-node and long context: Axolotl (FSDP2 only). Teammates need a web UI: LLaMA-Factory.\n- Full fine-tuning of MoE or several-hundred-B models: the Megatron family (ms-swift Megatron-SWIFT, NeMo Automodel). Limping along on ZeRO3 can be close to 10× slower.\n\n## Verification criteria (report numbers)\n- [ ] 100-step smoke run on two candidate stacks, same data and seed: tokens/s, peak VRAM, loss curve (extra check)\n- [ ] Check the chosen stack's latest release and commit dates (is it maintained?) (extra check)\n- [ ] Checkpoint exports to HF format and loads in vLLM as-is (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nChecked 2026-12-12: Unsloth ★83.5k, LLaMA-Factory ★76.5k, TRL ★20k (v1.20.0), ms-swift ★16.3k (v4.6.2), Axolotl ★12.8k (v0.21.1). In ms-swift's benchmark, full SFT of Qwen3-30B-A3B (2 nodes, 16× A800, 8K) ran at 9.6 s/it on Megatron vs 91.2 s/it on ZeRO3; ZeRO2 hit OOM.\n\n## Caveats & scope\nStars measure popularity, not quality. Speed and VRAM numbers are each project's own measurements, so re-measure them on our model and sequence lengths.\n\n## Sources\n- Megatron-SWIFT quick start (benchmark) (ms-swift docs · GitHub · ModelScope)\n- https://swift.readthedocs.io/en/latest/Megatron-SWIFT/Quick-start.html\n- torchtune: the future of torchtune: https://github.com/meta-pytorch/torchtune/issues/2883\n- Axolotl multi-GPU docs: https://docs.axolotl.ai/docs/multi-gpu.html\n- TRL SFTTrainer docs: https://huggingface.co/docs/trl/sft_trainer\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
+   }
+  },
+  {
+   "id": "pick-rl-stack",
+   "cat": "pick",
+   "title": {
+    "ko": "RL·RLVR 프레임워크, 규모와 롤아웃 엔진으로 골라",
+    "en": "Picking an RL / RLVR framework by scale and rollout engine"
+   },
+   "oneLiner": {
+    "ko": "노드 하나 안에서 GRPO 프로토타입이면 TRL(GPU 1장이면 Unsloth), 멀티노드 범용이면 verl, Ray·vLLM·DeepSpeed로 단순하게 가려면 OpenRLHF, Megatron·SGLang로 큰 MoE면 slime/Miles, NVIDIA 신모델 day-0면 NeMo RL.",
+    "en": "GRPO prototype inside one node: TRL (Unsloth on a single GPU). General-purpose multi-node: verl. Simple Ray + vLLM + DeepSpeed: OpenRLHF. Big MoE on Megatron + SGLang: slime / Miles. Day-0 new models on NVIDIA hardware: NeMo RL."
+   },
+   "heroStat": {
+    "ko": "verl ★24.5k · v0.10.0",
+    "en": "verl ★24.5k · v0.10.0"
+   },
+   "when": {
+    "ko": "검증 가능한 보상(RLVR)이나 선호 데이터로 RL을 처음 붙이거나, TRL 프로토타입이 처리량 한계에 걸려 옮길 곳을 찾을 때.",
+    "en": "Adding RL (verifiable rewards or preference data) for the first time, or your TRL prototype has hit a throughput wall and needs a new home."
+   },
+   "matrix": {
+    "cols": {
+     "ko": [
+      "이럴 때",
+      "학습 백엔드 · 롤아웃",
+      "건너뛸 때"
+     ],
+     "en": [
+      "Reach for it when",
+      "Training backend · rollout",
+      "Skip it when"
+     ]
+    },
+    "rows": [
+     {
+      "name": "TRL",
+      "url": "https://github.com/huggingface/trl",
+      "stars": 19969,
+      "ver": "v1.20.0",
+      "verDate": "2026-12-09",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "노드 1개, 소형 모델 GRPO·DPO 프로토타입, 보상 함수 빨리 실험",
+        "Accelerate(DeepSpeed·FSDP) · vLLM colocate(기본)/server, AsyncGRPOTrainer 안정화",
+        "수십 노드·대형 MoE RL"
+       ],
+       "en": [
+        "One node, small-model GRPO / DPO prototypes, fast reward iteration",
+        "Accelerate (DeepSpeed / FSDP) · vLLM colocate (default) or server; AsyncGRPOTrainer is now stable",
+        "Dozens of nodes or big-MoE RL"
+       ]
+      }
+     },
+     {
+      "name": "Unsloth",
+      "url": "https://github.com/unslothai/unsloth",
+      "stars": 83537,
+      "ver": "v0.1.934-beta",
+      "verDate": "2026-12-12",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "GPU 1장 LoRA/QLoRA GRPO",
+        "자체 커널 + vLLM 생성. QLoRA 4비트면 파라미터 수(B) ≈ 필요 VRAM(GB)",
+        "멀티노드"
+       ],
+       "en": [
+        "Single-GPU LoRA / QLoRA GRPO",
+        "Custom kernels + vLLM generation. QLoRA 4-bit: params (B) ≈ VRAM needed (GB)",
+        "Multi-node"
+       ]
+      }
+     },
+     {
+      "name": "verl",
+      "url": "https://github.com/verl-project/verl",
+      "stars": 24541,
+      "ver": "v0.10.0",
+      "verDate": "2026-12-03",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "멀티노드 범용 RLVR(PPO·GRPO·DAPO·GSPO), 멀티턴 툴콜",
+        "FSDP·FSDP2·Megatron · vLLM·SGLang·HF",
+        "fully async가 핵심일 때(verl-recipe로 분리, v0.9.1 고정)"
+       ],
+       "en": [
+        "General multi-node RLVR (PPO, GRPO, DAPO, GSPO), multi-turn tool calls",
+        "FSDP / FSDP2 / Megatron · vLLM / SGLang / HF",
+        "Fully async is the point (moved to verl-recipe, pinned to v0.9.1)"
+       ]
+      }
+     },
+     {
+      "name": "OpenRLHF",
+      "url": "https://github.com/OpenRLHF/OpenRLHF",
+      "stars": 10220,
+      "ver": "v0.12.0",
+      "verDate": "2026-11-27",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "Ray + vLLM + DeepSpeed로 단순하게, REINFORCE++·GRPO·RLOO",
+        "DeepSpeed ZeRO-3 · vLLM(Hybrid Engine으로 GPU 공유)",
+        "Megatron 기반 초대형 MoE"
+       ],
+       "en": [
+        "Keep it simple with Ray + vLLM + DeepSpeed; REINFORCE++, GRPO, RLOO",
+        "DeepSpeed ZeRO-3 · vLLM (Hybrid Engine shares GPUs)",
+        "Megatron-scale giant MoE"
+       ]
+      }
+     },
+     {
+      "name": "slime / Miles",
+      "url": "https://github.com/THUDM/slime",
+      "stars": 8934,
+      "ver": "v0.4.0",
+      "verDate": "2026-10-09",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "Megatron + SGLang로 큰 MoE RL, 커스텀 롤아웃",
+        "Megatron(Miles는 FSDP2·torchtitan도) · SGLang",
+        "vLLM 전용 인프라"
+       ],
+       "en": [
+        "Big-MoE RL on Megatron + SGLang with custom rollouts",
+        "Megatron (Miles also FSDP2 / torchtitan) · SGLang",
+        "vLLM-only infrastructure"
+       ]
+      }
+     },
+     {
+      "name": "NeMo RL",
+      "url": "https://github.com/NVIDIA-NeMo/RL",
+      "stars": 2198,
+      "ver": "v0.8.0",
+      "verDate": "2026-11-06",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "NVIDIA GPU(GB200 등)에서 신모델 day-0 GRPO",
+        "AutoModel·Megatron · vLLM·SGLang",
+        "신모델 지원이 모델별 브랜치(early access)라 main만 쓰는 팀"
+       ],
+       "en": [
+        "Day-0 GRPO for new models on NVIDIA GPUs (GB200 etc.)",
+        "AutoModel / Megatron · vLLM / SGLang",
+        "Teams that only run main (new models land on per-model early-access branches)"
+       ]
+      }
+     }
+    ]
+   },
+   "knobs": {
+    "ko": [
+     "롤아웃 엔진부터 정해: vLLM 인프라면 TRL·verl·OpenRLHF, SGLang 인프라면 slime·Miles·AReaL(기본 SGLang). 둘 다 되는 건 verl·NeMo RL.",
+     "학습 백엔드: dense 중형까지는 FSDP2나 ZeRO-3로 충분하고, 큰 MoE는 Megatron(EP)으로. verl Megatron 백엔드로 DeepSeek-671B·Qwen3-235B를 돌린 사례가 있어.",
+     "보상 함수와 데이터는 TRL에서 먼저 굳히고, 처리량이 병목일 때 같은 보상 함수를 그대로 verl·OpenRLHF로 옮겨. 옮기면서 보상을 고치지 마.",
+     "verl은 2026/11부터 메인 PPO 트레이너가 V1 전용이야(V0 삭제). 예전 블로그 예제의 설정 키를 그대로 쓰지 말라고 에이전트에 못 박아."
+    ],
+    "en": [
+     "Choose the rollout engine first: vLLM infra → TRL, verl, OpenRLHF; SGLang infra → slime, Miles, AReaL (SGLang by default). verl and NeMo RL do both.",
+     "Training backend: FSDP2 or ZeRO-3 is enough up to mid-size dense models; big MoE wants Megatron (EP). verl's Megatron backend has run DeepSeek-671B and Qwen3-235B.",
+     "Lock the reward function and data in TRL first; when throughput becomes the bottleneck, port the same reward function to verl or OpenRLHF. Don't change the reward while porting.",
+     "Since 2026/11 verl's mainline PPO trainer is V1-only (V0 removed). Tell the agent not to copy config keys from old blog examples."
+    ]
+   },
+   "delta": {
+    "ko": "2026-12-12 실측: verl ★24.5k(v0.10.0), OpenRLHF ★10.2k(v0.12.0), slime ★8.9k(v0.4.0), Miles ★3.5k(v0.2.0), NeMo RL ★2.2k(v0.8.0), TRL ★20k(v1.20.0). OpenRLHF 문서는 RLHF 학습 시간의 80%가 샘플 생성이라고 봐.",
+    "en": "Checked 2026-12-12: verl ★24.5k (v0.10.0), OpenRLHF ★10.2k (v0.12.0), slime ★8.9k (v0.4.0), Miles ★3.5k (v0.2.0), NeMo RL ★2.2k (v0.8.0), TRL ★20k (v1.20.0). OpenRLHF's docs put sample generation at 80% of RLHF training time."
+   },
+   "caveat": {
+    "ko": "OpenRLHF README 맨 위에 NVIDIA의 새 프레임워크 Molt를 'Recommended'로 걸어 놨어. OpenRLHF로 새로 시작한다면 로드맵부터 확인해. LLaMA-Factory의 RL은 EasyR1이라는 별도 레포야.",
+    "en": "OpenRLHF's README now pins NVIDIA's new Molt framework as \"Recommended\" at the top, so check the roadmap before starting fresh on OpenRLHF. LLaMA-Factory's RL lives in a separate repo, EasyR1."
+   },
+   "verify": [
+    {
+     "ko": "같은 프롬프트셋으로 step 시간 분해: 생성 / logprob 계산 / 업데이트 / 웨이트 싱크",
+     "en": "Break down step time on the same prompt set: generation / logprob / update / weight sync",
+     "kind": "derived"
+    },
+    {
+     "ko": "옮긴 뒤 보상 곡선이 TRL 프로토타입과 같은 추세인지(포팅 회귀 체크)",
+     "en": "After porting, the reward curve tracks the TRL prototype (porting regression check)",
+     "kind": "derived"
+    },
+    {
+     "ko": "학습-추론 logprob 차이(mismatch) 지표가 로그에 찍히는지",
+     "en": "Train-inference logprob mismatch is logged",
+     "kind": "derived"
+    }
+   ],
+   "source": "verl · OpenRLHF · GitHub",
+   "srcTitle": "verl README (backends, news)",
+   "author": "verl project",
+   "date": "",
+   "url": "https://github.com/verl-project/verl",
+   "codeUrl": "",
+   "refs": [
+    {
+     "ko": "OpenRLHF (Ray + vLLM 구조)",
+     "en": "OpenRLHF (Ray + vLLM architecture)",
+     "url": "https://github.com/OpenRLHF/OpenRLHF"
+    },
+    {
+     "ko": "TRL GRPOTrainer 문서",
+     "en": "TRL GRPOTrainer docs",
+     "url": "https://huggingface.co/docs/trl/grpo_trainer"
+    },
+    {
+     "ko": "slime: SGLang 네이티브 RL (LMSYS)",
+     "en": "slime: SGLang-native RL (LMSYS)",
+     "url": "https://www.lmsys.org/blog/2025-07-09-slime/"
+    }
+   ],
+   "brief": {
+    "ko": "# 작업 지시: RL·RLVR 프레임워크, 규모와 롤아웃 엔진으로 골라\n\n## 목표\n우리 RL 작업(모델 크기, GPU 수, 롤아웃 엔진 인프라)에 맞는 프레임워크를 아래 비교표로 고르고, 보상 함수는 그대로 둔 채 옮길 계획을 세워줘.\n\n## 언제 쓰는 가이드인지\n검증 가능한 보상(RLVR)이나 선호 데이터로 RL을 처음 붙이거나, TRL 프로토타입이 처리량 한계에 걸려 옮길 곳을 찾을 때.\n\n## 프레임워크 비교표 (2026-12-12 기준 실측)\n| 프레임워크 | 이럴 때 | 학습 백엔드 · 롤아웃 | 건너뛸 때 |\n|---|---|---|---|\n| TRL (★20k · v1.20.0) https://github.com/huggingface/trl | 노드 1개, 소형 모델 GRPO·DPO 프로토타입, 보상 함수 빨리 실험 | Accelerate(DeepSpeed·FSDP) · vLLM colocate(기본)/server, AsyncGRPOTrainer 안정화 | 수십 노드·대형 MoE RL |\n| Unsloth (★83.5k · v0.1.934-beta) https://github.com/unslothai/unsloth | GPU 1장 LoRA/QLoRA GRPO | 자체 커널 + vLLM 생성. QLoRA 4비트면 파라미터 수(B) ≈ 필요 VRAM(GB) | 멀티노드 |\n| verl (★24.5k · v0.10.0) https://github.com/verl-project/verl | 멀티노드 범용 RLVR(PPO·GRPO·DAPO·GSPO), 멀티턴 툴콜 | FSDP·FSDP2·Megatron · vLLM·SGLang·HF | fully async가 핵심일 때(verl-recipe로 분리, v0.9.1 고정) |\n| OpenRLHF (★10.2k · v0.12.0) https://github.com/OpenRLHF/OpenRLHF | Ray + vLLM + DeepSpeed로 단순하게, REINFORCE++·GRPO·RLOO | DeepSpeed ZeRO-3 · vLLM(Hybrid Engine으로 GPU 공유) | Megatron 기반 초대형 MoE |\n| slime / Miles (★8.9k · v0.4.0) https://github.com/THUDM/slime | Megatron + SGLang로 큰 MoE RL, 커스텀 롤아웃 | Megatron(Miles는 FSDP2·torchtitan도) · SGLang | vLLM 전용 인프라 |\n| NeMo RL (★2.2k · v0.8.0) https://github.com/NVIDIA-NeMo/RL | NVIDIA GPU(GB200 등)에서 신모델 day-0 GRPO | AutoModel·Megatron · vLLM·SGLang | 신모델 지원이 모델별 브랜치(early access)라 main만 쓰는 팀 |\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 롤아웃 엔진부터 정해: vLLM 인프라면 TRL·verl·OpenRLHF, SGLang 인프라면 slime·Miles·AReaL(기본 SGLang). 둘 다 되는 건 verl·NeMo RL.\n- 학습 백엔드: dense 중형까지는 FSDP2나 ZeRO-3로 충분하고, 큰 MoE는 Megatron(EP)으로. verl Megatron 백엔드로 DeepSeek-671B·Qwen3-235B를 돌린 사례가 있어.\n- 보상 함수와 데이터는 TRL에서 먼저 굳히고, 처리량이 병목일 때 같은 보상 함수를 그대로 verl·OpenRLHF로 옮겨. 옮기면서 보상을 고치지 마.\n- verl은 2026/11부터 메인 PPO 트레이너가 V1 전용이야(V0 삭제). 예전 블로그 예제의 설정 키를 그대로 쓰지 말라고 에이전트에 못 박아.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 같은 프롬프트셋으로 step 시간 분해: 생성 / logprob 계산 / 업데이트 / 웨이트 싱크 (추가 점검)\n- [ ] 옮긴 뒤 보상 곡선이 TRL 프로토타입과 같은 추세인지(포팅 회귀 체크) (추가 점검)\n- [ ] 학습-추론 logprob 차이(mismatch) 지표가 로그에 찍히는지 (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\n2026-12-12 실측: verl ★24.5k(v0.10.0), OpenRLHF ★10.2k(v0.12.0), slime ★8.9k(v0.4.0), Miles ★3.5k(v0.2.0), NeMo RL ★2.2k(v0.8.0), TRL ★20k(v1.20.0). OpenRLHF 문서는 RLHF 학습 시간의 80%가 샘플 생성이라고 봐.\n\n## 주의 · 범위\nOpenRLHF README 맨 위에 NVIDIA의 새 프레임워크 Molt를 'Recommended'로 걸어 놨어. OpenRLHF로 새로 시작한다면 로드맵부터 확인해. LLaMA-Factory의 RL은 EasyR1이라는 별도 레포야.\n\n## 출처\n- verl README (backends, news) (verl · OpenRLHF · GitHub · verl project)\n- https://github.com/verl-project/verl\n- OpenRLHF (Ray + vLLM 구조): https://github.com/OpenRLHF/OpenRLHF\n- TRL GRPOTrainer 문서: https://huggingface.co/docs/trl/grpo_trainer\n- slime: SGLang 네이티브 RL (LMSYS): https://www.lmsys.org/blog/2025-07-09-slime/\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Picking an RL / RLVR framework by scale and rollout engine\n\n## Goal\nPick the RL framework for our job (model size, GPU count, rollout-engine infra) from the matrix below, and plan the move without changing the reward function.\n\n## When this applies\nAdding RL (verifiable rewards or preference data) for the first time, or your TRL prototype has hit a throughput wall and needs a new home.\n\n## Framework matrix (checked 2026-12-12)\n| Framework | Reach for it when | Training backend · rollout | Skip it when |\n|---|---|---|---|\n| TRL (★20k · v1.20.0) https://github.com/huggingface/trl | One node, small-model GRPO / DPO prototypes, fast reward iteration | Accelerate (DeepSpeed / FSDP) · vLLM colocate (default) or server; AsyncGRPOTrainer is now stable | Dozens of nodes or big-MoE RL |\n| Unsloth (★83.5k · v0.1.934-beta) https://github.com/unslothai/unsloth | Single-GPU LoRA / QLoRA GRPO | Custom kernels + vLLM generation. QLoRA 4-bit: params (B) ≈ VRAM needed (GB) | Multi-node |\n| verl (★24.5k · v0.10.0) https://github.com/verl-project/verl | General multi-node RLVR (PPO, GRPO, DAPO, GSPO), multi-turn tool calls | FSDP / FSDP2 / Megatron · vLLM / SGLang / HF | Fully async is the point (moved to verl-recipe, pinned to v0.9.1) |\n| OpenRLHF (★10.2k · v0.12.0) https://github.com/OpenRLHF/OpenRLHF | Keep it simple with Ray + vLLM + DeepSpeed; REINFORCE++, GRPO, RLOO | DeepSpeed ZeRO-3 · vLLM (Hybrid Engine shares GPUs) | Megatron-scale giant MoE |\n| slime / Miles (★8.9k · v0.4.0) https://github.com/THUDM/slime | Big-MoE RL on Megatron + SGLang with custom rollouts | Megatron (Miles also FSDP2 / torchtitan) · SGLang | vLLM-only infrastructure |\n| NeMo RL (★2.2k · v0.8.0) https://github.com/NVIDIA-NeMo/RL | Day-0 GRPO for new models on NVIDIA GPUs (GB200 etc.) | AutoModel / Megatron · vLLM / SGLang | Teams that only run main (new models land on per-model early-access branches) |\n\n## Pinned knobs & traps (do not change on your own)\n- Choose the rollout engine first: vLLM infra → TRL, verl, OpenRLHF; SGLang infra → slime, Miles, AReaL (SGLang by default). verl and NeMo RL do both.\n- Training backend: FSDP2 or ZeRO-3 is enough up to mid-size dense models; big MoE wants Megatron (EP). verl's Megatron backend has run DeepSeek-671B and Qwen3-235B.\n- Lock the reward function and data in TRL first; when throughput becomes the bottleneck, port the same reward function to verl or OpenRLHF. Don't change the reward while porting.\n- Since 2026/11 verl's mainline PPO trainer is V1-only (V0 removed). Tell the agent not to copy config keys from old blog examples.\n\n## Verification criteria (report numbers)\n- [ ] Break down step time on the same prompt set: generation / logprob / update / weight sync (extra check)\n- [ ] After porting, the reward curve tracks the TRL prototype (porting regression check) (extra check)\n- [ ] Train-inference logprob mismatch is logged (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nChecked 2026-12-12: verl ★24.5k (v0.10.0), OpenRLHF ★10.2k (v0.12.0), slime ★8.9k (v0.4.0), Miles ★3.5k (v0.2.0), NeMo RL ★2.2k (v0.8.0), TRL ★20k (v1.20.0). OpenRLHF's docs put sample generation at 80% of RLHF training time.\n\n## Caveats & scope\nOpenRLHF's README now pins NVIDIA's new Molt framework as \"Recommended\" at the top, so check the roadmap before starting fresh on OpenRLHF. LLaMA-Factory's RL lives in a separate repo, EasyR1.\n\n## Sources\n- verl README (backends, news) (verl · OpenRLHF · GitHub · verl project)\n- https://github.com/verl-project/verl\n- OpenRLHF (Ray + vLLM architecture): https://github.com/OpenRLHF/OpenRLHF\n- TRL GRPOTrainer docs: https://huggingface.co/docs/trl/grpo_trainer\n- slime: SGLang-native RL (LMSYS): https://www.lmsys.org/blog/2025-07-09-slime/\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
+   }
+  },
+  {
+   "id": "pick-agentic-rl",
+   "cat": "pick",
+   "title": {
+    "ko": "에이전트·멀티턴 RL 스택: 비동기가 기본인 곳에서 시작해",
+    "en": "Agentic, multi-turn RL: start on a stack where async is the default"
+   },
+   "oneLiner": {
+    "ko": "툴 호출이나 샌드박스가 끼면 롤아웃 길이가 샘플마다 크게 벌어져서 동기 루프는 GPU를 놀려. 비동기와 in-flight 웨이트 업데이트를 기본으로 지원하는 스택에서 시작하는 게 덜 아파.",
+    "en": "Once tool calls and sandboxes are involved, rollout lengths vary wildly and a synchronous loop leaves GPUs idle. Starting on a stack with async rollouts and in-flight weight updates built in hurts less."
+   },
+   "heroStat": {
+    "ko": "6개 스택 · 스테일니스 상한이 핵심 노브",
+    "en": "6 stacks · the staleness bound is the key knob"
+   },
+   "when": {
+    "ko": "SWE·검색·브라우저처럼 여러 턴 툴을 쓰는 에이전트를 RL로 학습하거나, 이미 있는 에이전트 하네스를 그대로 롤아웃에 붙이고 싶을 때.",
+    "en": "Training a multi-turn, tool-using agent (SWE, search, browser) with RL, or plugging an existing agent harness straight into rollouts."
+   },
+   "matrix": {
+    "cols": {
+     "ko": [
+      "이럴 때",
+      "백엔드 · 롤아웃",
+      "건너뛸 때"
+     ],
+     "en": [
+      "Reach for it when",
+      "Backend · rollout",
+      "Skip it when"
+     ]
+    },
+    "rows": [
+     {
+      "name": "prime-rl",
+      "url": "https://github.com/PrimeIntellect-ai/prime-rl",
+      "stars": 2303,
+      "ver": "v0.12.1",
+      "verDate": "2026-12-09",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "비동기가 기본, 1T+ MoE·1000+ GPU까지",
+        "FSDP2(+EP·CP) · vLLM, P/D 분리. max_staleness 기본 16",
+        "Megatron 체크포인트 파이프라인을 유지해야 할 때"
+       ],
+       "en": [
+        "Async by default, up to 1T+ MoE on 1000+ GPUs",
+        "FSDP2 (+EP / CP) · vLLM with P/D disaggregation; max_staleness defaults to 16",
+        "You must keep a Megatron checkpoint pipeline"
+       ]
+      }
+     },
+     {
+      "name": "AReaL",
+      "url": "https://github.com/areal-project/AReaL",
+      "stars": 5965,
+      "ver": "v2.1.2",
+      "verDate": "2026-12-05",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "완전 비동기 추론·에이전트 RL, 기존 에이전트 런타임 연결",
+        "Megatron · FSDP2 · Archon · SGLang 기본(vLLM 옵션)",
+        "동기 PPO만 필요할 때"
+       ],
+       "en": [
+        "Fully async reasoning / agentic RL, hooking up existing agent runtimes",
+        "Megatron / FSDP2 / Archon · SGLang by default (vLLM optional)",
+        "You only need synchronous PPO"
+       ]
+      }
+     },
+     {
+      "name": "SkyRL",
+      "url": "https://github.com/skyrl-project/SkyRL",
+      "stars": 2615,
+      "ver": "skyrl-v0.5.0",
+      "verDate": "2026-11-17",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "SWE-Bench류 롱호라이즌 멀티턴, Tinker API 스크립트를 로컬 GPU로",
+        "in-flight 웨이트 업데이트(fully async), skyrl-agent 레이어",
+        "단일 턴 수학 RLVR만 할 때"
+       ],
+       "en": [
+        "Long-horizon multi-turn (SWE-Bench style); run Tinker API scripts on your own GPUs",
+        "In-flight weight updates (fully async), skyrl-agent layer",
+        "Single-turn math RLVR only"
+       ]
+      }
+     },
+     {
+      "name": "Miles",
+      "url": "https://github.com/radixark/miles",
+      "stars": 3483,
+      "ver": "v0.2.0",
+      "verDate": "2026-11-12",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "Megatron + SGLang로 큰 MoE 에이전트 RL, 블랙박스 하네스",
+        "커스텀 generate 함수, fully-async 예제. Miles는 TITO(token-in-token-out)",
+        "vLLM 전용 인프라"
+       ],
+       "en": [
+        "Big-MoE agentic RL on Megatron + SGLang with black-box harnesses",
+        "Custom generate functions, fully-async example; Miles has TITO (token-in-token-out)",
+        "vLLM-only infrastructure"
+       ]
+      }
+     },
+     {
+      "name": "verl",
+      "url": "https://github.com/verl-project/verl",
+      "stars": 24541,
+      "ver": "v0.10.0",
+      "verDate": "2026-12-03",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "이미 verl을 쓰는데 멀티턴 툴콜을 붙일 때",
+        "agent loop(멀티턴 툴콜) · vLLM/SGLang",
+        "완전 비동기가 핵심일 때(verl-recipe로 분리)"
+       ],
+       "en": [
+        "You already run verl and want multi-turn tool calls",
+        "Agent loop (multi-turn tool calls) · vLLM / SGLang",
+        "Fully async is the point (split into verl-recipe)"
+       ]
+      }
+     },
+     {
+      "name": "TRL Async",
+      "url": "https://github.com/huggingface/trl",
+      "stars": 19969,
+      "ver": "v1.20.0",
+      "verDate": "2026-12-09",
+      "skip": false,
+      "cells": {
+       "ko": [
+        "작은 규모로 비동기 GRPO를 맛볼 때",
+        "AsyncGRPOTrainer: 별도 GPU의 vLLM 서버가 롤아웃 스트리밍, colocate 없음",
+        "멀티노드 에이전트 RL"
+       ],
+       "en": [
+        "Trying async GRPO at small scale",
+        "AsyncGRPOTrainer: a vLLM server on separate GPUs streams rollouts; no colocate mode",
+        "Multi-node agentic RL"
+       ]
+      }
+     }
+    ]
+   },
+   "knobs": {
+    "ko": [
+     "토큰 단위로 학습해. 텍스트를 다시 토큰화하면 학습 토큰과 롤아웃 토큰이 어긋나(멀티턴·추론 모델에서 특히). Miles는 모든 모델·블랙박스 하네스에 TITO를 지원해.",
+     "스테일니스 상한과 부분 롤아웃 정책을 처음부터 정해: 0이면 동기와 같고, 늘릴수록 처리량은 오르지만 off-policy 편향도 커져.",
+     "환경·보상은 학습 프로세스 밖 서비스로 떼어 내고 타임아웃·헬스체크를 걸어. 롤아웃 하나가 멈춰도 학습 스텝이 막히지 않게.",
+     "verl을 쓰고 있으면 agent loop부터 붙이고, 완전 비동기가 필요해지면 verl-recipe(v0.9.1 고정)와 메인 v0.10 버전을 섞지 마."
+    ],
+    "en": [
+     "Train on tokens. Re-tokenizing text makes training tokens drift from rollout tokens (multi-turn and reasoning models especially). Miles supports TITO for every model and black-box harness.",
+     "Fix the staleness bound and partial-rollout policy up front: 0 equals synchronous; raising it buys throughput at the cost of more off-policy bias.",
+     "Run environments and rewards as services outside the trainer with timeouts and health checks, so one stuck rollout never blocks a training step.",
+     "On verl, start with the agent loop; if you need fully async, don't mix verl-recipe (pinned to v0.9.1) with mainline v0.10."
+    ]
+   },
+   "delta": {
+    "ko": "2026-12-12 실측: AReaL ★6k(v2.1.2), prime-rl ★2.3k(v0.12.1), SkyRL ★2.6k(skyrl-v0.5.0), Miles ★3.5k(v0.2.0). prime-rl은 기본이 1-step 비동기(스텝 n을 학습하는 동안 π(n−1)로 n+1 롤아웃 생성)이고, 상한을 넘는 토큰은 loss에서 마스킹해.",
+    "en": "Checked 2026-12-12: AReaL ★6k (v2.1.2), prime-rl ★2.3k (v0.12.1), SkyRL ★2.6k (skyrl-v0.5.0), Miles ★3.5k (v0.2.0). prime-rl is one-step async by default (while training step n, it samples step n+1 with π(n−1)) and masks tokens past the staleness bound out of the loss."
+   },
+   "caveat": {
+    "ko": "에이전트 RL 스택은 API가 몇 주 단위로 바뀌어. 커밋 해시를 고정하고 시작하고, 업그레이드는 짧은 회귀 런과 같이 해.",
+    "en": "Agentic RL stacks change their APIs every few weeks. Pin a commit hash, and upgrade only alongside a short regression run."
+   },
+   "verify": [
+    {
+     "ko": "롤아웃 길이 분포(p50/p99)와 GPU 유휴 비율을 비동기 전후로 비교",
+     "en": "Rollout length distribution (p50 / p99) and GPU idle ratio, before vs after async",
+     "kind": "derived"
+    },
+    {
+     "ko": "학습 토큰과 롤아웃 토큰이 100% 일치하는지(재토큰화 없음)",
+     "en": "Training tokens match rollout tokens 100% (no re-tokenization)",
+     "kind": "derived"
+    },
+    {
+     "ko": "스테일니스 분포와 상한에 걸려 마스킹된 토큰 비율",
+     "en": "Staleness distribution and the share of tokens masked by the bound",
+     "kind": "src"
+    },
+    {
+     "ko": "실패·타임아웃 롤아웃 비율과 처리 방식(드롭/재시도) 로그",
+     "en": "Failed / timed-out rollout rate and how they're handled (drop / retry)",
+     "kind": "derived"
+    }
+   ],
+   "source": "prime-rl docs",
+   "srcTitle": "Algorithms: async training & staleness",
+   "author": "Prime Intellect",
+   "date": "",
+   "url": "https://github.com/PrimeIntellect-ai/prime-rl/blob/main/docs/algorithms.md",
+   "codeUrl": "",
+   "refs": [
+    {
+     "ko": "SkyRL fully async 튜토리얼",
+     "en": "SkyRL fully async tutorial",
+     "url": "https://docs.skyrl.ai/docs/tutorials/fully_async"
+    },
+    {
+     "ko": "Miles 에이전트 롤아웃 가이드",
+     "en": "Miles agentic rollout guide",
+     "url": "https://miles.radixark.com/docs/user-guide/agentic-rollout"
+    },
+    {
+     "ko": "TRL AsyncGRPOTrainer 문서",
+     "en": "TRL AsyncGRPOTrainer docs",
+     "url": "https://huggingface.co/docs/trl/async_grpo_trainer"
+    }
+   ],
+   "brief": {
+    "ko": "# 작업 지시: 에이전트·멀티턴 RL 스택: 비동기가 기본인 곳에서 시작해\n\n## 목표\n우리 에이전트 RL 작업에 맞는 비동기 스택을 아래 비교표로 고르고, 스테일니스 상한과 토큰 처리 방식을 정한 설계 메모를 써줘.\n\n## 언제 쓰는 가이드인지\nSWE·검색·브라우저처럼 여러 턴 툴을 쓰는 에이전트를 RL로 학습하거나, 이미 있는 에이전트 하네스를 그대로 롤아웃에 붙이고 싶을 때.\n\n## 프레임워크 비교표 (2026-12-12 기준 실측)\n| 프레임워크 | 이럴 때 | 백엔드 · 롤아웃 | 건너뛸 때 |\n|---|---|---|---|\n| prime-rl (★2.3k · v0.12.1) https://github.com/PrimeIntellect-ai/prime-rl | 비동기가 기본, 1T+ MoE·1000+ GPU까지 | FSDP2(+EP·CP) · vLLM, P/D 분리. max_staleness 기본 16 | Megatron 체크포인트 파이프라인을 유지해야 할 때 |\n| AReaL (★6k · v2.1.2) https://github.com/areal-project/AReaL | 완전 비동기 추론·에이전트 RL, 기존 에이전트 런타임 연결 | Megatron · FSDP2 · Archon · SGLang 기본(vLLM 옵션) | 동기 PPO만 필요할 때 |\n| SkyRL (★2.6k · skyrl-v0.5.0) https://github.com/skyrl-project/SkyRL | SWE-Bench류 롱호라이즌 멀티턴, Tinker API 스크립트를 로컬 GPU로 | in-flight 웨이트 업데이트(fully async), skyrl-agent 레이어 | 단일 턴 수학 RLVR만 할 때 |\n| Miles (★3.5k · v0.2.0) https://github.com/radixark/miles | Megatron + SGLang로 큰 MoE 에이전트 RL, 블랙박스 하네스 | 커스텀 generate 함수, fully-async 예제. Miles는 TITO(token-in-token-out) | vLLM 전용 인프라 |\n| verl (★24.5k · v0.10.0) https://github.com/verl-project/verl | 이미 verl을 쓰는데 멀티턴 툴콜을 붙일 때 | agent loop(멀티턴 툴콜) · vLLM/SGLang | 완전 비동기가 핵심일 때(verl-recipe로 분리) |\n| TRL Async (★20k · v1.20.0) https://github.com/huggingface/trl | 작은 규모로 비동기 GRPO를 맛볼 때 | AsyncGRPOTrainer: 별도 GPU의 vLLM 서버가 롤아웃 스트리밍, colocate 없음 | 멀티노드 에이전트 RL |\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 토큰 단위로 학습해. 텍스트를 다시 토큰화하면 학습 토큰과 롤아웃 토큰이 어긋나(멀티턴·추론 모델에서 특히). Miles는 모든 모델·블랙박스 하네스에 TITO를 지원해.\n- 스테일니스 상한과 부분 롤아웃 정책을 처음부터 정해: 0이면 동기와 같고, 늘릴수록 처리량은 오르지만 off-policy 편향도 커져.\n- 환경·보상은 학습 프로세스 밖 서비스로 떼어 내고 타임아웃·헬스체크를 걸어. 롤아웃 하나가 멈춰도 학습 스텝이 막히지 않게.\n- verl을 쓰고 있으면 agent loop부터 붙이고, 완전 비동기가 필요해지면 verl-recipe(v0.9.1 고정)와 메인 v0.10 버전을 섞지 마.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 롤아웃 길이 분포(p50/p99)와 GPU 유휴 비율을 비동기 전후로 비교 (추가 점검)\n- [ ] 학습 토큰과 롤아웃 토큰이 100% 일치하는지(재토큰화 없음) (추가 점검)\n- [ ] 스테일니스 분포와 상한에 걸려 마스킹된 토큰 비율 (문서 근거)\n- [ ] 실패·타임아웃 롤아웃 비율과 처리 방식(드롭/재시도) 로그 (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\n2026-12-12 실측: AReaL ★6k(v2.1.2), prime-rl ★2.3k(v0.12.1), SkyRL ★2.6k(skyrl-v0.5.0), Miles ★3.5k(v0.2.0). prime-rl은 기본이 1-step 비동기(스텝 n을 학습하는 동안 π(n−1)로 n+1 롤아웃 생성)이고, 상한을 넘는 토큰은 loss에서 마스킹해.\n\n## 주의 · 범위\n에이전트 RL 스택은 API가 몇 주 단위로 바뀌어. 커밋 해시를 고정하고 시작하고, 업그레이드는 짧은 회귀 런과 같이 해.\n\n## 출처\n- Algorithms: async training & staleness (prime-rl docs · Prime Intellect)\n- https://github.com/PrimeIntellect-ai/prime-rl/blob/main/docs/algorithms.md\n- SkyRL fully async 튜토리얼: https://docs.skyrl.ai/docs/tutorials/fully_async\n- Miles 에이전트 롤아웃 가이드: https://miles.radixark.com/docs/user-guide/agentic-rollout\n- TRL AsyncGRPOTrainer 문서: https://huggingface.co/docs/trl/async_grpo_trainer\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Agentic, multi-turn RL: start on a stack where async is the default\n\n## Goal\nPick the async stack for our agentic RL job from the matrix below and write a design note that fixes the staleness bound and token handling.\n\n## When this applies\nTraining a multi-turn, tool-using agent (SWE, search, browser) with RL, or plugging an existing agent harness straight into rollouts.\n\n## Framework matrix (checked 2026-12-12)\n| Framework | Reach for it when | Backend · rollout | Skip it when |\n|---|---|---|---|\n| prime-rl (★2.3k · v0.12.1) https://github.com/PrimeIntellect-ai/prime-rl | Async by default, up to 1T+ MoE on 1000+ GPUs | FSDP2 (+EP / CP) · vLLM with P/D disaggregation; max_staleness defaults to 16 | You must keep a Megatron checkpoint pipeline |\n| AReaL (★6k · v2.1.2) https://github.com/areal-project/AReaL | Fully async reasoning / agentic RL, hooking up existing agent runtimes | Megatron / FSDP2 / Archon · SGLang by default (vLLM optional) | You only need synchronous PPO |\n| SkyRL (★2.6k · skyrl-v0.5.0) https://github.com/skyrl-project/SkyRL | Long-horizon multi-turn (SWE-Bench style); run Tinker API scripts on your own GPUs | In-flight weight updates (fully async), skyrl-agent layer | Single-turn math RLVR only |\n| Miles (★3.5k · v0.2.0) https://github.com/radixark/miles | Big-MoE agentic RL on Megatron + SGLang with black-box harnesses | Custom generate functions, fully-async example; Miles has TITO (token-in-token-out) | vLLM-only infrastructure |\n| verl (★24.5k · v0.10.0) https://github.com/verl-project/verl | You already run verl and want multi-turn tool calls | Agent loop (multi-turn tool calls) · vLLM / SGLang | Fully async is the point (split into verl-recipe) |\n| TRL Async (★20k · v1.20.0) https://github.com/huggingface/trl | Trying async GRPO at small scale | AsyncGRPOTrainer: a vLLM server on separate GPUs streams rollouts; no colocate mode | Multi-node agentic RL |\n\n## Pinned knobs & traps (do not change on your own)\n- Train on tokens. Re-tokenizing text makes training tokens drift from rollout tokens (multi-turn and reasoning models especially). Miles supports TITO for every model and black-box harness.\n- Fix the staleness bound and partial-rollout policy up front: 0 equals synchronous; raising it buys throughput at the cost of more off-policy bias.\n- Run environments and rewards as services outside the trainer with timeouts and health checks, so one stuck rollout never blocks a training step.\n- On verl, start with the agent loop; if you need fully async, don't mix verl-recipe (pinned to v0.9.1) with mainline v0.10.\n\n## Verification criteria (report numbers)\n- [ ] Rollout length distribution (p50 / p99) and GPU idle ratio, before vs after async (extra check)\n- [ ] Training tokens match rollout tokens 100% (no re-tokenization) (extra check)\n- [ ] Staleness distribution and the share of tokens masked by the bound (documented)\n- [ ] Failed / timed-out rollout rate and how they're handled (drop / retry) (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nChecked 2026-12-12: AReaL ★6k (v2.1.2), prime-rl ★2.3k (v0.12.1), SkyRL ★2.6k (skyrl-v0.5.0), Miles ★3.5k (v0.2.0). prime-rl is one-step async by default (while training step n, it samples step n+1 with π(n−1)) and masks tokens past the staleness bound out of the loss.\n\n## Caveats & scope\nAgentic RL stacks change their APIs every few weeks. Pin a commit hash, and upgrade only alongside a short regression run.\n\n## Sources\n- Algorithms: async training & staleness (prime-rl docs · Prime Intellect)\n- https://github.com/PrimeIntellect-ai/prime-rl/blob/main/docs/algorithms.md\n- SkyRL fully async tutorial: https://docs.skyrl.ai/docs/tutorials/fully_async\n- Miles agentic rollout guide: https://miles.radixark.com/docs/user-guide/agentic-rollout\n- TRL AsyncGRPOTrainer docs: https://huggingface.co/docs/trl/async_grpo_trainer\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
+   }
+  },
+  {
+   "id": "sft-lora-vs-full",
+   "cat": "sft",
+   "title": {
+    "ko": "LoRA냐 풀 SFT냐: 러닝레이트 10배와 '모든 레이어' 규칙",
+    "en": "LoRA or full SFT: the 10× learning rate and all-layers rules"
+   },
+   "oneLiner": {
+    "ko": "보통 사후학습 데이터 규모라면 LoRA가 풀 SFT에 거의 붙어. 대신 LR은 풀 FT 최적값의 약 10배로 잡고, 어댑터는 어텐션만 말고 MLP·MoE까지 전부 걸어.",
+    "en": "At typical post-training data sizes, LoRA nearly matches full SFT, as long as the LR is about 10× the full-FT optimum and the adapters cover every layer, MLP and MoE included, not just attention."
+   },
+   "heroStat": {
+    "ko": "LoRA 최적 LR ≈ 풀 FT × 10",
+    "en": "LoRA optimal LR ≈ 10× full FT"
+   },
+   "when": {
+    "ko": "GPU 예산이 빠듯하거나 태스크별 어댑터를 따로 관리하고 싶을 때, 또는 풀 SFT 결과를 LoRA로 재현해야 할 때.",
+    "en": "Tight GPU budget, separate adapters per task, or you need to reproduce a full-SFT result with LoRA."
+   },
+   "knobs": {
+    "ko": [
+     "타깃 모듈은 모든 선형층(어텐션 + MLP, MoE면 전문가까지). 어텐션만 건 LoRA는 학습 파라미터 수를 맞춰도 성능이 떨어졌어.",
+     "LR은 풀 FT 최적값의 약 10배 근처에서 스윕해. 시작점은 LoRA/QLoRA 2e-4, 풀 FT는 그보다 낮게(TRL SFTConfig 기본 2e-5).",
+     "랭크는 16이나 32, alpha는 r 또는 2r로 시작해. 데이터가 크면 랭크를 올려. 용량이 모자라면 loss 곡선이 풀 FT 곡선에서 떨어져 나가.",
+     "배치를 너무 키우지 마. LoRA는 큰 배치에서 풀 FT보다 손실 페널티가 크고, 이건 랭크를 올려도 안 고쳐져. 에폭은 1–3."
+    ],
+    "en": [
+     "Target every linear layer (attention + MLP, plus experts for MoE). Attention-only LoRA underperformed even at a matched trainable-parameter count.",
+     "Sweep the LR around 10× the full-FT optimum. Start at 2e-4 for LoRA / QLoRA; full FT goes lower (TRL SFTConfig defaults to 2e-5).",
+     "Start at rank 16 or 32 with alpha = r or 2r, and raise the rank for large datasets. When capacity runs out, the loss curve peels off the full-FT curve.",
+     "Don't push the batch size too high: LoRA pays a bigger loss penalty than full FT at large batch sizes, and a higher rank doesn't fix it. 1–3 epochs."
+    ]
+   },
+   "delta": {
+    "ko": "Thinking Machines 실험(Tulu3·OpenThoughts3, 랭크 1–512 스윕): 고랭크 LoRA와 풀 FT의 최소 손실이 거의 같았고, 최적 LR은 LoRA가 10배 높았어. RL에서는 작은 랭크로도 풀 FT와 동등했어. Unsloth 가이드 권장값: LoRA LR 2e-4, RL(DPO·GRPO) 5e-6, 랭크 16/32, 1–3 에폭.",
+    "en": "Thinking Machines (Tulu3 and OpenThoughts3, ranks 1–512): high-rank LoRA reached about the same minimum loss as full FT, with a 10× higher optimal LR. In RL even small ranks matched full FT. Unsloth's guide: LoRA LR 2e-4, RL (DPO, GRPO) 5e-6, rank 16 / 32, 1–3 epochs."
+   },
+   "caveat": {
+    "ko": "데이터가 LoRA 용량을 넘는(사전학습에 가까운) 규모면 LoRA가 밀려. 실험은 LR을 조건마다 스윕한 결과라, 우리도 LR 스윕 없이 LoRA vs 풀 FT를 결론 내리면 안 돼.",
+    "en": "Once data exceeds LoRA's capacity (closer to pretraining scale), LoRA falls behind. These results sweep the LR per condition, so don't conclude LoRA vs full FT without an LR sweep of our own."
+   },
+   "verify": [
+    {
+     "ko": "LR 3점 스윕에서 LoRA 최적 LR ÷ 풀 FT 최적 LR이 약 10배인지",
+     "en": "In a 3-point LR sweep, LoRA's optimal LR is about 10× full FT's",
+     "kind": "src"
+    },
+    {
+     "ko": "LoRA·풀 FT eval loss 곡선을 겹쳐 이탈 시점 기록(용량 부족 신호)",
+     "en": "Overlay LoRA and full-FT eval loss; note where LoRA peels off (capacity signal)",
+     "kind": "src"
+    },
+    {
+     "ko": "target_modules에 MLP(gate/up/down)가 들어갔는지 학습 파라미터 목록으로 확인",
+     "en": "Confirm from the trainable-parameter list that target_modules include the MLP (gate / up / down)",
+     "kind": "derived"
+    },
+    {
+     "ko": "어댑터 머지 후 16비트 체크포인트로 다운스트림 eval 재측정",
+     "en": "Re-run downstream evals on the merged 16-bit checkpoint",
+     "kind": "derived"
+    }
+   ],
    "source": "Thinking Machines",
-   "srcTitle": "End-to-End 4-Bit Training",
-   "author": "Jack Cook et al.",
-   "date": "2026-11-13",
-   "url": "https://thinkingmachines.ai/blog/end-to-end-4-bit-training/",
+   "srcTitle": "LoRA Without Regret",
+   "author": "John Schulman et al.",
+   "date": "2025-09-29",
+   "url": "https://thinkingmachines.ai/blog/lora/",
    "codeUrl": "",
+   "refs": [
+    {
+     "ko": "Unsloth LoRA 하이퍼파라미터 가이드",
+     "en": "Unsloth LoRA hyperparameters guide",
+     "url": "https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide"
+    },
+    {
+     "ko": "TRL SFTTrainer 문서",
+     "en": "TRL SFTTrainer docs",
+     "url": "https://huggingface.co/docs/trl/sft_trainer"
+    }
+   ],
+   "brief": {
+    "ko": "# 작업 지시: LoRA냐 풀 SFT냐: 러닝레이트 10배와 '모든 레이어' 규칙\n\n## 목표\n우리 SFT를 LoRA로 돌리되, 아래 규칙대로 설정하고 짧은 LR 스윕으로 풀 FT와 손실 곡선을 비교해줘.\n\n## 언제 쓰는 가이드인지\nGPU 예산이 빠듯하거나 태스크별 어댑터를 따로 관리하고 싶을 때, 또는 풀 SFT 결과를 LoRA로 재현해야 할 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 타깃 모듈은 모든 선형층(어텐션 + MLP, MoE면 전문가까지). 어텐션만 건 LoRA는 학습 파라미터 수를 맞춰도 성능이 떨어졌어.\n- LR은 풀 FT 최적값의 약 10배 근처에서 스윕해. 시작점은 LoRA/QLoRA 2e-4, 풀 FT는 그보다 낮게(TRL SFTConfig 기본 2e-5).\n- 랭크는 16이나 32, alpha는 r 또는 2r로 시작해. 데이터가 크면 랭크를 올려. 용량이 모자라면 loss 곡선이 풀 FT 곡선에서 떨어져 나가.\n- 배치를 너무 키우지 마. LoRA는 큰 배치에서 풀 FT보다 손실 페널티가 크고, 이건 랭크를 올려도 안 고쳐져. 에폭은 1–3.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] LR 3점 스윕에서 LoRA 최적 LR ÷ 풀 FT 최적 LR이 약 10배인지 (문서 근거)\n- [ ] LoRA·풀 FT eval loss 곡선을 겹쳐 이탈 시점 기록(용량 부족 신호) (문서 근거)\n- [ ] target_modules에 MLP(gate/up/down)가 들어갔는지 학습 파라미터 목록으로 확인 (추가 점검)\n- [ ] 어댑터 머지 후 16비트 체크포인트로 다운스트림 eval 재측정 (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\nThinking Machines 실험(Tulu3·OpenThoughts3, 랭크 1–512 스윕): 고랭크 LoRA와 풀 FT의 최소 손실이 거의 같았고, 최적 LR은 LoRA가 10배 높았어. RL에서는 작은 랭크로도 풀 FT와 동등했어. Unsloth 가이드 권장값: LoRA LR 2e-4, RL(DPO·GRPO) 5e-6, 랭크 16/32, 1–3 에폭.\n\n## 주의 · 범위\n데이터가 LoRA 용량을 넘는(사전학습에 가까운) 규모면 LoRA가 밀려. 실험은 LR을 조건마다 스윕한 결과라, 우리도 LR 스윕 없이 LoRA vs 풀 FT를 결론 내리면 안 돼.\n\n## 출처\n- LoRA Without Regret (Thinking Machines · John Schulman et al. · 2025-09-29)\n- https://thinkingmachines.ai/blog/lora/\n- Unsloth LoRA 하이퍼파라미터 가이드: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide\n- TRL SFTTrainer 문서: https://huggingface.co/docs/trl/sft_trainer\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: LoRA or full SFT: the 10× learning rate and all-layers rules\n\n## Goal\nRun our SFT with LoRA configured by the rules below, and compare its loss curve against full FT with a short LR sweep.\n\n## When this applies\nTight GPU budget, separate adapters per task, or you need to reproduce a full-SFT result with LoRA.\n\n## Pinned knobs & traps (do not change on your own)\n- Target every linear layer (attention + MLP, plus experts for MoE). Attention-only LoRA underperformed even at a matched trainable-parameter count.\n- Sweep the LR around 10× the full-FT optimum. Start at 2e-4 for LoRA / QLoRA; full FT goes lower (TRL SFTConfig defaults to 2e-5).\n- Start at rank 16 or 32 with alpha = r or 2r, and raise the rank for large datasets. When capacity runs out, the loss curve peels off the full-FT curve.\n- Don't push the batch size too high: LoRA pays a bigger loss penalty than full FT at large batch sizes, and a higher rank doesn't fix it. 1–3 epochs.\n\n## Verification criteria (report numbers)\n- [ ] In a 3-point LR sweep, LoRA's optimal LR is about 10× full FT's (documented)\n- [ ] Overlay LoRA and full-FT eval loss; note where LoRA peels off (capacity signal) (documented)\n- [ ] Confirm from the trainable-parameter list that target_modules include the MLP (gate / up / down) (extra check)\n- [ ] Re-run downstream evals on the merged 16-bit checkpoint (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nThinking Machines (Tulu3 and OpenThoughts3, ranks 1–512): high-rank LoRA reached about the same minimum loss as full FT, with a 10× higher optimal LR. In RL even small ranks matched full FT. Unsloth's guide: LoRA LR 2e-4, RL (DPO, GRPO) 5e-6, rank 16 / 32, 1–3 epochs.\n\n## Caveats & scope\nOnce data exceeds LoRA's capacity (closer to pretraining scale), LoRA falls behind. These results sweep the LR per condition, so don't conclude LoRA vs full FT without an LR sweep of our own.\n\n## Sources\n- LoRA Without Regret (Thinking Machines · John Schulman et al. · 2025-09-29)\n- https://thinkingmachines.ai/blog/lora/\n- Unsloth LoRA hyperparameters guide: https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide\n- TRL SFTTrainer docs: https://huggingface.co/docs/trl/sft_trainer\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
+   }
+  },
+  {
+   "id": "sft-template-masking",
+   "cat": "sft",
+   "title": {
+    "ko": "채팅 템플릿·패킹·assistant-only loss: 조용한 SFT 버그 3종",
+    "en": "Chat template, packing, assistant-only loss: three silent SFT bugs"
+   },
+   "oneLiner": {
+    "ko": "에러 없이 학습은 잘 도는데 모델이 이상해지는 SFT 버그는 대부분 여기서 나와. 학습·서빙 템플릿 불일치, 조용히 잘린 시퀀스, 프롬프트까지 학습되는 loss 마스크.",
+    "en": "Most SFT bugs that train without errors but leave the model weird come from here: a train/serve template mismatch, silently truncated sequences, and a loss mask that also trains on the prompt."
+   },
    "heroStat": {
-    "ko": "RL 20% · 사전학습 8% 단축",
-    "en": "RL 20% · pretrain 8% faster"
+    "ko": "TRL max_length 기본 1024: 넘으면 조용히 잘려",
+    "en": "TRL max_length defaults to 1024 and truncates silently"
    },
    "when": {
-    "ko": "Blackwell(GB300)에서 MoE 사전학습·SFT·RL을 돌리는데 연산과 all-to-all이 병목이고, 전부 NVFP4로 바꿔 봤더니 연산 효율 손실이 너무 컸을 때.",
-    "en": "MoE pretraining / SFT / RL on Blackwell (GB300) where compute and all-to-all are the bottleneck, and a full-NVFP4 attempt cost too much compute efficiency."
+    "ko": "멀티턴·툴콜·추론(thinking) 데이터로 SFT 하거나, 학습한 모델이 턴을 안 끝내거나 사용자 말투를 따라 할 때.",
+    "en": "SFT on multi-turn, tool-call or reasoning (thinking) data, or a tuned model that won't end its turn or starts imitating the user."
    },
    "knobs": {
     "ko": [
-     "NVFP4는 전문가(expert) 레이어의 forward에만 써. backward는 MXFP8.",
-     "가중치 스케일은 1×16 블록 유지. 16×16 타일은 너무 거칠어서 CE가 나빠졌어.",
-     "backward 재양자화: forward 텐서를 dequant → 고정밀도에서 transpose → stochastic rounding으로 재양자화. round-to-nearest 쓰면 안 돼 (forward·backward 텐서는 기댓값만 맞으면 돼).",
-     "combine all-to-all은 32차원 random Hadamard 변환 + 32개 값마다 스케일 하나인 블록 스케일 S2F6. 그냥 MXFP8 combine은 아웃라이어 표현이 약해서 성능이 떨어졌어."
+     "assistant 턴에만 loss: TRL은 대화형 데이터 + assistant_only_loss=True. 템플릿에 {% generation %} 블록이 필요해(Qwen3 같은 알려진 계열은 자동 패치). Axolotl은 roles_to_train·train_on_eos로 지정해.",
+     "학습과 서빙 템플릿을 하나로 고정: 베이스 모델에 템플릿이 없으면 명시적으로 지정하고(Axolotl chat_template: chatml 등), vLLM 서빙도 같은 템플릿과 EOS를 쓰게 해.",
+     "max_length를 데이터 길이 분포에 맞춰 명시해. TRL 기본 1024를 넘는 샘플은 앞부분만 남기고(keep_start) 잘려. VLM은 이미지 토큰이 잘리지 않게 max_length=None.",
+     "packing=True(기본 전략 bfd)는 padding-free와 같이 써서 샘플 간 어텐션이 섞이지 않게 해. padding_free는 FlashAttention 2/3에서만 돼. LLaMA-Factory는 neat_packing."
     ],
     "en": [
-     "NVFP4 only in the expert layers, forward pass only. Backward runs in MXFP8.",
-     "Keep 1×16 scale blocks for weights. 16×16 tile scaling was too coarse and hurt CE.",
-     "Backward re-quantization: dequantize the forward tensors, transpose in high precision, re-quantize with stochastic rounding, not round-to-nearest (forward and backward tensors only need to match in expectation).",
-     "Combine all-to-all: 32-dim random Hadamard transform + block-scaled S2F6, one scale per 32 values. Plain MXFP8 combine was tried and hurt quality (poor outlier representation)."
+     "Loss on assistant turns only: in TRL, conversational data + assistant_only_loss=True. The template needs {% generation %} blocks (known families like Qwen3 get patched automatically). In Axolotl, set roles_to_train and train_on_eos.",
+     "One template for training and serving: if the base model has none, set it explicitly (Axolotl chat_template: chatml, etc.) and make vLLM serve with the same template and EOS.",
+     "Set max_length from your length distribution. Under TRL's default of 1024, longer samples are cut, keeping the start (keep_start). For VLMs use max_length=None so image tokens aren't cut.",
+     "Use packing=True (default strategy bfd) with padding-free attention so samples don't attend to each other. padding_free needs FlashAttention 2 / 3. LLaMA-Factory calls it neat_packing."
     ]
    },
    "delta": {
-    "ko": "가장 큰 작업 기준으로 full MXFP8 대비 사전학습 wall-clock 8%, RL 20% 빨라졌어. Inkling 2 Small은 네이티브 4비트 forward로 학습한 가장 큰 모델이라고 해.",
-    "en": "On the largest jobs: 8% wall-clock pretraining speedup and 20% RL speedup vs full MXFP8. Inkling 2 Small is described as the largest model trained with a native 4-bit forward pass."
+    "ko": "TRL v1.20.0 SFTConfig 기본값: learning_rate 2e-5, max_length 1024, packing False(켜면 bfd), assistant_only_loss False. prompt-completion 데이터는 completion에만 loss가 기본이야. 미리 토큰화한 데이터는 labels의 -100이 그대로 마스크로 쓰여.",
+    "en": "TRL v1.20.0 SFTConfig defaults: learning_rate 2e-5, max_length 1024, packing False (bfd when on), assistant_only_loss False. Prompt-completion data gets completion-only loss by default. In pre-tokenized data, -100 in labels is used as the mask as-is."
    },
    "caveat": {
-    "ko": "전용 fused 커널(사내 'BBBK')이 필요하고 공개 코드 링크가 없어. 에이전트가 레포를 가져다 쓰는 게 아니라 커널부터 짜야 해. 참고 포맷 표(GB300): NVFP4 4.5 bit/값·15 PFLOPS, MXFP8 8.25·5, BF16 16·2.5.",
-    "en": "Needs dedicated fused kernels (in-house \"BBBK\") and no public code is linked, so an agent has to build kernels, not reuse a repo. Format table (GB300): NVFP4 4.5 bits/value · 15 PFLOPS, MXFP8 8.25 · 5, BF16 16 · 2.5."
+    "ko": "packing_strategy 'wrapped'는 시퀀스 중간을 잘라. 'bfd'는 넘치는 부분을 버리고 'bfd_split'은 나눠서 붙여. 어떤 전략이든 학습 전에 실제 배치를 디코딩해서 눈으로 보는 게 제일 싸.",
+    "en": "packing_strategy \"wrapped\" cuts mid-sequence; \"bfd\" drops the overflow; \"bfd_split\" splits it. Whatever you pick, decoding a real batch before training is the cheapest check there is."
    },
    "verify": [
     {
-     "ko": "MXFP8 기준 런 대비 compute efficiency (손실 기준 비교)",
-     "en": "Compute efficiency (loss vs baseline) against an MXFP8 run",
+     "ko": "배치 1개를 디코딩해서 labels≠-100 구간이 assistant 응답(+EOS)뿐인지",
+     "en": "Decode one batch: the labels ≠ -100 span covers only assistant replies (+ EOS)",
      "kind": "src"
     },
     {
-     "ko": "MXFP8 대비 step 시간 · wall-clock",
-     "en": "Step time / wall-clock vs MXFP8",
-     "kind": "src"
+     "ko": "토큰 길이 p99와 max_length 비교, 잘린 샘플 비율",
+     "en": "Token-length p99 vs max_length, and the share of truncated samples",
+     "kind": "derived"
     },
     {
-     "ko": "최종 체크포인트가 캘리브레이션 없이 NVFP4로 바로 서빙되는지",
-     "en": "Final checkpoint serves in NVFP4 with no calibration step",
-     "kind": "src"
+     "ko": "학습 템플릿으로 렌더링한 프롬프트와 vLLM 서빙 프롬프트가 토큰 단위로 같은지",
+     "en": "Prompts rendered with the training template match vLLM's served prompts token for token",
+     "kind": "derived"
     },
     {
-     "ko": "backward 텐서가 MXFP8 + SR인지, combine에 RHT가 들어갔는지 코드에서 확인",
-     "en": "Confirm in code that backward tensors are MXFP8 + SR and the combine uses RHT",
+     "ko": "생성이 EOS로 턴을 끝내는 비율(무한 생성·사용자 턴 흉내 여부)",
+     "en": "Share of generations that end the turn with EOS (no run-on or user-turn imitation)",
      "kind": "derived"
     }
    ],
+   "source": "Hugging Face TRL",
+   "srcTitle": "SFT Trainer docs",
+   "author": "Hugging Face",
+   "date": "",
+   "url": "https://huggingface.co/docs/trl/sft_trainer",
+   "codeUrl": "https://github.com/huggingface/trl",
+   "refs": [
+    {
+     "ko": "Axolotl 대화 데이터 포맷(roles_to_train)",
+     "en": "Axolotl conversation dataset format (roles_to_train)",
+     "url": "https://docs.axolotl.ai/docs/dataset-formats/conversation.html"
+    },
+    {
+     "ko": "TRL sft_config.py (v1.20.0)",
+     "en": "TRL sft_config.py (v1.20.0)",
+     "url": "https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/sft_config.py"
+    },
+    {
+     "ko": "Transformers 채팅 템플릿 문서",
+     "en": "Transformers chat templating docs",
+     "url": "https://huggingface.co/docs/transformers/chat_templating"
+    }
+   ],
    "brief": {
-    "ko": "# 작업 지시: MoE 학습을 4비트로 끝까지: NVFP4 forward + MXFP8 backward\n\n## 목표\nBlackwell(GB300)에서 MoE 학습을 전문가 레이어 forward만 NVFP4, 나머지는 MXFP8로 돌리는 혼합 정밀도 경로로 바꿔줘. 기준은 full MXFP8 런이야.\n\n## 언제 쓰는 레시피인지\nBlackwell(GB300)에서 MoE 사전학습·SFT·RL을 돌리는데 연산과 all-to-all이 병목이고, 전부 NVFP4로 바꿔 봤더니 연산 효율 손실이 너무 컸을 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- NVFP4는 전문가(expert) 레이어의 forward에만 써. backward는 MXFP8.\n- 가중치 스케일은 1×16 블록 유지. 16×16 타일은 너무 거칠어서 CE가 나빠졌어.\n- backward 재양자화: forward 텐서를 dequant → 고정밀도에서 transpose → stochastic rounding으로 재양자화. round-to-nearest 쓰면 안 돼 (forward·backward 텐서는 기댓값만 맞으면 돼).\n- combine all-to-all은 32차원 random Hadamard 변환 + 32개 값마다 스케일 하나인 블록 스케일 S2F6. 그냥 MXFP8 combine은 아웃라이어 표현이 약해서 성능이 떨어졌어.\n- 사전학습부터 마지막 RL rollout까지 같은 numerics를 써. export 때 캘리브레이션 단계를 따로 두지 마.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] MXFP8 기준 런 대비 compute efficiency (손실 기준 비교) (원문 지표)\n- [ ] MXFP8 대비 step 시간 · wall-clock (원문 지표)\n- [ ] 최종 체크포인트가 캘리브레이션 없이 NVFP4로 바로 서빙되는지 (원문 지표)\n- [ ] backward 텐서가 MXFP8 + SR인지, combine에 RHT가 들어갔는지 코드에서 확인 (추가 점검)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\n가장 큰 작업 기준으로 full MXFP8 대비 사전학습 wall-clock 8%, RL 20% 빨라졌어. Inkling 2 Small은 네이티브 4비트 forward로 학습한 가장 큰 모델이라고 해.\n\n## 주의 · 범위\n전용 fused 커널(사내 'BBBK')이 필요하고 공개 코드 링크가 없어. 에이전트가 레포를 가져다 쓰는 게 아니라 커널부터 짜야 해. 참고 포맷 표(GB300): NVFP4 4.5 bit/값·15 PFLOPS, MXFP8 8.25·5, BF16 16·2.5.\n\n## 출처\n- End-to-End 4-Bit Training (Thinking Machines · Jack Cook et al. · 2026-11-13)\n- https://thinkingmachines.ai/blog/end-to-end-4-bit-training/\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: End-to-end 4-bit MoE training: NVFP4 forward, MXFP8 backward\n\n## Goal\nSwitch our MoE training on Blackwell (GB300) to a mixed-precision path: NVFP4 only for the expert layers' forward pass, MXFP8 everywhere else. The baseline is a full-MXFP8 run.\n\n## When this applies\nMoE pretraining / SFT / RL on Blackwell (GB300) where compute and all-to-all are the bottleneck, and a full-NVFP4 attempt cost too much compute efficiency.\n\n## Pinned knobs & traps (do not change on your own)\n- NVFP4 only in the expert layers, forward pass only. Backward runs in MXFP8.\n- Keep 1×16 scale blocks for weights. 16×16 tile scaling was too coarse and hurt CE.\n- Backward re-quantization: dequantize the forward tensors, transpose in high precision, re-quantize with stochastic rounding, not round-to-nearest (forward and backward tensors only need to match in expectation).\n- Combine all-to-all: 32-dim random Hadamard transform + block-scaled S2F6, one scale per 32 values. Plain MXFP8 combine was tried and hurt quality (poor outlier representation).\n- Use the same numerics from the start of pretraining through the final RL rollout. No calibration step at export.\n\n## Verification criteria (report numbers)\n- [ ] Compute efficiency (loss vs baseline) against an MXFP8 run (source metric)\n- [ ] Step time / wall-clock vs MXFP8 (source metric)\n- [ ] Final checkpoint serves in NVFP4 with no calibration step (source metric)\n- [ ] Confirm in code that backward tensors are MXFP8 + SR and the combine uses RHT (extra check)\n\n## Source numbers (for comparison, don't overstate)\nOn the largest jobs: 8% wall-clock pretraining speedup and 20% RL speedup vs full MXFP8. Inkling 2 Small is described as the largest model trained with a native 4-bit forward pass.\n\n## Caveats & scope\nNeeds dedicated fused kernels (in-house \"BBBK\") and no public code is linked, so an agent has to build kernels, not reuse a repo. Format table (GB300): NVFP4 4.5 bits/value · 15 PFLOPS, MXFP8 8.25 · 5, BF16 16 · 2.5.\n\n## Source\n- End-to-End 4-Bit Training (Thinking Machines · Jack Cook et al. · 2026-11-13)\n- https://thinkingmachines.ai/blog/end-to-end-4-bit-training/\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
+    "ko": "# 작업 지시: 채팅 템플릿·패킹·assistant-only loss: 조용한 SFT 버그 3종\n\n## 목표\n우리 SFT 데이터 파이프라인에서 템플릿·잘림·loss 마스크를 아래 규칙대로 고정하고, 실제 배치를 디코딩해서 증거를 남겨줘.\n\n## 언제 쓰는 가이드인지\n멀티턴·툴콜·추론(thinking) 데이터로 SFT 하거나, 학습한 모델이 턴을 안 끝내거나 사용자 말투를 따라 할 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- assistant 턴에만 loss: TRL은 대화형 데이터 + assistant_only_loss=True. 템플릿에 {% generation %} 블록이 필요해(Qwen3 같은 알려진 계열은 자동 패치). Axolotl은 roles_to_train·train_on_eos로 지정해.\n- 학습과 서빙 템플릿을 하나로 고정: 베이스 모델에 템플릿이 없으면 명시적으로 지정하고(Axolotl chat_template: chatml 등), vLLM 서빙도 같은 템플릿과 EOS를 쓰게 해.\n- max_length를 데이터 길이 분포에 맞춰 명시해. TRL 기본 1024를 넘는 샘플은 앞부분만 남기고(keep_start) 잘려. VLM은 이미지 토큰이 잘리지 않게 max_length=None.\n- packing=True(기본 전략 bfd)는 padding-free와 같이 써서 샘플 간 어텐션이 섞이지 않게 해. padding_free는 FlashAttention 2/3에서만 돼. LLaMA-Factory는 neat_packing.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 배치 1개를 디코딩해서 labels≠-100 구간이 assistant 응답(+EOS)뿐인지 (문서 근거)\n- [ ] 토큰 길이 p99와 max_length 비교, 잘린 샘플 비율 (추가 점검)\n- [ ] 학습 템플릿으로 렌더링한 프롬프트와 vLLM 서빙 프롬프트가 토큰 단위로 같은지 (추가 점검)\n- [ ] 생성이 EOS로 턴을 끝내는 비율(무한 생성·사용자 턴 흉내 여부) (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\nTRL v1.20.0 SFTConfig 기본값: learning_rate 2e-5, max_length 1024, packing False(켜면 bfd), assistant_only_loss False. prompt-completion 데이터는 completion에만 loss가 기본이야. 미리 토큰화한 데이터는 labels의 -100이 그대로 마스크로 쓰여.\n\n## 주의 · 범위\npacking_strategy 'wrapped'는 시퀀스 중간을 잘라. 'bfd'는 넘치는 부분을 버리고 'bfd_split'은 나눠서 붙여. 어떤 전략이든 학습 전에 실제 배치를 디코딩해서 눈으로 보는 게 제일 싸.\n\n## 출처\n- SFT Trainer docs (Hugging Face TRL · Hugging Face)\n- https://huggingface.co/docs/trl/sft_trainer\n- https://github.com/huggingface/trl\n- Axolotl 대화 데이터 포맷(roles_to_train): https://docs.axolotl.ai/docs/dataset-formats/conversation.html\n- TRL sft_config.py (v1.20.0): https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/sft_config.py\n- Transformers 채팅 템플릿 문서: https://huggingface.co/docs/transformers/chat_templating\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Chat template, packing, assistant-only loss: three silent SFT bugs\n\n## Goal\nPin the template, truncation and loss mask in our SFT data pipeline per the rules below, and leave evidence by decoding real batches.\n\n## When this applies\nSFT on multi-turn, tool-call or reasoning (thinking) data, or a tuned model that won't end its turn or starts imitating the user.\n\n## Pinned knobs & traps (do not change on your own)\n- Loss on assistant turns only: in TRL, conversational data + assistant_only_loss=True. The template needs {% generation %} blocks (known families like Qwen3 get patched automatically). In Axolotl, set roles_to_train and train_on_eos.\n- One template for training and serving: if the base model has none, set it explicitly (Axolotl chat_template: chatml, etc.) and make vLLM serve with the same template and EOS.\n- Set max_length from your length distribution. Under TRL's default of 1024, longer samples are cut, keeping the start (keep_start). For VLMs use max_length=None so image tokens aren't cut.\n- Use packing=True (default strategy bfd) with padding-free attention so samples don't attend to each other. padding_free needs FlashAttention 2 / 3. LLaMA-Factory calls it neat_packing.\n\n## Verification criteria (report numbers)\n- [ ] Decode one batch: the labels ≠ -100 span covers only assistant replies (+ EOS) (documented)\n- [ ] Token-length p99 vs max_length, and the share of truncated samples (extra check)\n- [ ] Prompts rendered with the training template match vLLM's served prompts token for token (extra check)\n- [ ] Share of generations that end the turn with EOS (no run-on or user-turn imitation) (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nTRL v1.20.0 SFTConfig defaults: learning_rate 2e-5, max_length 1024, packing False (bfd when on), assistant_only_loss False. Prompt-completion data gets completion-only loss by default. In pre-tokenized data, -100 in labels is used as the mask as-is.\n\n## Caveats & scope\npacking_strategy \"wrapped\" cuts mid-sequence; \"bfd\" drops the overflow; \"bfd_split\" splits it. Whatever you pick, decoding a real batch before training is the cheapest check there is.\n\n## Sources\n- SFT Trainer docs (Hugging Face TRL · Hugging Face)\n- https://huggingface.co/docs/trl/sft_trainer\n- https://github.com/huggingface/trl\n- Axolotl conversation dataset format (roles_to_train): https://docs.axolotl.ai/docs/dataset-formats/conversation.html\n- TRL sft_config.py (v1.20.0): https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/sft_config.py\n- Transformers chat templating docs: https://huggingface.co/docs/transformers/chat_templating\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
    }
   },
   {
-   "id": "marin-535b-moe-recipe",
-   "cat": "pretrain",
+   "id": "sft-multinode-sharding",
+   "cat": "sft",
    "title": {
-    "ko": "Marin 535B MoE 설계: 옵티마이저 분리 + z-loss 필수",
-    "en": "Marin 535B MoE: split optimizers, mandatory z-loss"
+    "ko": "멀티노드 SFT: FSDP2 vs ZeRO vs Megatron-Core",
+    "en": "Multi-node SFT: FSDP2 vs ZeRO vs Megatron-Core"
    },
    "oneLiner": {
-    "ko": "18T 토큰을 끝까지 버틴 초대형 MoE 설정이야. z-loss를 빼면 과학습 구간에서 터지고, 임베딩을 hyperball에 넣으면 스파이크가 커져.",
-    "en": "The settings behind an 18T-token MoE run. Drop z-loss and it blows up when overtrained; put the embedding in the hyperball and spikes grow."
+    "ko": "dense 모델은 FSDP2나 ZeRO로 충분하고 서로 차이도 작아. MoE 풀 SFT부터는 Megatron(EP)이 자릿수가 다르게 빨라.",
+    "en": "For dense models FSDP2 or ZeRO is enough and the gap between them is small. From full-SFT MoE on, Megatron (EP) is an order of magnitude faster."
    },
-   "source": "Marin · Open Athena",
-   "srcTitle": "Architecture Decisions for Marin 535B-A23B",
-   "author": "Larry Dial",
-   "date": "2026-11-09",
-   "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/",
-   "codeUrl": "",
    "heroStat": {
-    "ko": "z-loss 1e-4 필수",
-    "en": "z-loss 1e-4 required"
+    "ko": "MoE 풀 SFT: ZeRO3 91.2 → Megatron 9.6 s/it",
+    "en": "MoE full SFT: ZeRO3 91.2 → Megatron 9.6 s/it"
    },
    "when": {
-    "ko": "초대형 MoE 사전학습을 계획 중인데 실제 MFU와 '모르는 불안정성' 리스크가 제일 크고, 손실 예측을 미리 걸어두고(preregistered forecast) 가고 싶을 때.",
-    "en": "Planning a very large MoE pretraining run where realized MFU and unknown-unknown stability risk dominate, and you want a preregistered loss forecast."
+    "ko": "모델이 GPU 한 장에 안 들어가 샤딩이 필요하거나, 노드를 늘려도 처리량이 안 오를 때. 특히 MoE 풀 파인튜닝.",
+    "en": "The model doesn't fit on one GPU and needs sharding, or adding nodes stops adding throughput. MoE full fine-tuning especially."
    },
    "knobs": {
     "ko": [
-     "8-of-384 latent MoE(2배 압축) + 공유 전문가 2개, SwiGLU. sigmoid 라우터, top-k 가중치는 합이 2.5가 되게 재정규화. 3:1 local(2048)/global attention, GQA, gated attention.",
-     "옵티마이저 분리: 행렬 전부 MuonH(hyperball), lm_head는 AdamH, 임베딩·라우터·attention gate·norm gain·SConv는 plain Adam. muonh_lr = 13/3 · adam_lr, 1% warmup 후 피크의 5%까지 선형 감소.",
-     "logit z-loss 1e-4는 필수야 (없으면 과학습 구간에서 loss가 터졌어). QK RMSNorm은 학습형 말고 고정 배율 1.3.",
-     "Quantile Balancing bias는 sigmoid 뒤가 아니라 raw 라우터 logit에 걸어 (d768 테스트에서 토큰 드롭 ≈2% vs sigmoid 뒤 3.4% / 4.9%)."
+     "매핑부터 고정: FSDP FULL_SHARD = ZeRO-3. 새 설정은 FSDP2로 써(Axolotl은 FSDP1을 제거했고 fsdp_version 기본값이 2).",
+     "학습 파라미터는 fp32로 유지(혼합정밀 안정성의 기본 규칙). 오프로딩은 FSDP는 전부 아니면 전무, DeepSpeed는 파라미터·옵티마이저를 따로(NVMe까지). VRAM에 들어가는 한 최소로만.",
+     "체크포인트는 SHARDED_STATE_DICT로 빠르게 저장하고, 서빙용 단일 파일은 끝에 한 번만 모아. FULL_STATE_DICT나 zero3_save_16bit_model로 매번 모으면 대형 모델에선 매우 느려.",
+     "MoE·초대형은 Megatron 계열(ms-swift Megatron-SWIFT, NeMo Automodel, LLaMA-Factory mcore_adapter)로. TP·EP는 NVLink 도메인 안, 노드 간은 PP·DP. 긴 컨텍스트는 Ulysses/Ring CP(Ulysses 차수는 KV head 수를 나눠떨어뜨려야 해)."
     ],
     "en": [
-     "8-of-384 latent MoE (2× compression), 2 shared experts, SwiGLU. Sigmoid router with top-k weights renormalized to sum to 2.5. 3:1 local (2048) / global attention, GQA, gated attention.",
-     "Split optimizers: MuonH (hyperball) on all matrices, AdamH on lm_head, plain Adam on embedding, router, attention gate, norm gains and SConv. muonh_lr = 13/3 · adam_lr; 1% warmup, then linear decay to 5% of peak.",
-     "Logit z-loss 1e-4 is required (without it loss blew up in the overtrained regime). QK RMSNorm with a fixed 1.3 multiplier, not learnable.",
-     "Apply the Quantile Balancing bias to raw router logits, not after the sigmoid (token drop ≈2% vs 3.4% / 4.9% after sigmoid in the d768 test)."
+     "Pin the mapping first: FSDP FULL_SHARD = ZeRO-3. Write new configs for FSDP2 (Axolotl removed FSDP1; fsdp_version defaults to 2).",
+     "Keep trainable parameters in fp32 (the basic mixed-precision stability rule). Offload: all-or-nothing in FSDP; DeepSpeed offloads params and optimizer separately (even to NVMe). Offload only as much as you must to fit.",
+     "Save checkpoints as SHARDED_STATE_DICT for speed; gather one serving file only at the end. Gathering every time with FULL_STATE_DICT or zero3_save_16bit_model is very slow for large models.",
+     "MoE and giant models go to the Megatron family (ms-swift Megatron-SWIFT, NeMo Automodel, LLaMA-Factory mcore_adapter). Keep TP / EP inside the NVLink domain; PP / DP across nodes. Long context: Ulysses / Ring CP (the Ulysses degree must divide the KV-head count)."
     ]
    },
    "delta": {
-    "ko": "18T 토큰, step당 46.1M 토큰으로 2026-11-05에 학습을 마쳤어. 8/384 vs 4/192 granularity는 compute efficiency 1.13–1.16배, AdamH lm_head는 대규모에서 Cautious AdamW 대비 1.08배.",
-    "en": "18T tokens at 46.1M tokens/step, finished Nov 5, 2026. 8/384 vs 4/192 granularity gave 1.13–1.16× compute efficiency; AdamH on lm_head gave 1.08× over Cautious AdamW at scale."
+    "ko": "ms-swift 벤치(8K 컨텍스트, A800): Qwen2.5-14B dense 풀 SFT 1노드 8GPU에서 Megatron 9.04 s/it(8×64GB), ZeRO2 10.32(8×80GB), ZeRO3 10.56(8×58GB). Qwen3-30B-A3B MoE 2노드 16GPU에서 Megatron 9.6 s/it(16×60GiB), ZeRO2 OOM, ZeRO3 91.2 s/it(16×80GiB).",
+    "en": "ms-swift benchmark (8K context, A800): Qwen2.5-14B dense full SFT on 1 node × 8 GPUs: Megatron 9.04 s/it (8×64GB), ZeRO2 10.32 (8×80GB), ZeRO3 10.56 (8×58GB). Qwen3-30B-A3B MoE on 2 nodes × 16 GPUs: Megatron 9.6 s/it (16×60GiB), ZeRO2 OOM, ZeRO3 91.2 s/it (16×80GiB)."
    },
    "caveat": {
-    "ko": "QK-norm 고정 1.3 효과(Paloma loss 3.0208 vs 없음 3.0281)는 소규모 ablation 수치야. 하이퍼파라미터는 이 아키텍처·스케일 기준이라, 네 모델에선 작은 scaling ladder로 다시 확인하는 게 맞아.",
-    "en": "The fixed-1.3 QK-norm gain (Paloma loss 3.0208 vs 3.0281 with none) is a small-scale ablation. These hyperparameters are tied to this architecture and scale, so re-check them on a small scaling ladder for your model."
+    "ko": "ms-swift가 직접 잰 벤치고, DeepSpeed 쪽은 transformers<5.0 환경 측정이야(5.0+에선 --experts_impl grouped_mm으로 빨라질 수 있다고 적혀 있어). 우리 클러스터에서 같은 조건으로 다시 재.",
+    "en": "This is ms-swift's own benchmark, and the DeepSpeed runs used transformers < 5.0 (the docs note --experts_impl grouped_mm can speed things up on 5.0+). Re-measure on our cluster under the same conditions."
    },
    "verify": [
     {
-     "ko": "작은 rung으로 맞춘 scaling-ladder 거듭제곱 법칙을 loss가 따라가는지 (버그 탐지용)",
-     "en": "Loss tracks the power-law fit from the small scaling-ladder rungs (used as a bug catcher)",
+     "ko": "후보 백엔드별 100 step: s/it · tokens/s · GPU당 피크 메모리 표",
+     "en": "100 steps per candidate backend: s/it, tokens/s, peak memory per GPU",
      "kind": "src"
     },
     {
-     "ko": "임베딩 gradient norm이 스파이크 없이 부드럽게 줄어드는지",
-     "en": "Embedding gradient norm decays smoothly with no spikes",
-     "kind": "src"
+     "ko": "샤딩 체크포인트 저장 → 재개 후 loss가 끊김 없이 이어지는지",
+     "en": "Save a sharded checkpoint, resume, and the loss continues without a jump",
+     "kind": "derived"
     },
     {
-     "ko": "토큰 드롭 비율과 라우팅 엔트로피가 안정적인지",
-     "en": "Token-drop fraction and routing entropy stay stable",
-     "kind": "src"
+     "ko": "최종 HF 포맷 export 후 vLLM에서 로드·생성 확인",
+     "en": "Final HF-format export loads and generates in vLLM",
+     "kind": "derived"
     },
     {
-     "ko": "hyperball 제약 행렬의 param norm이 행렬별로 고정되는지",
-     "en": "Per-matrix param norms of hyperball-constrained weights stay fixed",
+     "ko": "노드를 2배로 늘렸을 때 처리량 스케일링 효율(%)",
+     "en": "Throughput scaling efficiency (%) when doubling nodes",
      "kind": "derived"
     }
    ],
-   "brief": {
-    "ko": "# 작업 지시: Marin 535B MoE 설계: 옵티마이저 분리 + z-loss 필수\n\n## 목표\n우리 대형 MoE 사전학습 설정을 Marin 535B-A23B 레시피 기준으로 맞춰줘: 옵티마이저 분리, z-loss, 고정 QK-norm, raw logit 기준 라우터 밸런싱.\n\n## 언제 쓰는 레시피인지\n초대형 MoE 사전학습을 계획 중인데 실제 MFU와 '모르는 불안정성' 리스크가 제일 크고, 손실 예측을 미리 걸어두고(preregistered forecast) 가고 싶을 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 8-of-384 latent MoE(2배 압축) + 공유 전문가 2개, SwiGLU. sigmoid 라우터, top-k 가중치는 합이 2.5가 되게 재정규화. 3:1 local(2048)/global attention, GQA, gated attention.\n- 옵티마이저 분리: 행렬 전부 MuonH(hyperball), lm_head는 AdamH, 임베딩·라우터·attention gate·norm gain·SConv는 plain Adam. muonh_lr = 13/3 · adam_lr, 1% warmup 후 피크의 5%까지 선형 감소.\n- logit z-loss 1e-4는 필수야 (없으면 과학습 구간에서 loss가 터졌어). QK RMSNorm은 학습형 말고 고정 배율 1.3.\n- Quantile Balancing bias는 sigmoid 뒤가 아니라 raw 라우터 logit에 걸어 (d768 테스트에서 토큰 드롭 ≈2% vs sigmoid 뒤 3.4% / 4.9%).\n- 모양: hidden 6144 × 48 레이어, head dim 128.\n- adam_lr = 0.087571 · tokens^-0.3461 · hidden^-0.3448 · √(tokens_per_batch).\n- 임베딩을 hyperball 안에 넣지 마: LR 배율 1.0/1.2/1.4에서 gradient 스파이크가 중앙값의 ≈6× / 60× / 700×로 커졌어.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 작은 rung으로 맞춘 scaling-ladder 거듭제곱 법칙을 loss가 따라가는지 (버그 탐지용) (원문 지표)\n- [ ] 임베딩 gradient norm이 스파이크 없이 부드럽게 줄어드는지 (원문 지표)\n- [ ] 토큰 드롭 비율과 라우팅 엔트로피가 안정적인지 (원문 지표)\n- [ ] hyperball 제약 행렬의 param norm이 행렬별로 고정되는지 (추가 점검)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\n18T 토큰, step당 46.1M 토큰으로 2026-11-05에 학습을 마쳤어. 8/384 vs 4/192 granularity는 compute efficiency 1.13–1.16배, AdamH lm_head는 대규모에서 Cautious AdamW 대비 1.08배.\n\n## 주의 · 범위\nQK-norm 고정 1.3 효과(Paloma loss 3.0208 vs 없음 3.0281)는 소규모 ablation 수치야. 하이퍼파라미터는 이 아키텍처·스케일 기준이라, 네 모델에선 작은 scaling ladder로 다시 확인하는 게 맞아.\n\n## 출처\n- Architecture Decisions for Marin 535B-A23B (Marin · Open Athena · Larry Dial · 2026-11-09)\n- https://marin.community/blog/2026/11/09/marin-535b-architecture/\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: Marin 535B MoE: split optimizers, mandatory z-loss\n\n## Goal\nAlign our large MoE pretraining config with the Marin 535B-A23B recipe: split optimizers, z-loss, fixed QK-norm, and router balancing on raw logits.\n\n## When this applies\nPlanning a very large MoE pretraining run where realized MFU and unknown-unknown stability risk dominate, and you want a preregistered loss forecast.\n\n## Pinned knobs & traps (do not change on your own)\n- 8-of-384 latent MoE (2× compression), 2 shared experts, SwiGLU. Sigmoid router with top-k weights renormalized to sum to 2.5. 3:1 local (2048) / global attention, GQA, gated attention.\n- Split optimizers: MuonH (hyperball) on all matrices, AdamH on lm_head, plain Adam on embedding, router, attention gate, norm gains and SConv. muonh_lr = 13/3 · adam_lr; 1% warmup, then linear decay to 5% of peak.\n- Logit z-loss 1e-4 is required (without it loss blew up in the overtrained regime). QK RMSNorm with a fixed 1.3 multiplier, not learnable.\n- Apply the Quantile Balancing bias to raw router logits, not after the sigmoid (token drop ≈2% vs 3.4% / 4.9% after sigmoid in the d768 test).\n- Shape: hidden 6144 × 48 layers, head dim 128.\n- adam_lr = 0.087571 · tokens^-0.3461 · hidden^-0.3448 · √(tokens_per_batch).\n- Keep the embedding out of the hyperball: gradient spikes grew to ≈6× / 60× / 700× the median at LR multipliers 1.0 / 1.2 / 1.4.\n\n## Verification criteria (report numbers)\n- [ ] Loss tracks the power-law fit from the small scaling-ladder rungs (used as a bug catcher) (source metric)\n- [ ] Embedding gradient norm decays smoothly with no spikes (source metric)\n- [ ] Token-drop fraction and routing entropy stay stable (source metric)\n- [ ] Per-matrix param norms of hyperball-constrained weights stay fixed (extra check)\n\n## Source numbers (for comparison, don't overstate)\n18T tokens at 46.1M tokens/step, finished Nov 5, 2026. 8/384 vs 4/192 granularity gave 1.13–1.16× compute efficiency; AdamH on lm_head gave 1.08× over Cautious AdamW at scale.\n\n## Caveats & scope\nThe fixed-1.3 QK-norm gain (Paloma loss 3.0208 vs 3.0281 with none) is a small-scale ablation. These hyperparameters are tied to this architecture and scale, so re-check them on a small scaling ladder for your model.\n\n## Source\n- Architecture Decisions for Marin 535B-A23B (Marin · Open Athena · Larry Dial · 2026-11-09)\n- https://marin.community/blog/2026/11/09/marin-535b-architecture/\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
-   }
-  },
-  {
-   "id": "prime-rl-ipo-loss",
-   "cat": "posttrain",
-   "title": {
-    "ko": "비동기 RL이 무너질 때: IPO 토큰 마스킹",
-    "en": "When async RL collapses: IPO token masking"
-   },
-   "oneLiner": {
-    "ko": "트레이너와 추론 엔진의 토큰 확률이 어긋나면 KL이 폭주해. 비율 대신 확률 차이로 마스킹하는 IPO로 버텨.",
-    "en": "When trainer and inference engine disagree on token probabilities, KL explodes. IPO masks on the probability gap instead of the ratio."
-   },
-   "source": "Prime Intellect",
-   "srcTitle": "prime-rl 0.10.0: faster training, our new RL loss IPO, and one unified eval stack",
-   "author": "Prime Intellect team",
-   "date": "2026-10-19",
-   "url": "https://www.primeintellect.ai/blog/prime-rl-0-10-verifiers-0-4",
-   "codeUrl": "https://github.com/PrimeIntellect-ai/prime-rl",
-   "heroStat": {
-    "ko": "ε 0.3 · 토큰 ≈0.25%만 마스킹",
-    "en": "ε 0.3 · masks ≈0.25% of tokens"
-   },
-   "when": {
-    "ko": "비동기·off-policy RL에서 트레이너와 추론 엔진의 토큰 확률이 어긋나 train–inference KL이 치솟고 reward가 무너질 때.",
-    "en": "Async / off-policy RL where trainer and inference engine disagree on token probabilities, train–inference KL blows up and reward collapses."
-   },
-   "knobs": {
-    "ko": [
-     "IPO: |π_train − π_infer| > ε 인 토큰을 마스킹해 (양방향, advantage 부호와 무관). 기본 ε = 0.3, KL 항 없음.",
-     "IcePop처럼 확률 '비율'로 자르지 마. 희귀 토큰(0.01→0.06)과 흔한 토큰(0.90→0.20)을 잘못 판단해.",
-     "RL 중엔 MoE 라우터를 고정하고, vLLM의 top-p/top-k 샘플링 마스크를 트레이너에서 그대로 재생해. 걸러진 샘플은 backfill해서 배치 크기를 유지.",
-     "GRPO 옵션: length-weighted baseline + 정확한 prompt-mean loss 집계. 긴 trajectory가 gradient를 독식하지 않게."
-    ],
-    "en": [
-     "IPO: mask a token when |π_train − π_infer| > ε (double-sided, independent of the advantage sign). Default ε = 0.3, no KL term.",
-     "Don't cut on the probability ratio like IcePop: it misjudges rare tokens (0.01→0.06) and likely ones (0.90→0.20).",
-     "Freeze the MoE router during RL, replay vLLM's top-p / top-k sampling mask exactly in the trainer, and backfill filtered samples to keep the trainer batch constant.",
-     "GRPO options: length-weighted baseline and exact prompt-mean loss aggregation, so long trajectories don't dominate the gradient."
-    ]
-   },
-   "delta": {
-    "ko": "IcePop은 step 1.2k 근처에서 train–inference KL이 20배 넘게 뛰며 무너졌고, IPO는 ε 0.2·0.3 모두 끝까지 학습됐어. ε 0.3에선 토큰 ≈0.25%만 마스킹돼 (예전 0.1에선 ≈2%). 덤으로 Qwen3-235B-A22B SFT는 4.39 s/step·MFU 46.6%로 torchtitan(5.04 s/step·40.7%)보다 1.15배.",
-    "en": "IcePop collapsed around step 1.2k with train–inference KL up more than 20×; IPO at ε 0.2 and 0.3 trained straight through. At ε 0.3 it masks ≈0.25% of tokens (vs ≈2% at the old 0.1). Bonus: Qwen3-235B-A22B SFT at 4.39 s/step and 46.6% MFU vs torchtitan's 5.04 s/step and 40.7% (1.15×)."
-   },
-   "caveat": {
-    "ko": "비교 실험은 일부러 극단적으로 잡았어 (GLM-4.5-Air 에이전틱 SWE RL, 라우터 replay 없음, 최대 64 step off-policy). 원문도 IcePop이 대부분 런에선 안정적이라고 해. 만능 해결책으로 보지 마.",
-    "en": "The ablation was deliberately extreme (GLM-4.5-Air agentic SWE RL, no router replay, up to 64 steps off-policy), and the post says IcePop is stable in most runs. Don't treat IPO as a universal fix."
-   },
-   "verify": [
+   "source": "ModelScope ms-swift",
+   "srcTitle": "Megatron-SWIFT quick start",
+   "author": "ModelScope",
+   "date": "",
+   "url": "https://swift.readthedocs.io/en/latest/Megatron-SWIFT/Quick-start.html",
+   "codeUrl": "https://github.com/modelscope/ms-swift",
+   "refs": [
     {
-     "ko": "train–inference KL 곡선이 평평하게 유지되는지",
-     "en": "Train–inference KL curve stays flat",
-     "kind": "src"
+     "ko": "Accelerate: FSDP vs DeepSpeed",
+     "en": "Accelerate: FSDP vs DeepSpeed",
+     "url": "https://huggingface.co/docs/accelerate/concept_guides/fsdp_and_deepspeed"
     },
     {
-     "ko": "ε 0.3에서 마스킹된 토큰 비율 ≈0.25%",
-     "en": "Masked-token fraction ≈0.25% at ε 0.3",
-     "kind": "src"
+     "ko": "Axolotl 멀티 GPU(FSDP2·ZeRO)",
+     "en": "Axolotl multi-GPU (FSDP2, ZeRO)",
+     "url": "https://docs.axolotl.ai/docs/multi-gpu.html"
     },
     {
-     "ko": "학습 중간에 reward가 무너지지 않는지",
-     "en": "Reward doesn't collapse mid-run",
-     "kind": "src"
-    },
-    {
-     "ko": "SFT s/step과 MFU를 기준 대비 비교",
-     "en": "SFT s/step and MFU vs the baseline",
-     "kind": "src"
+     "ko": "Axolotl 컨텍스트 병렬화",
+     "en": "Axolotl context parallelism",
+     "url": "https://docs.axolotl.ai/docs/sequence_parallelism.html"
     }
    ],
    "brief": {
-    "ko": "# 작업 지시: 비동기 RL이 무너질 때: IPO 토큰 마스킹\n\n## 목표\n우리 비동기 RL 학습의 off-policy 보정을 IPO(확률 차이 기반 토큰 마스킹, ε 0.3)로 바꾸고, 라우터 고정·샘플링 마스크 재생까지 맞춰줘.\n\n## 언제 쓰는 레시피인지\n비동기·off-policy RL에서 트레이너와 추론 엔진의 토큰 확률이 어긋나 train–inference KL이 치솟고 reward가 무너질 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- IPO: |π_train − π_infer| > ε 인 토큰을 마스킹해 (양방향, advantage 부호와 무관). 기본 ε = 0.3, KL 항 없음.\n- IcePop처럼 확률 '비율'로 자르지 마. 희귀 토큰(0.01→0.06)과 흔한 토큰(0.90→0.20)을 잘못 판단해.\n- RL 중엔 MoE 라우터를 고정하고, vLLM의 top-p/top-k 샘플링 마스크를 트레이너에서 그대로 재생해. 걸러진 샘플은 backfill해서 배치 크기를 유지.\n- GRPO 옵션: length-weighted baseline + 정확한 prompt-mean loss 집계. 긴 trajectory가 gradient를 독식하지 않게.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] train–inference KL 곡선이 평평하게 유지되는지 (원문 지표)\n- [ ] ε 0.3에서 마스킹된 토큰 비율 ≈0.25% (원문 지표)\n- [ ] 학습 중간에 reward가 무너지지 않는지 (원문 지표)\n- [ ] SFT s/step과 MFU를 기준 대비 비교 (원문 지표)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\nIcePop은 step 1.2k 근처에서 train–inference KL이 20배 넘게 뛰며 무너졌고, IPO는 ε 0.2·0.3 모두 끝까지 학습됐어. ε 0.3에선 토큰 ≈0.25%만 마스킹돼 (예전 0.1에선 ≈2%). 덤으로 Qwen3-235B-A22B SFT는 4.39 s/step·MFU 46.6%로 torchtitan(5.04 s/step·40.7%)보다 1.15배.\n\n## 주의 · 범위\n비교 실험은 일부러 극단적으로 잡았어 (GLM-4.5-Air 에이전틱 SWE RL, 라우터 replay 없음, 최대 64 step off-policy). 원문도 IcePop이 대부분 런에선 안정적이라고 해. 만능 해결책으로 보지 마.\n\n## 출처\n- prime-rl 0.10.0: faster training, our new RL loss IPO, and one unified eval stack (Prime Intellect · Prime Intellect team · 2026-10-19)\n- https://www.primeintellect.ai/blog/prime-rl-0-10-verifiers-0-4\n- 코드: https://github.com/PrimeIntellect-ai/prime-rl\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: When async RL collapses: IPO token masking\n\n## Goal\nReplace the off-policy correction in our async RL training with IPO (probability-gap token masking, ε 0.3), plus router freezing and sampling-mask replay.\n\n## When this applies\nAsync / off-policy RL where trainer and inference engine disagree on token probabilities, train–inference KL blows up and reward collapses.\n\n## Pinned knobs & traps (do not change on your own)\n- IPO: mask a token when |π_train − π_infer| > ε (double-sided, independent of the advantage sign). Default ε = 0.3, no KL term.\n- Don't cut on the probability ratio like IcePop: it misjudges rare tokens (0.01→0.06) and likely ones (0.90→0.20).\n- Freeze the MoE router during RL, replay vLLM's top-p / top-k sampling mask exactly in the trainer, and backfill filtered samples to keep the trainer batch constant.\n- GRPO options: length-weighted baseline and exact prompt-mean loss aggregation, so long trajectories don't dominate the gradient.\n\n## Verification criteria (report numbers)\n- [ ] Train–inference KL curve stays flat (source metric)\n- [ ] Masked-token fraction ≈0.25% at ε 0.3 (source metric)\n- [ ] Reward doesn't collapse mid-run (source metric)\n- [ ] SFT s/step and MFU vs the baseline (source metric)\n\n## Source numbers (for comparison, don't overstate)\nIcePop collapsed around step 1.2k with train–inference KL up more than 20×; IPO at ε 0.2 and 0.3 trained straight through. At ε 0.3 it masks ≈0.25% of tokens (vs ≈2% at the old 0.1). Bonus: Qwen3-235B-A22B SFT at 4.39 s/step and 46.6% MFU vs torchtitan's 5.04 s/step and 40.7% (1.15×).\n\n## Caveats & scope\nThe ablation was deliberately extreme (GLM-4.5-Air agentic SWE RL, no router replay, up to 64 steps off-policy), and the post says IcePop is stable in most runs. Don't treat IPO as a universal fix.\n\n## Source\n- prime-rl 0.10.0: faster training, our new RL loss IPO, and one unified eval stack (Prime Intellect · Prime Intellect team · 2026-10-19)\n- https://www.primeintellect.ai/blog/prime-rl-0-10-verifiers-0-4\n- Code: https://github.com/PrimeIntellect-ai/prime-rl\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
+    "ko": "# 작업 지시: 멀티노드 SFT: FSDP2 vs ZeRO vs Megatron-Core\n\n## 목표\n우리 SFT의 분산 설정을 아래 규칙대로 고르고, 후보 백엔드 두 개의 s/it·메모리를 같은 조건에서 재서 표로 남겨줘.\n\n## 언제 쓰는 가이드인지\n모델이 GPU 한 장에 안 들어가 샤딩이 필요하거나, 노드를 늘려도 처리량이 안 오를 때. 특히 MoE 풀 파인튜닝.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 매핑부터 고정: FSDP FULL_SHARD = ZeRO-3. 새 설정은 FSDP2로 써(Axolotl은 FSDP1을 제거했고 fsdp_version 기본값이 2).\n- 학습 파라미터는 fp32로 유지(혼합정밀 안정성의 기본 규칙). 오프로딩은 FSDP는 전부 아니면 전무, DeepSpeed는 파라미터·옵티마이저를 따로(NVMe까지). VRAM에 들어가는 한 최소로만.\n- 체크포인트는 SHARDED_STATE_DICT로 빠르게 저장하고, 서빙용 단일 파일은 끝에 한 번만 모아. FULL_STATE_DICT나 zero3_save_16bit_model로 매번 모으면 대형 모델에선 매우 느려.\n- MoE·초대형은 Megatron 계열(ms-swift Megatron-SWIFT, NeMo Automodel, LLaMA-Factory mcore_adapter)로. TP·EP는 NVLink 도메인 안, 노드 간은 PP·DP. 긴 컨텍스트는 Ulysses/Ring CP(Ulysses 차수는 KV head 수를 나눠떨어뜨려야 해).\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 후보 백엔드별 100 step: s/it · tokens/s · GPU당 피크 메모리 표 (문서 근거)\n- [ ] 샤딩 체크포인트 저장 → 재개 후 loss가 끊김 없이 이어지는지 (추가 점검)\n- [ ] 최종 HF 포맷 export 후 vLLM에서 로드·생성 확인 (추가 점검)\n- [ ] 노드를 2배로 늘렸을 때 처리량 스케일링 효율(%) (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\nms-swift 벤치(8K 컨텍스트, A800): Qwen2.5-14B dense 풀 SFT 1노드 8GPU에서 Megatron 9.04 s/it(8×64GB), ZeRO2 10.32(8×80GB), ZeRO3 10.56(8×58GB). Qwen3-30B-A3B MoE 2노드 16GPU에서 Megatron 9.6 s/it(16×60GiB), ZeRO2 OOM, ZeRO3 91.2 s/it(16×80GiB).\n\n## 주의 · 범위\nms-swift가 직접 잰 벤치고, DeepSpeed 쪽은 transformers<5.0 환경 측정이야(5.0+에선 --experts_impl grouped_mm으로 빨라질 수 있다고 적혀 있어). 우리 클러스터에서 같은 조건으로 다시 재.\n\n## 출처\n- Megatron-SWIFT quick start (ModelScope ms-swift · ModelScope)\n- https://swift.readthedocs.io/en/latest/Megatron-SWIFT/Quick-start.html\n- https://github.com/modelscope/ms-swift\n- Accelerate: FSDP vs DeepSpeed: https://huggingface.co/docs/accelerate/concept_guides/fsdp_and_deepspeed\n- Axolotl 멀티 GPU(FSDP2·ZeRO): https://docs.axolotl.ai/docs/multi-gpu.html\n- Axolotl 컨텍스트 병렬화: https://docs.axolotl.ai/docs/sequence_parallelism.html\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Multi-node SFT: FSDP2 vs ZeRO vs Megatron-Core\n\n## Goal\nChoose our SFT's distributed setup per the rules below, and measure s/it and memory for two candidate backends under identical conditions.\n\n## When this applies\nThe model doesn't fit on one GPU and needs sharding, or adding nodes stops adding throughput. MoE full fine-tuning especially.\n\n## Pinned knobs & traps (do not change on your own)\n- Pin the mapping first: FSDP FULL_SHARD = ZeRO-3. Write new configs for FSDP2 (Axolotl removed FSDP1; fsdp_version defaults to 2).\n- Keep trainable parameters in fp32 (the basic mixed-precision stability rule). Offload: all-or-nothing in FSDP; DeepSpeed offloads params and optimizer separately (even to NVMe). Offload only as much as you must to fit.\n- Save checkpoints as SHARDED_STATE_DICT for speed; gather one serving file only at the end. Gathering every time with FULL_STATE_DICT or zero3_save_16bit_model is very slow for large models.\n- MoE and giant models go to the Megatron family (ms-swift Megatron-SWIFT, NeMo Automodel, LLaMA-Factory mcore_adapter). Keep TP / EP inside the NVLink domain; PP / DP across nodes. Long context: Ulysses / Ring CP (the Ulysses degree must divide the KV-head count).\n\n## Verification criteria (report numbers)\n- [ ] 100 steps per candidate backend: s/it, tokens/s, peak memory per GPU (documented)\n- [ ] Save a sharded checkpoint, resume, and the loss continues without a jump (extra check)\n- [ ] Final HF-format export loads and generates in vLLM (extra check)\n- [ ] Throughput scaling efficiency (%) when doubling nodes (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nms-swift benchmark (8K context, A800): Qwen2.5-14B dense full SFT on 1 node × 8 GPUs: Megatron 9.04 s/it (8×64GB), ZeRO2 10.32 (8×80GB), ZeRO3 10.56 (8×58GB). Qwen3-30B-A3B MoE on 2 nodes × 16 GPUs: Megatron 9.6 s/it (16×60GiB), ZeRO2 OOM, ZeRO3 91.2 s/it (16×80GiB).\n\n## Caveats & scope\nThis is ms-swift's own benchmark, and the DeepSpeed runs used transformers < 5.0 (the docs note --experts_impl grouped_mm can speed things up on 5.0+). Re-measure on our cluster under the same conditions.\n\n## Sources\n- Megatron-SWIFT quick start (ModelScope ms-swift · ModelScope)\n- https://swift.readthedocs.io/en/latest/Megatron-SWIFT/Quick-start.html\n- https://github.com/modelscope/ms-swift\n- Accelerate: FSDP vs DeepSpeed: https://huggingface.co/docs/accelerate/concept_guides/fsdp_and_deepspeed\n- Axolotl multi-GPU (FSDP2, ZeRO): https://docs.axolotl.ai/docs/multi-gpu.html\n- Axolotl context parallelism: https://docs.axolotl.ai/docs/sequence_parallelism.html\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
    }
   },
   {
-   "id": "vllm-sleep-3mib",
-   "cat": "systems",
+   "id": "rl-grpo-dapo-knobs",
+   "cat": "rl",
    "title": {
-    "ko": "콜로케이트 RL: 잠든 vLLM을 GPU 3 MiB까지 비우기",
-    "en": "Colocated RL: let a sleeping vLLM shrink to 3 MiB"
+    "ko": "GRPO·DAPO 실전 노브와 보상 해킹 점검",
+    "en": "GRPO / DAPO knobs that matter, plus reward-hacking checks"
    },
    "oneLiner": {
-    "ko": "vLLM과 트레이너가 GPU를 나눠 쓰는데 잠든 vLLM이 메모리를 너무 잡고 있으면, 단계별로 하나씩 비워서 트레이너에게 GPU를 통째로 넘겨.",
-    "en": "When vLLM and the trainer share GPUs and a sleeping vLLM still hogs memory, peel it back step by step and hand the trainer the whole GPU."
+    "ko": "요즘 기본값은 이미 DAPO 쪽으로 넘어왔어. KL 없음, 토큰 단위 loss, 비대칭 클리핑, 전부 맞거나 전부 틀린 그룹 버리기. 남은 일은 길이 처리와 보상 함수가 속지 않게 하는 거야.",
+    "en": "Defaults have already moved toward DAPO: no KL, token-level loss, asymmetric clipping, dropping all-right or all-wrong groups. What's left is length handling and making sure the reward can't be gamed."
    },
-   "source": "vLLM Blog",
-   "srcTitle": "vLLM Sleep Now Gives the Trainer the Whole GPU, Leaving Just 3 MiB",
-   "author": "vLLM team",
-   "date": "2026-12-07",
-   "url": "https://vllm.ai/blog/2026-12-07-sleep-whole-gpu",
-   "codeUrl": "https://github.com/vllm-project/vllm/pull/64186",
    "heroStat": {
-    "ko": "16,730 → 3 MiB",
-    "en": "16,730 → 3 MiB"
+    "ko": "TRL 기본 loss_type=dapo · β=0",
+    "en": "TRL default loss_type=dapo · β=0"
    },
    "when": {
-    "ko": "vLLM과 트레이너가 같은 GPU를 쓰는 콜로케이트 RL에서, 잠든 vLLM이 메모리를 너무 남겨서 트레이너 micro-batch가 작아지거나 OOM이 나고, 재시작은 너무 느릴 때.",
-    "en": "Colocated RL where vLLM and the trainer share GPUs, and vLLM leaves too much memory while asleep (small trainer micro-batch or OOM) while restarts are too slow."
+    "ko": "검증 가능한 보상(수학 정답·코드 테스트·포맷)으로 GRPO/DAPO를 처음 돌리거나, 보상은 오르는데 실제 eval은 안 오를 때.",
+    "en": "First GRPO / DAPO run on verifiable rewards (math answers, code tests, format), or the reward climbs while real evals don't."
    },
    "knobs": {
     "ko": [
-     "Level-1 sleep(가중치는 호스트 메모리, KV 캐시는 버림) 위에 단계를 쌓아: API 서버에 CUDA context 없애기 → cudaHostAlloc 호스트 백업 → CUDA graph pool 해제 → --enable-nccl-comm-suspend → 워커마다 CUDA checkpoint.",
-     "main에 다 들어간 게 아니야. 머지됨: API 서버 context, cudaHostAlloc 백업, graph pool 해제, NCCL suspend, 단일 노드 TP용 CUDACheckpointExecutor(vllm#64186). 아직 열림: 백업 lock, pinned staging, NUMA 바인딩.",
-     "DP+EP에서 checkpoint는 포크(aoshen02/vllm) 패치와 열린 NCCL PR이 있어야 돼. 어떤 버전·포크를 쓸지 에이전트에게 정확히 정해줘.",
-     "CUDA checkpoint 안에 다른 프로세스·GPU·NIC를 가리키는 메모리(예: import한 peer-GPU 메모리)가 있으면 안 돼."
+     "클리핑은 low 0.2 / high 0.28(Clip-Higher, verl DAPO 레시피). TRL은 epsilon=0.2이고 epsilon_high는 기본 None이라 직접 지정해야 해.",
+     "그룹당 샘플 수(TRL num_generations 기본 8)와 동적 샘플링: 보상이 전부 같은 그룹은 학습 신호가 0이니 걸러(verl filter_groups).",
+     "길이: 잘린 응답이 보상을 오염시키지 않게 overlong_buffer(최대 길이 직전 구간에서 선형 페널티)나 TRL mask_truncated_completions=True. TRL max_completion_length 기본 512는 추론 모델엔 거의 항상 짧아.",
+     "LR은 작게(TRL GRPO 기본 1e-6, Unsloth 권장 5e-6), KL은 기본으로 꺼져 있어(β=0). 보상이 오르기까지 최소 300 step 안팎은 기다려."
     ],
     "en": [
-     "Stack the steps on top of level-1 sleep (weights kept in host memory, KV cache dropped): no CUDA contexts in API servers → cudaHostAlloc host backups → release the CUDA graph pool → --enable-nccl-comm-suspend → CUDA-checkpoint every worker.",
-     "Not everything is on main. Merged: API-server contexts, cudaHostAlloc backups, graph-pool release, NCCL suspend, CUDACheckpointExecutor for single-node TP (vllm#64186). Still open: locking backups, pinned staging, NUMA binding.",
-     "Checkpointing with DP+EP needs patches from a fork (aoshen02/vllm) plus open NCCL PRs. Tell the agent exactly which version or fork to target.",
-     "A CUDA checkpoint can't contain memory that points into another process, GPU or NIC (e.g. imported peer-GPU memory)."
+     "Clip at low 0.2 / high 0.28 (Clip-Higher, verl's DAPO recipe). TRL uses epsilon=0.2 and epsilon_high defaults to None, so set it yourself.",
+     "Samples per group (TRL num_generations defaults to 8) plus dynamic sampling: groups where every reward is equal carry zero signal, so filter them (verl filter_groups).",
+     "Length: keep truncated answers from polluting the reward with overlong_buffer (a linear penalty just before the max length) or TRL's mask_truncated_completions=True. TRL's default max_completion_length of 512 is almost always too short for reasoning models.",
+     "Keep the LR small (TRL GRPO default 1e-6; Unsloth suggests 5e-6); KL is off by default (β=0). Expect to wait around 300 steps before the reward moves."
     ]
    },
    "delta": {
-    "ko": "잠든 동안 가장 바쁜 GPU 메모리가 16,730 MiB → 3 MiB. 첫 사이클 이후 sleep 3–6초, wake 4–7초(checkpoint 포함 첫 wake는 최대 17.1초)로, 재시작(가중치 로드 135–175초 + graph 재캡처 79–118초)보다 훨씬 빨라. 46B dense·FSDP2·seq 8,192에선 micro-batch 1→2, 3,041 → 3,257 tok/s/GPU.",
-    "en": "Busiest-GPU memory while asleep: 16,730 MiB → 3 MiB. After the first cycle, sleep takes 3–6 s and wake 4–7 s (first wake with checkpoint up to 17.1 s), vs a restart of 135–175 s weight load + 79–118 s graph recapture. 46B dense, FSDP2, seq 8,192: micro-batch 1→2, 3,041 → 3,257 tok/s/GPU."
+    "ko": "verl DAPO 레시피(Qwen2.5-32B, AIME 2024): 풀 DAPO 52%, 동적 샘플링 제외 50%, 토큰 단위 loss·동적 샘플링 모두 제외 44%. TRL v1.20.0 GRPOConfig 기본: loss_type 'dapo', beta 0.0, scale_rewards 'group', num_generations 8, temperature 1.0.",
+    "en": "verl's DAPO recipe (Qwen2.5-32B, AIME 2024): full DAPO 52%, without dynamic sampling 50%, without token-level loss and dynamic sampling 44%. TRL v1.20.0 GRPOConfig defaults: loss_type \"dapo\", beta 0.0, scale_rewards \"group\", num_generations 8, temperature 1.0."
    },
    "caveat": {
-    "ko": "트레이너 처리량 이득은 6–7%로 크지 않고, 대부분 vLLM이 12.6 GiB 이하로 내려갈 때 생겨. 진짜 이득은 재시작 없이 sleep/wake가 몇 초면 끝난다는 쪽이야.",
-    "en": "The trainer throughput gain is a modest 6–7%, and most of it arrives once vLLM holds ≤12.6 GiB. The bigger win is sleep/wake in seconds instead of restarts."
+    "ko": "Unsloth 가이드: 1.5B 미만 모델은 thinking 토큰을 제대로 못 만들 수 있고, 데이터는 500행 이상을 권장해. 보상 해킹은 어떤 프레임워크도 막아 주지 않아. 아래 점검은 꼭 돌려.",
+    "en": "Unsloth's guide: models under 1.5B may fail to produce proper thinking tokens, and 500+ rows of data are recommended. No framework protects you from reward hacking, so run the checks below."
    },
    "verify": [
     {
-     "ko": "잠든 동안 GPU별 메모리 (nvidia-smi, MiB)",
-     "en": "Per-GPU memory while asleep (nvidia-smi, MiB)",
+     "ko": "completions/clipped_ratio와 평균 길이 추이: 보상만 오르고 길이가 최대치에 붙으면 의심",
+     "en": "completions/clipped_ratio and mean length: suspect hacking if reward rises while length pins at the max",
      "kind": "src"
     },
     {
-     "ko": "sleep / wake 소요 시간 (초)",
-     "en": "Sleep / wake time in seconds",
+     "ko": "entropy 추이: 급락하면 모드 붕괴·탐색 소실",
+     "en": "entropy trend: a sharp drop means mode collapse and lost exploration",
      "kind": "src"
     },
     {
-     "ko": "가중치 동기화마다 vLLM log-prob이 트레이너와 일치하는지, 정확도 변화 없는지",
-     "en": "vLLM log-probs match the trainer after each weight sync; accuracy unchanged",
-     "kind": "src"
+     "ko": "보상 상위 샘플 20개를 직접 읽어서 포맷만 맞고 답이 틀린 경우 찾기",
+     "en": "Read the top-20 rewarded samples and look for right format, wrong answer",
+     "kind": "derived"
     },
     {
-     "ko": "트레이너 micro-batch가 실제로 커졌는지",
-     "en": "Trainer micro-batch actually increases",
-     "kind": "src"
-    }
-   ],
-   "brief": {
-    "ko": "# 작업 지시: 콜로케이트 RL: 잠든 vLLM을 GPU 3 MiB까지 비우기\n\n## 목표\n콜로케이트 RL에서 vLLM이 잠든 동안 GPU 메모리를 거의 0으로 비우고, 그만큼 트레이너 micro-batch를 키워줘. 재시작 없이 sleep/wake만 써야 해.\n\n## 언제 쓰는 레시피인지\nvLLM과 트레이너가 같은 GPU를 쓰는 콜로케이트 RL에서, 잠든 vLLM이 메모리를 너무 남겨서 트레이너 micro-batch가 작아지거나 OOM이 나고, 재시작은 너무 느릴 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- Level-1 sleep(가중치는 호스트 메모리, KV 캐시는 버림) 위에 단계를 쌓아: API 서버에 CUDA context 없애기 → cudaHostAlloc 호스트 백업 → CUDA graph pool 해제 → --enable-nccl-comm-suspend → 워커마다 CUDA checkpoint.\n- main에 다 들어간 게 아니야. 머지됨: API 서버 context, cudaHostAlloc 백업, graph pool 해제, NCCL suspend, 단일 노드 TP용 CUDACheckpointExecutor(vllm#64186). 아직 열림: 백업 lock, pinned staging, NUMA 바인딩.\n- DP+EP에서 checkpoint는 포크(aoshen02/vllm) 패치와 열린 NCCL PR이 있어야 돼. 어떤 버전·포크를 쓸지 에이전트에게 정확히 정해줘.\n- CUDA checkpoint 안에 다른 프로세스·GPU·NIC를 가리키는 메모리(예: import한 peer-GPU 메모리)가 있으면 안 돼.\n- 테스트 환경: DeepSeek-V4.1-Flash DP4EP4, GB300, 드라이버 610. pinned staging + NUMA 정책 + 드라이버 설정까지 포함한 결과야.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 잠든 동안 GPU별 메모리 (nvidia-smi, MiB) (원문 지표)\n- [ ] sleep / wake 소요 시간 (초) (원문 지표)\n- [ ] 가중치 동기화마다 vLLM log-prob이 트레이너와 일치하는지, 정확도 변화 없는지 (원문 지표)\n- [ ] 트레이너 micro-batch가 실제로 커졌는지 (원문 지표)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\n잠든 동안 가장 바쁜 GPU 메모리가 16,730 MiB → 3 MiB. 첫 사이클 이후 sleep 3–6초, wake 4–7초(checkpoint 포함 첫 wake는 최대 17.1초)로, 재시작(가중치 로드 135–175초 + graph 재캡처 79–118초)보다 훨씬 빨라. 46B dense·FSDP2·seq 8,192에선 micro-batch 1→2, 3,041 → 3,257 tok/s/GPU.\n\n## 주의 · 범위\n트레이너 처리량 이득은 6–7%로 크지 않고, 대부분 vLLM이 12.6 GiB 이하로 내려갈 때 생겨. 진짜 이득은 재시작 없이 sleep/wake가 몇 초면 끝난다는 쪽이야.\n\n## 출처\n- vLLM Sleep Now Gives the Trainer the Whole GPU, Leaving Just 3 MiB (vLLM Blog · vLLM team · 2026-12-07)\n- https://vllm.ai/blog/2026-12-07-sleep-whole-gpu\n- 코드: https://github.com/vllm-project/vllm/pull/64186\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: Colocated RL: let a sleeping vLLM shrink to 3 MiB\n\n## Goal\nIn our colocated RL setup, have vLLM release nearly all GPU memory while asleep and use the freed memory for a bigger trainer micro-batch, using sleep/wake rather than restarts.\n\n## When this applies\nColocated RL where vLLM and the trainer share GPUs, and vLLM leaves too much memory while asleep (small trainer micro-batch or OOM) while restarts are too slow.\n\n## Pinned knobs & traps (do not change on your own)\n- Stack the steps on top of level-1 sleep (weights kept in host memory, KV cache dropped): no CUDA contexts in API servers → cudaHostAlloc host backups → release the CUDA graph pool → --enable-nccl-comm-suspend → CUDA-checkpoint every worker.\n- Not everything is on main. Merged: API-server contexts, cudaHostAlloc backups, graph-pool release, NCCL suspend, CUDACheckpointExecutor for single-node TP (vllm#64186). Still open: locking backups, pinned staging, NUMA binding.\n- Checkpointing with DP+EP needs patches from a fork (aoshen02/vllm) plus open NCCL PRs. Tell the agent exactly which version or fork to target.\n- A CUDA checkpoint can't contain memory that points into another process, GPU or NIC (e.g. imported peer-GPU memory).\n- Test setup: DeepSeek-V4.1-Flash DP4EP4, GB300, driver 610; the full result also uses pinned staging, a NUMA policy and a driver setting.\n\n## Verification criteria (report numbers)\n- [ ] Per-GPU memory while asleep (nvidia-smi, MiB) (source metric)\n- [ ] Sleep / wake time in seconds (source metric)\n- [ ] vLLM log-probs match the trainer after each weight sync; accuracy unchanged (source metric)\n- [ ] Trainer micro-batch actually increases (source metric)\n\n## Source numbers (for comparison, don't overstate)\nBusiest-GPU memory while asleep: 16,730 MiB → 3 MiB. After the first cycle, sleep takes 3–6 s and wake 4–7 s (first wake with checkpoint up to 17.1 s), vs a restart of 135–175 s weight load + 79–118 s graph recapture. 46B dense, FSDP2, seq 8,192: micro-batch 1→2, 3,041 → 3,257 tok/s/GPU.\n\n## Caveats & scope\nThe trainer throughput gain is a modest 6–7%, and most of it arrives once vLLM holds ≤12.6 GiB. The bigger win is sleep/wake in seconds instead of restarts.\n\n## Source\n- vLLM Sleep Now Gives the Trainer the Whole GPU, Leaving Just 3 MiB (vLLM Blog · vLLM team · 2026-12-07)\n- https://vllm.ai/blog/2026-12-07-sleep-whole-gpu\n- Code: https://github.com/vllm-project/vllm/pull/64186\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
-   }
-  },
-  {
-   "id": "mega-moe-fused-balancing",
-   "cat": "systems",
-   "title": {
-    "ko": "EP MoE의 제일 바쁜 GPU 잡기: 커널 안에서 로드 밸런싱",
-    "en": "Tame the busiest GPU in EP MoE: load balancing inside the kernel"
-   },
-   "oneLiner": {
-    "ko": "MoE 레이어 시간은 제일 바쁜 GPU가 정해. 뜨거운 전문가 가중치를 연산 중에 옆 GPU로 복사해서 부하를 나누고, 결과는 비트 단위로 똑같이 유지해.",
-    "en": "The busiest GPU sets MoE layer time. Copy hot-expert weights to helper GPUs mid-compute to split the load, with bit-identical results."
-   },
-   "source": "Prime Intellect",
-   "srcTitle": "Fusing Distributed Load Balancing Inside Mega MoE Kernel",
-   "author": "Xuan-Phi Nguyen",
-   "date": "2026-12-01",
-   "url": "https://www.primeintellect.ai/blog/fused-load-balancing-mega-moe",
-   "codeUrl": "",
-   "heroStat": {
-    "ko": "실제 라우팅 평균 1.2배",
-    "en": "1.2× avg on real routing"
-   },
-   "when": {
-    "ko": "expert-parallel MoE 학습에서 레이어 시간이 가장 바쁜 GPU에 묶일 때. DeepSeek-V4-Flash 런에선 가장 바쁜 GPU가 평균의 1.3–1.6배(최대 1.9배)였고, EP가 커질수록 심해졌어.",
-    "en": "Expert-parallel MoE training where layer time is set by the busiest GPU. In a DeepSeek-V4-Flash run it carried 1.3–1.6× the average (up to 1.9×), growing with EP size."
-   },
-   "knobs": {
-    "ko": [
-     "라우팅 계획은 GPU에서 (greedy least-loaded, 수십 µs). 뜨거운 전문가 가중치를 NVLink로 helper GPU의 foreign slot에 연산과 겹쳐 복사하고 ready flag로 동기화. foreign slot은 모든 MoE 레이어가 공유해.",
-     "결과는 정확해야 해: weight-gradient 부분합은 FP32로 고정 순서 합산, 출력과 input gradient는 Mega MoE와 비트 단위로 같아야 해.",
-     "torch.compile + CUDA graph를 쓰니까 텐서 shape는 정적으로 유지.",
-     "지원 범위: H200(BF16, blockwise FP8), B200/B300(MXFP8, NVFP4). EP 8은 NVLink, EP 16/32는 InfiniBand + GPU-initiated rail transport. helper는 같은 노드 안에서만."
-    ],
-    "en": [
-     "Plan routing on the GPU (greedy least-loaded, tens of µs). Copy hot-expert weights into helper GPUs' foreign slots over NVLink while computing, guarded by a ready flag. Foreign slots are shared across all MoE layers.",
-     "Results must stay exact: weight-gradient partials in FP32 summed in a fixed order; outputs and input gradients bit-for-bit identical to Mega MoE.",
-     "Keep tensor shapes static (needed for torch.compile + CUDA graphs).",
-     "Supported: H200 (BF16, blockwise FP8), B200 / B300 (MXFP8, NVFP4). EP 8 over NVLink, EP 16/32 over InfiniBand with GPU-initiated rail transport. Helpers stay on the same node."
-    ]
-   },
-   "delta": {
-    "ko": "실제 DeepSeek-V4 라우팅에서 평균 1.2배(가장 치우친 레이어 1.64배), B300 112장 프로덕션 RL 런의 skew에선 1.32배. EP16 실제 라우팅에서 가장 바쁜 GPU가 평균의 1.56배 → 1.10배로 내려왔고, 통신 버퍼는 3–3.4배 작아졌어 (GPU당 64K 토큰을 ≈170 GiB 대신 14 GiB로). 합성 skew에선 최대 6배(H200 5.3배, B300 4.4배).",
-    "en": "On real DeepSeek-V4 routing: 1.2× on average (1.64× on the most skewed layers); 1.32× on skew from a production RL run on 112 B300s. At EP16 on real routing the busiest GPU went from 1.56× to 1.10× the average, and comm buffers got 3–3.4× smaller (64K tokens/GPU in 14 GiB vs ≈170 GiB). Up to 6× under synthetic skew (5.3× H200, 4.4× B300)."
-   },
-   "caveat": {
-    "ko": "'최대 6배'는 합성 skew 수치고, 실제 라우팅에선 평균 1.2배야. 페이지에 코드 링크가 없고 기존 Mega MoE 커널 위에 만든 거라, 에이전트가 맨바닥부터 짜기엔 범위가 커.",
-    "en": "\"Up to 6×\" is synthetic skew; real routing averages 1.2×. No code is linked and it builds on the earlier Mega MoE kernel, so it's a big scope for an agent starting from scratch."
-   },
-   "verify": [
-    {
-     "ko": "skew가 커져도 레이어 시간이 평평하게 유지되는지",
-     "en": "Layer time stays flat as skew rises",
-     "kind": "src"
-    },
-    {
-     "ko": "가장 바쁜 GPU 부하 ÷ 평균",
-     "en": "Busiest-GPU load ÷ average",
-     "kind": "src"
-    },
-    {
-     "ko": "밸런싱 안 한 커널과 출력·input gradient가 비트 단위로 같은지",
-     "en": "Bitwise-equal outputs and input grads vs the unbalanced kernel",
-     "kind": "src"
-    },
-    {
-     "ko": "통신 버퍼 크기 (GiB)",
-     "en": "Communication buffer size (GiB)",
-     "kind": "src"
-    }
-   ],
-   "brief": {
-    "ko": "# 작업 지시: EP MoE의 제일 바쁜 GPU 잡기: 커널 안에서 로드 밸런싱\n\n## 목표\nEP MoE 학습에서 가장 바쁜 GPU가 레이어 시간을 잡아먹는 문제를, 커널 안 로드 밸런싱(뜨거운 전문가 복제)으로 줄여줘. 결과는 비트 단위로 같아야 해.\n\n## 언제 쓰는 레시피인지\nexpert-parallel MoE 학습에서 레이어 시간이 가장 바쁜 GPU에 묶일 때. DeepSeek-V4-Flash 런에선 가장 바쁜 GPU가 평균의 1.3–1.6배(최대 1.9배)였고, EP가 커질수록 심해졌어.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 라우팅 계획은 GPU에서 (greedy least-loaded, 수십 µs). 뜨거운 전문가 가중치를 NVLink로 helper GPU의 foreign slot에 연산과 겹쳐 복사하고 ready flag로 동기화. foreign slot은 모든 MoE 레이어가 공유해.\n- 결과는 정확해야 해: weight-gradient 부분합은 FP32로 고정 순서 합산, 출력과 input gradient는 Mega MoE와 비트 단위로 같아야 해.\n- torch.compile + CUDA graph를 쓰니까 텐서 shape는 정적으로 유지.\n- 지원 범위: H200(BF16, blockwise FP8), B200/B300(MXFP8, NVFP4). EP 8은 NVLink, EP 16/32는 InfiniBand + GPU-initiated rail transport. helper는 같은 노드 안에서만.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] skew가 커져도 레이어 시간이 평평하게 유지되는지 (원문 지표)\n- [ ] 가장 바쁜 GPU 부하 ÷ 평균 (원문 지표)\n- [ ] 밸런싱 안 한 커널과 출력·input gradient가 비트 단위로 같은지 (원문 지표)\n- [ ] 통신 버퍼 크기 (GiB) (원문 지표)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\n실제 DeepSeek-V4 라우팅에서 평균 1.2배(가장 치우친 레이어 1.64배), B300 112장 프로덕션 RL 런의 skew에선 1.32배. EP16 실제 라우팅에서 가장 바쁜 GPU가 평균의 1.56배 → 1.10배로 내려왔고, 통신 버퍼는 3–3.4배 작아졌어 (GPU당 64K 토큰을 ≈170 GiB 대신 14 GiB로). 합성 skew에선 최대 6배(H200 5.3배, B300 4.4배).\n\n## 주의 · 범위\n'최대 6배'는 합성 skew 수치고, 실제 라우팅에선 평균 1.2배야. 페이지에 코드 링크가 없고 기존 Mega MoE 커널 위에 만든 거라, 에이전트가 맨바닥부터 짜기엔 범위가 커.\n\n## 출처\n- Fusing Distributed Load Balancing Inside Mega MoE Kernel (Prime Intellect · Xuan-Phi Nguyen · 2026-12-01)\n- https://www.primeintellect.ai/blog/fused-load-balancing-mega-moe\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: Tame the busiest GPU in EP MoE: load balancing inside the kernel\n\n## Goal\nCut the busiest-GPU bottleneck in our EP MoE training with in-kernel load balancing (replicating hot experts to helper GPUs), keeping results bit-identical.\n\n## When this applies\nExpert-parallel MoE training where layer time is set by the busiest GPU. In a DeepSeek-V4-Flash run it carried 1.3–1.6× the average (up to 1.9×), growing with EP size.\n\n## Pinned knobs & traps (do not change on your own)\n- Plan routing on the GPU (greedy least-loaded, tens of µs). Copy hot-expert weights into helper GPUs' foreign slots over NVLink while computing, guarded by a ready flag. Foreign slots are shared across all MoE layers.\n- Results must stay exact: weight-gradient partials in FP32 summed in a fixed order; outputs and input gradients bit-for-bit identical to Mega MoE.\n- Keep tensor shapes static (needed for torch.compile + CUDA graphs).\n- Supported: H200 (BF16, blockwise FP8), B200 / B300 (MXFP8, NVFP4). EP 8 over NVLink, EP 16/32 over InfiniBand with GPU-initiated rail transport. Helpers stay on the same node.\n\n## Verification criteria (report numbers)\n- [ ] Layer time stays flat as skew rises (source metric)\n- [ ] Busiest-GPU load ÷ average (source metric)\n- [ ] Bitwise-equal outputs and input grads vs the unbalanced kernel (source metric)\n- [ ] Communication buffer size (GiB) (source metric)\n\n## Source numbers (for comparison, don't overstate)\nOn real DeepSeek-V4 routing: 1.2× on average (1.64× on the most skewed layers); 1.32× on skew from a production RL run on 112 B300s. At EP16 on real routing the busiest GPU went from 1.56× to 1.10× the average, and comm buffers got 3–3.4× smaller (64K tokens/GPU in 14 GiB vs ≈170 GiB). Up to 6× under synthetic skew (5.3× H200, 4.4× B300).\n\n## Caveats & scope\n\"Up to 6×\" is synthetic skew; real routing averages 1.2×. No code is linked and it builds on the earlier Mega MoE kernel, so it's a big scope for an agent starting from scratch.\n\n## Source\n- Fusing Distributed Load Balancing Inside Mega MoE Kernel (Prime Intellect · Xuan-Phi Nguyen · 2026-12-01)\n- https://www.primeintellect.ai/blog/fused-load-balancing-mega-moe\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
-   }
-  },
-  {
-   "id": "zaya-diffusion-spec-decode",
-   "cat": "inference",
-   "title": {
-    "ko": "드래프트 모델 없이 2배: ZAYA1.5 확산 LM 자가 speculative 디코딩",
-    "en": "2× with no draft model: ZAYA1.5 diffusion self-speculative decoding"
-   },
-   "oneLiner": {
-    "ko": "forward 한 번에 7토큰 드래프트를 검증하고 다음 블록까지 그려. 모델 전용 설정이라 플래그를 정확히 못 박아야 해.",
-    "en": "One forward pass verifies a 7-token draft and drafts the next block. It's model-specific, so the flags have to be exact."
-   },
-   "source": "vLLM Blog",
-   "srcTitle": "ZAYA1.5-8B-Diffusion on vLLM: Drafting and Verifying in One Forward Pass",
-   "author": "vLLM team",
-   "date": "2026-12-10",
-   "url": "https://vllm.ai/blog/2026-12-10-zaya1.5-8b-diffusion",
-   "codeUrl": "",
-   "heroStat": {
-    "ko": "GB300 1요청 2.2배",
-    "en": "2.2× on GB300 at 1 request"
-   },
-   "when": {
-    "ko": "ZAYA1.5-8B-Diffusion(총 8.8B / 활성 1.3B MoE)으로 지연시간이 중요한 에이전트 디코딩을 하는데, 별도 드래프트 모델은 붙이기 싫을 때.",
-    "en": "Latency-bound agentic decoding with ZAYA1.5-8B-Diffusion (8.8B total / 1.3B active MoE) when you don't want a separate draft model."
-   },
-   "knobs": {
-    "ko": [
-     "--speculative-config '{\"method\": \"single_forward\"}' + 전용 이미지 vllm/vllm-openai:zaya (NVIDIA) 또는 vllm/vllm-openai-rocm:zaya (AMD).",
-     "에이전트용이면 --tool-call-parser zaya --reasoning-parser zaya --enable-auto-tool-choice 까지.",
-     "MI355X/MI350X는 --max-num-seqs 256 상한 + VLLM_ROCM_USE_AITER=1. DGX Spark는 vLLM 메모리 비율을 제한하고 동시 요청 32개 미만으로.",
-     "원리: decode step마다 causal verify 8행 + bidirectional mask 16행으로, 7토큰 드래프트 검증과 다음 블록 드래프트를 한 번에 해. 모델 자체 LM head로 무손실 검증이야."
-    ],
-    "en": [
-     "--speculative-config '{\"method\": \"single_forward\"}' with the vllm/vllm-openai:zaya (NVIDIA) or vllm/vllm-openai-rocm:zaya (AMD) image.",
-     "For agents add --tool-call-parser zaya --reasoning-parser zaya --enable-auto-tool-choice.",
-     "On MI355X / MI350X cap --max-num-seqs at 256 and set VLLM_ROCM_USE_AITER=1. On DGX Spark cap vLLM's memory share and keep fewer than 32 requests in flight.",
-     "Mechanism: each decode step carries 8 causal verify rows + 16 bidirectional mask rows, verifying the 7-token draft and drafting the next block in one pass; lossless verification against the model's own LM head."
-    ]
-   },
-   "delta": {
-    "ko": "GB300 한 장에서 자기회귀 대비 처리량 1요청 2.2배, 128요청 1.7배. GB200 2.1배/1.6배, MI355X는 8요청에서 최대 1.8배. 선택한 프롬프트 세트에서 forward당 평균 3.2토큰을 수락했고, EnterpriseOps-Gym(649 tasks)은 같은 점수로 GB200에서 3.1배 빨랐어.",
-    "en": "One GB300: 2.2× autoregressive throughput at 1 request, 1.7× at 128. GB200 2.1× / 1.6×; MI355X up to 1.8× at 8 requests. 3.2 tokens accepted per forward pass on a selected prompt set; EnterpriseOps-Gym (649 tasks) ran 3.1× faster on GB200 at the same score."
-   },
-   "caveat": {
-    "ko": "이 모델 전용 기능이지 일반 vLLM 스위치가 아니야. 동시성이 올라가면 이득이 줄고(2.2배 → 1.7배), 3.2토큰 수락은 고른 프롬프트 기준이야.",
-    "en": "This is model-specific, not a generic vLLM switch. Gains shrink with concurrency (2.2× → 1.7×), and the 3.2 accepted tokens are on a selected prompt set."
-   },
-   "verify": [
-    {
-     "ko": "같은 GPU·같은 동시성에서 자기회귀 대비 처리량",
-     "en": "Throughput vs autoregressive on the same GPU at the same concurrency",
-     "kind": "src"
-    },
-    {
-     "ko": "forward당 평균 수락 토큰 ≈3",
-     "en": "Average accepted tokens per forward ≈3",
-     "kind": "src"
-    },
-    {
-     "ko": "벤치마크 점수가 그대로인지",
-     "en": "Benchmark score unchanged",
-     "kind": "src"
-    },
-    {
-     "ko": "어떤 temperature에서도 출력이 바뀌지 않는지",
-     "en": "Outputs unchanged at any temperature",
-     "kind": "src"
-    }
-   ],
-   "brief": {
-    "ko": "# 작업 지시: 드래프트 모델 없이 2배: ZAYA1.5 확산 LM 자가 speculative 디코딩\n\n## 목표\nZAYA1.5-8B-Diffusion 서빙을 vLLM single_forward 자가 speculative 디코딩으로 띄우고, 같은 GPU에서 자기회귀 대비 이득을 재줘.\n\n## 언제 쓰는 레시피인지\nZAYA1.5-8B-Diffusion(총 8.8B / 활성 1.3B MoE)으로 지연시간이 중요한 에이전트 디코딩을 하는데, 별도 드래프트 모델은 붙이기 싫을 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- --speculative-config '{\"method\": \"single_forward\"}' + 전용 이미지 vllm/vllm-openai:zaya (NVIDIA) 또는 vllm/vllm-openai-rocm:zaya (AMD).\n- 에이전트용이면 --tool-call-parser zaya --reasoning-parser zaya --enable-auto-tool-choice 까지.\n- MI355X/MI350X는 --max-num-seqs 256 상한 + VLLM_ROCM_USE_AITER=1. DGX Spark는 vLLM 메모리 비율을 제한하고 동시 요청 32개 미만으로.\n- 원리: decode step마다 causal verify 8행 + bidirectional mask 16행으로, 7토큰 드래프트 검증과 다음 블록 드래프트를 한 번에 해. 모델 자체 LM head로 무손실 검증이야.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 같은 GPU·같은 동시성에서 자기회귀 대비 처리량 (원문 지표)\n- [ ] forward당 평균 수락 토큰 ≈3 (원문 지표)\n- [ ] 벤치마크 점수가 그대로인지 (원문 지표)\n- [ ] 어떤 temperature에서도 출력이 바뀌지 않는지 (원문 지표)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\nGB300 한 장에서 자기회귀 대비 처리량 1요청 2.2배, 128요청 1.7배. GB200 2.1배/1.6배, MI355X는 8요청에서 최대 1.8배. 선택한 프롬프트 세트에서 forward당 평균 3.2토큰을 수락했고, EnterpriseOps-Gym(649 tasks)은 같은 점수로 GB200에서 3.1배 빨랐어.\n\n## 주의 · 범위\n이 모델 전용 기능이지 일반 vLLM 스위치가 아니야. 동시성이 올라가면 이득이 줄고(2.2배 → 1.7배), 3.2토큰 수락은 고른 프롬프트 기준이야.\n\n## 출처\n- ZAYA1.5-8B-Diffusion on vLLM: Drafting and Verifying in One Forward Pass (vLLM Blog · vLLM team · 2026-12-10)\n- https://vllm.ai/blog/2026-12-10-zaya1.5-8b-diffusion\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: 2× with no draft model: ZAYA1.5 diffusion self-speculative decoding\n\n## Goal\nServe ZAYA1.5-8B-Diffusion on vLLM with single_forward self-speculative decoding and measure the gain over autoregressive decoding on the same GPU.\n\n## When this applies\nLatency-bound agentic decoding with ZAYA1.5-8B-Diffusion (8.8B total / 1.3B active MoE) when you don't want a separate draft model.\n\n## Pinned knobs & traps (do not change on your own)\n- --speculative-config '{\"method\": \"single_forward\"}' with the vllm/vllm-openai:zaya (NVIDIA) or vllm/vllm-openai-rocm:zaya (AMD) image.\n- For agents add --tool-call-parser zaya --reasoning-parser zaya --enable-auto-tool-choice.\n- On MI355X / MI350X cap --max-num-seqs at 256 and set VLLM_ROCM_USE_AITER=1. On DGX Spark cap vLLM's memory share and keep fewer than 32 requests in flight.\n- Mechanism: each decode step carries 8 causal verify rows + 16 bidirectional mask rows, verifying the 7-token draft and drafting the next block in one pass; lossless verification against the model's own LM head.\n\n## Verification criteria (report numbers)\n- [ ] Throughput vs autoregressive on the same GPU at the same concurrency (source metric)\n- [ ] Average accepted tokens per forward ≈3 (source metric)\n- [ ] Benchmark score unchanged (source metric)\n- [ ] Outputs unchanged at any temperature (source metric)\n\n## Source numbers (for comparison, don't overstate)\nOne GB300: 2.2× autoregressive throughput at 1 request, 1.7× at 128. GB200 2.1× / 1.6×; MI355X up to 1.8× at 8 requests. 3.2 tokens accepted per forward pass on a selected prompt set; EnterpriseOps-Gym (649 tasks) ran 3.1× faster on GB200 at the same score.\n\n## Caveats & scope\nThis is model-specific, not a generic vLLM switch. Gains shrink with concurrency (2.2× → 1.7×), and the 3.2 accepted tokens are on a selected prompt set.\n\n## Source\n- ZAYA1.5-8B-Diffusion on vLLM: Drafting and Verifying in One Forward Pass (vLLM Blog · vLLM team · 2026-12-10)\n- https://vllm.ai/blog/2026-12-10-zaya1.5-8b-diffusion\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
-   }
-  },
-  {
-   "id": "sglang-paged-experts",
-   "cat": "inference",
-   "title": {
-    "ko": "VRAM보다 큰 MoE 서빙: SGLang Paged Experts",
-    "en": "Serve an MoE bigger than your VRAM: SGLang Paged Experts"
-   },
-   "oneLiner": {
-    "ko": "전문가는 호스트 RAM에 두고 자주 쓰는 K개만 GPU에 올려. K는 KV 캐시 크기에 달려 있으니 목표 컨텍스트·동시성을 꼭 정해줘.",
-    "en": "Keep experts in host RAM and only K hot ones on the GPU. K depends on the KV cache, so pin your target context and concurrency."
-   },
-   "source": "LMSYS · SGLang",
-   "srcTitle": "Paged Experts: Serving MoE Models Larger Than Your GPU in SGLang",
-   "author": "Schalkamp, Zhang, SGLang team",
-   "date": "2026-12-02",
-   "url": "https://www.lmsys.org/blog/2026-12-02-paged-experts/",
-   "codeUrl": "https://github.com/sgl-project/sglang",
-   "heroStat": {
-    "ko": "16 GB 카드에서 80B MoE 116 tok/s",
-    "en": "80B MoE at 116 tok/s on 16 GB"
-   },
-   "when": {
-    "ko": "MoE 모델 전문가가 VRAM에 안 들어갈 때(8–16 GB 소비자 카드), 혹은 전문가용 VRAM을 줄여서 더 긴 컨텍스트나 더 많은 동시 요청과 바꾸고 싶을 때.",
-    "en": "An MoE model's experts don't fit in VRAM (consumer 8–16 GB cards), or you want to trade expert VRAM for longer context or more concurrent requests."
-   },
-   "knobs": {
-    "ko": [
-     "--enable-paged-experts (SGLang main에 머지됨). 레이어당 상주 전문가 수 K는 KV 캐시 쓰고 남은 공간에서 자동 선택(--paged-experts-num-resident auto)하거나 고정해.",
-     "K는 요청한 KV 캐시에 달려 있어: 16 GB에서 기본값(컨텍스트 40,960)은 K=62로 218 tok/s, --context-length 4096 --max-running-requests 4 --max-total-tokens 10240 --mem-fraction-static 0.88 이면 241 tok/s.",
-     "Qwen3-Next 같은 하이브리드 모델은 --max-running-requests를 안 주면 요청을 하나씩만 처리해. K // top_k 를 넘는 배치는 느린 'wave'로 돌아.",
-     "전문가 인기는 워크로드 따라 움직여: 산문 프롬프트 3개는 레이어당 169/512, 섞인 프롬프트 12개는 450개 전문가를 건드렸어."
-    ],
-    "en": [
-     "--enable-paged-experts (merged in SGLang main). K, the resident experts per layer, is auto-chosen from what's left after the KV cache (--paged-experts-num-resident auto) or fixed.",
-     "K depends on the KV cache you request: on 16 GB the default (full 40,960 context) leaves K=62 at 218 tok/s, vs 241 tok/s with --context-length 4096 --max-running-requests 4 --max-total-tokens 10240 --mem-fraction-static 0.88.",
-     "Hybrid models (e.g. Qwen3-Next) run one request at a time unless --max-running-requests is set; batches beyond K // top_k requests go through slower \"waves\".",
-     "Expert popularity moves with the workload: 3 prose prompts touched 169/512 experts per layer, 12 mixed prompts touched 450."
-    ]
-   },
-   "delta": {
-    "ko": "Qwen3-Next-80B-A3B NVFP4(48 GB)가 16 GB 카드에서 116 tok/s로 디코딩돼. RAM 62 GB 뒤에 NVMe를 두면 DeepSeek-V4-Flash(167 GB)도 13.0 tok/s. 128개 중 91개 상주 시 라우팅된 전문가 miss는 0.8%뿐이야. 비교로 gpt-oss-20b 완전 상주는 179.4 tok/s.",
-    "en": "Qwen3-Next-80B-A3B NVFP4 (48 GB) decodes at 116 tok/s on a 16 GB card. With NVMe behind 62 GB of RAM, DeepSeek-V4-Flash (167 GB) runs at 13.0 tok/s. With 91 of 128 experts resident only 0.8% of routed experts miss. For reference, gpt-oss-20b fully resident: 179.4 tok/s."
-   },
-   "caveat": {
-    "ko": "PCIe가 VRAM보다 16배 느려서(52.8 vs 843 GB/s) 토큰이 소수 전문가를 재사용할 때만 통해. dense 모델은 6%만 오프로드해도 step 시간이 두 배야. 측정은 RTX 5070 Ti(PCIe 5.0) 한 장과 노트북(PCIe 4.0 x8, 더 느림) 기준.",
-    "en": "PCIe is 16× slower than VRAM (52.8 vs 843 GB/s), so this only works because tokens reuse few experts; offloading just 6% of a dense model's bytes doubles step time. Measured on one RTX 5070 Ti (PCIe 5.0) and one laptop (PCIe 4.0 x8, slower)."
-   },
-   "verify": [
-    {
-     "ko": "서버 로그에 선택된 K가 찍히는지",
-     "en": "Server log names the chosen K",
-     "kind": "src"
-    },
-    {
-     "ko": "전문가 miss 비율 (원문: K=91/128에서 0.8%)",
-     "en": "Expert miss rate (source: 0.8% at K=91/128)",
-     "kind": "src"
-    },
-    {
-     "ko": "산문만 말고 실제 프롬프트 믹스에서 decode tok/s와 TTFT",
-     "en": "Decode tok/s and TTFT on your own prompt mix, not just prose",
+     "ko": "학습에 안 쓴 held-out 세트 정확도가 보상과 같이 오르는지",
+     "en": "Held-out accuracy rises along with the reward",
      "kind": "derived"
     }
    ],
-   "brief": {
-    "ko": "# 작업 지시: VRAM보다 큰 MoE 서빙: SGLang Paged Experts\n\n## 목표\nVRAM에 안 들어가는 MoE 모델을 SGLang Paged Experts로 서빙하고, 목표 컨텍스트·동시성에 맞춰 상주 전문가 수 K를 잡아줘.\n\n## 언제 쓰는 레시피인지\nMoE 모델 전문가가 VRAM에 안 들어갈 때(8–16 GB 소비자 카드), 혹은 전문가용 VRAM을 줄여서 더 긴 컨텍스트나 더 많은 동시 요청과 바꾸고 싶을 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- --enable-paged-experts (SGLang main에 머지됨). 레이어당 상주 전문가 수 K는 KV 캐시 쓰고 남은 공간에서 자동 선택(--paged-experts-num-resident auto)하거나 고정해.\n- K는 요청한 KV 캐시에 달려 있어: 16 GB에서 기본값(컨텍스트 40,960)은 K=62로 218 tok/s, --context-length 4096 --max-running-requests 4 --max-total-tokens 10240 --mem-fraction-static 0.88 이면 241 tok/s.\n- Qwen3-Next 같은 하이브리드 모델은 --max-running-requests를 안 주면 요청을 하나씩만 처리해. K // top_k 를 넘는 배치는 느린 'wave'로 돌아.\n- 전문가 인기는 워크로드 따라 움직여: 산문 프롬프트 3개는 레이어당 169/512, 섞인 프롬프트 12개는 450개 전문가를 건드렸어.\n- 전문가는 전부 pinned 호스트 RAM에 있고 LRU로 교체돼. 복사는 decode CUDA graph 안에서 GPU가 해.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] 서버 로그에 선택된 K가 찍히는지 (원문 지표)\n- [ ] 전문가 miss 비율 (원문: K=91/128에서 0.8%) (원문 지표)\n- [ ] 산문만 말고 실제 프롬프트 믹스에서 decode tok/s와 TTFT (추가 점검)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\nQwen3-Next-80B-A3B NVFP4(48 GB)가 16 GB 카드에서 116 tok/s로 디코딩돼. RAM 62 GB 뒤에 NVMe를 두면 DeepSeek-V4-Flash(167 GB)도 13.0 tok/s. 128개 중 91개 상주 시 라우팅된 전문가 miss는 0.8%뿐이야. 비교로 gpt-oss-20b 완전 상주는 179.4 tok/s.\n\n## 주의 · 범위\nPCIe가 VRAM보다 16배 느려서(52.8 vs 843 GB/s) 토큰이 소수 전문가를 재사용할 때만 통해. dense 모델은 6%만 오프로드해도 step 시간이 두 배야. 측정은 RTX 5070 Ti(PCIe 5.0) 한 장과 노트북(PCIe 4.0 x8, 더 느림) 기준.\n\n## 출처\n- Paged Experts: Serving MoE Models Larger Than Your GPU in SGLang (LMSYS · SGLang · Schalkamp, Zhang, SGLang team · 2026-12-02)\n- https://www.lmsys.org/blog/2026-12-02-paged-experts/\n- 코드: https://github.com/sgl-project/sglang\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: Serve an MoE bigger than your VRAM: SGLang Paged Experts\n\n## Goal\nServe an MoE model that doesn't fit in VRAM with SGLang Paged Experts, and size the resident-expert count K for our target context and concurrency.\n\n## When this applies\nAn MoE model's experts don't fit in VRAM (consumer 8–16 GB cards), or you want to trade expert VRAM for longer context or more concurrent requests.\n\n## Pinned knobs & traps (do not change on your own)\n- --enable-paged-experts (merged in SGLang main). K, the resident experts per layer, is auto-chosen from what's left after the KV cache (--paged-experts-num-resident auto) or fixed.\n- K depends on the KV cache you request: on 16 GB the default (full 40,960 context) leaves K=62 at 218 tok/s, vs 241 tok/s with --context-length 4096 --max-running-requests 4 --max-total-tokens 10240 --mem-fraction-static 0.88.\n- Hybrid models (e.g. Qwen3-Next) run one request at a time unless --max-running-requests is set; batches beyond K // top_k requests go through slower \"waves\".\n- Expert popularity moves with the workload: 3 prose prompts touched 169/512 experts per layer, 12 mixed prompts touched 450.\n- All experts live in pinned host RAM and are LRU-evicted; copies happen on the GPU inside the decode CUDA graph.\n\n## Verification criteria (report numbers)\n- [ ] Server log names the chosen K (source metric)\n- [ ] Expert miss rate (source: 0.8% at K=91/128) (source metric)\n- [ ] Decode tok/s and TTFT on your own prompt mix, not just prose (extra check)\n\n## Source numbers (for comparison, don't overstate)\nQwen3-Next-80B-A3B NVFP4 (48 GB) decodes at 116 tok/s on a 16 GB card. With NVMe behind 62 GB of RAM, DeepSeek-V4-Flash (167 GB) runs at 13.0 tok/s. With 91 of 128 experts resident only 0.8% of routed experts miss. For reference, gpt-oss-20b fully resident: 179.4 tok/s.\n\n## Caveats & scope\nPCIe is 16× slower than VRAM (52.8 vs 843 GB/s), so this only works because tokens reuse few experts; offloading just 6% of a dense model's bytes doubles step time. Measured on one RTX 5070 Ti (PCIe 5.0) and one laptop (PCIe 4.0 x8, slower).\n\n## Source\n- Paged Experts: Serving MoE Models Larger Than Your GPU in SGLang (LMSYS · SGLang · Schalkamp, Zhang, SGLang team · 2026-12-02)\n- https://www.lmsys.org/blog/2026-12-02-paged-experts/\n- Code: https://github.com/sgl-project/sglang\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
-   }
-  },
-  {
-   "id": "agent-inference-hillclimb",
-   "cat": "inference",
-   "title": {
-    "ko": "에이전트에게 추론 튜닝 맡기기: 대조군으로 감싼 hill-climbing",
-    "en": "Let an agent tune inference: hill-climbing bracketed by controls"
-   },
-   "oneLiner": {
-    "ko": "공개 레시피가 없는 GPU에선 에이전트가 플래그를 실험으로 찾게 해. 한 번에 하나만 바꾸고, 후보마다 대조군 두 번으로 감싸는 게 핵심이야.",
-    "en": "On a GPU no recipe targets, let an agent find the flags by experiment: one change at a time, every candidate bracketed by two control runs."
-   },
-   "source": "Hugging Face Blog",
-   "srcTitle": "Hill-climbing Inkling 2 Mini inference on one RTX PRO 6000",
-   "author": "Niels Rogge",
-   "date": "2026-11-25",
-   "url": "https://huggingface.co/blog/inkling-2-mini-inference-hillclimb",
-   "codeUrl": "",
-   "heroStat": {
-    "ko": "136 → 190.6 tok/s (+40%)",
-    "en": "136 → 190.6 tok/s (+40%)"
-   },
-   "when": {
-    "ko": "공개 레시피가 노리지 않는 GPU(여기선 sm120 RTX PRO 6000, 레시피는 sm100 B200/GB300용)에 새 모델을 서빙하는데, 에이전트가 플래그를 실험으로 튜닝하게 하고 싶을 때.",
-    "en": "Serving a new model on a GPU the published recipes don't target (here an sm120 RTX PRO 6000 vs recipes for sm100 B200 / GB300) and you want an agent to tune flags empirically."
-   },
-   "knobs": {
-    "ko": [
-     "프로토콜: 하드웨어 한계부터 측정 → 한 번에 변수 하나만 → 후보마다 대조군-후보-대조군으로 감싸고 둘 다 이길 때만 채택 → 막다른 길까지 전부 로그. 긴 컨텍스트·동시성·greedy 동등성 체크를 통과해야 해.",
-     "최종 설정: vLLM nightly + --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":7,\"draft_sample_method\":\"probabilistic\"}', --gpu-memory-utilization 0.85, --max-model-len 262144 (96 GB에서 DSpark를 띄우려면 메모리 플래그 둘 다 필요).",
-     "speculative 토큰 수는 체크포인트의 고정 블록 크기와 맞아야 해 (5는 시작할 때 거부돼).",
-     "greedy 드래프트 샘플링은 temperature 1.0에서 decode가 11% 느려졌어. probabilistic으로 둬."
-    ],
-    "en": [
-     "Protocol: measure hardware ceilings first → change one variable at a time → bracket every candidate between two control runs (control → candidate → control) and keep it only if it beats both → log every run, dead ends included. Must pass long-context, concurrency and greedy-equivalence checks.",
-     "Winning config: vLLM nightly + --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":7,\"draft_sample_method\":\"probabilistic\"}', --gpu-memory-utilization 0.85, --max-model-len 262144 (both memory flags were needed for DSpark to start on 96 GB).",
-     "The speculative token count must match the checkpoint's fixed block size (5 is rejected at startup).",
-     "Greedy draft sampling cost −11% decode at temperature 1.0; keep it probabilistic."
-    ]
-   },
-   "delta": {
-    "ko": "유효 런 46개. 단일 사용자 decode 136 → 190.6 tok/s(+40%; vLLM 전환 136→157, DSpark 157→190.6), 8명 합산 ≈570 → 716 tok/s(+26%). 측정한 메모리 대역폭 한계(1,469 GB/s)의 ≈95%까지 왔어.",
-    "en": "46 valid runs. Single-user decode 136 → 190.6 tok/s (+40%; vLLM switch 136→157, DSpark 157→190.6); 8-user aggregate ≈570 → 716 tok/s (+26%), about 95% of the measured memory-bandwidth ceiling (1,469 GB/s)."
-   },
-   "caveat": {
-    "ko": "벤치 조건은 temperature 1.0, thinking 켬, 출력 512토큰, speculation 12회 반복이야. SGLang의 DSpark 레시피는 --max-running-requests 4 상한이 있어. 수치 자체보다 '대조군으로 감싸는 프로토콜'이 옮겨 쓸 핵심이야.",
-    "en": "Benchmarks used temperature 1.0, thinking on, 512 output tokens, 12 repetitions with speculation. SGLang's DSpark recipe caps --max-running-requests at 4. The protocol of bracketing with controls is what transfers, more than the numbers."
-   },
-   "verify": [
+   "source": "verl docs",
+   "srcTitle": "Recipe: DAPO",
+   "author": "verl project",
+   "date": "",
+   "url": "https://verl.readthedocs.io/en/latest/algo/dapo.html",
+   "codeUrl": "https://github.com/verl-project/verl",
+   "refs": [
     {
-     "ko": "speculation 켜고 끈 greedy 출력이 바이트 단위로 같은지",
-     "en": "Greedy outputs byte-identical with and without speculation",
-     "kind": "src"
+     "ko": "TRL GRPOTrainer 문서",
+     "en": "TRL GRPOTrainer docs",
+     "url": "https://huggingface.co/docs/trl/grpo_trainer"
     },
     {
-     "ko": "250K 토큰까지 needle 검색 3/3",
-     "en": "Needle retrieval 3/3 up to 250K tokens",
-     "kind": "src"
+     "ko": "TRL grpo_config.py (v1.20.0)",
+     "en": "TRL grpo_config.py (v1.20.0)",
+     "url": "https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/grpo_config.py"
     },
     {
-     "ko": "모든 후보가 대조군 두 번으로 감싸졌는지 로그로 확인",
-     "en": "Logs show control runs bracketing every candidate",
-     "kind": "src"
-    },
-    {
-     "ko": "배포 엔드포인트를 고정된 이미지 digest로 측정 (원문: 인터넷 너머 단일 사용자 194.9 tok/s)",
-     "en": "Deployed endpoint measured from a pinned image digest (source: 194.9 tok/s single-user over the internet)",
-     "kind": "src"
+     "ko": "Unsloth RL 가이드",
+     "en": "Unsloth RL guide",
+     "url": "https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide"
     }
    ],
    "brief": {
-    "ko": "# 작업 지시: 에이전트에게 추론 튜닝 맡기기: 대조군으로 감싼 hill-climbing\n\n## 목표\n공식 레시피가 없는 우리 GPU에서 모델 서빙 설정을 실험으로 튜닝해줘. 대조군으로 감싼 hill-climbing 프로토콜을 꼭 지켜.\n\n## 언제 쓰는 레시피인지\n공개 레시피가 노리지 않는 GPU(여기선 sm120 RTX PRO 6000, 레시피는 sm100 B200/GB300용)에 새 모델을 서빙하는데, 에이전트가 플래그를 실험으로 튜닝하게 하고 싶을 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 프로토콜: 하드웨어 한계부터 측정 → 한 번에 변수 하나만 → 후보마다 대조군-후보-대조군으로 감싸고 둘 다 이길 때만 채택 → 막다른 길까지 전부 로그. 긴 컨텍스트·동시성·greedy 동등성 체크를 통과해야 해.\n- 최종 설정: vLLM nightly + --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":7,\"draft_sample_method\":\"probabilistic\"}', --gpu-memory-utilization 0.85, --max-model-len 262144 (96 GB에서 DSpark를 띄우려면 메모리 플래그 둘 다 필요).\n- speculative 토큰 수는 체크포인트의 고정 블록 크기와 맞아야 해 (5는 시작할 때 거부돼).\n- greedy 드래프트 샘플링은 temperature 1.0에서 decode가 11% 느려졌어. probabilistic으로 둬.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] speculation 켜고 끈 greedy 출력이 바이트 단위로 같은지 (원문 지표)\n- [ ] 250K 토큰까지 needle 검색 3/3 (원문 지표)\n- [ ] 모든 후보가 대조군 두 번으로 감싸졌는지 로그로 확인 (원문 지표)\n- [ ] 배포 엔드포인트를 고정된 이미지 digest로 측정 (원문: 인터넷 너머 단일 사용자 194.9 tok/s) (원문 지표)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\n유효 런 46개. 단일 사용자 decode 136 → 190.6 tok/s(+40%; vLLM 전환 136→157, DSpark 157→190.6), 8명 합산 ≈570 → 716 tok/s(+26%). 측정한 메모리 대역폭 한계(1,469 GB/s)의 ≈95%까지 왔어.\n\n## 주의 · 범위\n벤치 조건은 temperature 1.0, thinking 켬, 출력 512토큰, speculation 12회 반복이야. SGLang의 DSpark 레시피는 --max-running-requests 4 상한이 있어. 수치 자체보다 '대조군으로 감싸는 프로토콜'이 옮겨 쓸 핵심이야.\n\n## 출처\n- Hill-climbing Inkling 2 Mini inference on one RTX PRO 6000 (Hugging Face Blog · Niels Rogge · 2026-11-25)\n- https://huggingface.co/blog/inkling-2-mini-inference-hillclimb\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: Let an agent tune inference: hill-climbing bracketed by controls\n\n## Goal\nEmpirically tune our model-serving config on a GPU the official recipes don't cover, strictly following a control-bracketed hill-climbing protocol.\n\n## When this applies\nServing a new model on a GPU the published recipes don't target (here an sm120 RTX PRO 6000 vs recipes for sm100 B200 / GB300) and you want an agent to tune flags empirically.\n\n## Pinned knobs & traps (do not change on your own)\n- Protocol: measure hardware ceilings first → change one variable at a time → bracket every candidate between two control runs (control → candidate → control) and keep it only if it beats both → log every run, dead ends included. Must pass long-context, concurrency and greedy-equivalence checks.\n- Winning config: vLLM nightly + --speculative-config '{\"method\":\"dspark\",\"num_speculative_tokens\":7,\"draft_sample_method\":\"probabilistic\"}', --gpu-memory-utilization 0.85, --max-model-len 262144 (both memory flags were needed for DSpark to start on 96 GB).\n- The speculative token count must match the checkpoint's fixed block size (5 is rejected at startup).\n- Greedy draft sampling cost −11% decode at temperature 1.0; keep it probabilistic.\n\n## Verification criteria (report numbers)\n- [ ] Greedy outputs byte-identical with and without speculation (source metric)\n- [ ] Needle retrieval 3/3 up to 250K tokens (source metric)\n- [ ] Logs show control runs bracketing every candidate (source metric)\n- [ ] Deployed endpoint measured from a pinned image digest (source: 194.9 tok/s single-user over the internet) (source metric)\n\n## Source numbers (for comparison, don't overstate)\n46 valid runs. Single-user decode 136 → 190.6 tok/s (+40%; vLLM switch 136→157, DSpark 157→190.6); 8-user aggregate ≈570 → 716 tok/s (+26%), about 95% of the measured memory-bandwidth ceiling (1,469 GB/s).\n\n## Caveats & scope\nBenchmarks used temperature 1.0, thinking on, 512 output tokens, 12 repetitions with speculation. SGLang's DSpark recipe caps --max-running-requests at 4. The protocol of bracketing with controls is what transfers, more than the numbers.\n\n## Source\n- Hill-climbing Inkling 2 Mini inference on one RTX PRO 6000 (Hugging Face Blog · Niels Rogge · 2026-11-25)\n- https://huggingface.co/blog/inkling-2-mini-inference-hillclimb\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
+    "ko": "# 작업 지시: GRPO·DAPO 실전 노브와 보상 해킹 점검\n\n## 목표\n우리 GRPO/DAPO 설정을 아래 노브대로 고정하고, 보상 해킹 점검을 학습 루프의 로깅에 넣어줘.\n\n## 언제 쓰는 가이드인지\n검증 가능한 보상(수학 정답·코드 테스트·포맷)으로 GRPO/DAPO를 처음 돌리거나, 보상은 오르는데 실제 eval은 안 오를 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 클리핑은 low 0.2 / high 0.28(Clip-Higher, verl DAPO 레시피). TRL은 epsilon=0.2이고 epsilon_high는 기본 None이라 직접 지정해야 해.\n- 그룹당 샘플 수(TRL num_generations 기본 8)와 동적 샘플링: 보상이 전부 같은 그룹은 학습 신호가 0이니 걸러(verl filter_groups).\n- 길이: 잘린 응답이 보상을 오염시키지 않게 overlong_buffer(최대 길이 직전 구간에서 선형 페널티)나 TRL mask_truncated_completions=True. TRL max_completion_length 기본 512는 추론 모델엔 거의 항상 짧아.\n- LR은 작게(TRL GRPO 기본 1e-6, Unsloth 권장 5e-6), KL은 기본으로 꺼져 있어(β=0). 보상이 오르기까지 최소 300 step 안팎은 기다려.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] completions/clipped_ratio와 평균 길이 추이: 보상만 오르고 길이가 최대치에 붙으면 의심 (문서 근거)\n- [ ] entropy 추이: 급락하면 모드 붕괴·탐색 소실 (문서 근거)\n- [ ] 보상 상위 샘플 20개를 직접 읽어서 포맷만 맞고 답이 틀린 경우 찾기 (추가 점검)\n- [ ] 학습에 안 쓴 held-out 세트 정확도가 보상과 같이 오르는지 (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\nverl DAPO 레시피(Qwen2.5-32B, AIME 2024): 풀 DAPO 52%, 동적 샘플링 제외 50%, 토큰 단위 loss·동적 샘플링 모두 제외 44%. TRL v1.20.0 GRPOConfig 기본: loss_type 'dapo', beta 0.0, scale_rewards 'group', num_generations 8, temperature 1.0.\n\n## 주의 · 범위\nUnsloth 가이드: 1.5B 미만 모델은 thinking 토큰을 제대로 못 만들 수 있고, 데이터는 500행 이상을 권장해. 보상 해킹은 어떤 프레임워크도 막아 주지 않아. 아래 점검은 꼭 돌려.\n\n## 출처\n- Recipe: DAPO (verl docs · verl project)\n- https://verl.readthedocs.io/en/latest/algo/dapo.html\n- https://github.com/verl-project/verl\n- TRL GRPOTrainer 문서: https://huggingface.co/docs/trl/grpo_trainer\n- TRL grpo_config.py (v1.20.0): https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/grpo_config.py\n- Unsloth RL 가이드: https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: GRPO / DAPO knobs that matter, plus reward-hacking checks\n\n## Goal\nPin our GRPO / DAPO config to the knobs below and wire the reward-hacking checks into the training loop's logging.\n\n## When this applies\nFirst GRPO / DAPO run on verifiable rewards (math answers, code tests, format), or the reward climbs while real evals don't.\n\n## Pinned knobs & traps (do not change on your own)\n- Clip at low 0.2 / high 0.28 (Clip-Higher, verl's DAPO recipe). TRL uses epsilon=0.2 and epsilon_high defaults to None, so set it yourself.\n- Samples per group (TRL num_generations defaults to 8) plus dynamic sampling: groups where every reward is equal carry zero signal, so filter them (verl filter_groups).\n- Length: keep truncated answers from polluting the reward with overlong_buffer (a linear penalty just before the max length) or TRL's mask_truncated_completions=True. TRL's default max_completion_length of 512 is almost always too short for reasoning models.\n- Keep the LR small (TRL GRPO default 1e-6; Unsloth suggests 5e-6); KL is off by default (β=0). Expect to wait around 300 steps before the reward moves.\n\n## Verification criteria (report numbers)\n- [ ] completions/clipped_ratio and mean length: suspect hacking if reward rises while length pins at the max (documented)\n- [ ] entropy trend: a sharp drop means mode collapse and lost exploration (documented)\n- [ ] Read the top-20 rewarded samples and look for right format, wrong answer (extra check)\n- [ ] Held-out accuracy rises along with the reward (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nverl's DAPO recipe (Qwen2.5-32B, AIME 2024): full DAPO 52%, without dynamic sampling 50%, without token-level loss and dynamic sampling 44%. TRL v1.20.0 GRPOConfig defaults: loss_type \"dapo\", beta 0.0, scale_rewards \"group\", num_generations 8, temperature 1.0.\n\n## Caveats & scope\nUnsloth's guide: models under 1.5B may fail to produce proper thinking tokens, and 500+ rows of data are recommended. No framework protects you from reward hacking, so run the checks below.\n\n## Sources\n- Recipe: DAPO (verl docs · verl project)\n- https://verl.readthedocs.io/en/latest/algo/dapo.html\n- https://github.com/verl-project/verl\n- TRL GRPOTrainer docs: https://huggingface.co/docs/trl/grpo_trainer\n- TRL grpo_config.py (v1.20.0): https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/grpo_config.py\n- Unsloth RL guide: https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
    }
   },
   {
-   "id": "lm-head-norm-collapse",
-   "cat": "postmortem",
+   "id": "rl-rollout-placement",
+   "cat": "rl",
    "title": {
-    "ko": "GPU에서만 가끔 튀는 loss: lm_head norm 붕괴 추적기",
-    "en": "Loss spikes only on GPU: tracing an lm_head norm collapse"
+    "ko": "롤아웃 배치: colocate vs 분리형, 그리고 웨이트 싱크",
+    "en": "Rollout placement: colocated vs disaggregated, and weight sync"
    },
    "oneLiner": {
-    "ko": "gradient 스파이크는 결과지 원인이 아니었어. 전체 norm으론 안 보이고, 행렬별 norm을 매 step 찍어야 잡혀.",
-    "en": "The gradient spike was the aftermath, not the cause. A global norm hides it; per-matrix norms logged every step catch it."
+    "ko": "RL 시간의 대부분은 생성이야. GPU가 적으면 학습과 추론을 같은 GPU에 번갈아 올리는 colocate, 넉넉하면 추론 전용 GPU를 떼는 분리형. 웨이트 싱크 방식은 그 선택을 따라가.",
+    "en": "Most RL time is generation. Few GPUs: colocate training and inference on the same GPUs and take turns. Plenty of GPUs: split off dedicated inference GPUs. Weight sync follows from that choice."
    },
-   "source": "Marin · GitHub #8073",
-   "srcTitle": "Debug GPU Numerical Instability Issues (marin #8073)",
-   "author": "Marin community",
-   "date": "2026-08-08",
-   "url": "https://github.com/marin-community/marin/issues/8073",
-   "codeUrl": "",
    "heroStat": {
-    "ko": "전체 norm은 0.24%만 움직였어",
-    "en": "Global norm moved only 0.24%"
+    "ko": "RLHF 시간의 80% = 샘플 생성",
+    "en": "80% of RLHF time is sample generation"
    },
    "when": {
-    "ko": "드물고 산발적인 loss 점프가 TPU에선 안 나고 GPU에서만 나는데, 직전 step의 gradient는 멀쩡해 보일 때.",
-    "en": "Rare, sporadic loss jumps that show up on GPU but not TPU, where the gradient at the step before looks clean."
+    "ko": "한 노드 GRPO가 생성 대기로 느리거나, 노드를 늘렸더니 추론 GPU와 학습 GPU가 번갈아 놀 때.",
+    "en": "Single-node GRPO is stuck waiting on generation, or after scaling out, inference and training GPUs take turns sitting idle."
    },
    "knobs": {
     "ko": [
-     "매 step(WatchConfig interval=1) 행렬별 param norm, update norm, gradient를 로그해. 붕괴 때 전체 param norm은 0.24%만 움직여서 global norm으론 안 보여.",
-     "gradient 스파이크는 여파야: step 24,681의 loss(2.07)와 gradient(0.198)는 멀쩡했는데, 옵티마이저가 크기 ≈129의 거의 반대 방향 update를 내서 lm_head norm이 150.73 → 21.41로 떨어졌고 step 24,682 loss가 9.14가 됐어.",
-     "Adam도 LR도 범인이 아니었어: moment는 정상(direction ≈1.6), ±5% LR sweep은 비단조(lrm100/lrm97 스파이크, lrm99/lrm101 수렴).",
-     "Marin 블로그가 밝힌 수정: sharded 계산의 잘못된 numerics. jnp.linalg.norm 대신 명시적 norm + 명시적 sharding 호출로 바꿨어."
+     "TRL은 vllm_mode 기본 'colocate'(vllm_gpu_memory_utilization 기본 0.3)로 시작하고, GPU가 넉넉하면 'server' 모드로 추론 GPU를 떼. 서버와 트레이너는 서로 다른 CUDA 디바이스를 써야 해.",
+     "verl의 gpu_memory_utilization은 엔진마다 뜻이 달라: vLLM은 전체 메모리 대비, SGLang은 남은 메모리 대비. 같은 값이 한쪽에선 OOM이니 엔진을 바꾸면 다시 잡아.",
+     "처리량 노브: use_remove_padding=True(패킹), use_dynamic_bsz=True(토큰 기준 배치), 생성 쪽 max_num_seqs·max_num_batched_tokens는 KV 캐시 사용률을 보고 올려.",
+     "웨이트 싱크는 프레임워크별 임시 구현 대신 vLLM 네이티브 API(init → start → update → finish, NCCL·IPC 백엔드)를 쓰는 버전인지 확인해. 버전 락인이 줄어."
     ],
     "en": [
-     "Log per-step, per-matrix param norm, update norm and gradient (WatchConfig interval=1). The total parameter norm moved only 0.24% at the collapse, so a global norm hides it.",
-     "The gradient spike is the aftermath: at step 24,681 loss (2.07) and gradient (0.198) were clean, but the optimizer emitted a ≈129-magnitude, near-antiparallel update that took the lm_head norm from 150.73 to 21.41; loss hit 9.14 at step 24,682.",
-     "Not Adam and not the LR: moments were normal (direction ≈1.6), and a ±5% LR sweep was non-monotonic (lrm100 / lrm97 spiked, lrm99 / lrm101 converged).",
-     "The fix per the Marin blog: incorrect numerics in a sharded calculation. jnp.linalg.norm was replaced with an explicit norm plus an explicit sharding call."
+     "In TRL, start from the default vllm_mode \"colocate\" (vllm_gpu_memory_utilization defaults to 0.3); with GPUs to spare, switch to \"server\" mode and split off inference GPUs. Server and trainer must use different CUDA devices.",
+     "verl's gpu_memory_utilization means different things per engine: a fraction of total memory for vLLM, of free memory for SGLang. A value that works for one can OOM the other, so re-tune when you switch.",
+     "Throughput knobs: use_remove_padding=True (packing), use_dynamic_bsz=True (token-based batches), and raise max_num_seqs / max_num_batched_tokens on the generation side while watching KV-cache utilization.",
+     "Check that your version syncs weights through vLLM's native API (init → start → update → finish; NCCL or IPC backends) instead of a framework-specific hack. Less version lock-in."
     ]
    },
    "delta": {
-    "ko": "빈도는 '런 10개 중 1개에서 10,000 step에 한 번'. d1024 MoE(3e19 FLOPs)에선 step 4,575에 더 작은 하락(176.7 → 150.8)이 있었는데 loss엔 거의 안 보였어. 수정 후 535B 런은 18T 토큰을 끝까지 완주했어 (블로그 기준).",
-    "en": "Frequency: \"every 1/10,000 steps on every 1/10 runs\". In a d1024 MoE (3e19 FLOPs) an earlier, smaller drop at step 4,575 (176.7 → 150.8) barely showed in the loss. After the fix the 535B run completed 18T tokens (per the blog)."
+    "ko": "OpenRLHF: RLHF 학습 시간의 80%가 샘플 생성이고, Hybrid Engine으로 모든 모델과 vLLM 엔진이 GPU를 같이 써. vLLM 네이티브 웨이트 싱크 API(2026-05)는 init_weight_transfer_engine → start_weight_update → update_weights → finish_weight_update 4단계야.",
+    "en": "OpenRLHF: 80% of RLHF training time is sample generation; its Hybrid Engine lets every model and vLLM engine share GPUs. vLLM's native weight-sync API (2026-05) has four phases: init_weight_transfer_engine → start_weight_update → update_weights → finish_weight_update."
    },
    "caveat": {
-    "ko": "이슈 첫 root-cause 댓글(NaN·아웃라이어로 new_param_norm이 부풀었고 guard는 max(norm, 1e-10)뿐)은 가설이지 확정된 수정이 아니야. 확정 수정은 블로그 기준이야. hyperball처럼 행렬 norm을 고정하는 옵티마이저라서 norm 변화가 특히 날카로운 알람이 됐어.",
-    "en": "The issue's first root-cause comment (a spuriously inflated new_param_norm from a NaN or outlier, guarded only by max(norm, 1e-10)) is a hypothesis, not the stated fix; the confirmed fix is in the blog. Because the hyperball holds per-matrix norms fixed, any norm change is an especially sharp alarm here."
+    "ko": "verl 문서: cudagraph 메모리는 CPU로 오프로딩이 안 돼서 colocate에선 actor 업데이트 중에도 GPU에 남아. cudagraph_capture_sizes를 너무 넓게 잡지 마.",
+    "en": "verl docs: CUDA-graph memory can't be offloaded to CPU, so in colocated mode it stays on the GPU even during the actor update. Don't set cudagraph_capture_sizes too wide."
    },
    "verify": [
     {
-     "ko": "lm_head 행렬 norm이 모든 step에서 일정한지 (hyperball이 고정해야 함)",
-     "en": "Per-matrix lm_head norm constant across all steps (the hyperball should hold it fixed)",
+     "ko": "step 시간 분해: 생성 / 참조·old logprob / 업데이트 / 웨이트 싱크 비율",
+     "en": "Step-time breakdown: generation / ref and old logprob / update / weight sync",
+     "kind": "derived"
+    },
+    {
+     "ko": "생성 단계 KV 캐시 사용률(로그)과 동시 시퀀스 수",
+     "en": "Generation-phase KV-cache utilization (from logs) and concurrent sequences",
      "kind": "src"
     },
     {
-     "ko": "한 step update norm이 평소보다 튀지 않는지 (원문: 129 vs 0.143)",
-     "en": "No single-step update norm far above typical (source: 129 vs 0.143)",
-     "kind": "src"
-    },
-    {
-     "ko": "1/10,000 step 버그가 보일 만큼 긴 soak 런을 여러 번 반복",
-     "en": "Soak runs long enough to catch a 1-in-10,000-step bug, repeated across several runs",
+     "ko": "웨이트 싱크 직후 같은 프롬프트 logprob가 트레이너와 일치하는지(싱크 누락 검출)",
+     "en": "Right after a weight sync, logprobs on a fixed prompt match the trainer (catches missed syncs)",
      "kind": "derived"
     }
    ],
+   "source": "verl docs",
+   "srcTitle": "Performance tuning guide",
+   "author": "verl project",
+   "date": "",
+   "url": "https://verl.readthedocs.io/en/latest/perf/perf_tuning.html",
+   "codeUrl": "https://github.com/verl-project/verl",
+   "refs": [
+    {
+     "ko": "TRL vLLM 연동(colocate·server)",
+     "en": "TRL vLLM integration (colocate, server)",
+     "url": "https://huggingface.co/docs/trl/vllm_integration"
+    },
+    {
+     "ko": "vLLM 네이티브 RL API",
+     "en": "Native RL APIs in vLLM",
+     "url": "https://vllm.ai/blog/2026-05-28-native-rl-apis"
+    },
+    {
+     "ko": "OpenRLHF (Hybrid Engine)",
+     "en": "OpenRLHF (Hybrid Engine)",
+     "url": "https://github.com/OpenRLHF/OpenRLHF"
+    }
+   ],
    "brief": {
-    "ko": "# 작업 지시: GPU에서만 가끔 튀는 loss: lm_head norm 붕괴 추적기\n\n## 목표\nGPU에서만 산발적으로 튀는 loss 점프의 원인을 찾아줘. 먼저 행렬별 norm 계측을 넣고, sharded norm 계산 numerics를 의심해 봐.\n\n## 언제 쓰는 레시피인지\n드물고 산발적인 loss 점프가 TPU에선 안 나고 GPU에서만 나는데, 직전 step의 gradient는 멀쩡해 보일 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 매 step(WatchConfig interval=1) 행렬별 param norm, update norm, gradient를 로그해. 붕괴 때 전체 param norm은 0.24%만 움직여서 global norm으론 안 보여.\n- gradient 스파이크는 여파야: step 24,681의 loss(2.07)와 gradient(0.198)는 멀쩡했는데, 옵티마이저가 크기 ≈129의 거의 반대 방향 update를 내서 lm_head norm이 150.73 → 21.41로 떨어졌고 step 24,682 loss가 9.14가 됐어.\n- Adam도 LR도 범인이 아니었어: moment는 정상(direction ≈1.6), ±5% LR sweep은 비단조(lrm100/lrm97 스파이크, lrm99/lrm101 수렴).\n- Marin 블로그가 밝힌 수정: sharded 계산의 잘못된 numerics. jnp.linalg.norm 대신 명시적 norm + 명시적 sharding 호출로 바꿨어.\n- 수정 설명 원문: https://marin.community/blog/2026/11/09/marin-535b-architecture/\n\n## 완료 기준 (숫자로 보고해)\n- [ ] lm_head 행렬 norm이 모든 step에서 일정한지 (hyperball이 고정해야 함) (원문 지표)\n- [ ] 한 step update norm이 평소보다 튀지 않는지 (원문: 129 vs 0.143) (원문 지표)\n- [ ] 1/10,000 step 버그가 보일 만큼 긴 soak 런을 여러 번 반복 (추가 점검)\n\n## 원문 기준 수치 (비교용, 부풀리지 마)\n빈도는 '런 10개 중 1개에서 10,000 step에 한 번'. d1024 MoE(3e19 FLOPs)에선 step 4,575에 더 작은 하락(176.7 → 150.8)이 있었는데 loss엔 거의 안 보였어. 수정 후 535B 런은 18T 토큰을 끝까지 완주했어 (블로그 기준).\n\n## 주의 · 범위\n이슈 첫 root-cause 댓글(NaN·아웃라이어로 new_param_norm이 부풀었고 guard는 max(norm, 1e-10)뿐)은 가설이지 확정된 수정이 아니야. 확정 수정은 블로그 기준이야. hyperball처럼 행렬 norm을 고정하는 옵티마이저라서 norm 변화가 특히 날카로운 알람이 됐어.\n\n## 출처\n- Debug GPU Numerical Instability Issues (marin #8073) (Marin · GitHub #8073 · Marin community · 2026-08-08)\n- https://github.com/marin-community/marin/issues/8073\n\n## 작업 방식\n- 시작 전에 원문을 읽고, 이 지시문과 다른 점이 있으면 먼저 알려줘.\n- 우리 환경에서 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
-    "en": "# Task: Loss spikes only on GPU: tracing an lm_head norm collapse\n\n## Goal\nFind the cause of sporadic, GPU-only loss jumps. Add per-matrix norm instrumentation first, then suspect the numerics of sharded norm calculations.\n\n## When this applies\nRare, sporadic loss jumps that show up on GPU but not TPU, where the gradient at the step before looks clean.\n\n## Pinned knobs & traps (do not change on your own)\n- Log per-step, per-matrix param norm, update norm and gradient (WatchConfig interval=1). The total parameter norm moved only 0.24% at the collapse, so a global norm hides it.\n- The gradient spike is the aftermath: at step 24,681 loss (2.07) and gradient (0.198) were clean, but the optimizer emitted a ≈129-magnitude, near-antiparallel update that took the lm_head norm from 150.73 to 21.41; loss hit 9.14 at step 24,682.\n- Not Adam and not the LR: moments were normal (direction ≈1.6), and a ±5% LR sweep was non-monotonic (lrm100 / lrm97 spiked, lrm99 / lrm101 converged).\n- The fix per the Marin blog: incorrect numerics in a sharded calculation. jnp.linalg.norm was replaced with an explicit norm plus an explicit sharding call.\n- Fix write-up: https://marin.community/blog/2026/11/09/marin-535b-architecture/\n\n## Verification criteria (report numbers)\n- [ ] Per-matrix lm_head norm constant across all steps (the hyperball should hold it fixed) (source metric)\n- [ ] No single-step update norm far above typical (source: 129 vs 0.143) (source metric)\n- [ ] Soak runs long enough to catch a 1-in-10,000-step bug, repeated across several runs (extra check)\n\n## Source numbers (for comparison, don't overstate)\nFrequency: \"every 1/10,000 steps on every 1/10 runs\". In a d1024 MoE (3e19 FLOPs) an earlier, smaller drop at step 4,575 (176.7 → 150.8) barely showed in the loss. After the fix the 535B run completed 18T tokens (per the blog).\n\n## Caveats & scope\nThe issue's first root-cause comment (a spuriously inflated new_param_norm from a NaN or outlier, guarded only by max(norm, 1e-10)) is a hypothesis, not the stated fix; the confirmed fix is in the blog. Because the hyperball holds per-matrix norms fixed, any norm change is an especially sharp alarm here.\n\n## Source\n- Debug GPU Numerical Instability Issues (marin #8073) (Marin · GitHub #8073 · Marin community · 2026-08-08)\n- https://github.com/marin-community/marin/issues/8073\n\n## How to work\n- Read the source first and flag anything that conflicts with this brief before starting.\n- If a pinned knob can't hold in our environment, don't silently change it: explain why and propose an alternative first.\n- When done, report before/after numbers and how you checked each verification criterion, as a table."
+    "ko": "# 작업 지시: 롤아웃 배치: colocate vs 분리형, 그리고 웨이트 싱크\n\n## 목표\n우리 RL 런의 롤아웃 배치(colocate/분리형)와 생성 엔진 메모리 설정을 아래 규칙대로 정하고, step 시간 분해로 효과를 보여줘.\n\n## 언제 쓰는 가이드인지\n한 노드 GRPO가 생성 대기로 느리거나, 노드를 늘렸더니 추론 GPU와 학습 GPU가 번갈아 놀 때.\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- TRL은 vllm_mode 기본 'colocate'(vllm_gpu_memory_utilization 기본 0.3)로 시작하고, GPU가 넉넉하면 'server' 모드로 추론 GPU를 떼. 서버와 트레이너는 서로 다른 CUDA 디바이스를 써야 해.\n- verl의 gpu_memory_utilization은 엔진마다 뜻이 달라: vLLM은 전체 메모리 대비, SGLang은 남은 메모리 대비. 같은 값이 한쪽에선 OOM이니 엔진을 바꾸면 다시 잡아.\n- 처리량 노브: use_remove_padding=True(패킹), use_dynamic_bsz=True(토큰 기준 배치), 생성 쪽 max_num_seqs·max_num_batched_tokens는 KV 캐시 사용률을 보고 올려.\n- 웨이트 싱크는 프레임워크별 임시 구현 대신 vLLM 네이티브 API(init → start → update → finish, NCCL·IPC 백엔드)를 쓰는 버전인지 확인해. 버전 락인이 줄어.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] step 시간 분해: 생성 / 참조·old logprob / 업데이트 / 웨이트 싱크 비율 (추가 점검)\n- [ ] 생성 단계 KV 캐시 사용률(로그)과 동시 시퀀스 수 (문서 근거)\n- [ ] 웨이트 싱크 직후 같은 프롬프트 logprob가 트레이너와 일치하는지(싱크 누락 검출) (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\nOpenRLHF: RLHF 학습 시간의 80%가 샘플 생성이고, Hybrid Engine으로 모든 모델과 vLLM 엔진이 GPU를 같이 써. vLLM 네이티브 웨이트 싱크 API(2026-05)는 init_weight_transfer_engine → start_weight_update → update_weights → finish_weight_update 4단계야.\n\n## 주의 · 범위\nverl 문서: cudagraph 메모리는 CPU로 오프로딩이 안 돼서 colocate에선 actor 업데이트 중에도 GPU에 남아. cudagraph_capture_sizes를 너무 넓게 잡지 마.\n\n## 출처\n- Performance tuning guide (verl docs · verl project)\n- https://verl.readthedocs.io/en/latest/perf/perf_tuning.html\n- https://github.com/verl-project/verl\n- TRL vLLM 연동(colocate·server): https://huggingface.co/docs/trl/vllm_integration\n- vLLM 네이티브 RL API: https://vllm.ai/blog/2026-05-28-native-rl-apis\n- OpenRLHF (Hybrid Engine): https://github.com/OpenRLHF/OpenRLHF\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Rollout placement: colocated vs disaggregated, and weight sync\n\n## Goal\nDecide our RL run's rollout placement (colocated vs disaggregated) and generation-engine memory settings per the rules below, and show the effect with a step-time breakdown.\n\n## When this applies\nSingle-node GRPO is stuck waiting on generation, or after scaling out, inference and training GPUs take turns sitting idle.\n\n## Pinned knobs & traps (do not change on your own)\n- In TRL, start from the default vllm_mode \"colocate\" (vllm_gpu_memory_utilization defaults to 0.3); with GPUs to spare, switch to \"server\" mode and split off inference GPUs. Server and trainer must use different CUDA devices.\n- verl's gpu_memory_utilization means different things per engine: a fraction of total memory for vLLM, of free memory for SGLang. A value that works for one can OOM the other, so re-tune when you switch.\n- Throughput knobs: use_remove_padding=True (packing), use_dynamic_bsz=True (token-based batches), and raise max_num_seqs / max_num_batched_tokens on the generation side while watching KV-cache utilization.\n- Check that your version syncs weights through vLLM's native API (init → start → update → finish; NCCL or IPC backends) instead of a framework-specific hack. Less version lock-in.\n\n## Verification criteria (report numbers)\n- [ ] Step-time breakdown: generation / ref and old logprob / update / weight sync (extra check)\n- [ ] Generation-phase KV-cache utilization (from logs) and concurrent sequences (documented)\n- [ ] Right after a weight sync, logprobs on a fixed prompt match the trainer (catches missed syncs) (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nOpenRLHF: 80% of RLHF training time is sample generation; its Hybrid Engine lets every model and vLLM engine share GPUs. vLLM's native weight-sync API (2026-05) has four phases: init_weight_transfer_engine → start_weight_update → update_weights → finish_weight_update.\n\n## Caveats & scope\nverl docs: CUDA-graph memory can't be offloaded to CPU, so in colocated mode it stays on the GPU even during the actor update. Don't set cudagraph_capture_sizes too wide.\n\n## Sources\n- Performance tuning guide (verl docs · verl project)\n- https://verl.readthedocs.io/en/latest/perf/perf_tuning.html\n- https://github.com/verl-project/verl\n- TRL vLLM integration (colocate, server): https://huggingface.co/docs/trl/vllm_integration\n- Native RL APIs in vLLM: https://vllm.ai/blog/2026-05-28-native-rl-apis\n- OpenRLHF (Hybrid Engine): https://github.com/OpenRLHF/OpenRLHF\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
+   }
+  },
+  {
+   "id": "rl-async-mismatch",
+   "cat": "rl",
+   "title": {
+    "ko": "비동기 RL과 학습-추론 불일치: 스테일니스·IS 보정·logprob 함정",
+    "en": "Async RL and train-inference mismatch: staleness, IS correction, logprob traps"
+   },
+   "oneLiner": {
+    "ko": "비동기로 처리량을 얻는 순간 off-policy가 돼. 게다가 vLLM/SGLang 커널과 학습 커널의 logprob는 원래 조금씩 달라. 둘 다 보정하고 모니터링해야 RL이 조용히 무너지지 않아.",
+    "en": "The moment async buys you throughput, you're off-policy. On top of that, vLLM / SGLang kernels and training kernels never produce quite the same logprobs. Correct and monitor both, or RL quietly collapses."
+   },
+   "heroStat": {
+    "ko": "TRL 기본: IS 보정 ON (sequence_mask)",
+    "en": "TRL default: IS correction on (sequence_mask)"
+   },
+   "when": {
+    "ko": "비동기나 one-step-off 파이프라인을 켰거나, FP8/BF16 롤아웃을 쓰는데 학습이 어느 순간 갑자기 무너질 때(보상 급락, grad norm 폭주).",
+    "en": "You've turned on an async or one-step-off pipeline, or you roll out in FP8 / BF16 and training suddenly collapses (reward crash, grad-norm spikes)."
+   },
+   "knobs": {
+    "ko": [
+     "스테일니스 상한을 명시해: SkyRL은 max_staleness_steps(0이면 동기), prime-rl은 orchestrator.max_staleness(기본 16, 넘는 토큰은 loss에서 마스킹).",
+     "IS 보정을 켜: TRL은 vllm_importance_sampling_correction=True가 기본(mode 'sequence_mask'), verl은 Rollout Correction(rollout_is: token, rollout_is_threshold 2.0 = TIS).",
+     "temperature≠1.0이거나 top-k/top-p를 쓰면 vLLM 서버를 --logprobs-mode processed_logprobs로 띄워. raw logprob면 IS 비율이 틀어져.",
+     "웨이트 싱크 때 KV 캐시: SkyRL fully async는 기본으로 안 비워(clear_kv_cache_on_weight_sync=false). 엄격한 on-policy가 필요하면 켜."
+    ],
+    "en": [
+     "Set an explicit staleness bound: SkyRL max_staleness_steps (0 = synchronous); prime-rl orchestrator.max_staleness (default 16; tokens past it are masked out of the loss).",
+     "Turn on IS correction: TRL defaults to vllm_importance_sampling_correction=True (mode \"sequence_mask\"); verl has Rollout Correction (rollout_is: token, rollout_is_threshold 2.0 = TIS).",
+     "With temperature ≠ 1.0 or top-k / top-p, start the vLLM server with --logprobs-mode processed_logprobs. Raw logprobs give wrong IS ratios.",
+     "KV cache on weight sync: SkyRL fully async keeps it by default (clear_kv_cache_on_weight_sync=false). Turn it on if you need strict on-policy."
+    ]
+   },
+   "delta": {
+    "ko": "verl Rollout Correction 문서는 정밀도 차이(FP8/FP16/BF16/FP32) 같은 학습-추론 불일치를 RL 붕괴 원인으로 짚고('When Speed Kills Stability'), 토큰·시퀀스 단위 IS와 기각 샘플링을 제공해. prime-rl은 기본이 1-step 비동기야.",
+    "en": "verl's Rollout Correction docs name train-inference mismatch (e.g. FP8 / FP16 / BF16 / FP32 precision differences) as a cause of RL collapse (\"When Speed Kills Stability\") and offer token- and sequence-level IS plus rejection sampling. prime-rl is one-step async by default."
+   },
+   "caveat": {
+    "ko": "verl은 2026/11에 fully async·one-step-off 트레이너를 verl-recipe로 옮기고 v0.9.1에 고정했어. 메인 v0.10과 섞어 쓰지 말고 버전을 에이전트에 못 박아.",
+    "en": "In 2026/11 verl moved its fully async and one-step-off trainers to verl-recipe, pinned to v0.9.1. Don't mix them with mainline v0.10; pin the version for the agent."
+   },
+   "verify": [
+    {
+     "ko": "TRL sampling/sampling_logp_difference(mean/max) 추이: 커지면 불일치가 벌어지는 중",
+     "en": "TRL sampling/sampling_logp_difference (mean / max): growth means the mismatch is widening",
+     "kind": "src"
+    },
+    {
+     "ko": "IS 비율 min/mean/max와 frac_modified_importance_sampling_ratio",
+     "en": "IS ratio min / mean / max and frac_modified_importance_sampling_ratio",
+     "kind": "src"
+    },
+    {
+     "ko": "스테일니스 0(동기) vs 설정값 짧은 A/B: 보상 곡선·처리량 비교",
+     "en": "Short A/B, staleness 0 (sync) vs your setting: reward curve and throughput",
+     "kind": "derived"
+    },
+    {
+     "ko": "정밀도 설정별 롤아웃 logprob vs 트레이너 재계산 logprob 오차 분포",
+     "en": "Rollout vs trainer-recomputed logprob error distribution per precision setting",
+     "kind": "derived"
+    }
+   ],
+   "source": "verl docs",
+   "srcTitle": "Rollout Correction",
+   "author": "verl project",
+   "date": "",
+   "url": "https://verl.readthedocs.io/en/latest/algo/rollout_corr.html",
+   "codeUrl": "https://github.com/verl-project/verl",
+   "refs": [
+    {
+     "ko": "TRL AsyncGRPOTrainer 문서",
+     "en": "TRL AsyncGRPOTrainer docs",
+     "url": "https://huggingface.co/docs/trl/async_grpo_trainer"
+    },
+    {
+     "ko": "SkyRL fully async 튜토리얼",
+     "en": "SkyRL fully async tutorial",
+     "url": "https://docs.skyrl.ai/docs/tutorials/fully_async"
+    },
+    {
+     "ko": "prime-rl 비동기·스테일니스",
+     "en": "prime-rl async & staleness",
+     "url": "https://github.com/PrimeIntellect-ai/prime-rl/blob/main/docs/algorithms.md"
+    }
+   ],
+   "brief": {
+    "ko": "# 작업 지시: 비동기 RL과 학습-추론 불일치: 스테일니스·IS 보정·logprob 함정\n\n## 목표\n우리 RL 파이프라인에 스테일니스 상한과 IS 보정을 아래대로 넣고, 불일치 지표를 대시보드에 올려줘.\n\n## 언제 쓰는 가이드인지\n비동기나 one-step-off 파이프라인을 켰거나, FP8/BF16 롤아웃을 쓰는데 학습이 어느 순간 갑자기 무너질 때(보상 급락, grad norm 폭주).\n\n## 못 박을 노브 · 함정 (임의로 바꾸지 마)\n- 스테일니스 상한을 명시해: SkyRL은 max_staleness_steps(0이면 동기), prime-rl은 orchestrator.max_staleness(기본 16, 넘는 토큰은 loss에서 마스킹).\n- IS 보정을 켜: TRL은 vllm_importance_sampling_correction=True가 기본(mode 'sequence_mask'), verl은 Rollout Correction(rollout_is: token, rollout_is_threshold 2.0 = TIS).\n- temperature≠1.0이거나 top-k/top-p를 쓰면 vLLM 서버를 --logprobs-mode processed_logprobs로 띄워. raw logprob면 IS 비율이 틀어져.\n- 웨이트 싱크 때 KV 캐시: SkyRL fully async는 기본으로 안 비워(clear_kv_cache_on_weight_sync=false). 엄격한 on-policy가 필요하면 켜.\n\n## 완료 기준 (숫자로 보고해)\n- [ ] TRL sampling/sampling_logp_difference(mean/max) 추이: 커지면 불일치가 벌어지는 중 (문서 근거)\n- [ ] IS 비율 min/mean/max와 frac_modified_importance_sampling_ratio (문서 근거)\n- [ ] 스테일니스 0(동기) vs 설정값 짧은 A/B: 보상 곡선·처리량 비교 (추가 점검)\n- [ ] 정밀도 설정별 롤아웃 logprob vs 트레이너 재계산 logprob 오차 분포 (추가 점검)\n\n## 근거 수치 (비교용, 부풀리지 마)\nverl Rollout Correction 문서는 정밀도 차이(FP8/FP16/BF16/FP32) 같은 학습-추론 불일치를 RL 붕괴 원인으로 짚고('When Speed Kills Stability'), 토큰·시퀀스 단위 IS와 기각 샘플링을 제공해. prime-rl은 기본이 1-step 비동기야.\n\n## 주의 · 범위\nverl은 2026/11에 fully async·one-step-off 트레이너를 verl-recipe로 옮기고 v0.9.1에 고정했어. 메인 v0.10과 섞어 쓰지 말고 버전을 에이전트에 못 박아.\n\n## 출처\n- Rollout Correction (verl docs · verl project)\n- https://verl.readthedocs.io/en/latest/algo/rollout_corr.html\n- https://github.com/verl-project/verl\n- TRL AsyncGRPOTrainer 문서: https://huggingface.co/docs/trl/async_grpo_trainer\n- SkyRL fully async 튜토리얼: https://docs.skyrl.ai/docs/tutorials/fully_async\n- prime-rl 비동기·스테일니스: https://github.com/PrimeIntellect-ai/prime-rl/blob/main/docs/algorithms.md\n\n## 작업 방식\n- 시작 전에 출처 문서를 읽고, 우리 환경의 프레임워크 버전과 이 지시문이 다른 점이 있으면 먼저 알려줘.\n- 지킬 수 없는 노브가 있으면 몰래 바꾸지 말고, 이유와 대안을 먼저 제안해.\n- 끝나면 위 완료 기준마다 전후 수치와 확인 방법을 표로 보고해.",
+    "en": "# Task: Async RL and train-inference mismatch: staleness, IS correction, logprob traps\n\n## Goal\nAdd a staleness bound and IS correction to our RL pipeline as below, and put the mismatch metrics on the dashboard.\n\n## When this applies\nYou've turned on an async or one-step-off pipeline, or you roll out in FP8 / BF16 and training suddenly collapses (reward crash, grad-norm spikes).\n\n## Pinned knobs & traps (do not change on your own)\n- Set an explicit staleness bound: SkyRL max_staleness_steps (0 = synchronous); prime-rl orchestrator.max_staleness (default 16; tokens past it are masked out of the loss).\n- Turn on IS correction: TRL defaults to vllm_importance_sampling_correction=True (mode \"sequence_mask\"); verl has Rollout Correction (rollout_is: token, rollout_is_threshold 2.0 = TIS).\n- With temperature ≠ 1.0 or top-k / top-p, start the vLLM server with --logprobs-mode processed_logprobs. Raw logprobs give wrong IS ratios.\n- KV cache on weight sync: SkyRL fully async keeps it by default (clear_kv_cache_on_weight_sync=false). Turn it on if you need strict on-policy.\n\n## Verification criteria (report numbers)\n- [ ] TRL sampling/sampling_logp_difference (mean / max): growth means the mismatch is widening (documented)\n- [ ] IS ratio min / mean / max and frac_modified_importance_sampling_ratio (documented)\n- [ ] Short A/B, staleness 0 (sync) vs your setting: reward curve and throughput (extra check)\n- [ ] Rollout vs trainer-recomputed logprob error distribution per precision setting (extra check)\n\n## Reference numbers (for comparison, do not inflate)\nverl's Rollout Correction docs name train-inference mismatch (e.g. FP8 / FP16 / BF16 / FP32 precision differences) as a cause of RL collapse (\"When Speed Kills Stability\") and offer token- and sequence-level IS plus rejection sampling. prime-rl is one-step async by default.\n\n## Caveats & scope\nIn 2026/11 verl moved its fully async and one-step-off trainers to verl-recipe, pinned to v0.9.1. Don't mix them with mainline v0.10; pin the version for the agent.\n\n## Sources\n- Rollout Correction (verl docs · verl project)\n- https://verl.readthedocs.io/en/latest/algo/rollout_corr.html\n- https://github.com/verl-project/verl\n- TRL AsyncGRPOTrainer docs: https://huggingface.co/docs/trl/async_grpo_trainer\n- SkyRL fully async tutorial: https://docs.skyrl.ai/docs/tutorials/fully_async\n- prime-rl async & staleness: https://github.com/PrimeIntellect-ai/prime-rl/blob/main/docs/algorithms.md\n\n## How to work\n- Read the source docs first, and flag anything where our framework versions differ from this brief before you start.\n- If a knob can't be honored, don't change it silently; propose why and an alternative first.\n- When done, report a table with before/after numbers and how you checked each verification criterion."
    }
   }
  ]

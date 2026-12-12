@@ -23,9 +23,9 @@ t("all three pages carry the brand section switcher with the right active sectio
   }
 });
 t("every page loads the shared script and the bumped app.css; papers + recipes load flags.js before it", () => {
-  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=1/.test(h) && /app\.css\?v=55/.test(h), file); assert.ok(/flags\.js\?v=4[\s\S]*nav-switch\.js\?v=1/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=1[\s\S]*app\.js\?v=58/.test(rd("index.html")), "home: before app.js");
-  assert.ok(/recipes\.css\?v=2/.test(rd("recipes/index.html")) && /papers\.css\?v=31/.test(rd("papers/index.html")));
+  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=2/.test(h) && /app\.css\?v=55/.test(h), file); assert.ok(/flags\.js\?v=5[\s\S]*nav-switch\.js\?v=2/.test(h), file + " flags.js first"); }
+  assert.ok(/nav-switch\.js\?v=2[\s\S]*app\.js\?v=58/.test(rd("index.html")), "home: before app.js");
+  assert.ok(/recipes\.css\?v=3/.test(rd("recipes/index.html")) && /recipes\.js\?v=2/.test(rd("recipes/index.html")) && /papers\.css\?v=31/.test(rd("papers/index.html")));
 });
 t("anonymous / flag off: only X and Papers, on every page (never Recipes)", () => {
   for (const sec of ["x", "papers", "recipes"]) for (const lang of ["ko", "en"]) {
@@ -45,8 +45,8 @@ t("admin with the recipes preview on: X, Papers, Recipes (Recipes carries the pr
 });
 t("KO and EN labels exist for every item", () => {
   const ko = N.items("x", "ko", recipesOn), en = N.items("x", "en", recipesOn);
-  assert.deepStrictEqual(ko.map((i) => i.sub), ["AI 실사용 사례", "에이전틱 AI 논문", "에이전트용 학습·시스템 레시피"]);
-  assert.deepStrictEqual(en.map((i) => i.sub), ["AI use cases on X", "Agentic AI papers", "Agent-ready ML recipes"]);
+  assert.deepStrictEqual(ko.map((i) => i.sub), ["AI 실사용 사례", "에이전틱 AI 논문", "사후학습(SFT·RL) 실전 가이드"]);
+  assert.deepStrictEqual(en.map((i) => i.sub), ["AI use cases on X", "Agentic AI papers", "Post-training (SFT & RL) practical guides"]);
   assert.deepStrictEqual(ko.map((i) => i.label), ["X", "Papers", "Recipes"]);
   assert.deepStrictEqual(Object.keys(N.UI.ko).sort(), Object.keys(N.UI.en).sort());
   for (const l of ["ko", "en"]) for (const k of Object.keys(N.UI[l])) assert.ok(N.UI[l][k]);

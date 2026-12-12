@@ -13,7 +13,7 @@
   var SECTIONS = [
     { id: "x", href: "/", label: "X", ko: "AI 실사용 사례", en: "AI use cases on X" },
     { id: "papers", href: "/papers/", label: "Papers", ko: "에이전틱 AI 논문", en: "Agentic AI papers" },
-    { id: "recipes", href: "/recipes/", label: "Recipes", ko: "에이전트용 학습·시스템 레시피", en: "Agent-ready ML recipes", flag: "recipes", preview: true }
+    { id: "recipes", href: "/recipes/", label: "Recipes", ko: "사후학습(SFT·RL) 실전 가이드", en: "Post-training (SFT & RL) practical guides", flag: "recipes", preview: true }
   ];
   var UI = {
     ko: { aria: "섹션 전환", menu: "open-pick 섹션", preview: "프리뷰", home: "open-pick 홈" },
