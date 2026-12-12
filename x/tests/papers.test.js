@@ -267,4 +267,25 @@ t("poster source: generic renderer, no prototype badge, paper navigation wired",
   assert.ok(!src.includes("ps-proto") && !src.includes("psMove") && !src.includes("posterOn"));
   assert.ok(src.includes('data-pp="pspaper"') && src.includes("function psPaper"));
 });
+t("shortTitle: part before the colon, else the first words, never a dangling connector", () => {
+  assert.strictEqual(P.shortTitle("RSI-Exam 1.0: Benchmarking Recursive Self-Improvement through Executable Research"), "RSI-Exam 1.0");
+  assert.strictEqual(P.shortTitle("Short Name"), "Short Name");
+  const f = P.shortTitle("Fantastic ML Discoveries and Where to Find Them for Everyone");
+  assert.ok(f.length <= 35 && f.endsWith("…") && !/\b(and|of|the|to|for)…$/.test(f), f);
+  assert.ok(!/\b(and|of|the|to)…$/.test(P.shortTitle("Agentic Group Evolution of Frontier Scientific Discovery and the Hidden Things")));
+  assert.strictEqual(P.shortTitle("Recursive Collective Intelligence: Emergence on an Equal-Budget Ladder"), "Recursive Collective Intelligence");
+  assert.strictEqual(P.shortTitle(""), "");
+});
+t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; old bottom bar and hint text are gone", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8"), html = fs.readFileSync(path.join(__dirname, "..", "papers", "index.html"), "utf8");
+  for (const k of ['data-pp="psjump"', 'data-pp="psjumpopen"', "function openSheet", "function closeSheet", "function psSpy", 'class="ps-side prev"', 'id="psDock"', "scrollend"]) assert.ok(src.includes(k), k);
+  assert.ok(!src.includes("ps-guide") && !src.includes("guideText") && !src.includes("ps-bar") && !src.includes("ps-steps"));
+  assert.ok(!css.includes(".ps-guide") && !css.includes(".ps-bar") && !css.includes(".ps-steps"));
+  // dock icons live outside the pure HTML/CSS poster article
+  const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
+  assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
+  assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
+  assert.ok(/papers\.css\?v=20/.test(html) && /papers\.js\?v=19/.test(html));
+});
 console.log(`papers: ${n} tests passed`);

@@ -297,7 +297,7 @@
     if (!(lineH > 0) || !(avail > 0)) return 0;
     return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
   }
-  const core = { sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal };
+  const core = { sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -401,13 +401,17 @@
     chev: svg('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), zoom: svg('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/>'),
     ev: svg('<path d="M4 5.5h10M4 10h7"/><path d="M13.5 13.5l2.2-6.5 6 6-6.5 2.2z" fill="currentColor" stroke-width="1.2"/><path d="M4 14.5h5M4 19h11"/>'),
+    grid: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>'),
+    layers: svg('<path d="M12 3.8l8.5 4.4L12 12.6 3.5 8.2z"/><path d="M3.5 12.4L12 16.8l8.5-4.4M3.5 16.4L12 20.8l8.5-4.4"/>'),
+    spark: svg('<path d="M12 3.5l2.4 5.8 5.9.6-4.5 3.9 1.4 5.8L12 16.6l-5.2 3 1.4-5.8-4.5-3.9 5.9-.6z"/>'),
+    shield: svg('<path d="M12 3.5l7.5 2.8v5.4c0 4.4-3.1 7.6-7.5 9-4.4-1.4-7.5-4.6-7.5-9V6.3z"/><path d="M8.6 12.2l2.5 2.5 4.4-4.9"/>'),
     list: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'), car: svg('<rect x="6" y="5" width="12" height="14" rx="2.5"/><path d="M2.5 8v8M21.5 8v8"/>'),
   };
   // gate: "wait" (checking the session), "open" (admin + flag), "soon" (everyone else)
   const VIEW_KEY = "openpick-papers-view";
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
-  const st = { gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
+  const st = { spy: 0, gate: "wait", rows: null, err: "", loading: false, sort: "trend", grp: "", absOpen: false, meta: null, lastDetail: "", listScroll: 0, fromList: false,
     view: savedView, ci: 0, carMedia: "fig1", ps: 0 };
   const $view = () => document.getElementById("view");
 
@@ -575,22 +579,31 @@
   const PS = {
     ko: {
       evAria: (ti, n) => `${ti} 근거 ${n}개 보기`, evSec: (n, ti) => `${["①", "②", "③", "④"][n - 1]} ${ti}의 근거`, evLim: "저자가 밝힌 한계",
-      steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], step0s: "전체",
-      guide0: "전체 보기 · 섹션을 누르거나 1–4 키로 짚어보고, ‹ › 나 ←/→ 로 다음 논문으로 넘겨",
+      steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], stepsS: ["전체", "구성", "주장", "평가", "한계"],
+      jumpT: "논문 바로가기", jumpOpen: "논문 목록 열기", jumpClose: "닫기", goP: (i, ti) => `${i}번 논문 · ${ti}`, prevTo: "이전", nextTo: "다음",
       prevP: "이전 논문", nextP: "다음 논문", papersL: "논문 이동", stepsLabel: "포스터 섹션",
       cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계",
       rpT: "재현성 체크", rpYes: "공개", rpProm: "공개 예정", rpNo: "명시 없음",
     },
     en: {
       evAria: (ti, n) => `Show ${n} pieces of evidence for ${ti}`, evSec: (n, ti) => `Evidence for ${["①", "②", "③", "④"][n - 1]} ${ti}`, evLim: "Author-stated limitation",
-      steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], step0s: "All",
-      guide0: "Overview · tap a section or press 1–4; ‹ › or ←/→ moves to the next paper",
+      steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], stepsS: ["All", "Setup", "Claims", "Eval", "Limits"],
+      jumpT: "Jump to a paper", jumpOpen: "Open the paper list", jumpClose: "Close", goP: (i, ti) => `Paper ${i} · ${ti}`, prevTo: "Prev", nextTo: "Next",
       prevP: "Previous paper", nextP: "Next paper", papersL: "Paper navigation", stepsLabel: "Poster sections",
       cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations",
       rpT: "Reproducibility checklist", rpYes: "Public", rpProm: "Promised", rpNo: "Not stated",
     },
   };
   const PS_DT = [{ ko: "핵심 아이디어 & 구성", en: "Core Idea & Setup" }, { ko: "핵심 주장", en: "Key Claims" }, { ko: "평가 현실 체크", en: "Eval Reality Check" }, { ko: "한계 & 재현성", en: "Limitations & Reproducibility" }];
+  // a short name for tooltips and the jump list: the part before a colon / dash, else the first words
+  function shortTitle(t) {
+    let s = String(t || "").replace(/\s+/g, " ").trim();
+    const m = s.match(/^(.{3,40}?)\s*(?::|—|–| - )\s/);
+    if (m) s = m[1];
+    if (s.length <= 34) return s;
+    const cut = s.slice(0, 34), sp = cut.lastIndexOf(" ");
+    return (sp > 14 ? cut.slice(0, sp) : cut).replace(/(?:[\s,;:·–—-]+(?:and|or|of|the|for|to|a|an|in|on|with|vs|at|by|from|is|are|do|does|can|how|via))+$/i, "").replace(/[\s,;:·–—-]+$/, "") + "…";
+  }
   const pst = () => PS[LANG === "en" ? "en" : "ko"];
   const lt = (x) => (typeof x === "string" ? x : x ? x[LANG === "en" ? "en" : "ko"] || x.en || x.ko || "" : "");
   const posterList = () => (st.view === "car" && !openId() ? cur() : []);
@@ -755,7 +768,6 @@
     const btn = cnt ? `<button type="button" class="ps-evb" data-pp="psev" data-s="${n}" aria-haspopup="dialog" aria-label="${esc(s.evAria(ti, cnt))}">${IC.ev}<span>${esc(t.ev)}</span><b>${cnt}</b></button>` : "";
     return `<section class="ps-sec ps-s${n}" data-ps-sec="${n}" data-step="${n}" aria-label="${esc(ti)}"><div class="ps-sh"><h3 class="ps-h"><span class="ps-n" aria-hidden="true">${["①", "②", "③", "④"][n - 1]}</span><span>${esc(ti)}</span></h3>${btn}</div>${sec.blocks.map((b) => blockHTML(p, P, b)).join("")}</section>`;
   }
-  const guideText = (P, k) => { const s = pst(); return !k ? s.guide0 : P && P.guides ? lt(P.guides[k - 1]) : `${s.steps[k]} · ${lt(P ? P.sections[k - 1].title : PS_DT[k - 1])}`; };
   function posterArticle(p, P) {
     const t = T(), s = pst(), href = `#paper=${encodeURIComponent(p.id)}`, ec = normEvalCheck(p), rp = normRepro(p);
     const affs = (p.affiliations || []).join(" · ");
@@ -780,39 +792,67 @@
           <div class="ps-grid">${P.sections.map((x) => psSecHTML(p, P, x)).join("")}</div>
         </article>`;
   }
+  const DOCK_IC = () => [IC.grid, IC.layers, IC.spark, IC.shield, IC.warn];
+  function psTipHTML(list, i, dir) {
+    const s = pst(), q = list[mod(i + dir, list.length)];
+    return `<small>${esc(dir < 0 ? s.prevTo : s.nextTo)}</small><span>${esc(shortTitle(q.title))}</span>`;
+  }
   function posterHTML(list) {
     const t = T(), s = pst(), n = list.length;
     st.ci = mod(st.ci, n);
-    const p = list[st.ci], P = posterOf(p), step = st.ps;
+    const p = list[st.ci], P = posterOf(p), step = st.ps, dis = n < 2 ? " disabled" : "", ic = DOCK_IC();
+    const segs = list.map((q, i) => `<button type="button" class="ps-seg${i < st.ci ? " past" : ""}${i === st.ci ? " on" : ""}" data-pp="psjump" data-i="${i}" title="${esc((i + 1) + " · " + shortTitle(q.title))}" aria-label="${esc(s.goP(i + 1, shortTitle(q.title)))}"${i === st.ci ? ' aria-current="true"' : ""}><i></i></button>`).join("");
     return `<section class="pp-car ps-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
-      <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
-      <div class="ps-dock">
-        <p class="ps-guide" id="psGuide" aria-live="polite">${esc(guideText(P, step))}</p>
-        <div class="ps-bar">
-          <div class="ps-pn" role="group" aria-label="${esc(s.papersL)}">
-            <button type="button" class="ps-nav" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${n < 2 ? " disabled" : ""}>${IC.back}</button>
-            <span class="ps-cnt" id="psCnt" aria-live="polite" aria-label="${esc(s.cnt(st.ci + 1, n))}"><b>${st.ci + 1}</b> / ${n}</span>
-            <button type="button" class="ps-nav" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${n < 2 ? " disabled" : ""}>${IC.chev}</button>
-          </div>
-          <div class="ps-steps" role="group" aria-label="${esc(s.stepsLabel)}">${s.steps.map((l, i) => `<button type="button" data-pp="psstep" data-s="${i}" class="${i === step ? "on" : ""}" aria-pressed="${i === step}"${i ? "" : ` aria-label="${esc(l)}"`}>${i ? esc(l) : `<span class="ps-stf">${esc(l)}</span><span class="ps-sts" aria-hidden="true">${esc(s.step0s)}</span>`}</button>`).join("")}</div>
+      <div class="ps-top">
+        <div class="ps-story" id="psStory" role="group" aria-label="${esc(s.papersL)}">${segs}</div>
+        <div class="ps-pn" role="group" aria-label="${esc(s.papersL)}">
+          <button type="button" class="ps-nav" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}</button>
+          <button type="button" class="ps-cnt" id="psCnt" data-pp="psjumpopen" aria-haspopup="dialog" aria-label="${esc(s.jumpOpen + " · " + s.cnt(st.ci + 1, n))}"${dis}><b>${st.ci + 1}</b> / ${n}</button>
+          <button type="button" class="ps-nav" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}</button>
         </div>
       </div>
+      <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
+      <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
+      <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
+      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" aria-label="${esc(s.stepsLabel)}">${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</nav>
     </section>`;
   }
-  // the poster area fills what is left of the screen; the poster itself scrolls inside it, the dock stays put
+  // the poster area fills what is left of the screen; the poster itself scrolls inside it, the floating dock rides on top of it
   function fitPoster() {
     const sec = document.querySelector(".ps-car"); if (!sec) return;
     const vh = root.innerHeight, top = sec.getBoundingClientRect().top + root.scrollY;
-    sec.style.setProperty("--ps-h", Math.max(260, Math.round(vh - top - 8)) + "px");
+    sec.style.setProperty("--ps-h", Math.max(300, Math.round(vh - top - 8)) + "px");
   }
+  // dock: the lit item is the spotlighted section, or - in the overview - the section currently in view (scroll-spy)
+  function psDockPaint() {
+    const dock = document.getElementById("psDock"); if (!dock) return;
+    const act = st.ps || st.spy;
+    dock.classList.toggle("spot", st.ps > 0);
+    dock.querySelectorAll(".ps-dk").forEach((b) => { const k = +b.dataset.s; b.classList.toggle("on", k === act); b.setAttribute("aria-pressed", String(k === st.ps)); });
+  }
+  let spyHold = 0; // while the poster glides back to the top, the dock keeps showing Overview instead of flickering through sections
+  function psSpy() {
+    const box = document.getElementById("psScroll"); if (!box || st.ps || performance.now() < spyHold) return;
+    let k = 0;
+    if (box.scrollTop > 8) {
+      const bt = box.getBoundingClientRect().top, h = box.clientHeight, y0 = bt + h * 0.12, y1 = bt + h * 0.62;
+      let best = 0, last = 0;
+      box.querySelectorAll(".ps-sec[data-ps-sec]").forEach((el) => {
+        const r = el.getBoundingClientRect(), ov = Math.min(r.bottom, y1) - Math.max(r.top, y0);
+        last = +el.dataset.psSec;
+        if (ov > best + 8) { best = ov; k = +el.dataset.psSec; }
+      });
+      if (box.scrollTop + h >= box.scrollHeight - 6) k = last;
+    }
+    if (k !== st.spy) { st.spy = k; psDockPaint(); }
+  }
+  let spyRaf = 0;
+  function psSpyLater() { if (spyRaf) return; spyRaf = requestAnimationFrame(() => { spyRaf = 0; psSpy(); }); }
   function psPaint(scroll) {
     const post = document.querySelector(".ps-poster"); if (!post) return;
-    const k = st.ps, p = posterPaper();
+    const k = st.ps;
     post.dataset.focus = String(k);
-    document.querySelectorAll(".ps-steps button").forEach((b) => { const on = +b.dataset.s === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-    const on = document.querySelector(".ps-steps button.on"), sb = document.querySelector(".ps-steps");
-    if (on && sb && sb.scrollWidth > sb.clientWidth) sb.scrollTo({ left: Math.max(0, on.offsetLeft - (sb.clientWidth - on.offsetWidth) / 2), behavior: reduced() ? "auto" : "smooth" });
-    const g = document.getElementById("psGuide"); if (g) g.textContent = guideText(p ? posterOf(p) : null, k);
+    psDockPaint();
     const box = document.getElementById("psScroll"); if (!box || !scroll) return;
     const beh = reduced() ? "auto" : "smooth";
     if (!k) { box.scrollTo({ top: 0, behavior: beh }); return; }
@@ -820,20 +860,56 @@
     const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 10;
     box.scrollTo({ top: Math.max(0, top), behavior: beh });
   }
-  function psGo(k) { st.ps = Math.max(0, Math.min(4, k | 0)); psPaint(true); }
-  // previous / next paper (wraps); the spotlight goes back to the overview and the poster to its top
-  function psPaper(d) {
-    const list = posterList(), n = list.length; if (n < 2) return;
-    st.ci = mod(st.ci + d, n); st.ps = 0;
+  function psGo(k) { st.ps = Math.max(0, Math.min(4, k | 0)); st.spy = 0; spyHold = st.ps ? 0 : performance.now() + 1100; psPaint(true); if (!st.ps) setTimeout(psSpy, 1150); }
+  // show paper i (previous / next / story segment / jump list); the spotlight goes back to the overview and the poster to its top
+  function psShow(i, d) {
+    const list = posterList(), n = list.length; if (!n) return;
+    i = mod(i, n); if (i === st.ci && !d) return;
+    st.ci = i; st.ps = 0; st.spy = 0;
     const sec = document.querySelector(".ps-car"); if (!sec) { render(); return; }
-    const hadFocus = document.activeElement && document.activeElement.closest && document.activeElement.closest(".ps-pn");
-    const box = document.getElementById("psScroll"), p = list[st.ci], P = posterOf(p);
+    const act = document.activeElement, inFl = act && act.closest && act.closest(".ps-side"), inPn = act && act.closest && act.closest(".ps-pn");
+    const box = document.getElementById("psScroll"), p = list[st.ci], P = posterOf(p), s = pst();
     if (box) { box.innerHTML = posterArticle(p, P); box.scrollTop = 0; }
-    const c = document.getElementById("psCnt"); if (c) { c.innerHTML = `<b>${st.ci + 1}</b> / ${n}`; c.setAttribute("aria-label", pst().cnt(st.ci + 1, n)); }
+    const c = document.getElementById("psCnt"); if (c) { c.innerHTML = `<b>${st.ci + 1}</b> / ${n}`; c.setAttribute("aria-label", s.jumpOpen + " · " + s.cnt(st.ci + 1, n)); }
+    document.querySelectorAll("#psStory .ps-seg").forEach((b, j) => { b.classList.toggle("on", j === st.ci); b.classList.toggle("past", j < st.ci); if (j === st.ci) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+    const tp = document.getElementById("psTipP"), tn = document.getElementById("psTipN");
+    if (tp) tp.innerHTML = psTipHTML(list, st.ci, -1);
+    if (tn) tn.innerHTML = psTipHTML(list, st.ci, 1);
     psPaint(false);
     const post = document.querySelector(".ps-poster");
     if (post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
-    if (hadFocus) { const b = document.querySelector(`.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
+    if (d && (inFl || inPn)) { const b = document.querySelector(inFl ? `.ps-side[data-d="${d}"]` : `.ps-pn .ps-nav[data-d="${d}"]`); if (b) b.focus({ preventScroll: true }); }
+  }
+  function psPaper(d) { const n = posterList().length; if (n < 2) return; psShow(st.ci + d, d); }
+  function psJump(i) { psShow(i, 0); }
+  // quick paper jump: a frosted sheet listing every paper of the current list; one tap jumps, Esc / backdrop closes
+  let sheet = null;
+  function openSheet(from) {
+    const list = posterList(), n = list.length; if (n < 2 || sheet || ovl) return;
+    const s = pst(), el = document.createElement("div");
+    el.className = "ps-sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", s.jumpT); el.lang = LANG;
+    const items = list.map((q, i) => {
+      const P = posterOf(q), one = P && P.oneliner ? lt(P.oneliner) : "";
+      return `<li><button type="button" class="ps-sit${i === st.ci ? " on" : ""}" data-i="${i}"${i === st.ci ? ' aria-current="true"' : ""}><span class="ps-sn">${i + 1}</span><span class="ps-stx"><b>${esc(shortTitle(q.title))}</b>${one ? `<em>${esc(one)}</em>` : ""}</span></button></li>`;
+    }).join("");
+    el.innerHTML = `<div class="ps-sbd"></div><div class="ps-spanel"><div class="ps-sgrab" aria-hidden="true"></div><div class="ps-shd"><b>${esc(s.jumpT)}</b><span>${n}</span><button type="button" class="ps-sx" aria-label="${esc(s.jumpClose)}">${IC.x}</button></div><ol class="ps-slist">${items}</ol></div>`;
+    sheet = { el, from: from || null };
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".ps-sbd, .ps-sx")) { closeSheet(); return; }
+      const it = e.target.closest(".ps-sit"); if (!it) return;
+      const i = +it.dataset.i; closeSheet(true); psJump(i);
+      const c = document.getElementById("psCnt"); if (c) c.focus({ preventScroll: true });
+    });
+    document.body.appendChild(el);
+    document.documentElement.classList.add("ps-sheet-open");
+    const on = el.querySelector(".ps-sit.on"); if (on) { on.focus({ preventScroll: true }); on.scrollIntoView({ block: "center" }); }
+    requestAnimationFrame(() => el.classList.add("show"));
+  }
+  function closeSheet(quiet) {
+    if (!sheet) return;
+    const { el, from } = sheet; sheet = null;
+    el.remove(); document.documentElement.classList.remove("ps-sheet-open");
+    if (!quiet) { const b = from && document.contains(from) ? from : document.getElementById("psCnt"); if (b) b.focus({ preventScroll: true }); }
   }
   // ---------- detail: figures + claims with evidence ----------
   function figsHTML(p) {
@@ -931,6 +1007,7 @@
   }
   function render() {
     const view = $view(); if (!view) return;
+    closeSheet(true);
     document.body.dataset.gate = st.gate;
     if (st.gate === "wait") { view.innerHTML = `<div class="pp-view"><div class="pp-gate-wait" aria-hidden="true"><i></i><i></i><i></i></div></div>`; return; }
     if (st.gate === "soon") { view.innerHTML = `<div class="pp-view pp-view-soon">${soonHTML()}</div>`; return; }
@@ -1217,7 +1294,7 @@
     let ps = null;
     view.addEventListener("pointerdown", (e) => {
       const box = e.target.closest && e.target.closest("#psScroll");
-      if (!box || e.pointerType === "mouse" || (e.button != null && e.button > 0) || e.target.closest(".ps-steps, .ps-rps, .ps-pn")) { ps = null; return; }
+      if (!box || e.pointerType === "mouse" || (e.button != null && e.button > 0) || e.target.closest(".ps-rps, .ps-dock, .ps-top, .ps-side")) { ps = null; return; }
       ps = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     view.addEventListener("pointerup", (e) => {
@@ -1298,6 +1375,8 @@
       else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps ? 0 : k); }
       else if (a === "psev") { e.stopPropagation(); openPosterEvidence(+el.dataset.s, el); }
       else if (a === "pspaper") { psPaper(+el.dataset.d); }
+      else if (a === "psjump") { psJump(+el.dataset.i); }
+      else if (a === "psjumpopen") { openSheet(el); }
       else if (a === "cmedia") { setMedia(el.dataset.v === "concept" ? "concept" : "fig1"); }
       else if (a === "czoom") { if (performance.now() - car.swipedAt < 400) return; const p = centerP(); if (p) openZoom(p, el.dataset.m === "concept" ? "concept" : "fig1", el); }
       else if (a === "ev" || a === "zoom") {
@@ -1328,6 +1407,12 @@
     root.addEventListener("hashchange", () => { closeOverlay(true); if (!openId()) st.fromList = false; render(); });
     document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", (e) => {
+      if (sheet) { // the jump sheet owns the keyboard: Esc closes it; arrows and digits never reach the poster behind it
+        if (e.key === "Escape") { e.preventDefault(); closeSheet(); }
+        else if (e.key === "Tab") { const f = [...sheet.el.querySelectorAll("button")]; if (f.length) { const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); } }
+        else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const f = [...sheet.el.querySelectorAll(".ps-sit")], i = f.indexOf(document.activeElement); if (f.length) { e.preventDefault(); f[mod(i + (e.key === "ArrowDown" ? 1 : -1), f.length)].focus(); } }
+        return;
+      }
       if (ovl) {
         const zm = ovl.el.querySelector(".pp-fzoom");
         if (e.key === "Escape") { e.preventDefault(); if (zm) { zm.remove(); return; } closeOverlay(); return; }
@@ -1356,6 +1441,8 @@
       else if (e.key === "ArrowLeft") document.querySelector('.pp-pn a[data-dir="prev"]')?.click();
       else if (e.key === "ArrowRight") document.querySelector('.pp-pn a[data-dir="next"]')?.click();
     });
+    view.addEventListener("scroll", (e) => { if (e.target && e.target.id === "psScroll") psSpyLater(); }, true);
+    view.addEventListener("scrollend", (e) => { if (e.target && e.target.id === "psScroll") { spyHold = 0; psSpy(); } }, true);
     root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
