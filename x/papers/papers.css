@@ -788,7 +788,7 @@ a.ps-ckr:hover { border-color: var(--line2); }
 .ps-ckv { white-space: nowrap; }
 @media (max-width: 720px) { .ps-s1 .ps-dom { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 599px) {
-  .ps-lb li { grid-template-columns: 16px minmax(0, 1fr) 44px; grid-template-areas: "rk nm lv" ". lt lt"; row-gap: 5px; }
+  .ps-lb li { grid-template-columns: 16px minmax(0, 1fr) minmax(44px, var(--lv, 44px)); grid-template-areas: "rk nm lv" ". lt lt"; row-gap: 5px; }
   .ps-rk { grid-area: rk; } .ps-nm { grid-area: nm; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; } .ps-nm small { display: inline; }
   .ps-lt { grid-area: lt; height: 16px; } .ps-lv { grid-area: lv; }
   .ps-head { padding-bottom: 12px; margin-bottom: 12px; }
@@ -873,3 +873,26 @@ a.ps-ckr:hover { border-color: var(--line2); }
 }
 .ps-ckc .ps-ckv { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; line-height: 1.35; }
 .ps-ckc .ps-pg { flex: none; }
+
+/* ===== overflow fixes: stat tiles sized from their own width + value length; bar value columns sized to content ===== */
+/* 4-up tile rows become 2x2 when the row itself is narrow (e.g. a half-width poster section on desktop) */
+.ps-tilewrap, .ps-blk { container-type: inline-size; }
+@container (max-width: 530px) {
+  .ps-tiles:not(.n-2):not(.n-3) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* each tile is a container; --vn = value width in digit units (set by papers.js). The value never wraps and
+   shrinks only as far as needed to stay inside the tile's padding; short values keep the full poster size. */
+.ps-tile { container-type: inline-size; min-width: 0; }
+.ps-tile b { --vn: 3; white-space: nowrap; max-width: 100%; font-size: min(clamp(26px, 2.6vw, 36px), calc(100cqi / (var(--vn) * 0.6))); }
+.ps-tile span, .ps-tile em.ps-tilepg { max-width: 100%; overflow-wrap: anywhere; }
+/* split bar: a small segment (<12%) used class "sm", which collides with the global modal overlay .sm { position: fixed; inset: 0 }
+   and pulled the segment out of the bar. Renamed to ps-sm. */
+.ps-stack i.ps-sm b { display: none; }
+/* plain horizontal bars: value column grows to fit values like $4465 instead of a fixed 28px */
+.ps-hbars li { grid-template-columns: minmax(96px, 38%) minmax(0, 1fr) minmax(28px, max-content); }
+.ps-hv { white-space: nowrap; }
+/* leaderboard value column on phones: keep the width computed from the longest value (--lv) */
+@media (max-width: 599px) {
+  .ps-lb li { grid-template-columns: 16px minmax(0, 1fr) minmax(44px, var(--lv, 44px)); }
+  .ps-lb.nonum li { grid-template-columns: minmax(0, 1fr) minmax(44px, var(--lv, 44px)); }
+}

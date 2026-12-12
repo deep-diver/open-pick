@@ -654,6 +654,20 @@
     return `<div class="ps-bt"><span>${esc(lt(b.title))}</span>${extra || ""}${pg}</div>`;
   }
   const capHTML = (p, b) => (b.cap ? `<p class="ps-cap">${esc(lt(b.cap))}${b.capPage ? " " + pgLink(p, b.capPage) : ""}</p>` : "");
+  // Stat-tile value width in "digit units": digits are tabular (~0.6em in the display font), so the CSS can size
+  // the value from the tile's own width (container query units) and keep wide values such as 445,000+ inside the card.
+  const TILE_EM = { " ": 0.25, ",": 0.3, ".": 0.3, ":": 0.3, "·": 0.36, "/": 0.4, "−": 0.5, "-": 0.4, "–": 0.55, "~": 0.6, "×": 0.6, "+": 0.62, "<": 0.62, ">": 0.62, "≤": 0.62, "≥": 0.62, "%": 0.8 };
+  function tileUnits(v) {
+    let u = 0;
+    for (const ch of String(v == null ? "" : v).trim()) {
+      if (/[0-9]/.test(ch)) u += 0.6;
+      else if (TILE_EM[ch] != null) u += TILE_EM[ch];
+      else if (/[A-Z]/.test(ch)) u += 0.72;
+      else if (/[a-z]/.test(ch)) u += 0.58;
+      else u += 0.95;
+    }
+    return Math.max(1, Math.ceil((u / 0.6) * 10) / 10);
+  }
   function blockHTML(p, P, b) {
     const t = T(), s = pst();
     switch (b.t) {
@@ -663,7 +677,7 @@
         return `${head}<ol class="ps-flow">${b.steps.map((x, i) => `<li class="ps-fl"><b>${esc(lt(x.a))}</b><small>${esc(lt(x.b))}</small>${i < 2 ? `<span class="ps-arr" aria-hidden="true"></span>` : ""}</li>`).join("")}</ol>`;
       }
       case "tiles": {
-        const tiles = `<div class="ps-tiles n-${b.items.length}">${b.items.map((x) => `<div class="ps-tile"><b>${esc(x.v)}</b><span>${esc(lt(x.l))}</span>${x.page ? `<em class="ps-tilepg">${pgLink(p, x.page)}</em>` : ""}</div>`).join("")}</div>`;
+        const tiles = `<div class="ps-tiles n-${b.items.length}">${b.items.map((x) => `<div class="ps-tile"><b style="--vn:${tileUnits(x.v)}">${esc(x.v)}</b><span>${esc(lt(x.l))}</span>${x.page ? `<em class="ps-tilepg">${pgLink(p, x.page)}</em>` : ""}</div>`).join("")}</div>`;
         if (b.title) return `<div class="ps-blk">${blockHead(p, b)}${tiles}</div>`;
         return `<div class="ps-tilewrap">${tiles}${b.page ? `<p class="ps-src">${pgLink(p, b.page)}</p>` : ""}</div>`;
       }
@@ -671,7 +685,7 @@
         const tot = b.segs.reduce((a, x) => a + x.n, 0);
         const pc = (x) => (x.n / tot) * 100;
         return `<div class="ps-blk">${blockHead(p, b)}
-          <div class="ps-stack" role="img" aria-label="${esc(b.segs.map((x) => `${lt(x.l)} ${x.n} (${pc(x).toFixed(1)}%)`).join(", "))}">${b.segs.map((x, i) => `<i class="sg-${i}${pc(x) < 12 ? " sm" : ""}" style="width:${pc(x).toFixed(2)}%"><b>${esc(x.n.toLocaleString("en-US"))}</b></i>`).join("")}</div>
+          <div class="ps-stack" role="img" aria-label="${esc(b.segs.map((x) => `${lt(x.l)} ${x.n} (${pc(x).toFixed(1)}%)`).join(", "))}">${b.segs.map((x, i) => `<i class="sg-${i}${pc(x) < 12 ? " ps-sm" : ""}" style="width:${pc(x).toFixed(2)}%"><b>${esc(x.n.toLocaleString("en-US"))}</b></i>`).join("")}</div>
           <div class="ps-leg">${b.segs.map((x, i) => `<span><i class="sg-${i}"></i>${esc(lt(x.l))} <b>${esc(x.n.toLocaleString("en-US"))}</b> · ${pc(x).toFixed(1)}%</span>`).join("")}</div>${capHTML(p, b)}</div>`;
       }
       case "bars": {
