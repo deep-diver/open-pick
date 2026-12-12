@@ -40,4 +40,5 @@ t("subscribers fire on change, unsubscribe works", () => {
 });
 t("list() only holds preview flags", () => { Flags.init(""); assert(Flags.list().every((f) => Flags.REGISTRY[f.name].stage === "preview")); });
 t("papers is a public flag: always on, never in the preview panel", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.papers.stage, "public"); assert.strictEqual(Flags.on("papers"), true); assert.ok(!Flags.list().some((f) => f.name === "papers")); });
+t("recipes is a preview flag: off for everyone, on only for an admin with the master switch, listed in the preview panel", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.recipes.stage, "preview"); assert.strictEqual(Flags.on("recipes"), false); Flags.setMaster(true); assert.strictEqual(Flags.on("recipes"), false); Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("recipes"), true); assert.ok(Flags.list().some((f) => f.name === "recipes" && f.ko && f.en && f.desc_ko && f.desc_en)); Flags.setFlag("recipes", false); assert.strictEqual(Flags.on("recipes"), false); });
 console.log("flags tests ok (" + n + ")");

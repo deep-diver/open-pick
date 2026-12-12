@@ -45,6 +45,13 @@
       ko: "논문 페이지", en: "Papers page",
       desc_ko: "/papers 에서 에이전틱 AI 연구 논문을 모아 봐. 홈 위쪽에 바로가기가 있어.",
       desc_en: "Agentic AI research papers at /papers, with a shortcut at the top of the home page."
+    },
+    // Recipes page (/recipes): agent-ready ML training & systems playbooks (when to use, knobs/traps to pin, verified numbers, checks, copyable agent brief)
+    "recipes": {
+      stage: "preview",
+      ko: "레시피 페이지", en: "Recipes page",
+      desc_ko: "/recipes 에서 코딩 에이전트에게 맡기는 ML 학습·서빙 레시피를 봐. 홈 위쪽에 바로가기가 생겨.",
+      desc_en: "Agent-ready ML training and serving recipes at /recipes, with a shortcut at the top of the home page."
     }
   };
 

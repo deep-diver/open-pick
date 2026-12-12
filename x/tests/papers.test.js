@@ -59,10 +59,10 @@ t("papers page has no preview gate: no Flags, no is_admin call, no coming-soon v
   assert.ok(!/Flags|is_admin|soonHTML|setGate|gate: "(wait|soon)"/.test(src), "papers.js has no gate");
   assert.ok(!/flags\.js/.test(html), "papers/index.html does not load flags.js");
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
-  const entry = app.slice(app.indexOf("function syncPapersEntry"), app.indexOf("// admin = a row in public.admins"));
+  const entry = app.slice(app.indexOf("function syncPapersEntry"), app.indexOf("// preview \"recipes\""));
   assert.ok(!entry.includes("Flags.") && entry.includes('href = "/papers/"') && !entry.includes("pp-e-dot"), "home /papers link shows for every visitor");
   assert.ok(!/ppEntryTip: "[^"]*(preview|프리뷰)/i.test(app), "no (preview) wording on the link");
-  assert.ok(/app\.css\?v=52/.test(home) && /flags\.js\?v=3/.test(home) && /app\.js\?v=55/.test(home) && /app\.css\?v=52/.test(html));
+  assert.ok(/app\.css\?v=53/.test(home) && /flags\.js\?v=4/.test(home) && /app\.js\?v=56/.test(home) && /app\.css\?v=53/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -547,7 +547,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app\.css\?v=52/.test(html) && /papers\.css\?v=30/.test(html) && /papers\.js\?v=28/.test(html));
+  assert.ok(/\/app\.css\?v=53/.test(html) && /papers\.css\?v=30/.test(html) && /papers\.js\?v=28/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
