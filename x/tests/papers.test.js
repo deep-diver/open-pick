@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=32/.test(html) && /papers.js\?v=31/.test(html));
+  assert.ok(/papers\.css\?v=33/.test(html) && /papers.js\?v=32/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -410,7 +410,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=31/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=32/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -547,7 +547,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=32/.test(html) && /papers.js\?v=31/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=33/.test(html) && /papers.js\?v=32/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
@@ -696,11 +696,26 @@ t("walkthrough controller wiring: Play/Pause in the dock (KO/EN labels, aria-pre
   assert.ok(/safeBottom: Math\.min\(br\.bottom, dr && dr\.height \? dr\.top : br\.bottom\) - 14/.test(src), "the safe zone ends above the dock");
   assert.ok(/psGo\(0\); else psGo\(k, bi\);/.test(src), "tapping a block jumps the spotlight to it");
   assert.ok(/e\.key === "p" \|\| e\.key === "P"/.test(src));
-  for (const k of [".ps-wk", ".ps-dsep", ".ps-wb-on", ".ps-poster[data-walk] .ps-wb:not(.ps-wb-on)", "@keyframes psWkBar", '.ps-poster[data-walk="hold"] .ps-wb-on::after { animation-play-state: paused; }']) assert.ok(css.includes(k), k);
+  for (const k of [".ps-wk", ".ps-dsep", ".ps-wb-on", '.ps-poster[data-walk][data-focus="1"] .ps-s1 .ps-wb:not(.ps-wb-on)', "@keyframes psWkBar", '.ps-poster[data-walk="hold"] .ps-wb-on::after { animation-play-state: paused; }']) assert.ok(css.includes(k), k);
   const wb = css.slice(css.indexOf(".ps-wb-on {"), css.indexOf(".ps-wb-on {") + 400);
   assert.ok(!/transform|font-size|font-weight|padding|margin/.test(wb), "spotlight never changes size: no reflow");
   assert.ok(/@media \(max-width: 959px\), \(max-height: 760px\) \{ \.ps-wk \{ width: 32px; height: 32px; \}/.test(css), "compact dock keeps 32px buttons (40px dock)");
   assert.ok(/prefers-reduced-motion: reduce\) \{\n  \.ps-wb \{[^\n]*\n  \.ps-wb-on::after \{ display: none; \}/.test(css));
+});
+
+t("walkthrough flash fix: a step never strips .ps-wb from blocks that stay, sibling dimming is scoped to the lit section, entering a section snaps its non-lit blocks to .62, pace-bar restart never drops the dimming", () => {
+  const src = readX("papers", "papers.js"), css = readX("papers", "papers.css");
+  const set = src.slice(src.indexOf("function walkSet(s, b, scroll)"), src.indexOf("function walkTop(scroll)"));
+  assert.ok(!/walkUnpaint\(post\)/.test(set), "walkSet no longer clears every block before repainting");
+  assert.ok(/const entering = wk\.s !== s;\s*wk\.s = s;/.test(set), "entering = section changed (read before wk.s is updated)");
+  const paint = src.slice(src.indexOf("function walkPaintBlocks("), src.indexOf("// light section s / block b"));
+  assert.ok(/const keep = new Set\(map\.flat\(2\)\)/.test(paint), "every section's top-level blocks keep .ps-wb while walking");
+  assert.ok(/if \(!keep\.has\(el\)\)/.test(paint), "only blocks outside the poster map are unpainted");
+  assert.ok(/ps-wb-snap/.test(paint) && /void post\.offsetWidth/.test(paint), "snap + bar restart reflow happen with all .ps-wb in place");
+  assert.ok(!/void el\.offsetWidth; el\.classList\.add\("ps-wb-on"\)/.test(src), "no reflow between stripping and re-adding block classes");
+  assert.ok(css.includes(".ps-wb.ps-wb-snap { transition: none; }") && css.includes(".ps-wb-on.ps-wb-re::after { animation: none; }"));
+  assert.ok(!/\.ps-poster\[data-walk\] \.ps-wb:not\(\.ps-wb-on\) \{/.test(css), "non-lit sections' blocks are not dimmed twice");
+  for (const n of [1, 2, 3, 4]) assert.ok(css.includes('.ps-poster[data-walk][data-focus="' + n + '"] .ps-s' + n + ' .ps-wb:not(.ps-wb-on)'), "scoped dimming " + n);
 });
 
 console.log(`papers: ${n} tests passed`);

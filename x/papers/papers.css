@@ -1113,7 +1113,9 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
 .ps-poster[data-walk][data-focus="3"] .ps-sec:not([data-step="3"]), .ps-poster[data-walk][data-focus="4"] .ps-sec:not([data-step="4"]) { opacity: .5; }
 /* top-level blocks of the lit section: siblings subdued, the active one ringed (outline + halo: no size change, no reflow) with brighter ink */
 .ps-wb { position: relative; border-radius: 14px; transition: opacity .32s ease, outline-color .32s ease, box-shadow .32s ease, background-color .32s ease, color .32s ease; outline: 1.5px solid transparent; outline-offset: 6px; }
-.ps-poster[data-walk] .ps-wb:not(.ps-wb-on) { opacity: .62; }
+/* non-lit blocks are subdued only inside the lit section; blocks of the other sections keep opacity 1 and ride their section's own .5 fade */
+.ps-poster[data-walk][data-focus="1"] .ps-s1 .ps-wb:not(.ps-wb-on), .ps-poster[data-walk][data-focus="2"] .ps-s2 .ps-wb:not(.ps-wb-on),
+.ps-poster[data-walk][data-focus="3"] .ps-s3 .ps-wb:not(.ps-wb-on), .ps-poster[data-walk][data-focus="4"] .ps-s4 .ps-wb:not(.ps-wb-on) { opacity: .62; }
 .ps-wb-on { z-index: 1; opacity: 1; outline-color: rgba(143, 152, 255, .9); background-color: rgba(143, 152, 255, .08); box-shadow: 0 0 0 6px rgba(143, 152, 255, .08), 0 22px 44px -26px rgba(143, 152, 255, .85); color: var(--ink); }
 .ps-blk.ps-wb, .ps-claims > li.ps-wb, .ps-two > .ps-wb.ps-blk { outline-offset: 2px; }
 .ps-blk.ps-wb-on, .ps-claims > li.ps-wb-on { border-color: rgba(143, 152, 255, .55); background-color: rgba(143, 152, 255, .1); box-shadow: 0 0 0 2px rgba(143, 152, 255, .1), 0 22px 44px -26px rgba(143, 152, 255, .85); }
@@ -1125,6 +1127,8 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
 .ps-blk.ps-wb-on::after, .ps-claims > li.ps-wb-on::after { bottom: 3px; }
 .ps-poster[data-walk="hold"] .ps-wb-on::after { animation-play-state: paused; }
 .ps-poster[data-walk="pause"] .ps-wb-on::after { display: none; }
+.ps-wb-on.ps-wb-re::after { animation: none; }
+.ps-wb.ps-wb-snap { transition: none; }
 @keyframes psWkBar { to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .ps-wb { transition: opacity .2s linear, outline-color .2s linear; }

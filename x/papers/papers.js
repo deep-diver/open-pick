@@ -1178,8 +1178,32 @@
   }
   function walkUnpaint(post) {
     if (!post) return;
-    post.querySelectorAll(".ps-wb").forEach((el) => { el.classList.remove("ps-wb", "ps-wb-on"); el.style.removeProperty("--wk-ms"); });
+    post.querySelectorAll(".ps-wb").forEach((el) => { el.classList.remove("ps-wb", "ps-wb-on", "ps-wb-re"); el.style.removeProperty("--wk-ms"); });
     delete post.dataset.walk;
+  }
+  // Paint the step in one synchronous pass and never strip a block that stays in the lit section: walkUnpaint() used to remove .ps-wb
+  // from every block and the forced reflow for the pace bar ran before the later siblings got .ps-wb back, so those siblings were
+  // committed at opacity 1 and then faded to .62 - a visible flash right before the target block lit up.
+  function walkPaintBlocks(post, map, s, b, ms, entering) {
+    // every top-level block of every section carries .ps-wb while the walk is on (CSS dims the non-lit ones only inside the lit section),
+    // so a section that becomes lit already has its blocks dimmed instead of starting bright and fading
+    const keep = new Set(map.flat(2)), on = new Set(map[s][b]), again = [];
+    post.querySelectorAll(".ps-wb").forEach((el) => { if (!keep.has(el)) { el.classList.remove("ps-wb", "ps-wb-on", "ps-wb-re"); el.style.removeProperty("--wk-ms"); } });
+    keep.forEach((el) => {
+      el.classList.add("ps-wb");
+      if (on.has(el)) {
+        el.style.setProperty("--wk-ms", ms + "ms");
+        if (el.classList.contains("ps-wb-on")) again.push(el); else { el.classList.remove("ps-wb-re"); el.classList.add("ps-wb-on"); }
+      } else { el.classList.remove("ps-wb-on", "ps-wb-re"); el.style.removeProperty("--wk-ms"); }
+    });
+    const snap = entering ? map[s].flat().filter((el) => !on.has(el)) : [];
+    if (snap.length) snap.forEach((el) => el.classList.add("ps-wb-snap"));
+    if (again.length) again.forEach((el) => el.classList.add("ps-wb-re")); // same block lit again (a dialog closed): restart only its pace bar
+    if (again.length || snap.length) {
+      void post.offsetWidth; // commit the snapped .62 / the cleared bar while every sibling keeps its dimming
+      snap.forEach((el) => el.classList.remove("ps-wb-snap"));
+      again.forEach((el) => el.classList.remove("ps-wb-re"));
+    }
   }
   // light section s / block b: the section is spotlighted (others soften), the block gets the accent ring and brighter ink, siblings are subdued
   function walkSet(s, b, scroll) {
@@ -1187,13 +1211,16 @@
     const map = walkMap(post);
     if (!map[s] || !map[s].length) { walkTop(scroll); return; }
     b = Math.min(Math.max(0, b | 0), map[s].length - 1);
+    // entering a section from the top or from another section: its non-lit blocks are still at opacity 1 (their section was only
+    // dimmed as a whole). Snap them to .62 before the section brightens, otherwise they swell to ~.74 effective opacity mid-transition.
+    const entering = wk.s !== s;
     wk.s = s; wk.b = b; wk.id = post.dataset.id || wk.id;
     st.ps = s + 1; st.spy = 0; spyHold = 0;
-    walkUnpaint(post);
+    // no full unpaint here: blocks that stay in the lit section keep their .ps-wb (and their dimming) across the step
     post.dataset.walk = wk.run ? "run" : "pause";
     psPaint(false);
     const ms = walkDwell(walkTextLen(map[s][b]));
-    map[s].forEach((g, i) => g.forEach((el) => { el.classList.add("ps-wb"); if (i === b) { el.style.setProperty("--wk-ms", ms + "ms"); void el.offsetWidth; el.classList.add("ps-wb-on"); } }));
+    walkPaintBlocks(post, map, s, b, ms, entering);
     const moved = scroll ? walkScrollTo(post, s, map[s][b], b === 0) : false;
     walkArm(ms + (moved && !reduced() ? WALK.scrollPad : 0));
   }
