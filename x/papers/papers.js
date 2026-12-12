@@ -2048,9 +2048,16 @@
     }).catch((e) => { clientP = null; throw e; });
     return clientP;
   }
+  // /papers stays public. The shared Flags (x/flags.js) are only read for the brand switcher: an admin with the "recipes" preview on also gets Recipes in the menu.
+  const FL = root.Flags;
+  async function adminHint(user) {
+    if (!FL) return;
+    if (!user) { FL.setAdmin(false); return; }
+    try { const r = await sy.client.rpc("is_admin"); if (!r.error && sy.user && sy.user.id === user.id) FL.setAdmin(r.data === true, user.id); } catch (e) { /* offline: keep this browser's cached answer */ }
+  }
   function onSession(user) {
-    if (user) { if (!sy.user || sy.user.id !== user.id) syStart(sy.client, user); else sy.user = user; }
-    else if (sy.user) syStop();
+    if (user) { if (!sy.user || sy.user.id !== user.id) { syStart(sy.client, user); adminHint(user); } else sy.user = user; }
+    else { if (sy.user) syStop(); adminHint(null); }
     hdrPaint();
   }
   async function hdrSignIn(provider) {
@@ -2110,7 +2117,7 @@
   async function verify(codeBack) {
     let hasSession = false;
     try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
-    if (!hasSession && !codeBack) return;
+    if (!hasSession && !codeBack) { if (FL) FL.setAdmin(false); return; } // signed out: drop a stale admin hint from an earlier session
     try {
       const c = await ensureClient(); // detectSessionInUrl exchanges the login code
       const { data } = await c.auth.getSession();
@@ -2237,6 +2244,7 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }
   function start() {
+    if (FL) FL.init();
     applyLang();
     wire();
     hdrWire();

@@ -1,0 +1,120 @@
+/* open-pick: brand section switcher (X / Papers / Recipes), shared by /, /papers/ and /recipes/.
+ *
+ * Markup lives in each page's header:  <div class="brand brand-sw" id="brandSw" data-section="x|papers|recipes"> ... <button id="brandSwBtn"> ...
+ * This script turns the section pill into a dropdown (role="menu") with the sections the visitor may see:
+ *   X and Papers are public; Recipes is a preview section, listed only while Flags.on("recipes") (admin + master switch + flag).
+ * The language comes from <html lang> (every page already keeps it in sync with the KO/EN toggle), so the menu follows it live.
+ * Pure helpers (SECTIONS, items) work in node for the unit tests; the DOM part runs only in a browser. */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory(null);
+  else root.NavSwitch = factory(root);
+})(typeof self !== "undefined" ? self : this, function (root) {
+  "use strict";
+  var SECTIONS = [
+    { id: "x", href: "/", label: "X", ko: "AI 실사용 사례", en: "AI use cases on X" },
+    { id: "papers", href: "/papers/", label: "Papers", ko: "에이전틱 AI 논문", en: "Agentic AI papers" },
+    { id: "recipes", href: "/recipes/", label: "Recipes", ko: "에이전트용 학습·시스템 레시피", en: "Agent-ready ML recipes", flag: "recipes", preview: true }
+  ];
+  var UI = {
+    ko: { aria: "섹션 전환", menu: "open-pick 섹션", preview: "프리뷰", home: "open-pick 홈" },
+    en: { aria: "Switch section", menu: "open-pick sections", preview: "Preview", home: "open-pick home" }
+  };
+  function langOf(l) { return l === "en" ? "en" : "ko"; }
+  // the entries the menu shows for a page: flagOn(name) says whether a preview flag is on
+  function items(active, lang, flagOn) {
+    var L = langOf(lang), on = typeof flagOn === "function" ? flagOn : function () { return false; };
+    return SECTIONS.filter(function (s) { return !s.flag || on(s.flag) === true; }).map(function (s) {
+      return { id: s.id, href: s.href, label: s.label, sub: s[L], active: s.id === active, preview: !!s.preview, previewLabel: s.preview ? UI[L].preview : "" };
+    });
+  }
+  var api = { SECTIONS: SECTIONS, UI: UI, items: items };
+  if (!root || !root.document) return api;
+
+  var doc = root.document, box, btn, menu, active = "x", isOpen = false;
+  function lang() { return langOf(doc.documentElement.lang); }
+  function flagOn(n) { try { return !!(root.Flags && root.Flags.on(n)); } catch (e) { return false; } }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function secOf(id) { for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return SECTIONS[i]; return SECTIONS[0]; }
+
+  function labels() {
+    var L = lang(), s = secOf(active), t = btn.querySelector(".bx-t");
+    if (t) t.textContent = s.label;
+    btn.setAttribute("aria-label", UI[L].aria + ": " + s.label);
+    var h = box.querySelector(".brand-home"); if (h) h.setAttribute("aria-label", UI[L].home);
+    if (menu) menu.setAttribute("aria-label", UI[L].menu);
+  }
+  function render() {
+    var L = lang();
+    menu.innerHTML = items(active, L, flagOn).map(function (it) {
+      return '<a class="bs-it' + (it.active ? " on" : "") + '" role="menuitem" href="' + it.href + '"' + (it.active ? ' aria-current="page"' : "") + ' data-sec="' + it.id + '">' +
+        '<span class="bs-t"><b>' + esc(it.label) + (it.preview ? '<em class="bs-pv"><i aria-hidden="true"></i>' + esc(it.previewLabel) + "</em>" : "") + "</b><small>" + esc(it.sub) + "</small></span>" +
+        '<span class="bs-ck" aria-hidden="true">' + (it.active ? "✓" : "") + "</span></a>";
+    }).join("");
+  }
+  function place() {
+    if (!isOpen) return;
+    var r = btn.getBoundingClientRect(), vw = doc.documentElement.clientWidth, w = menu.offsetWidth || 300;
+    var left = Math.max(8, Math.min(r.left, vw - w - 8));
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(r.bottom + 8) + "px";
+  }
+  function open(focusLast) {
+    if (isOpen) return;
+    render(); labels();
+    menu.hidden = false; isOpen = true;
+    btn.setAttribute("aria-expanded", "true"); box.classList.add("open");
+    place();
+    var its = menu.querySelectorAll(".bs-it"), cur = menu.querySelector(".bs-it.on");
+    var target = focusLast ? its[its.length - 1] : (cur || its[0]);
+    if (target) target.focus({ preventScroll: true });
+  }
+  function close(refocus) {
+    if (!isOpen) return;
+    isOpen = false; menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false"); box.classList.remove("open");
+    if (refocus) btn.focus({ preventScroll: true });
+  }
+  function move(d) {
+    var its = Array.prototype.slice.call(menu.querySelectorAll(".bs-it")); if (!its.length) return;
+    var i = its.indexOf(doc.activeElement);
+    its[(i < 0 ? (d > 0 ? 0 : its.length - 1) : (i + d + its.length) % its.length)].focus({ preventScroll: true });
+  }
+  function init() {
+    box = doc.getElementById("brandSw"); btn = doc.getElementById("brandSwBtn");
+    if (!box || !btn || btn.dataset.nsBound) return;
+    btn.dataset.nsBound = "1";
+    active = box.getAttribute("data-section") || "x";
+    menu = doc.createElement("div");
+    menu.id = "brandSwMenu"; menu.className = "bs-menu"; menu.setAttribute("role", "menu"); menu.hidden = true;
+    btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", "brandSwMenu");
+    doc.body.appendChild(menu);
+    labels();
+    btn.addEventListener("click", function (e) { e.preventDefault(); if (isOpen) close(false); else open(false); });
+    btn.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (isOpen) move(e.key === "ArrowDown" ? 1 : -1); else open(e.key === "ArrowUp"); }
+    });
+    menu.addEventListener("click", function (e) {
+      var a = e.target.closest ? e.target.closest(".bs-it") : null; if (!a) return;
+      if (a.classList.contains("on")) { e.preventDefault(); close(true); } else close(false); // another section: let the link navigate
+    });
+    // while the menu is open it owns Esc, the arrows, Home/End and Tab (capture + stopImmediate: the page behind must not also react)
+    doc.addEventListener("keydown", function (e) {
+      if (!isOpen) return;
+      var k = e.key;
+      if (k === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(true); }
+      else if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); move(k === "ArrowDown" ? 1 : -1); }
+      else if (k === "Home" || k === "End") { e.preventDefault(); e.stopImmediatePropagation(); var its = menu.querySelectorAll(".bs-it"); if (its.length) its[k === "Home" ? 0 : its.length - 1].focus({ preventScroll: true }); }
+      else if (k === "Tab") close(false);
+    }, true);
+    doc.addEventListener("pointerdown", function (e) { if (isOpen && !menu.contains(e.target) && !btn.contains(e.target)) close(false); }, true);
+    root.addEventListener("resize", place);
+    root.addEventListener("scroll", place, true);
+    root.addEventListener("pagehide", function () { close(false); });
+    // the language toggle of each page sets <html lang>; flag changes (sign-in, master switch) rebuild the entries
+    new root.MutationObserver(function () { labels(); if (isOpen) { render(); place(); } }).observe(doc.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    if (root.Flags && root.Flags.subscribe) root.Flags.subscribe(function () { if (isOpen) { render(); place(); } });
+  }
+  api.init = init; api.open = open; api.close = close; api.isOpen = function () { return isOpen; };
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", init); else init();
+  return api;
+});

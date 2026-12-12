@@ -67,7 +67,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@500;700&display=swap" />
-  <link rel="stylesheet" href="app.css?v=53" />
+  <link rel="stylesheet" href="app.css?v=54" />
   <link rel="stylesheet" href="reco.css?v=1" />
   <link rel="stylesheet" href="make.css?v=4" />
   <script>
@@ -98,7 +98,7 @@
   </div>
   <header class="hero" id="hero">
     <div class="hero-top">
-      <a class="brand" href="../"><span class="logo" aria-hidden="true"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span></a>
+      <div class="brand brand-sw" id="brandSw" data-section="x"><a class="brand-home" href="/" aria-label="open-pick"><span class="logo" aria-hidden="true"><i></i></span><span class="bname">open-pick</span></a><span class="bslash">/</span><button type="button" class="bx bx-btn" id="brandSwBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="brandSwMenu" aria-label="섹션 전환: X"><span class="bx-t">X</span><svg class="bx-chev" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button></div>
       <div class="top-right">
         <a class="bmc-btn" id="bmcBtn" href="https://buymeacoffee.com/chansung" target="_blank" rel="noopener" aria-label="커피 한 잔 사주기" title="커피 한 잔 사주기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.5h12v5.2a4.8 4.8 0 0 1-4.8 4.8H9.3a4.8 4.8 0 0 1-4.8-4.8z"/><path d="M16.5 11h1.3a2.4 2.4 0 0 1 0 4.8h-1.6"/><path class="steam" d="M8.3 6.6c-.6-.8.6-1.4 0-2.3M12 6.6c-.6-.8.6-1.4 0-2.3"/></svg><span class="bmc-t">커피 한 잔</span></a>
         <button type="button" class="sync-btn" id="syncBtn" aria-haspopup="dialog"><span class="sb-t">Sync</span></button>
@@ -156,6 +156,7 @@
   <script src="card.js?v=18"></script>
   <script src="make.js?v=1"></script>
   <script src="flags.js?v=4"></script>
-  <script src="app.js?v=56"></script>
+  <script src="nav-switch.js?v=1"></script>
+  <script src="app.js?v=57"></script>
 </body>
 </html>

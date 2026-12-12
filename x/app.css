@@ -960,12 +960,6 @@ html.gd-lock { overflow: hidden; scrollbar-gutter: stable; }
 .pp-entry .pp-e-ic { width: 14px; height: 14px; flex: none; }
 @media (min-width: 1150px) { .pp-entry { height: 32px; font-size: 13.5px; margin-left: auto; margin-right: 0; } .pp-entry + .next-upd { margin-left: 8px; } }
 .nu-row .mk-findpill + .pp-entry { margin-left: auto; }
-/* preview "recipes" shortcut (admins with the flag on): right after the Papers pill, with the yellow preview dot */
-.pp-entry .pp-e-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
-.rc-entry { background: rgba(255, 191, 94, .12); border-color: rgba(255, 191, 94, .45); }
-.rc-entry:hover { background: rgba(255, 191, 94, .22); border-color: rgba(255, 191, 94, .7); }
-.pp-entry + .rc-entry, .nu-row .mk-findpill + .pp-entry + .rc-entry { margin-left: 6px; }
-@media (min-width: 1150px) { .pp-entry + .rc-entry { margin-left: 8px; } }
 .pv-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 12px 14px; border-radius: 14px; text-decoration: none; font-weight: 700; color: var(--ink); background: rgba(143, 152, 255, .14); border: 1px solid rgba(143, 152, 255, .4); }
 .pv-link:hover { background: rgba(143, 152, 255, .22); }
 
@@ -1263,7 +1257,7 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
 .pv-none { margin: 12px 0 10px; font-size: 14px; color: var(--ink2); }
 .sync-btn.pv-on { box-shadow: 0 0 0 2px rgba(143, 152, 255, .75); }
 .pv-pip { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; line-height: 1; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); border: 2px solid #0e0e18; box-sizing: content-box; }
-.pv-mark { position: fixed; z-index: 90; top: 0; left: 50%; transform: translateX(-50%); padding: 2px 12px 3px; border-radius: 0 0 10px 10px; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); pointer-events: none; }
+.pv-mark { position: fixed; z-index: 90; top: 0; left: 50%; transform: translateX(-50%); padding: 1px 12px 2px; line-height: 1.2; border-radius: 0 0 10px 10px; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #1a1030; background: linear-gradient(120deg, #8f98ff, #ff5fa2); pointer-events: none; }
 
 /* ======================================================================
    carousel: smooth slide between cards
@@ -1401,3 +1395,34 @@ body.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12p
   .car-text .car-stats .st span { font-size: 12px; white-space: nowrap; word-break: keep-all; }
   .car-text .car-stats .st-asof { display: none; }
 }
+
+/* the demo preview strip (fixed, top centre) never touches the header: while it shows, the header starts below it */
+body.flag-preview-badge-demo .hero { padding-top: 24px; }
+
+/* ---------- brand section switcher: open-pick [X ▾] / [Papers ▾] / [Recipes ▾] (x/nav-switch.js) ---------- */
+.brand-sw { position: relative; }
+.brand-home { display: inline-flex; align-items: center; gap: inherit; color: inherit; text-decoration: none; }
+.bx-btn { display: inline-flex; align-items: center; gap: 4px; border: 0; cursor: pointer; font: inherit; font-weight: 800; letter-spacing: inherit; line-height: 1.35; padding: 0 6px 0 9px; transition: transform .18s var(--spring, ease), box-shadow .2s, filter .2s; box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+.bx-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px -6px rgba(255, 255, 255, .45); }
+.bx-btn:active { transform: translateY(0) scale(.97); }
+.bx-btn:focus-visible { outline: 2px solid #8f98ff; outline-offset: 3px; }
+.bx-chev { width: .62em; height: .62em; flex: none; opacity: .72; transition: transform .22s ease; }
+.brand-sw.open .bx-chev { transform: rotate(180deg); opacity: 1; }
+.brand-sw[data-section="papers"] .bx-btn { background: linear-gradient(120deg, #cdd2ff, #8f98ff); color: #0d0d22; padding: 1px 6px 1px 9px; }
+.brand-sw[data-section="papers"] .bx-btn:hover { box-shadow: 0 6px 18px -6px rgba(143, 152, 255, .8); }
+.brand-sw[data-section="recipes"] .bx-btn { background: linear-gradient(120deg, #ffe7a8, #ffb547); color: #231600; padding: 1px 6px 1px 9px; }
+.brand-sw[data-section="recipes"] .bx-btn:hover { box-shadow: 0 6px 18px -6px rgba(255, 181, 71, .8); }
+.bs-menu { position: fixed; z-index: 120; top: 0; left: 0; width: min(330px, calc(100vw - 16px)); padding: 6px; border-radius: 22px; font-size: 16px; line-height: 1.4; letter-spacing: -0.01em; background: rgba(18, 18, 30, .66); -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6); border: 1px solid var(--line2); box-shadow: 0 26px 60px -14px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .08); transform-origin: 18px -6px; animation: bsIn .16s ease-out; }
+.bs-menu[hidden] { display: none; }
+@keyframes bsIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+.bs-it { display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 14px; border-radius: 16px; color: var(--ink); text-decoration: none; font-family: var(--f-sans); -webkit-tap-highlight-color: transparent; }
+.bs-it:hover, .bs-it:focus-visible { background: rgba(255, 255, 255, .09); outline: none; }
+.bs-it:focus-visible { box-shadow: inset 0 0 0 2px rgba(143, 152, 255, .85); }
+.bs-it.on { background: rgba(143, 152, 255, .17); }
+.bs-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.bs-t b { display: flex; align-items: center; gap: 8px; font-family: var(--f-disp); font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.bs-t small { font-size: 13.5px; line-height: 1.35; color: var(--ink2); word-break: keep-all; }
+.bs-ck { width: 22px; flex: none; text-align: center; font-size: 17px; font-weight: 800; color: #b9c0ff; }
+.bs-pv { display: inline-flex; align-items: center; gap: 5px; font-family: var(--f-sans); font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0; padding: 2px 8px 2px 6px; border-radius: 99px; color: var(--warn); background: rgba(255, 181, 71, .14); border: 1px solid rgba(255, 181, 71, .42); }
+.bs-pv i { width: 6px; height: 6px; border-radius: 50%; background: #ffd34d; box-shadow: 0 0 6px rgba(255, 211, 77, .9); }
+@media (prefers-reduced-motion: reduce) { .bs-menu { animation: none; } .bx-btn, .bx-chev { transition: none; } }

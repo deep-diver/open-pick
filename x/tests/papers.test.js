@@ -53,16 +53,17 @@ t("papers is public: on for everyone (signed out, no admin, no master switch), n
   assert.ok(!Flags.list().some((f) => f.name === "papers"));
   Flags._reset();
 });
-t("papers page has no preview gate: no Flags, no is_admin call, no coming-soon view, public poster PNG url is cache-busted; home entry is not flag-gated", () => {
+t("papers page has no preview gate: no coming-soon view, nothing waits on Flags or is_admin (they only feed the brand switcher), public poster PNG url is cache-busted; home entry is not flag-gated", () => {
   const fs = require("fs"), path = require("path"), rd = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const src = rd("papers/papers.js"), html = rd("papers/index.html"), app = rd("app.js"), home = rd("index.html");
-  assert.ok(!/Flags|is_admin|soonHTML|setGate|gate: "(wait|soon)"/.test(src), "papers.js has no gate");
-  assert.ok(!/flags\.js/.test(html), "papers/index.html does not load flags.js");
+  assert.ok(!/soonHTML|setGate|gate: "(wait|soon)"|Flags\.on\(|data-gate/.test(src), "papers.js has no gate and never branches on a preview flag");
+  assert.ok(/Flags\.isAdmin|FL\.setAdmin/.test(src) && !/Flags\.on|FL\.on\(/.test(src), "papers.js only keeps the admin hint fresh for the brand switcher");
+  assert.ok(/flags\.js\?v=4/.test(html) && /nav-switch\.js\?v=1/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   const entry = app.slice(app.indexOf("function syncPapersEntry"), app.indexOf("// preview \"recipes\""));
   assert.ok(!entry.includes("Flags.") && entry.includes('href = "/papers/"') && !entry.includes("pp-e-dot"), "home /papers link shows for every visitor");
   assert.ok(!/ppEntryTip: "[^"]*(preview|프리뷰)/i.test(app), "no (preview) wording on the link");
-  assert.ok(/app\.css\?v=53/.test(home) && /flags\.js\?v=4/.test(home) && /app\.js\?v=56/.test(home) && /app\.css\?v=53/.test(html));
+  assert.ok(/app\.css\?v=54/.test(home) && /flags\.js\?v=4/.test(home) && /app\.js\?v=57/.test(home) && /app\.css\?v=54/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -310,7 +311,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=30/.test(html) && /papers\.js\?v=28/.test(html));
+  assert.ok(/papers\.css\?v=31/.test(html) && /papers\.js\?v=29/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -410,7 +411,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers\.js\?v=28/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers\.js\?v=29/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -547,7 +548,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app\.css\?v=53/.test(html) && /papers\.css\?v=30/.test(html) && /papers\.js\?v=28/.test(html));
+  assert.ok(/\/app\.css\?v=54/.test(html) && /papers\.css\?v=31/.test(html) && /papers\.js\?v=29/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");

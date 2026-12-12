@@ -4,7 +4,7 @@
 .rc-top .hero-top { margin-bottom: 18px; }
 .rc-top .top-right > * { pointer-events: auto; }
 .rc-top .top-right { flex-wrap: nowrap; }
-.rc-bx { font-size: .82em; padding: 1px 9px; letter-spacing: -0.01em; }
+.rc-bx { font-size: .82em; letter-spacing: -0.01em; }
 .rc-i { width: 18px; height: 18px; flex: none; display: block; }
 .rc-home { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 14px 0 9px; border-radius: 999px; text-decoration: none; font-size: 14.5px; font-weight: 600; color: var(--ink2); background: rgba(14, 14, 24, .7); border: 1px solid var(--line); transition: color .2s, border-color .2s; }
 .rc-home:hover { color: var(--ink); border-color: var(--line2); }
