@@ -839,6 +839,12 @@
     $("#view").addEventListener("pointerup", onUp);
     $("#view").addEventListener("pointercancel", onCancel);
     $("#view").addEventListener("pointerleave", onCancel);
+    $("#view").addEventListener("touchstart", onTouchStart, { passive: true });
+    $("#view").addEventListener("touchmove", onTouchMove, { passive: false });
+    $("#view").addEventListener("touchend", onTouchEnd);
+    $("#view").addEventListener("touchcancel", onTouchCancel);
+    // the click that ends a horizontal swipe never triggers a card action (like, save, share, ...)
+    $("#view").addEventListener("click", (e) => { if (tsw.swiped && e.target.closest && e.target.closest(".car-card")) { e.preventDefault(); e.stopPropagation(); } }, true);
     $("#view").addEventListener("contextmenu", (e) => { if (e.target.closest(".car-card")) e.preventDefault(); });
   }
 
@@ -1875,12 +1881,14 @@
     if (e.target.id === "catSel") { ui.board.cat = e.target.value; render(); }
   }
   function onDown(e) {
+    if (e.pointerType === "touch") return; // touch swipes are handled by the touch listeners below
     const card = e.target.closest(".car-card");
     if (!card || e.target.closest("button, a")) return;
     car.swipe = { x: e.clientX, y: e.clientY, t: Date.now() };
     car.holding = true;
   }
   function onUp(e) {
+    if (e.pointerType === "touch") return;
     if (!car.swipe) return;
     const s = car.swipe;
     car.swipe = null;
@@ -1894,6 +1902,107 @@
     }
   }
   function onCancel() { if (car.swipe) { car.swipe = null; car.holding = false; } }
+
+  // ---------- horizontal touch swipe on the carousel card (phones, foldables, tablets) ----------
+  // touchstart / touchmove / touchend / touchcancel, one finger only. Once the finger has moved ~11px the gesture is
+  // locked: mostly vertical -> the page scrolls as usual; clearly horizontal -> the card follows the finger a little,
+  // and on release a swipe past 48px (or a quick flick) calls goNext / goPrev, the same as the arrows and ← →.
+  const tsw = { s: null, swiped: false };
+  const TSW_LOCK = 11, TSW_DIST = 48, TSW_FLICK = 32;
+  function tswBlocked() {
+    return ui.mode !== "carousel" || !!ui.openId || guide.open || lb.open || shareUI.open || syncUI.open || ui.settingsOpen || !!(window.OPMake && window.OPMake.isOpen());
+  }
+  // an inner box that can still scroll sideways in the swipe direction keeps the gesture (dx < 0: finger moves left)
+  function tswInnerScrolls(target, card, dx) {
+    for (let el = target; el && el !== card && el.nodeType === 1; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        const ox = getComputedStyle(el).overflowX;
+        if (ox === "auto" || ox === "scroll") {
+          const max = el.scrollWidth - el.clientWidth;
+          if (dx < 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 1) return true;
+        }
+      }
+    }
+    return false;
+  }
+  function tswClear(card, animate) {
+    if (!card) return;
+    if (animate && card.isConnected && motionOK()) {
+      card.style.transition = "translate .2s cubic-bezier(.2,.8,.2,1), opacity .2s ease";
+      card.style.translate = ""; card.style.opacity = "";
+      clearTimeout(card._tswT);
+      card._tswT = setTimeout(() => { card.style.transition = ""; card.style.translate = ""; card.style.opacity = ""; }, 240);
+    } else {
+      clearTimeout(card._tswT);
+      card.style.transition = ""; card.style.translate = ""; card.style.opacity = "";
+    }
+  }
+  function tswAbort() {
+    const s = tsw.s; tsw.s = null;
+    if (!s) return;
+    car.holding = false;
+    if (s.moved) tswClear(s.card, true);
+  }
+  function onTouchStart(e) {
+    if (tsw.s) { tswAbort(); return; } // a second finger (pinch) ends the gesture
+    if (e.touches.length !== 1 || tswBlocked()) return;
+    const t = e.target;
+    const card = t.closest && t.closest("#card");
+    if (!card || (t.closest && t.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']"))) return;
+    const p = e.touches[0];
+    tsw.s = { id: p.identifier, x: p.clientX, y: p.clientY, t: performance.now(), card, target: t, lock: "", moved: false };
+    car.holding = true; // press and hold pauses auto-advance, as before
+  }
+  function onTouchMove(e) {
+    const s = tsw.s;
+    if (!s) return;
+    if (e.touches.length !== 1) { tswAbort(); return; }
+    const p = e.touches[0];
+    if (p.identifier !== s.id) return;
+    const dx = p.clientX - s.x, dy = p.clientY - s.y;
+    if (!s.lock) {
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      if (Math.max(ax, ay) < TSW_LOCK) return;
+      if (ay >= ax) s.lock = "v";
+      else if (ax > ay * 1.25) s.lock = tswInnerScrolls(s.target, s.card, dx) ? "inner" : "h";
+      else if (Math.max(ax, ay) > 26) s.lock = "v"; // diagonal: leave it to the page
+      else return;
+    }
+    if (s.lock !== "h") return;
+    if (e.cancelable) e.preventDefault();
+    const card = s.card;
+    if (!card.isConnected) return;
+    if (!s.moved) { clearTimeout(card._tswT); card.style.transition = ""; }
+    s.moved = true;
+    const follow = Math.max(-64, Math.min(64, dx * 0.32));
+    card.style.translate = `${follow.toFixed(1)}px 0`;
+    card.style.opacity = String(1 - Math.min(0.16, Math.abs(dx) / 1000));
+  }
+  function onTouchEnd(e) {
+    const s = tsw.s;
+    if (!s) return;
+    tsw.s = null;
+    car.holding = false;
+    const p = [...e.changedTouches].find((c) => c.identifier === s.id) || e.changedTouches[0];
+    const dx = p ? p.clientX - s.x : 0, dy = p ? p.clientY - s.y : 0;
+    const dt = performance.now() - s.t;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    let lock = s.lock;
+    if (!lock && Math.max(ax, ay) >= TSW_LOCK) lock = ax > ay * 1.25 ? (tswInnerScrolls(s.target, s.card, dx) ? "inner" : "h") : "v";
+    // quick flick: short and fast on average (touchmove events can be coalesced, so no per-move velocity)
+    const flick = dt <= 280 && ax >= TSW_FLICK && ax / Math.max(dt, 1) >= 0.3;
+    const go = lock === "h" && (ax >= TSW_DIST || flick) && ax > ay * 1.25 && !tswBlocked();
+    if (go) {
+      tswClear(s.card, false);
+      tsw.swiped = true; car.hush = true;
+      setTimeout(() => { tsw.swiped = false; car.hush = false; }, 400);
+      if (dx < 0) goNext(); else goPrev();
+      return;
+    }
+    if (s.moved) tswClear(s.card, true);
+    if (dt > 450) { car.hush = true; setTimeout(() => { car.hush = false; }, 350); } // a long press on the title is not a tap
+  }
+  function onTouchCancel() { tswAbort(); }
   function onKey(e) {
     if (guide.open || (window.OPMake && window.OPMake.isOpen())) return;
     if (syncUI.open || shareUI.open || lb.open) return;
