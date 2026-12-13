@@ -482,7 +482,27 @@
   // ---------- helpers ----------
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const num = (v) => Number(v || 0).toLocaleString("en-US");
+  const exact = (v) => { const n = Number(v || 0); return (Number.isFinite(n) ? n : 0).toLocaleString("en-US"); };
+  // compact counts: < 1000 exact; 1K.. up to one decimal, ".0" trimmed; promotes on rounding (999,950 -> 1M, 999,950,000 -> 1B)
+  const fmtCompact = (v) => {
+    let n = Number(v || 0);
+    if (!Number.isFinite(n)) n = 0;
+    const sign = n < 0 ? "-" : "";
+    let a = Math.abs(n);
+    if (Math.round(a) < 1000) return sign + String(Math.round(a));
+    const one = (x) => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+    for (const [div, suf, next] of [[1e3, "K", 1e6], [1e6, "M", 1e9], [1e9, "B", Infinity]]) {
+      if (a < next || next === Infinity) {
+        const r = Math.round((a / div) * 10) / 10;
+        if (r < 1000 || next === Infinity) return sign + one(a / div) + suf;
+        a = r * div; // rounded up into the next unit (e.g. 999,950 -> 1,000K -> 1M)
+      }
+    }
+    return sign + String(a);
+  };
+  const num = fmtCompact;
+  // title with the exact count, only when the compact form differs (hover / long-press reveals it)
+  const exactTitle = (v) => (fmtCompact(v) !== exact(v) ? ' title="' + exact(v) + '"' : "");
   const hf = (p) => (p ? REPO + p.split("/").map(encodeURIComponent).join("/") : "");
   const kst = (p) => {
     const s = p.posted_at_kst || p.created_kst || "";
@@ -550,6 +570,7 @@
   function countUp(root) {
     root.querySelectorAll("[data-count]").forEach((el) => {
       const to = Number(el.dataset.count) || 0;
+      if (fmtCompact(to) !== exact(to)) el.title = exact(to); else el.removeAttribute("title");
       if (!motionOK() || to < 10) { el.textContent = num(to); return; }
       const t0 = performance.now(), dur = 1000 + Math.min(600, Math.log10(to) * 120);
       el.textContent = "0";
@@ -685,7 +706,7 @@
       ? p.tools.filter((t) => t && t.key).map((t) => "k:" + t.key)
       : (p.stack || []).map((x) => "s:" + x)))).size;
     $("#stats").innerHTML = L.stats.map((l, i) => [l, [POSTS.length, likes, bms, tools][i]])
-      .map(([l, v]) => `<div class="hstat"><b data-count="${v}">${num(v)}</b><span>${l}</span></div>`).join("");
+      .map(([l, v]) => `<div class="hstat"><b data-count="${v}"${exactTitle(v)}>${num(v)}</b><span>${l}</span></div>`).join("");
     countUp($("#stats"));
   }
   const title = (p) => cf(p, "title") || cf(p, "gist");
@@ -755,7 +776,7 @@
   function replyHTML(r) {
     const tv = trView(r);
     const mini = tv.has ? `<button type="button" class="tr-mini ${tv.showOrig ? "" : "on"}" data-a="tr-toggle" data-id="${r.id}" data-v="${tv.showOrig ? "tr" : "orig"}" aria-label="${esc(tv.showOrig ? L.trShowTr : L.trShowOrig)}">${ICON.globe}<span>${esc(tv.showOrig ? L.trShowTr : L.trShowOrig)}</span>${tv.showOrig ? "" : `<em>${esc(L.trBadge)}</em>`}</button>` : "";
-    return `<div class="reply" data-tr="${r.id}"><a class="rbody" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(tv.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>${mini}</div>`;
+    return `<div class="reply" data-tr="${r.id}"><a class="rbody" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(tv.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span${exactTitle(r.likes)}>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>${mini}</div>`;
   }
   function refreshTr(id) {
     const el = document.querySelector(`[data-tr="${id}"]`), p = BY[ui.openId];
@@ -1221,9 +1242,9 @@
         <h2 class="car-title" data-a="open">${esc(title(p))}</h2>
         <p class="car-gist" data-a="open">${esc(cf(p, "gist"))}</p>
         <div class="car-stats">
-          <div class="st"><b data-count="${m.likes || 0}">${num(m.likes)}</b><span>${esc(L.likes)}</span></div>
-          <div class="st"><b data-count="${m.bookmarks || 0}">${num(m.bookmarks)}</b><span>${esc(L.bookmarks)}</span></div>
-          <div class="st"><b data-count="${m.reposts || 0}">${num(m.reposts)}</b><span>${esc(L.reposts)}</span></div>
+          <div class="st"><b data-count="${m.likes || 0}"${exactTitle(m.likes)}>${num(m.likes)}</b><span>${esc(L.likes)}</span></div>
+          <div class="st"><b data-count="${m.bookmarks || 0}"${exactTitle(m.bookmarks)}>${num(m.bookmarks)}</b><span>${esc(L.bookmarks)}</span></div>
+          <div class="st"><b data-count="${m.reposts || 0}"${exactTitle(m.reposts)}>${num(m.reposts)}</b><span>${esc(L.reposts)}</span></div>
           ${asOfTag(p, "asof st-asof")}
           <button class="car-detail-chip" data-a="open" aria-label="${esc(L.detailOpen)}" title="${esc(L.detailOpen)}">${DETAIL_ICON}<span>${esc(L.detailBtn)}</span><i aria-hidden="true">›</i></button>
         </div>
@@ -1599,7 +1620,7 @@
     return `<div class="row ${S.hidden[p.id] ? "dim" : ""} ${fadeCls(p)}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}${isGen(p) ? `<span class="ai-badge mini">AI</span>` : ""}</div>
       <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}</div>
-        <div class="rn"><span>${ICON.heart}${num(p.metrics.likes)}</span><span>${ICON.bookmark}${num(p.metrics.bookmarks)}</span>${asOfTag(p, "asof row-asof")}</div>${topicList(p).length || (p.open_models || []).length || (p.open_source_projects || []).length ? `<div class="rrefs">${topicPills(p)}${refChips(p, false, 6)}</div>` : ""}</div>
+        <div class="rn"><span${exactTitle(p.metrics.likes)}>${ICON.heart}${num(p.metrics.likes)}</span><span${exactTitle(p.metrics.bookmarks)}>${ICON.bookmark}${num(p.metrics.bookmarks)}</span>${asOfTag(p, "asof row-asof")}</div>${topicList(p).length || (p.open_models || []).length || (p.open_source_projects || []).length ? `<div class="rrefs">${topicPills(p)}${refChips(p, false, 6)}</div>` : ""}</div>
       ${triBtns(p)}</div>`;
   }
   function cardSmall(p, rank) {
@@ -1617,7 +1638,7 @@
         <div class="bmeta">@${esc(p.author_handle)} · ${esc(kst(p))}${S.saved[p.id] ? ` · <em class="saved">${esc(L.savedTag)}</em>` : ""}${S.liked[p.id] ? ` · <em class="liked">${esc(L.likedTag)}</em>` : ""}</div>
         ${ui.board.sort === "foryou" && ui.mode === "board" ? recoLineHTML((ui.board.why || {})[p.id], true) : ""}
         <h3 class="g">${esc(title(p))}</h3><p class="gs">${esc(cf(p, "gist"))}</p>
-        <div class="bfoot"><span>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span><span class="bdetail">${esc(L.detailBtn)}<i aria-hidden="true">›</i></span>${asOfTag(p, "asof")}</div>
+        <div class="bfoot"><span${exactTitle(p.metrics.likes)}>${ICON.heart}<b>${num(p.metrics.likes)}</b></span><span${exactTitle(p.metrics.bookmarks)}>${ICON.bookmark}<b>${num(p.metrics.bookmarks)}</b></span><span${exactTitle(p.metrics.reposts)}>${ICON.repost}<b>${num(p.metrics.reposts)}</b></span><span class="bdetail">${esc(L.detailBtn)}<i aria-hidden="true">›</i></span>${asOfTag(p, "asof")}</div>
       </div>
     </article>`;
   }
@@ -1704,7 +1725,7 @@
     return `<div class="row cp-row ${i < 3 ? "top" : ""}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="rt ${t ? "" : "text-only"}">${t}${v && v.kind === "video" ? `<span class="rt-play">${ICON.play}</span>` : ""}<span class="cp-rank r${i + 1}">${i + 1}</span></div>
       <div class="rx"><div class="rg">${esc(title(p))}</div><div class="rs">@${esc(p.author_handle)} · ${esc(kst(p))}</div>
-        <div class="rn cp-n"><span class="cp-likes">${ICON.heart}${esc(L.cpLikes(r.likes))}</span>${r.saves ? `<span>${ICON.bookmark}${esc(L.cpSaves(r.saves))}</span>` : ""}<span class="cp-x" title="${esc(L.cpXLikes)}">X ${ICON.heart}${num(p.metrics.likes)}</span>${S.liked[p.id] ? `<span class="cp-mine">${esc(L.cpMine)}</span>` : ""}</div></div></div>`;
+        <div class="rn cp-n"><span class="cp-likes">${ICON.heart}${esc(L.cpLikes(r.likes))}</span>${r.saves ? `<span>${ICON.bookmark}${esc(L.cpSaves(r.saves))}</span>` : ""}<span class="cp-x" title="${esc(L.cpXLikes)}${fmtCompact(p.metrics.likes) !== exact(p.metrics.likes) ? " · " + exact(p.metrics.likes) : ""}">X ${ICON.heart}${num(p.metrics.likes)}</span>${S.liked[p.id] ? `<span class="cp-mine">${esc(L.cpMine)}</span>` : ""}</div></div></div>`;
   }
   function renderCommunity() {
     if (!cp.err) cpLoad(false); // after a failure the retry button asks again, so a down server can't cause a request loop
@@ -1823,7 +1844,7 @@
           <aside class="mag-side">
             <div class="side-card glass">
               <h3 class="sec-label">${esc(L.reactions)} <span class="muted">${esc(asOfText(p))}</span></h3>
-              <div class="metrics">${[[L.likes, mt.likes, "heart"], [L.bookmarks, mt.bookmarks, "bookmark"], [L.reposts, mt.reposts, "repost"], [L.replies, mt.replies, "reply"], [L.quotes, mt.quotes, "quote"]].map(([l, val, ic]) => `<div class="metric"><span class="mi">${ICON[ic]}</span><b data-count="${val || 0}">${num(val)}</b><span>${l}</span></div>`).join("")}</div>
+              <div class="metrics">${[[L.likes, mt.likes, "heart"], [L.bookmarks, mt.bookmarks, "bookmark"], [L.reposts, mt.reposts, "repost"], [L.replies, mt.replies, "reply"], [L.quotes, mt.quotes, "quote"]].map(([l, val, ic]) => `<div class="metric"><span class="mi">${ICON[ic]}</span><b data-count="${val || 0}"${exactTitle(val)}>${num(val)}</b><span>${l}</span></div>`).join("")}</div>
             </div>
             <div class="side-card glass share-card">
               <button class="big-share" data-a="share">${SHARE_ICON}<span>${esc(L.shTitle)}</span></button>
