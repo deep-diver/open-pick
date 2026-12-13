@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=36/.test(html) && /papers.js\?v=35/.test(html));
+  assert.ok(/papers\.css\?v=36/.test(html) && /papers.js\?v=36/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=36/.test(html) && /papers\.js\?v=35/.test(html) && /app\.css\?v=56/.test(html));
+  assert.ok(/papers\.css\?v=36/.test(html) && /papers\.js\?v=36/.test(html) && /app\.css\?v=56/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -461,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=35/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=36/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -598,7 +598,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=36/.test(html) && /papers.js\?v=35/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=36/.test(html) && /papers.js\?v=36/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
@@ -882,6 +882,15 @@ t("section navigator polish: per-section hue, tinted glass at a readable rest op
   assert.ok(/\.ps-dock \{ position: absolute; right: 12px; bottom: 9px;[^}]*opacity: \.66/.test(css), "rest opacity .66");
   assert.ok(/@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.ps-dock\.pop \{ animation: none; box-shadow: var\(--dk-peak\)/.test(v36), "reduced motion keeps a static glow instead of the animation");
   assert.ok(!/overflow: visible/.test(v36.slice(0, 200)), "the glow is the element's own box-shadow, so overflow: hidden does not clip it");
+});
+
+
+t("desktop rail: its top lines up with the poster card (carousel) / first grid row (list), re-aligned after every render and resize, clamped to fit the viewport", () => {
+  const fs = require("fs"), path = require("path"), src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  const dt = src.slice(src.indexOf("function dockTop()"), src.indexOf("// ---------- cross-device sync"));
+  assert.ok(dt.includes('document.getElementById("psScroll")') && dt.includes(".pp-view .pp-grid") && /anchor\.getBoundingClientRect\(\)\.top/.test(dt), "anchored to the poster card / grid");
+  assert.ok(/root\.innerHeight - h - 16/.test(dt) && /Math\.max\(RAIL_TOP/.test(dt), "never clipped at the bottom, never above the top margin");
+  assert.ok(/mountCar\(\);\s+dockTop\(\);/.test(src) && src.includes("fitCar(); dockTop();"), "re-aligned after the view is rebuilt and on resize");
 });
 
 wlDone.then(() => console.log(`papers: ${n} tests passed`));

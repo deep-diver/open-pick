@@ -1621,6 +1621,7 @@
     view.innerHTML = `<div class="pp-view${st.rows && st.view === "car" ? " pp-car-mode" : ""}">${listHTML()}</div>`;
     document.title = T().doc;
     mountCar();
+    dockTop(); // the poster / grid now exist: re-align the rail with them
     syncHash();
     st.sig = st.rows ? cur().map((q) => q.id).join(",") : "";
   }
@@ -2165,7 +2166,9 @@
   function dockTop() {
     if (!sdEl || !document.body.classList.contains("pp-rail")) return;
     const v = $view(), h = sdEl.getBoundingClientRect().height;
-    let top = Math.max(RAIL_TOP, (v ? v.getBoundingClientRect().top : 0) + 6);
+    // the rail's top lines up with the poster card (carousel) / the first row of cards (list), just under the title + chips + progress rows
+    const anchor = document.getElementById("psScroll") || document.querySelector(".pp-view .pp-grid") || document.querySelector(".pp-view .pp-chips");
+    let top = Math.max(RAIL_TOP, anchor ? anchor.getBoundingClientRect().top : (v ? v.getBoundingClientRect().top : 0) + 6);
     top = Math.min(top, Math.max(RAIL_TOP, root.innerHeight - h - 16));
     document.documentElement.style.setProperty("--pp-rail-top", Math.round(top) + "px");
   }
@@ -2635,7 +2638,7 @@
     document.addEventListener("visibilitychange", () => { wl.onVisibility(); wakeSync(); });
     document.addEventListener("visibilitychange", () => { if (!wk.run) return; if (document.hidden) { walkClear(); const p = psCur(); if (p && p.dataset.walk) p.dataset.walk = "hold"; } else if (psCur()) walkArm(400); });
     view.addEventListener("scrollend", (e) => { if (e.target && e.target.id === "psScroll") { spyHold = 0; psSpy(); } }, true);
-    root.addEventListener("resize", () => { moveLangPill(); dockLayout(); fitCar(); });
+    root.addEventListener("resize", () => { moveLangPill(); dockLayout(); fitCar(); dockTop(); });
     root.addEventListener("scroll", dockTop, { passive: true });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
