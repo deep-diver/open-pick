@@ -429,3 +429,8 @@ body.nw-page main { padding-bottom: 28px; }
 body.nw-page.nw-dockb main { padding-bottom: calc(var(--nw-dock-h, 76px) + 10px); }
 /* the "?" guide's button bar rides above the bottom dock so it never hides the dock it explains */
 body.nw-dockb .gd-bar:not(.top) { bottom: calc(var(--nw-dock-h, 76px) + 10px); }
+
+/* dock icon hints (press and hold on touch, hover with a mouse): the X page's .dock-tip look, but the old #dock tip stays hidden here */
+body.nw-page .dock-tip#nwDockTip { display: block !important; z-index: 70; }
+body.nw-page .dock-tip#nwDockTip[hidden] { display: none !important; }
+#nwDock .dk { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

@@ -212,9 +212,9 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
   assert.strictEqual(slides.reduce((a, s) => a + s.posts.length, 0), 12);
   assert.ok(!slides.some((s) => s.posts.some((p) => p.id === FEED[0].id)));
 });
-t("news page wiring: assets are v4, news code carries the triage + auto-advance hooks", () => {
+t("news page wiring: assets are v5, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=4/.test(html) && /news\.js\?v=4/.test(html));
+  assert.ok(/news\.css\?v=5/.test(html) && /news\.js\?v=5/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -232,5 +232,27 @@ t("NB-597: every tile with media shows its picture (no size / tier gate), no top
   assert.ok(/@media \(min-width: 1180px\) and \(not \(any-pointer: coarse\)\) \{\s*\.nw-dock \{ left: var\(--nw-rail-left/.test(css), "desktop rail");
   assert.ok(/body\.nw-dockb \.gd-bar:not\(\.top\)/.test(css), "guide buttons ride above the bottom dock");
   for (const l of ["ko", "en"]) { const I = N.I18N; if (I) { assert.ok(I[l].fltBtn && I[l].guide.tools && I[l].guide.dockAll, l); } }
+});
+t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ dock icon, like the X page's dock", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8"), html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
+  for (const k of ["bindDockTips(dk.el)", "}, 450);", "> 10)", "performance.now() + 60000", "performance.now() + 500", "setTimeout(() => hideDockTip(), 2400)", '"contextmenu"', 'e.pointerType === "mouse"', "setTimeout(() => showDockTip(b), 320)", "stopImmediatePropagation", 'role", "tooltip"']) assert.ok(js.includes(k), k);
+  assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
+  assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
+  assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
+  assert.ok(/news\.css\?v=5/.test(html) && /news\.js\?v=5/.test(html));
+  for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
+});
+t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
+  const lead = { type: "image", width: 600, height: 1600 }, strip = { type: "image", width: 120, height: 1600 };
+  const openai = [lead].concat(Array.from({ length: 15 }, () => ({ ...strip })));
+  const kept = N.dropSkinnySlices(openai);
+  assert.strictEqual(kept.length, 1); assert.strictEqual(kept[0], lead);
+  const multi = [lead, { type: "image", width: 1200, height: 675 }, { type: "image", width: 1080, height: 1920 }, strip];
+  assert.strictEqual(N.dropSkinnySlices(multi).length, 3, "normal landscape + portrait kept, strip dropped");
+  assert.strictEqual(N.dropSkinnySlices([strip, strip, strip]).length, 3, "all skinny: keep them (first one shows)");
+  assert.strictEqual(N.dropSkinnySlices([{ type: "image" }, strip]).length, 2, "unknown lead size: leave as is");
+  assert.ok(!N.isSkinnySlice({ width: 1080, height: 2400 }) && N.isSkinnySlice(strip));
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
+  assert.ok(/var imgs = dropSkinnySlices\(ms\.filter/.test(js), "mediaHTML filters the image list");
 });
 console.log("news: " + n + " passed");

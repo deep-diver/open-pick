@@ -1231,3 +1231,7 @@ body.pp-page .pp-hero .hero-top { margin-bottom: 4px; }
 .pp-view:not(.pp-car-mode) > .pp-ctl { margin-bottom: 14px; }
 /* the "?" guide's button bar rides above the bottom dock instead of covering it */
 body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }
+
+/* dock icon hints (press and hold on touch, hover with a mouse): the X page's .dock-tip look */
+.dock-tip#ppDockTip { z-index: 70; }
+#ppSDock .dk, #ppSDock .dk-reset { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

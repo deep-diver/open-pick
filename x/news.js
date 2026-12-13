@@ -209,7 +209,18 @@
   // does a post still belong to the current filter view after its marks changed?
   function stillMatches(p, f, S) { return filterPosts([p], f, S).length > 0; }
 
-  var core = { markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
+  // X "swipe panorama" posts slice one wide graphic into ultra-skinny strips (e.g. 120x1600 next to a 600x1600 legend).
+  // Those strips look like blank sheets in the thumbnail strip, so when the post has a wider lead image they are dropped.
+  // Normal tall / portrait images stay, and if every image is skinny the first one is kept.
+  function isSkinnySlice(m) { var w = +(m && m.width) || 0, h = +(m && m.height) || 0; return w > 0 && h > 0 && (w / h < 0.25 || (w <= 200 && h / w >= 4)); }
+  function dropSkinnySlices(imgs) {
+    if (!imgs || imgs.length < 2) return imgs || [];
+    var lead = imgs[0], lw = +lead.width || 0, lh = +lead.height || 0;
+    if (isSkinnySlice(lead) || !(lw > 0 && lh > 0)) return imgs;
+    var kept = [lead].concat(imgs.slice(1).filter(function (m) { return !isSkinnySlice(m); }));
+    return kept;
+  }
+  var core = { dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
     traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
     filterPosts: filterPosts, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
   if (typeof document === "undefined" || !root || !root.document) return core;
@@ -350,16 +361,103 @@
   var dk = { el: null, sig: "", pop: false };
   var railQ = null;
   function railOn() { try { if (!railQ) railQ = matchMedia("(min-width: 1180px) and (not (any-pointer: coarse))"); return railQ.matches; } catch (e) { return false; } }
+  var DOCKSEL = { dock: "#nwDock", tip: "nwDockTip" };
+
+  // ---------- dock icon hints (same behaviour as the X page's dock, app.js bindDock) ----------
+  // touch / pen: press and hold ~450 ms shows what the icon does, without activating it; mouse: hover; keyboard: focus
+  const dockTip = { el: null, hideTimer: 0, showTimer: 0, pressTimer: 0, pressed: false, swallowUntil: 0, sx: 0, sy: 0 };
+  function tipEl() {
+    if (!dockTip.el) { const el = document.createElement("div"); el.className = "dock-tip pp-dock-tip"; el.id = DOCKSEL.tip; el.setAttribute("role", "tooltip"); el.hidden = true; document.body.appendChild(el); dockTip.el = el; }
+    return dockTip.el;
+  }
+  function showDockTip(btn) {
+    const text = btn && btn.getAttribute("data-tip"); if (!text) return;
+    const el = tipEl();
+    clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer);
+    el.textContent = text; el.hidden = false; el.classList.remove("on");
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = el.offsetWidth, cx = r.left + r.width / 2;
+    if (railOn()) {
+      const h = el.offsetHeight, cy = r.top + r.height / 2;
+      el.classList.add("side");
+      el.style.left = Math.round(r.right + 12) + "px"; el.style.bottom = "auto";
+      el.style.top = Math.round(Math.max(8, Math.min(vh - h - 8, cy - h / 2))) + "px";
+      el.style.setProperty("--ay", Math.round(cy - parseFloat(el.style.top)) + "px");
+      requestAnimationFrame(() => el.classList.add("on"));
+      return;
+    }
+    el.classList.remove("side"); el.style.top = "";
+    const left = Math.max(8, Math.min(vw - w - 8, cx - w / 2));
+    el.style.left = left + "px";
+    el.style.bottom = Math.round(vh - r.top + 10) + "px";
+    el.style.setProperty("--ax", Math.max(14, Math.min(w - 14, cx - left)) + "px");
+    requestAnimationFrame(() => el.classList.add("on"));
+  }
+  function hideDockTip(now) {
+    const el = dockTip.el;
+    clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer); clearTimeout(dockTip.pressTimer);
+    if (!el || el.hidden) return;
+    el.classList.remove("on");
+    if (now) el.hidden = true; else dockTip.hideTimer = setTimeout(() => { el.hidden = true; }, 160);
+  }
+  function bindDockTips(dock) {
+    if (!dock || dock.dataset.tipsBound) return;
+    dock.dataset.tipsBound = "1";
+    dock.addEventListener("click", (e) => {
+      if (performance.now() < dockTip.swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return; } // the click that ends a long press does nothing
+      hideDockTip(true);
+    }, true);
+    dock.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest("[data-tip]");
+      if (!b || e.pointerType === "mouse") return;
+      dockTip.sx = e.clientX; dockTip.sy = e.clientY; dockTip.pressed = false;
+      clearTimeout(dockTip.pressTimer);
+      dockTip.pressTimer = setTimeout(() => {
+        dockTip.pressed = true; dockTip.swallowUntil = performance.now() + 60000;
+        showDockTip(b);
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) { /* ignore */ }
+      }, 450);
+    });
+    dock.addEventListener("pointermove", (e) => {
+      if (dockTip.pressTimer && !dockTip.pressed && Math.hypot(e.clientX - dockTip.sx, e.clientY - dockTip.sy) > 10) clearTimeout(dockTip.pressTimer);
+    });
+    const endPress = () => {
+      clearTimeout(dockTip.pressTimer);
+      if (dockTip.pressed) {
+        dockTip.pressed = false;
+        dockTip.swallowUntil = performance.now() + 500;
+        clearTimeout(dockTip.hideTimer); dockTip.hideTimer = setTimeout(() => hideDockTip(), 2400);
+      }
+    };
+    dock.addEventListener("pointerup", endPress);
+    dock.addEventListener("pointercancel", endPress);
+    dock.addEventListener("contextmenu", (e) => e.preventDefault());
+    dock.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest("[data-tip]"); if (!b) return;
+      clearTimeout(dockTip.showTimer); dockTip.showTimer = setTimeout(() => showDockTip(b), 320);
+    });
+    dock.addEventListener("pointerout", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest("[data-tip]");
+      if (b && !b.contains(e.relatedTarget)) hideDockTip();
+    });
+    dock.addEventListener("focusin", (e) => { const b = e.target.closest("[data-tip]"); if (b && b.matches(":focus-visible")) showDockTip(b); });
+    dock.addEventListener("focusout", () => hideDockTip());
+    document.addEventListener("pointerdown", (e) => { if (!e.target.closest(DOCKSEL.dock)) hideDockTip(true); }, true);
+    window.addEventListener("scroll", () => hideDockTip(true), { passive: true });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDockTip(true); });
+  }
   function dockBuild() {
     var t = T();
     dk.el.setAttribute("aria-label", t.dockL);
     dk.el.innerHTML = '<div class="dock-in">' +
       '<div class="dock-pill dock-filters nw-dmarks" id="nwDockMarks" role="group" aria-label="' + esc(t.markDock) + '">' +
-        DMARKS.map(function (k) { return '<button type="button" class="dk dk-f f-' + k + '" data-nw-dmark="' + k + '" aria-pressed="false">' + DK_IC[k] + '<span class="dk-l">' + esc(t.marks[k]) + '</span><b class="dk-n">0</b></button>'; }).join("") +
-        '<button type="button" class="dk-reset" data-nw-dreset hidden aria-label="' + esc(t.reset) + '" title="' + esc(t.reset) + '">' + IC.x + "</button></div>" +
+        DMARKS.map(function (k) { return '<button type="button" class="dk dk-f f-' + k + '" data-nw-dmark="' + k + '" aria-pressed="false" data-tip="' + esc(t.markTip[k]) + '">' + DK_IC[k] + '<span class="dk-l">' + esc(t.marks[k]) + '</span><b class="dk-n">0</b></button>'; }).join("") +
+        '<button type="button" class="dk-reset" data-nw-dreset hidden data-tip="' + esc(t.reset) + '" aria-label="' + esc(t.reset) + '" title="' + esc(t.reset) + '">' + IC.x + "</button></div>" +
       '<div class="dock-pill nw-dtools" id="nwDockTools">' +
-        '<button type="button" class="dk nw-dflt" id="nwDockFlt" data-nw-pop aria-haspopup="dialog" aria-expanded="false" aria-controls="nwPop">' + IC.funnel + '<span class="dk-l"></span><i class="nw-dfd" aria-hidden="true"></i></button>' +
-        '<button type="button" class="dk dk-find nw-dfind" id="nwFind" data-nw-find aria-haspopup="dialog" aria-expanded="false">' + IC.dsearch + '<span class="dk-l">' + esc(t.findS) + '</span><kbd aria-hidden="true">/</kbd></button>' +
+        '<button type="button" class="dk nw-dflt" id="nwDockFlt" data-nw-pop data-tip="' + esc(t.fltTitle) + '" aria-haspopup="dialog" aria-expanded="false" aria-controls="nwPop">' + IC.funnel + '<span class="dk-l"></span><i class="nw-dfd" aria-hidden="true"></i></button>' +
+        '<button type="button" class="dk dk-find nw-dfind" id="nwFind" data-nw-find data-tip="' + esc(t.find + " (/)") + '" aria-haspopup="dialog" aria-expanded="false">' + IC.dsearch + '<span class="dk-l">' + esc(t.findS) + '</span><kbd aria-hidden="true">/</kbd></button>' +
       "</div></div>";
   }
   function paintDock() {
@@ -368,7 +466,7 @@
       dk.el = document.createElement("nav");
       dk.el.className = "nw-dock"; dk.el.id = "nwDock";
       document.body.appendChild(dk.el);
-      dk.el.addEventListener("click", onDockClick);
+      dk.el.addEventListener("click", onDockClick); bindDockTips(dk.el);
     }
     var t = T(), sig = LANG();
     if (dk.sig !== sig) { dockBuild(); dk.sig = sig; }
@@ -376,7 +474,7 @@
     dk.el.querySelectorAll("[data-nw-dmark]").forEach(function (b) {
       var k = b.getAttribute("data-nw-dmark"), on = st.mark === k;
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
-      b.title = t.markTip[k]; b.setAttribute("aria-label", t.markTip[k] + " (" + mc[k] + ")");
+      b.title = t.markTip[k]; b.setAttribute("aria-label", t.markTip[k] + " (" + mc[k] + ")"); b.setAttribute("data-tip", t.markTip[k]);
       b.querySelector(".dk-n").textContent = mc[k];
     });
     var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.mark;
@@ -656,7 +754,7 @@
     if (m.type === "video" || m.type === "gif") {
       return '<div class="nw-dm"><video controls playsinline muted autoplay loop preload="metadata" src="' + esc(hf(m.hf_path) || m.x_url) + '" poster="' + esc(hf(m.poster_hf_path) || m.poster_x_url || "") + '"' + (m.x_url ? ' data-fb="' + esc(m.x_url) + '"' : "") + "></video></div>";
     }
-    var imgs = ms.filter(function (x) { return x.type !== "video" && x.type !== "gif"; });
+    var imgs = dropSkinnySlices(ms.filter(function (x) { return x.type !== "video" && x.type !== "gif"; }));
     var main = '<div class="nw-dm"><img alt="" decoding="async" src="' + esc(hf(imgs[0].hf_path) || imgs[0].x_url) + '"' + (imgs[0].x_url ? ' data-fb="' + esc(imgs[0].x_url) + '"' : "") + ">" + (imgs[0].type === "generated" ? '<span class="nw-gen">' + esc(t.gen) + "</span>" : "") + "</div>";
     var thumbs = imgs.length > 1 ? '<div class="nw-thumbs">' + imgs.slice(0, 8).map(function (x, i) { return '<button type="button" class="' + (i ? "" : "on") + '" data-nw-img="' + esc(hf(x.hf_path) || x.x_url) + '"><img alt="" loading="lazy" src="' + esc(hf(x.hf_path) || x.x_url) + '"></button>'; }).join("") + "</div>" : "";
     return main + thumbs;

@@ -729,7 +729,7 @@
       kp: "핵심 포인트", abs: "초록 (원문)", links: "링크", xposts: "X에서 나온 이야기", noX: "아직 눈에 띄는 X 글이 없어.",
       hfOrg: "HF 조직", published: "arXiv 공개", openX: "X에서 보기", fromHF: "HF Daily", fromX: "X 발굴",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "프로젝트", note: "요약 문장과 핵심 포인트마다 논문 PDF의 원문 근거를 달았어. 근거를 못 찾은 주장은 고쳐 쓰거나 뺐어.",
-      viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", details: "자세히", posterView: "포스터 보기", readL: "논문 원문", prevS: "이전", nextS: "다음",
+      viewList: "목록", viewCar: "캐러셀", viewLabel: "보기 방식", tabTip: { list: "목록: 논문을 카드 목록으로 훑어보기", car: "캐러셀: 논문을 하나씩 포스터로 넘겨보기", trend: "트렌딩: 반응이 큰 순서로 보기", new: "최신: 새로 나온 순서로 보기" }, details: "자세히", posterView: "포스터 보기", readL: "논문 원문", prevS: "이전", nextS: "다음",
       mConcept: "개념 일러스트", mFig1: "Figure 1", mConceptS: "컨셉", mFig1S: "Fig 1", mediaLabel: "그림",
       figs: "그림으로 보기", conceptLab: "개념 일러스트 (AI 생성)", conceptBy: "논문 본문을 바탕으로 이미지 생성 모델이 그린 그림", fig1Lab: "논문 Figure 1", fig1By: "논문에 실린 그림",
       credit: (a, id) => `출처: ${a}, arXiv ${id} (Figure 1)`, openPaper: "논문 보기", enlarge: "크게 보기", close: "닫기",
@@ -768,7 +768,7 @@
       kp: "Key points", abs: "Abstract (original)", links: "Links", xposts: "What people said on X", noX: "No notable X posts yet.",
       hfOrg: "HF org", published: "On arXiv", openX: "View on X", fromHF: "HF Daily", fromX: "Found on X",
       pdf: "PDF", arxiv: "arXiv", hfPage: "Hugging Face", project: "Project", note: "Every summary sentence and key point links to its source text in the paper's PDF. Claims we couldn't ground were rewritten or dropped.",
-      viewList: "List", viewCar: "Carousel", viewLabel: "View", details: "Details", posterView: "View poster", readL: "Read the paper", prevS: "Previous", nextS: "Next",
+      viewList: "List", viewCar: "Carousel", viewLabel: "View", tabTip: { list: "List: skim the papers as cards", car: "Carousel: flip through the papers one poster at a time", trend: "Trending: most traction first", new: "Newest: most recent first" }, details: "Details", posterView: "View poster", readL: "Read the paper", prevS: "Previous", nextS: "Next",
       mConcept: "Concept illustration", mFig1: "Figure 1", mConceptS: "Concept", mFig1S: "Fig 1", mediaLabel: "Figure",
       figs: "Figures", conceptLab: "Concept illustration (AI-generated)", conceptBy: "Made by an image model from the main body of the paper", fig1Lab: "Figure 1 · From the paper", fig1By: "As printed in the paper",
       credit: (a, id) => `Credit: ${a}, arXiv ${id} (Figure 1)`, openPaper: "Open paper", enlarge: "Enlarge", close: "Close",
@@ -2274,7 +2274,7 @@
     new: dsvg('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>'),
   };
   function tabGroup(cls, label, items, kind) {
-    return `<div class="pp-tg ${cls}" role="tablist" aria-label="${esc(label)}"><span class="tab-ind" aria-hidden="true"></span>${items.map(([k, l]) => `<button type="button" role="tab" class="dk dk-tab" data-sd="${kind}" data-v="${k}" aria-selected="false" aria-label="${esc(l)}" title="${esc(l)}">${TAB_IC[k]}<span class="dk-l">${esc(l)}</span></button>`).join("")}</div>`;
+    return `<div class="pp-tg ${cls}" role="tablist" aria-label="${esc(label)}"><span class="tab-ind" aria-hidden="true"></span>${items.map(([k, l]) => `<button type="button" role="tab" class="dk dk-tab" data-sd="${kind}" data-v="${k}" aria-selected="false" aria-label="${esc(l)}" title="${esc(l)}" data-tip="${esc(T().tabTip[k])}">${TAB_IC[k]}<span class="dk-l">${esc(l)}</span></button>`).join("")}</div>`;
   }
   // the white thumb slides under the active tab of each group (position handed to CSS as variables, so the rail can slide vertically)
   function tabInd() {
@@ -2289,12 +2289,100 @@
   function sdInner() {
     const t = T();
     const tabs = tabGroup("pp-tg-view", t.viewLabel, [["list", t.viewList], ["car", t.viewCar]], "view") + (st.list ? "" : `<i class="pp-dsep2" aria-hidden="true"></i>` + tabGroup("pp-tg-sort", t.sortLabel, [["trend", t.trending], ["new", t.newest]], "sort"));
-    const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden>${IC.x}</button></div>`;
-    const find = `<div class="dock-pill dock-find" id="ppSDFind"><button type="button" class="dk dk-find" data-sd="find" aria-haspopup="dialog" aria-expanded="false">${dsvg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>')}<span class="dk-l"></span></button></div>`;
+    const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false" data-tip="${esc(t.fTip[k])}">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden data-tip="${esc(t.fltReset)}">${IC.x}</button></div>`;
+    const find = `<div class="dock-pill dock-find" id="ppSDFind"><button type="button" class="dk dk-find" data-sd="find" aria-haspopup="dialog" aria-expanded="false" data-tip="${esc(t.findTitle + " · " + t.kbd)}">${dsvg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>')}<span class="dk-l"></span></button></div>`;
     sdEl.innerHTML = `<div class="dock-in"><nav class="dock-pill dock-tabs pp-sd-tabs">${tabs}</nav>${flt}${find}</div>`;
     sdEl.classList.remove("ind-ready");
   }
+  const DOCKSEL = { dock: "#ppSDock", tip: "ppDockTip" };
+
+  // ---------- dock icon hints (same behaviour as the X page's dock, app.js bindDock) ----------
+  // touch / pen: press and hold ~450 ms shows what the icon does, without activating it; mouse: hover; keyboard: focus
+  const dockTip = { el: null, hideTimer: 0, showTimer: 0, pressTimer: 0, pressed: false, swallowUntil: 0, sx: 0, sy: 0 };
+  function tipEl() {
+    if (!dockTip.el) { const el = document.createElement("div"); el.className = "dock-tip pp-dock-tip"; el.id = DOCKSEL.tip; el.setAttribute("role", "tooltip"); el.hidden = true; document.body.appendChild(el); dockTip.el = el; }
+    return dockTip.el;
+  }
+  function showDockTip(btn) {
+    const text = btn && btn.getAttribute("data-tip"); if (!text) return;
+    const el = tipEl();
+    clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer);
+    el.textContent = text; el.hidden = false; el.classList.remove("on");
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = el.offsetWidth, cx = r.left + r.width / 2;
+    if (railOn()) {
+      const h = el.offsetHeight, cy = r.top + r.height / 2;
+      el.classList.add("side");
+      el.style.left = Math.round(r.right + 12) + "px"; el.style.bottom = "auto";
+      el.style.top = Math.round(Math.max(8, Math.min(vh - h - 8, cy - h / 2))) + "px";
+      el.style.setProperty("--ay", Math.round(cy - parseFloat(el.style.top)) + "px");
+      requestAnimationFrame(() => el.classList.add("on"));
+      return;
+    }
+    el.classList.remove("side"); el.style.top = "";
+    const left = Math.max(8, Math.min(vw - w - 8, cx - w / 2));
+    el.style.left = left + "px";
+    el.style.bottom = Math.round(vh - r.top + 10) + "px";
+    el.style.setProperty("--ax", Math.max(14, Math.min(w - 14, cx - left)) + "px");
+    requestAnimationFrame(() => el.classList.add("on"));
+  }
+  function hideDockTip(now) {
+    const el = dockTip.el;
+    clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer); clearTimeout(dockTip.pressTimer);
+    if (!el || el.hidden) return;
+    el.classList.remove("on");
+    if (now) el.hidden = true; else dockTip.hideTimer = setTimeout(() => { el.hidden = true; }, 160);
+  }
+  function bindDockTips(dock) {
+    if (!dock || dock.dataset.tipsBound) return;
+    dock.dataset.tipsBound = "1";
+    dock.addEventListener("click", (e) => {
+      if (performance.now() < dockTip.swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return; } // the click that ends a long press does nothing
+      hideDockTip(true);
+    }, true);
+    dock.addEventListener("pointerdown", (e) => {
+      const b = e.target.closest("[data-tip]");
+      if (!b || e.pointerType === "mouse") return;
+      dockTip.sx = e.clientX; dockTip.sy = e.clientY; dockTip.pressed = false;
+      clearTimeout(dockTip.pressTimer);
+      dockTip.pressTimer = setTimeout(() => {
+        dockTip.pressed = true; dockTip.swallowUntil = performance.now() + 60000;
+        showDockTip(b);
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) { /* ignore */ }
+      }, 450);
+    });
+    dock.addEventListener("pointermove", (e) => {
+      if (dockTip.pressTimer && !dockTip.pressed && Math.hypot(e.clientX - dockTip.sx, e.clientY - dockTip.sy) > 10) clearTimeout(dockTip.pressTimer);
+    });
+    const endPress = () => {
+      clearTimeout(dockTip.pressTimer);
+      if (dockTip.pressed) {
+        dockTip.pressed = false;
+        dockTip.swallowUntil = performance.now() + 500;
+        clearTimeout(dockTip.hideTimer); dockTip.hideTimer = setTimeout(() => hideDockTip(), 2400);
+      }
+    };
+    dock.addEventListener("pointerup", endPress);
+    dock.addEventListener("pointercancel", endPress);
+    dock.addEventListener("contextmenu", (e) => e.preventDefault());
+    dock.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest("[data-tip]"); if (!b) return;
+      clearTimeout(dockTip.showTimer); dockTip.showTimer = setTimeout(() => showDockTip(b), 320);
+    });
+    dock.addEventListener("pointerout", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const b = e.target.closest("[data-tip]");
+      if (b && !b.contains(e.relatedTarget)) hideDockTip();
+    });
+    dock.addEventListener("focusin", (e) => { const b = e.target.closest("[data-tip]"); if (b && b.matches(":focus-visible")) showDockTip(b); });
+    dock.addEventListener("focusout", () => hideDockTip());
+    document.addEventListener("pointerdown", (e) => { if (!e.target.closest(DOCKSEL.dock)) hideDockTip(true); }, true);
+    window.addEventListener("scroll", () => hideDockTip(true), { passive: true });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDockTip(true); });
+  }
   function sdWire() {
+    bindDockTips(sdEl);
     sdEl.addEventListener("click", (e) => {
       const b = e.target.closest("[data-sd]"); if (!b) return;
       if (b.dataset.sd === "view" || b.dataset.sd === "sort") { if (e.detail > 0) b.blur(); if (b.dataset.sd === "view") setView(b.dataset.v); else setSort(b.dataset.v); }
@@ -2320,10 +2408,10 @@
     const c = fCounts(st.rows.filter((r) => matchGroup(r, st.grp)), mk);
     sdEl.querySelectorAll(".dk-f").forEach((b) => {
       const k = b.dataset.k, on = st.flt.includes(k), tip = t.fTip[k];
-      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", tip + " (" + c[k] + ")"); b.title = tip;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", tip + " (" + c[k] + ")"); b.title = tip; b.setAttribute("data-tip", tip);
       b.querySelector(".dk-n").textContent = c[k];
     });
-    const x = sdEl.querySelector(".dk-reset"); if (x) { x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset; }
+    const x = sdEl.querySelector(".dk-reset"); if (x) { x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset; x.setAttribute("data-tip", t.fltReset); }
     fdEntries(); dockLayout(); tabInd();
   }
   // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing
