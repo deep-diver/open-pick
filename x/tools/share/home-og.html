@@ -21,13 +21,14 @@
   .logo i{position:absolute;inset:12px;border-radius:50%;background:#06060b}
   .bname{font-size:38px;font-weight:700;letter-spacing:-.01em}
   .bslash{font-size:38px;font-weight:400;color:rgba(223,221,245,.5);margin-left:-4px}
+  .bp{background:linear-gradient(120deg,#cdd2ff,#8f98ff);color:#0d0d22;border-radius:11px;padding:0 14px;font-weight:800;font-size:30px;line-height:1.45;margin-left:-6px}
   .bx{background:#fff;color:#000;border-radius:11px;padding:0 12px;font-weight:800;font-size:32px;line-height:1.35;margin-left:-4px}
   .mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding-top:6px}
   .eyebrow{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;letter-spacing:.16em;color:rgba(223,221,245,.55);font-weight:500;margin:0 0 22px}
-  h1{margin:0;font-family:"Bricolage Grotesque","Pretendard Variable",Pretendard,sans-serif;font-weight:800;font-size:104px;line-height:1.08;letter-spacing:-.045em;word-break:keep-all}
-  body.en h1{font-size:96px;line-height:1.06;letter-spacing:-.04em}
+  h1{margin:0;font-family:"Bricolage Grotesque","Pretendard Variable",Pretendard,sans-serif;font-weight:800;font-size:88px;line-height:1.08;letter-spacing:-.045em;word-break:keep-all}
+  body.en h1{font-size:80px;line-height:1.06;letter-spacing:-.04em}
   .grad{background:linear-gradient(100deg,#9aa2ff 0%,#ff6fb0 30%,#ffc35c 55%,#3cf6c9 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{margin:26px 0 0;font-size:40px;font-weight:600;color:rgba(233,231,255,.78);letter-spacing:-.01em}
+  .sub{margin:26px 0 0;font-size:32px;font-weight:600;color:rgba(233,231,255,.78);letter-spacing:-.01em}
   .foot{display:flex;justify-content:space-between;align-items:flex-end}
   .dom{font-family:"Bricolage Grotesque","Pretendard Variable",sans-serif;font-size:30px;font-weight:600;color:rgba(223,221,245,.6)}
 </style>
@@ -36,9 +37,9 @@
 <div class="card">
   <div class="g g1"></div><div class="g g2"></div><div class="g g3"></div><div class="fade"></div>
   <div class="pad">
-    <div class="brand"><span class="logo"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span></div>
+    <div class="brand"><span class="logo"><i></i></span><span class="bname">open-pick</span><span class="bslash">/</span><span class="bx">X</span><span class="bp">Papers</span></div>
     <div class="mid">
-      <p class="eyebrow">REAL AI · ACTUALLY BUILT · EVERY 6H</p>
+      <p class="eyebrow" id="eb"></p>
       <h1 id="h1"></h1>
       <p class="sub" id="sub"></p>
     </div>
@@ -49,12 +50,13 @@
   const en = new URLSearchParams(location.search).get("lang") === "en";
   document.body.className = en ? "en" : "ko";
   document.documentElement.lang = en ? "en" : "ko";
+  document.getElementById("eb").textContent = "X BUILDS · EVERY 6H   +   AGENTIC AI PAPERS · DAILY";
   document.getElementById("h1").innerHTML = en
-    ? 'Only the things people<br><span class="grad">actually built with AI</span>'
-    : '사람들이 AI로<br><span class="grad">진짜 만든 것</span>만 골랐어';
+    ? 'What people <span class="grad">actually built</span><br>with AI + agentic AI <span class="grad">papers</span>'
+    : 'AI로 <span class="grad">진짜 만든 것</span>과<br>에이전틱 AI <span class="grad">논문</span>';
   document.getElementById("sub").textContent = en
-    ? "Real-world AI use cases, picked from X"
-    : "Only the things people actually built with AI";
+    ? "Real AI use cases from X · Research agents · Evaluation · RSI"
+    : "X 실사용 사례 6시간마다 · 논문은 리서치 에이전트 · 평가 · RSI";
 </script>
 </body>
 </html>
