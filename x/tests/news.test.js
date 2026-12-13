@@ -212,9 +212,9 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
   assert.strictEqual(slides.reduce((a, s) => a + s.posts.length, 0), 12);
   assert.ok(!slides.some((s) => s.posts.some((p) => p.id === FEED[0].id)));
 });
-t("news page wiring: assets are v5, news code carries the triage + auto-advance hooks", () => {
+t("news page wiring: assets are v6, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=5/.test(html) && /news\.js\?v=5/.test(html));
+  assert.ok(/news\.css\?v=6/.test(html) && /news\.js\?v=6/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -239,7 +239,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=5/.test(html) && /news\.js\?v=5/.test(html));
+  assert.ok(/news\.css\?v=6/.test(html) && /news\.js\?v=6/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -254,5 +254,29 @@ t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 21307698735422
   assert.ok(!N.isSkinnySlice({ width: 1080, height: 2400 }) && N.isSkinnySlice(strip));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   assert.ok(/var imgs = dropSkinnySlices\(ms\.filter/.test(js), "mediaHTML filters the image list");
+});
+t("NB-598 tile front density: time + summary + 'why it matters' on every tile size; compact time on phone tiles; tags and reposts on bigger ones", () => {
+  assert.strictEqual(N.agoText(0, 1e12, "ko", false), "", "no time, no label");
+  const now = Date.parse("2026-12-13T12:00:00Z"), at = (h) => now - h * 3600e3;
+  assert.strictEqual(N.agoText(at(0.2), now, "ko", false), "방금"); assert.strictEqual(N.agoText(at(5), now, "ko", false), "5시간 전"); assert.strictEqual(N.agoText(at(72), now, "ko", false), "3일 전");
+  assert.strictEqual(N.agoText(at(72), now, "ko", true), "3일"); assert.strictEqual(N.agoText(at(5), now, "ko", true), "5시간");
+  assert.strictEqual(N.agoText(at(72), now, "en", false), "3d ago"); assert.strictEqual(N.agoText(at(72), now, "en", true), "3d"); assert.strictEqual(N.agoText(at(5), now, "en", true), "5h"); assert.strictEqual(N.agoText(at(0), now, "en", true), "now");
+  const D = (sz, narrow, short) => N.densityPlan(sz, narrow, short);
+  assert.strictEqual(D("s", true).compactAgo, true); assert.strictEqual(D("s", true).rankInTopic, true, "phone tile: the #rank badge moves to the topic row so it never collides with handle + time");
+  assert.strictEqual(D("hero", false).compactAgo, false); assert.strictEqual(D("hero", false).tags, 4); assert.strictEqual(D("m", false).reposts, false); assert.strictEqual(D("l", false).reposts, true); assert.strictEqual(D("l", true).reposts, false);
+  assert.strictEqual(D("l", false, true).pillInline, true, "short wide tiles put the topic pill beside the handle"); assert.strictEqual(D("l", true, true).pillInline, false);
+  const post = P(1, 5000, 1000, { posted_at: new Date(Date.now() - 72 * 3600e3).toISOString(), gist_ko: "요약 한 줄", why_ko: "이게 중요한 이유", stack: ["GPT-6.3 Astra", "ChatGPT", "gpt-6.3 astra", "x".repeat(40)], open_models: ["Qwen3"] });
+  assert.deepStrictEqual(N.tagsOf(post, 4), ["GPT-6.3 Astra", "ChatGPT", "Qwen3"], "deduped, sentence-long values dropped"); assert.deepStrictEqual(N.tagsOf(post, 0), []); assert.deepStrictEqual(N.tagsOf({}, 3), []);
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
+  const ti = js.slice(js.indexOf("function tileInner("), js.indexOf("// the one-tap pill on every tile"));
+  assert.ok(/class="nw-ago">' \+ esc\(ago\(p, pl\.compactAgo\)\)/.test(ti) && /postedMs\(p\) \?/.test(ti), "time on every tile (compact on phone tiles), none without a timestamp");
+  assert.ok(/\(gist \? '<span class="nw-g">'/.test(ti), "summary on every tile size, none when missing");
+  assert.ok(/\(why \? '<span class="nw-wy"><span class="nw-wyl">' \+ esc\(t\.why\) \+ '<\/span><span class="nw-wyt">' \+ esc\(why\)/.test(ti), "'why it matters' callout (label + text) on every tile, none when missing");
+  assert.ok(/pl\.rankInTopic \? rank : ""/.test(ti) && /pl\.rankInTopic \? "" : rank/.test(ti), "phone tiles: #rank rides in the topic row, away from handle + time");
+  assert.ok(/pl\.pillInline \? topic : ""/.test(ti) && /pl\.pillInline \? "" : topic/.test(ti), "short wide tiles: topic pill beside the handle");
+  assert.ok(/tags\.length \? '<span class="nw-tags">'/.test(ti) && /pl\.reposts \? metricHTML\(IC\.rp/.test(ti), "tags + reposts come from the density plan");
+  assert.ok(!/sz !== "s" \? '<span class="nw-ago"/.test(js) && !/gist = big \|\|/.test(js), "no size gate on time / summary any more");
+  assert.ok(/\.nw-wy \{ display: flex;[^}]*border-left: 3px solid var\(--tacc\)/.test(css) && /\.nw-tile\.sz-s \.nw-g \{[^}]*-webkit-line-clamp: 3/.test(css), "takeaway callout + 3-line phone summary styles");
+  assert.ok(/clamp\(wt, 2, 2\)/.test(js) && /tg0\.getBoundingClientRect\(\)\.right/.test(js), "fitTiles sheds tags / lines before it clips");
 });
 console.log("news: " + n + " passed");

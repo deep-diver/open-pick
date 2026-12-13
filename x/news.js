@@ -51,6 +51,29 @@
     return out;
   }
 
+  // relative post time; compact (phone 2-col tiles) drops the "ago" word: 3d / 3일
+  function agoText(ms, now, lang, compact) {
+    if (!ms) return "";
+    var h = Math.max(0, Math.round((now - ms) / 3600e3)), d = Math.round(h / 24);
+    if (lang === "ko") return h < 1 ? "방금" : h < 24 ? h + "시간" + (compact ? "" : " 전") : d + "일" + (compact ? "" : " 전");
+    return h < 1 ? (compact ? "now" : "just now") : h < 24 ? h + "h" + (compact ? "" : " ago") : d + "d" + (compact ? "" : " ago");
+  }
+  // NB-598: what each tile size carries on its front. Every size has handle + time, topic, headline, summary and the
+  // "why it matters" takeaway; bigger tiles add a longer summary, the takeaway callout, product tags and reposts.
+  function densityPlan(sz, narrow, short) {
+    var big = sz === "hero" || sz === "xl" || sz === "l";
+    return { big: big, reposts: big && !narrow, tags: sz === "hero" || sz === "xl" ? 4 : sz === "l" ? 3 : sz === "m" ? 2 : 0, compactAgo: sz === "s", rankInTopic: sz === "s", pillInline: !!short && !narrow };
+  }
+  // short product / model / project names a post is about (stack first), deduped, no sentence-long values
+  function tagsOf(p, max) {
+    var out = [], seen = {};
+    [].concat((p && p.stack) || [], (p && p.open_models) || [], (p && p.open_source_projects) || []).forEach(function (x) {
+      var v = String(x == null ? "" : x).trim(), k = v.toLowerCase();
+      if (v && v.length <= 26 && !seen[k]) { seen[k] = 1; out.push(v); }
+    });
+    return out.slice(0, Math.max(0, max || 0));
+  }
+
   // tile size class from its pixel box (decides how much text it carries)
   function sizeClass(w, h) {
     if (w >= 760 && h >= 480) return "hero";
@@ -220,7 +243,7 @@
     var kept = [lead].concat(imgs.slice(1).filter(function (m) { return !isSkinnySlice(m); }));
     return kept;
   }
-  var core = { dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
+  var core = { agoText: agoText, densityPlan: densityPlan, tagsOf: tagsOf, dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
     traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
     filterPosts: filterPosts, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
   if (typeof document === "undefined" || !root || !root.document) return core;
@@ -329,12 +352,7 @@
   function visualOf(p) { try { return api && api.visual ? api.visual(p) : null; } catch (e) { return null; } }
   function bgSrc(p) { var v = visualOf(p); if (!v) return null; return v.kind === "image" ? { src: v.src, fb: v.fb, video: false, gen: !!v.gen } : v.poster ? { src: v.poster, fb: v.pfb, video: true } : null; }
   function timeOf(p) { try { return api && api.kst ? api.kst(p) : p.posted_at_kst || ""; } catch (e) { return p.posted_at_kst || ""; } }
-  function ago(p) {
-    var t = postedMs(p); if (!t) return "";
-    var h = Math.max(0, Math.round((Date.now() - t) / 3600e3));
-    if (LANG() === "ko") return h < 1 ? "방금" : h < 24 ? h + "시간 전" : Math.round(h / 24) + "일 전";
-    return h < 1 ? "just now" : h < 24 ? h + "h ago" : Math.round(h / 24) + "d ago";
-  }
+  function ago(p, compact) { return agoText(postedMs(p), Date.now(), LANG(), compact); }
 
   // ---------- state ----------
   function loadUi() {
@@ -582,20 +600,24 @@
   }
   function onDocDown(e) { if (dk.pop && !(e.target.closest && e.target.closest("#nwPop, #nwDockFlt"))) closePop(); }
   function hasBg(bg) { return !!(bg && bg.src); }
-  function tileInner(p, info, sz, narrow) {
-    var t = T(), m = metricsOf(p), bg = bgSrc(p);
-    var big = sz === "hero" || sz === "xl" || sz === "l";
-    var gist = big || (sz === "m" && info.tier !== "quiet");
+  function tileInner(p, info, sz, narrow, short) {
+    var t = T(), m = metricsOf(p), bg = bgSrc(p), pl = densityPlan(sz, narrow, short);
+    var why = cf(p, "why"), gist = cf(p, "gist"), tags = tagsOf(p, pl.tags);
+    var rank = info.tier === "hot" ? '<span class="nw-rank">' + IC.flame + esc(t.rank(info.rank)) + "</span>" : "";
     // NB-597: every post with media gets its scrimmed picture, whatever the tile size / heat tier (small phone tiles used to drop it)
+    var topic = '<span class="nw-tr"><span class="nw-pill" style="--tacc:' + acc(p) + '">' + esc(themeLabel(p.theme)) + "</span>" + (bg && bg.video ? '<span class="nw-vid" title="' + esc(t.video) + '">' + IC.play + "</span>" : "") + (pl.rankInTopic ? rank : "") + "</span>";
     return (hasBg(bg) ? '<span class="nw-bg" aria-hidden="true"><img alt="" decoding="async" src="' + esc(bg.src) + '"' + (bg.fb ? ' data-fb="' + esc(bg.fb) + '"' : "") + "></span>" : "") +
       '<span class="nw-tt">' +
-        '<span class="nw-src"><b>@' + esc(p.author_handle || "") + "</b>" + (sz !== "s" ? '<span class="nw-ago">' + esc(ago(p)) + "</span>" : "") + "</span>" +
-        (info.tier === "hot" ? '<span class="nw-rank">' + IC.flame + esc(t.rank(info.rank)) + "</span>" : "") +
+        '<span class="nw-src"><b>@' + esc(p.author_handle || "") + "</b>" + (postedMs(p) ? '<span class="nw-ago">' + esc(ago(p, pl.compactAgo)) + "</span>" : "") + "</span>" +
+        (pl.pillInline ? topic : "") +
+        (pl.rankInTopic ? "" : rank) +
       "</span>" +
-      '<span class="nw-tr"><span class="nw-pill" style="--tacc:' + acc(p) + '">' + esc(themeLabel(p.theme)) + "</span>" + (bg && bg.video ? '<span class="nw-vid" title="' + esc(t.video) + '">' + IC.play + "</span>" : "") + "</span>" +
+      (pl.pillInline ? "" : topic) +
       '<span class="nw-h">' + esc(cf(p, "title")) + "</span>" +
-      (gist ? '<span class="nw-g">' + esc(cf(p, "gist")) + "</span>" : "") +
-      '<span class="nw-ft"><span class="nw-ms">' + metricHTML(IC.heart, m.likes) + metricHTML(IC.bm, m.bookmarks) + (big && !narrow ? metricHTML(IC.rp, m.reposts) : "") + "</span></span>" +
+      (gist ? '<span class="nw-g">' + esc(gist) + "</span>" : "") +
+      (why ? '<span class="nw-wy"><span class="nw-wyl">' + esc(t.why) + '</span><span class="nw-wyt">' + esc(why) + "</span></span>" : "") +
+      (tags.length ? '<span class="nw-tags">' + tags.map(function (x) { return '<span class="nw-tg">' + esc(x) + "</span>"; }).join("") + "</span>" : "") +
+      '<span class="nw-ft"><span class="nw-ms">' + metricHTML(IC.heart, m.likes) + metricHTML(IC.bm, m.bookmarks) + (pl.reposts ? metricHTML(IC.rp, m.reposts) : "") + "</span></span>" +
       '<span class="nw-heatbar" aria-hidden="true"><i style="width:' + Math.max(4, Math.round(info.share * 100)) + '%"></i></span>';
   }
   // the one-tap pill on every tile: like, save, hide (never opens the story)
@@ -657,8 +679,8 @@
         var q = rects[i], x = Math.round(q.x * (W + G)), y = Math.round(q.y * (H + G)), w = Math.round((q.x + q.w) * (W + G)) - x - G, h = Math.round((q.y + q.h) * (H + G)) - y - G;
         var ti = st.tiers[p.id] || { rank: 0, tier: "quiet", heat: 0 }, inf = { rank: ti.rank, tier: ti.tier, heat: ti.heat, share: traction(p) / maxT };
         var sz = sl.mega && sl.posts.length === 1 && w >= 600 && h >= 420 ? "hero" : sizeClass(w, h);
-        var narrow = w < 300;
-        html += '<div class="nw-tile t-' + inf.tier + " sz-" + sz + (narrow ? " nw-ar" : " nw-ac") + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;--heat:" + inf.heat.toFixed(3) + ";--tacc:" + acc(p) + '"><button type="button" class="nw-main" data-nw-id="' + p.id + '" aria-label="' + esc("@" + p.author_handle + " · " + cf(p, "title")) + '">' + tileInner(p, inf, sz, narrow) + "</button>" + actsHTML(p) + "</div>";
+        var narrow = w < 300, short = !narrow && h < 300;
+        html += '<div class="nw-tile t-' + inf.tier + " sz-" + sz + (narrow ? " nw-ar" : " nw-ac") + (short ? " nw-sh" : "") + (sl.posts.length === 1 ? " nw-solo" : "") + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;--heat:" + inf.heat.toFixed(3) + ";--tacc:" + acc(p) + '"><button type="button" class="nw-main" data-nw-id="' + p.id + '" aria-label="' + esc("@" + p.author_handle + " · " + cf(p, "title")) + '">' + tileInner(p, inf, sz, narrow, short) + "</button>" + actsHTML(p) + "</div>";
       });
       els[si].innerHTML = html;
     });
@@ -666,7 +688,9 @@
     paintNav(true);
     dockLayout();
   }
-  // never clip: drop the gist, then headline lines, then step the headline down until every tile's content fits
+  // never clip: shed the least important line by line until every tile's content fits. Order: product tags, summary to 2 lines,
+  // takeaway to 2, summary to 1, takeaway to 1 (label off), headline lines, summary, headline size, takeaway, time, topic pill.
+  // The headline, handle, time and the takeaway outlive the summary because they carry the story.
   function fitTiles(root) {
     root.querySelectorAll(".nw-tile").forEach(function (el) {
       var main = el.querySelector(".nw-main"), ft = el.querySelector(".nw-ft");
@@ -676,12 +700,22 @@
         var cs = getComputedStyle(main), ts = getComputedStyle(el);
         return ft.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(ts.paddingBottom) || 0) - (parseFloat(getComputedStyle(ft).marginBottom) || 0) + 1;
       };
+      // product tags never wrap or get cut mid-chip: drop the chips that do not fit on the row
+      var tg0 = el.querySelector(".nw-tags");
+      if (tg0) { var lim = tg0.getBoundingClientRect().right + 0.5, ch = tg0.children; for (var ci = ch.length - 1; ci >= 0; ci--) if (ch[ci].getBoundingClientRect().right > lim) ch[ci].remove(); if (!tg0.children.length) tg0.remove(); }
       if (fits()) return;
-      var g = el.querySelector(".nw-g"), h = el.querySelector(".nw-h"), ago_ = el.querySelector(".nw-ago");
-      if (g) { var gl = parseInt(getComputedStyle(g).webkitLineClamp, 10) || 2; while (!fits() && gl > 1) { gl--; g.style.webkitLineClamp = gl; } if (!fits()) g.remove(); }
-      if (!fits() && ago_) ago_.remove();
+      var g = el.querySelector(".nw-g"), h = el.querySelector(".nw-h"), ago_ = el.querySelector(".nw-ago"), wy = el.querySelector(".nw-wy"), wt = el.querySelector(".nw-wyt"), tg = el.querySelector(".nw-tags");
+      var clamp = function (n, to, min) { var c = parseInt(getComputedStyle(n).webkitLineClamp, 10) || 2; while (!fits() && c > min && c > to) { c--; n.style.webkitLineClamp = c; } };
+      if (tg) tg.remove();
+      if (g) clamp(g, 2, 2);
+      if (!fits() && wt) clamp(wt, 2, 2);
+      if (!fits() && g) clamp(g, 1, 1);
+      if (!fits() && wt) { clamp(wt, 1, 1); if (!fits()) { var wl = el.querySelector(".nw-wyl"); if (wl) wl.remove(); } }
       if (!fits() && h) { var hl = parseInt(getComputedStyle(h).webkitLineClamp, 10) || 3; while (!fits() && hl > 2) { hl--; h.style.webkitLineClamp = hl; } }
+      if (!fits() && g) g.remove();
       if (!fits() && h) { var fs = parseFloat(getComputedStyle(h).fontSize); while (!fits() && fs > 13) { fs -= 1; h.style.fontSize = fs + "px"; } }
+      if (!fits() && wy) wy.remove();
+      if (!fits() && ago_) ago_.remove();
       if (!fits()) { var pill = el.querySelector(".nw-pill"); if (pill) pill.remove(); }
     });
   }

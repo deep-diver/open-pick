@@ -434,3 +434,69 @@ body.nw-dockb .gd-bar:not(.top) { bottom: calc(var(--nw-dock-h, 76px) + 10px); }
 body.nw-page .dock-tip#nwDockTip { display: block !important; z-index: 70; }
 body.nw-page .dock-tip#nwDockTip[hidden] { display: none !important; }
 #nwDock .dk { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ===== NB-598: tile fronts carry the story: time + summary on every size, "why it matters" takeaway, product tags ===== */
+.nw-bg::after { background: linear-gradient(180deg, rgba(8, 6, 14, .56) 0%, rgba(8, 6, 14, .54) 30%, rgba(8, 6, 14, .82) 60%, rgba(8, 6, 14, .94) 100%); }
+.nw-tile.t-hot .nw-bg::after { background: linear-gradient(180deg, rgba(20, 8, 6, .52) 0%, rgba(20, 8, 6, .5) 30%, rgba(16, 6, 9, .82) 60%, rgba(12, 6, 10, .95) 100%); }
+.nw-src { min-width: 0; }
+.nw-src b { flex: 0 1 auto; min-width: 0; }
+.nw-ago { flex: none; white-space: nowrap; }
+.nw-tr .nw-rank { margin-left: auto; padding: 3px 8px 3px 6px; font-size: 11.5px; }
+.nw-g { color: rgba(240, 242, 250, .88); text-shadow: 0 1px 10px rgba(0, 0, 0, .6); -webkit-line-clamp: 3; }
+.nw-tile.sz-s .nw-g { font-size: 12.5px; line-height: 1.45; -webkit-line-clamp: 3; }
+.nw-tile.sz-s .nw-ago { font-size: 11px; }
+.nw-tile.sz-m .nw-g { font-size: 13.5px; -webkit-line-clamp: 3; }
+.nw-tile.sz-l .nw-g { font-size: 15px; -webkit-line-clamp: 3; }
+.nw-tile.sz-xl .nw-g { font-size: 17px; -webkit-line-clamp: 4; max-width: 62ch; }
+.nw-tile.sz-hero .nw-g { -webkit-line-clamp: 4; max-width: 50ch; }
+.nw-wy { display: flex; flex-direction: column; gap: 4px; flex: none; min-width: 0; max-width: 62ch; padding: 8px 10px 9px; border-radius: 4px 10px 10px 4px; border-left: 3px solid var(--tacc);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tacc) 24%, rgba(8, 8, 16, .55)), rgba(8, 8, 16, .45)); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.nw-wyl { font: 800 10px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--tacc) 52%, #fff); }
+.nw-wyt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12.5px; line-height: 1.45; font-weight: 600; color: #f1f3fb; word-break: keep-all; overflow-wrap: anywhere; }
+.nw-tile.sz-s .nw-wy { padding: 6px 8px 7px; gap: 3px; border-radius: 3px 8px 8px 3px; }
+.nw-tile.sz-s .nw-wyl { font-size: 9px; }
+.nw-tile.sz-s .nw-wyt { font-size: 12px; line-height: 1.4; }
+.nw-tile.sz-m .nw-wyt { font-size: 13px; }
+.nw-tile.sz-l .nw-wy, .nw-tile.sz-xl .nw-wy, .nw-tile.sz-hero .nw-wy { padding: 11px 14px 12px; gap: 6px; border-radius: 4px 12px 12px 4px; margin-top: auto; }
+.nw-tile.sz-l .nw-wyl, .nw-tile.sz-xl .nw-wyl { font-size: 11px; }
+.nw-tile.sz-l .nw-wyt { font-size: 14px; -webkit-line-clamp: 3; }
+.nw-tile.sz-xl .nw-wyt { font-size: 16px; -webkit-line-clamp: 3; }
+.nw-tile.sz-hero .nw-wy { padding: 14px 18px 15px; gap: 8px; max-width: 54ch; }
+.nw-tile.sz-hero .nw-wyl { font-size: 12.5px; }
+.nw-tile.sz-hero .nw-wyt { font-size: clamp(17px, 1.45vw, 21px); line-height: 1.5; -webkit-line-clamp: 3; }
+.nw-tags { display: flex; flex-wrap: nowrap; gap: 6px; overflow: hidden; flex: none; min-width: 0; }
+.nw-tg { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; border-radius: 6px; font: 700 11.5px/1 var(--f-mono); color: rgba(255, 255, 255, .86); background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .13); }
+.nw-tile.sz-hero .nw-tg { font-size: 13.5px; padding: 6px 11px; }
+.nw-tile.sz-m .nw-tags { display: none; }
+@media (max-width: 600px) {
+  .nw-tile.sz-hero .nw-g { font-size: 17px; -webkit-line-clamp: 4; }
+  .nw-tile.sz-hero .nw-wyt { font-size: 15.5px; }
+}
+.nw-tt { justify-content: flex-start; }
+.nw-tt .nw-rank { margin-left: auto; }
+.nw-tt .nw-tr { flex: 0 1 auto; }
+.nw-tile.nw-sh { gap: 7px; padding-top: 14px; padding-bottom: 16px; }
+.nw-tile.nw-sh .nw-h { font-size: 20px; -webkit-line-clamp: 2; }
+.nw-tile.nw-sh .nw-wy { padding: 7px 11px 8px; gap: 4px; margin-top: 0; }
+.nw-tile.nw-sh .nw-wyt { font-size: 13px; -webkit-line-clamp: 2; }
+.nw-tile.nw-sh .nw-g { font-size: 14px; -webkit-line-clamp: 2; }
+/* the takeaway + footer ride together at the bottom of big tiles (no gap between them) */
+.nw-tile.sz-l .nw-wy ~ .nw-ft, .nw-tile.sz-xl .nw-wy ~ .nw-ft, .nw-tile.sz-hero .nw-wy ~ .nw-ft { margin-top: 8px; }
+.nw-tile.sz-l .nw-wy ~ .nw-tags + .nw-ft, .nw-tile.sz-xl .nw-wy ~ .nw-tags + .nw-ft, .nw-tile.sz-hero .nw-wy ~ .nw-tags + .nw-ft { margin-top: 10px; }
+.nw-tile.nw-sh .nw-wy { margin-top: auto; }
+.nw-tile.nw-sh .nw-wy ~ .nw-ft { margin-top: 6px; }
+html[lang="ko"] .nw-wyl { letter-spacing: .02em; text-transform: none; }
+.nw-tile.sz-hero .nw-g { font-size: clamp(19px, 1.8vw, 26px); max-width: 52ch; }
+.nw-tile.sz-hero .nw-wyt { font-size: clamp(17px, 1.5vw, 23px); }
+@media (max-width: 600px) { .nw-tile.sz-hero .nw-wyt { -webkit-line-clamp: 4; } }
+/* a one-story slide on a phone / fold: the sz-l / sz-xl tile reads like the hero */
+.nw-tile.nw-solo.sz-l, .nw-tile.nw-solo.sz-xl { gap: 12px; padding: 20px 18px; }
+.nw-tile.nw-solo.sz-l .nw-h, .nw-tile.nw-solo.sz-xl .nw-h { font-size: clamp(28px, 8vw, 40px); line-height: 1.12; -webkit-line-clamp: 4; letter-spacing: -.03em; }
+.nw-tile.nw-solo.sz-l .nw-g, .nw-tile.nw-solo.sz-xl .nw-g { font-size: 17px; line-height: 1.5; -webkit-line-clamp: 4; }
+.nw-tile.nw-solo.sz-l .nw-wy, .nw-tile.nw-solo.sz-xl .nw-wy { padding: 12px 14px 13px; gap: 7px; }
+.nw-tile.nw-solo.sz-l .nw-wyl, .nw-tile.nw-solo.sz-xl .nw-wyl { font-size: 12px; }
+.nw-tile.nw-solo.sz-l .nw-wyt, .nw-tile.nw-solo.sz-xl .nw-wyt { font-size: 16px; -webkit-line-clamp: 4; }
+.nw-tile.nw-solo.sz-l .nw-tg, .nw-tile.nw-solo.sz-xl .nw-tg { font-size: 12.5px; padding: 5px 10px; }
+.nw-tile.nw-solo.sz-l .nw-mt:first-child b, .nw-tile.nw-solo.sz-xl .nw-mt:first-child b { font-size: 20px; color: #ffe2c9; }
+.nw-tile.nw-solo.sz-l .nw-src b, .nw-tile.nw-solo.sz-xl .nw-src b { font-size: 16px; }
+.nw-tile.nw-solo.sz-l .nw-ago, .nw-tile.nw-solo.sz-xl .nw-ago { font-size: 13px; }
