@@ -117,7 +117,19 @@
   .dock-find { margin-top: 14px; }
   .dock-find .dk-l { display: inline; }
 }
-@media (max-width: 600px) { .dock-find { display: none; } }
+/* phones: a small round search button at the end of the dock (the top search row is gone below 1150px) */
+@media (max-width: 600px) {
+  .dock-find { display: flex; padding: 3px; }
+  .dock-find .dk-find { width: 38px; min-width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+  /* tighten the two pills so tabs + filters + search sit on one row at 390px */
+  .dock { padding: 0 4px; }
+  .dock-in { gap: 5px; flex-wrap: nowrap; }
+  .dock-pill { padding: 3px; }
+  .dock .dk { min-width: 34px; padding: 0 4px; height: 40px; }
+  .dock-tabs .tab-ind { top: 3px; bottom: 3px; }
+  .dock .dk-svg { width: 20px; height: 20px; }
+}
+@media (max-width: 389px) { .dock-find { padding: 2px; } .dock-find .dk-find { width: 36px; min-width: 36px; height: 36px; } .dock { padding: 0 2px; } .dock-in { gap: 3px; } .dock .dk { min-width: 31px; padding: 0 3px; } }
 .mk-findpill { display: none; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 11px; border-radius: 999px; border: 1px solid var(--line2);
   background: rgba(255, 255, 255, .06); color: var(--ink); font-size: 13.5px; font-weight: 700; white-space: nowrap; flex: none; }
 .mk-findpill .mk-ic { width: 15px; height: 15px; color: var(--mk-app); }

@@ -14,7 +14,7 @@
       syTitle: "기기끼리 이어 보기",
       syLead: "GitHub나 Google로 로그인하면 폰에서 누른 관심·북마크가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
       syLeadIn: "로그인돼 있어. 이 계정으로 연 모든 기기가 같은 표시를 공유해.",
-      syRow1: "관심 · 북마크 · 숨김", syRow2: "본 글 표시", syRow3: "넘김 속도, 언어 선택",
+      syRow1: "관심 · 북마크 · 숨김", syNews: "Built와 Papers 표시는 로그인하면 기기끼리 이어져. News 표시는 아직 이 기기에만 저장돼.", syRow2: "본 글 표시", syRow3: "넘김 속도, 언어 선택",
       syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…",
       syPrivacy: "저장되는 건 위 표시 상태뿐이야. 마지막 방문 시각은 기기마다 따로 둬.",
       syNow: "지금 동기화", syLogout: "로그아웃",
@@ -32,9 +32,9 @@
     en: {
       syncLabel: "Sync", close: "Close",
       syTitle: "Pick up on any device",
-      syLead: "Sign in with GitHub or Google and the likes and bookmarks you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
+      syLead: "Sign in with GitHub or Google and the likes and saves you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
       syLeadIn: "You're signed in. Every device using this account shares the same marks.",
-      syRow1: "Likes, bookmarks, skipped posts", syRow2: "Seen posts", syRow3: "Auto-advance speed, language",
+      syRow1: "Likes, saves, hidden posts", syNews: "Built and Papers marks sync across your devices when you're signed in. News marks stay on this device for now.", syRow2: "Seen posts", syRow3: "Auto-advance speed, language",
       syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…",
       syPrivacy: "Only the marks above are stored. Your last-visit time stays separate on each device.",
       syNow: "Sync now", syLogout: "Sign out",
@@ -135,7 +135,7 @@
       '<button class="sm-x" data-sy="close" aria-label="' + esc(L.close) + '">' + ICON.x + "</button>" +
       '<div class="sm-orb" aria-hidden="true"><i></i>' + SYNC_ICON + "</div>" +
       '<h2 id="smTitle">' + esc(L.syTitle) + '</h2><p class="sm-lead">' + esc(u ? L.syLeadIn : L.syLead) + "</p>" +
-      '<ul class="sm-list">' + rows + "</ul>" + body +
+      '<ul class="sm-list">' + rows + '</ul><p class="sm-note sm-news">' + esc(L.syNews) + "</p>" + body +
       '<p class="sm-msg ' + esc(ui.msgKind || "") + '" role="status" ' + (ui.msg ? "" : "hidden") + ">" + esc(ui.msg || "") + "</p></div>";
   }
   // Reconcile an element's children with new HTML, touching only what differs (scroll, focus, momentum and loaded images survive)

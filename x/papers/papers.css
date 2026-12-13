@@ -1222,6 +1222,10 @@ body.pp-page .pp-hero > .nu-row { display: none; }
   .pp-sdock .pp-dsep2 { margin: 0 2px; }
 }
 body.pp-page .pp-hero { padding-bottom: 0; }
+/* NB-601: the site footer (coffee / privacy / terms) like Built and News; the bottom dock floats over the page end, so keep it clear */
+body.pp-page .site-foot { padding-bottom: 28px; }
+body.pp-page.pp-sdb .site-foot { padding-bottom: calc(30px + 76px); }
+body.pp-page:has(.pp-view.pp-car-mode) .site-foot { display: none; }
 body.pp-page .pp-hero .hero-top { margin-bottom: 4px; }
 .pp-view:not(.pp-car-mode) > .pp-ctl { margin-bottom: 14px; }
 /* the "?" guide's button bar rides above the bottom dock instead of covering it */

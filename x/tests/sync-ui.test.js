@@ -55,6 +55,6 @@ t("the one-time update-email question replaces the dialog while signed in", () =
 t("both pages wire it: / (app.js) and /papers (papers.js) render through the same functions", () => {
   const fs = require("fs"), path = require("path"), rd = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   for (const f of ["app.js", "papers/papers.js"]) { const s = rd(f); assert.ok(/SyncUI\.paintButton\(/.test(s) && /SyncUI\.modalHTML\(/.test(s) && /SyncUI\.applyFlags\(document/.test(s), f); }
-  for (const f of ["index.html", "papers/index.html"]) assert.ok(/sync-ui\.js\?v=1/.test(rd(f)), f);
+  for (const f of ["index.html", "papers/index.html"]) assert.ok(/sync-ui\.js\?v=2/.test(rd(f)), f);
 });
 console.log("sync-ui: " + n + " tests passed");

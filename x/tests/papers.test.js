@@ -62,7 +62,7 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app.css\?v=58/.test(home) && /flags.js\?v=7/.test(home) && /app.js\?v=64/.test(home) && /app.css\?v=58/.test(html));
+  assert.ok(/app.css\?v=59/.test(home) && /flags.js\?v=7/.test(home) && /app.js\?v=65/.test(home) && /app.css\?v=59/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=42/.test(html) && /papers.js\?v=42/.test(html));
+  assert.ok(/papers\.css\?v=43/.test(html) && /papers.js\?v=43/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -420,7 +420,7 @@ t("status filter: papers.js wires it - own storage key, no preview flag, pin-on-
 });
 t("status filter: KO and EN copy has the same keys for labels, tips, notes and every empty state", () => {
   const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
-  for (const s of ['fLbl: { unseen: "안 본 것", liked: "관심", saved: "저장", hidden: "숨김" }', 'fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" }'])  assert.ok(src.includes(s), s);
+  for (const s of ['fLbl: { unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" }', 'fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" }'])  assert.ok(src.includes(s), s);
   for (const k of ["fTip", "fltL", "fltReset", "fltAll", "fltNote", "emUnseenT", "emUnseenP", "emLikedT", "emLikedP", "emFltT", "emFltP"]) assert.strictEqual(src.split(" " + k + ":").length - 1, 2, k + " in both languages");
 });
 t("status filter: the dock reuses the X page's pill classes and ships the bottom-centre + rail CSS (cache-busted)", () => {
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=42/.test(html) && /papers\.js\?v=42/.test(html) && /app\.css\?v=58/.test(html));
+  assert.ok(/papers\.css\?v=43/.test(html) && /papers\.js\?v=43/.test(html) && /app\.css\?v=59/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -461,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=42/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=43/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -558,7 +558,7 @@ t("poster header shows only positive reproducibility pills: public or promised, 
 t("saved toolbar + shared list banner: wired to the pure helpers, in both views, KO and EN labels", () => {
   const fs = require("fs"), path = require("path");
   const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
-  for (const s of ['ubShare: "리딩 리스트 공유"', 'ubBib: "BibTeX 복사"', 'ubMd: "Markdown 복사"', 'copied: "복사됨"', 'lbSave: "내 장바구니에 담기"', 'lbAll: "전체 논문 보기"', "공유된 리딩 리스트 · §{n}편", "담았어 (§{n}편)",
+  for (const s of ['ubShare: "리딩 리스트 공유"', 'ubBib: "BibTeX 복사"', 'ubMd: "Markdown 복사"', 'copied: "복사됨"', 'lbSave: "모두 북마크하기"', 'lbAll: "전체 논문 보기"', "공유된 리딩 리스트 · §{n}편", "북마크했어 (§{n}편)",
     'ubShare: "Share list"', 'ubBib: "Copy BibTeX"', 'ubMd: "Copy Markdown"', 'copied: "Copied"', 'lbSave: "Save all to my list"', 'lbAll: "Show all papers"', "Shared reading list · §{n} paper", "Saved (§{n})"]) assert.ok(src.includes(s.replace("§{", "$" + "{")), s);
   const ub = src.slice(src.indexOf("function ubarHTML"), src.indexOf("function flashBtn"));
   assert.ok(ub.includes('st.flt.length === 1 && st.flt[0] === "saved"') && ub.includes("savedPapers().length"), "only in the Saved box with at least one paper");
@@ -600,7 +600,7 @@ t("header: the utility buttons sit in .top-right (coffee, sync, ?, KO/EN) with t
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=58/.test(html) && /papers\.css\?v=42/.test(html) && /papers.js\?v=42/.test(html));
+  assert.ok(/\/app.css\?v=59/.test(html) && /papers\.css\?v=43/.test(html) && /papers.js\?v=43/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && !css.includes(".ppsm-stats"), "narrow phones keep the header on one line; the old papers-only Sync stats block is gone (the dialog is the shared one)");
@@ -614,7 +614,7 @@ t("header: KO and EN copy has the same keys, and the \"?\" doodle copy covers ev
   assert.deepStrictEqual(Object.keys(ko.gd), keys); assert.deepStrictEqual(Object.keys(en.gd), keys);
   for (const k of keys) assert.ok(ko.gd[k] && en.gd[k] && ko.gd[k] !== en.gd[k], k);
   assert.ok(/RSI/.test(ko.gd.chips) && /RSI/.test(en.gd.chips) && /서베이/.test(ko.gd.chips) && /survey/i.test(en.gd.chips), "three axes, no surveys");
-  assert.ok(/공감·담기·버리기/.test(ko.gd.acts) && /근거/.test(ko.gd.ev) && /자동 읽기/.test(ko.gd.nav) && /동기화|기기/.test(ko.gd.sync));
+  assert.ok(/관심·북마크·숨김/.test(ko.gd.acts) && /근거/.test(ko.gd.ev) && /자동 읽기/.test(ko.gd.nav) && /동기화|기기/.test(ko.gd.sync));
   assert.strictEqual(ko.syDone("10:00"), "동기화됨 · 10:00 KST"); assert.strictEqual(en.syDone("10:00"), "Synced · 10:00 KST");
 });
 t("oauth redirect: same pattern as the home page (origin + pathname), always the /papers/ directory", () => {
@@ -1003,7 +1003,7 @@ t("search: every word must match; title > arXiv id > authors > tags > summary/ke
 });
 t("search UI: the X finder's entry points (dock button incl. the desktop rail, the row pill on phones, the / key), overlay classes from /make.css, Esc / clear / live filtering", () => {
   const src = readX("papers", "papers.js"), html = readX("papers", "index.html"), mk = readX("make.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/make\.css\?v=4/.test(html), "papers loads the X finder's stylesheet");
+  assert.ok(/\/make\.css\?v=5/.test(html), "papers loads the X finder's stylesheet");
   for (const c of ["dock-pill dock-find", "dk dk-find", "mk-findpill", "mk-root", "mk-panel", "mk-sbox", "mk-input", "mk-clear", "mk-close", "mk-body", "mk-list", "mk-row", "mk-empty", "mk-count", "mk-fnote"]) assert.ok(src.includes(c), c);
   for (const c of [".dock-find .dk-find", ".mk-findpill", ".mk-root", ".mk-row mark"]) assert.ok(mk.includes(c), "make.css " + c);
   assert.ok(/e\.key === "\/"/.test(src) && /e\.key === "Escape"[^\n]*fdClose/.test(src) && /data-fd="clear"/.test(src), "/ opens, Esc closes, a clear button");
@@ -1018,7 +1018,7 @@ t("sync: / and /papers render the SAME button and dialog (sync-ui.js), copy iden
   const S = require("../sync-ui.js"), app = readX("app.js"), src = readX("papers", "papers.js"), html = readX("papers", "index.html"), home = readX("index.html");
   assert.strictEqual(P.SyncUI, S, "papers.js uses the shared module");
   for (const l of ["ko", "en"]) for (const [k, v] of Object.entries(S.STR[l])) assert.strictEqual(typeof v === "function" ? String(P.CHROME_I18N[l][k]) : P.CHROME_I18N[l][k], typeof v === "function" ? String(v) : v, l + " " + k);
-  assert.ok(/sync-ui\.js\?v=1[\s\S]*app\.js\?v=64/.test(home) && /sync-ui\.js\?v=1[\s\S]*papers\.js\?v=42/.test(html), "both pages load it before their app script");
+  assert.ok(/sync-ui\.js\?v=2[\s\S]*app\.js\?v=65/.test(home) && /sync-ui\.js\?v=2[\s\S]*papers\.js\?v=43/.test(html), "both pages load it before their app script");
   assert.ok(/SyncUI\.paintButton\(\$\("#syncBtn"\), syncCtx\(\), Flags, morphInto\)/.test(app) && /SyncUI\.paintButton\(document\.getElementById\("syncBtn"\), syCtx\(\), FL, SyncUI\.morphInto\)/.test(src), "same button renderer");
   assert.ok(/SyncUI\.modalHTML\(syncCtx\(\)/.test(app) && /SyncUI\.modalHTML\(syCtx\(\)/.test(src), "same dialog renderer");
   assert.ok(!/syTitle:|syLead:|syRow1:/.test(app) && !/syTitle:|syLead:/.test(src), "the copy lives only in sync-ui.js");
@@ -1035,16 +1035,16 @@ t("NB-597: nothing stacked above the papers - title block for screen readers onl
   assert.ok(/body\.pp-page \.pp-hero > \.nu-row \{ display: none; \}/.test(css), "the countdown row (and its search pill) are gone below 1150px");
   assert.ok(/@media \(max-width: 600px\) \{\s*\.pp-sdock \.dock-find \{ display: flex;/.test(css), "phones get the dock search button");
   assert.ok(/body\.pp-sdb \.gd-bar:not\(\.top\)/.test(css), "guide buttons ride above the bottom dock");
-  assert.ok(/papers\.css\?v=42/.test(html) && /papers\.js\?v=42/.test(html));
+  assert.ok(/papers\.css\?v=43/.test(html) && /papers\.js\?v=43/.test(html));
 });
 t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /papers/ dock icon (view, sort, status filters, reset, search), like the X page's dock", () => {
   const src = readX("papers", "papers.js"), css = readX("papers", "papers.css"), html = readX("papers", "index.html");
   for (const k of ["bindDockTips(sdEl);", "}, 450);", "> 10)", "performance.now() + 60000", "performance.now() + 500", "setTimeout(() => hideDockTip(), 2400)", '"contextmenu"', 'e.pointerType === "mouse"', "setTimeout(() => showDockTip(b), 320)", "stopImmediatePropagation", 'role", "tooltip"']) assert.ok(src.includes(k), k);
-  for (const k of ['data-tip="${esc(T().tabTip[k])}"', 'data-tip="${esc(t.fTip[k])}"', 'data-tip="${esc(t.fltReset)}"', 'data-tip="${esc(t.findTitle + " · " + t.kbd)}"']) assert.ok(src.includes(k), k);
+  for (const k of ['data-tip="${esc(T().tabTip[k])}"', 'data-tip="${esc(t.fTip[k])}"', 'data-tip="${esc(t.fltReset)}"', 'data-tip="${esc(CH().fd.find + " (/)")}"']) assert.ok(src.includes(k), k);
   assert.strictEqual((src.match(/tabTip: \{/g) || []).length, 2, "KO + EN tab tips");
   for (const s of ["목록: 논문을 카드 목록으로 훑어보기", "List: skim the papers as cards", "Trending: most traction first"]) assert.ok(src.includes(s), s);
   assert.ok(/\.dock-tip#ppDockTip \{ z-index: 70; \}/.test(css) && /#ppSDock \.dk, #ppSDock \.dk-reset \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/papers\.css\?v=42/.test(html) && /papers\.js\?v=42/.test(html));
+  assert.ok(/papers\.css\?v=43/.test(html) && /papers\.js\?v=43/.test(html));
 });
 t("NB-599 papers: an empty status bucket / topic shows Built's filter empty-state card, and 'back to default' clears the topic and the status filter", () => {
   const fs2 = require("fs"), path2 = require("path");
@@ -1054,5 +1054,5 @@ t("NB-599 papers: an empty status bucket / topic shows Built's filter empty-stat
   assert.ok(fn.includes('data-pp="default"') && src.includes('else if (a === "default") { st.grp = ""; setFilter([]); }'), "reset goes back to the default view");
   assert.ok(!/pp-empty-box|pp-em-ic/.test(fn) && !/pp-empty-box/.test(fs2.readFileSync(path2.join(__dirname, "..", "papers", "papers.css"), "utf8")), "the old papers-only empty box is gone");
   assert.ok(app.includes('return `<div class="flt-empty glass"><div class="es-ico">${ICON.check}</div>'), "Built still renders the reference card");
-  for (const s of ['feH: "고른 조건에 맞는 논문이 없어"', 'feBtn: "기본 보기로"', 'feH: "No papers match this filter"', 'feBtn: "Back to default view"']) assert.ok(src.includes(s), s);
+  for (const s of ['feH: "고른 조건에 맞는 논문이 없어"', 'feBtn: "기본 보기로"', 'feH: "No papers match this filter"', 'feBtn: "Back to default"']) assert.ok(src.includes(s), s);
 });

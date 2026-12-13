@@ -1,5 +1,5 @@
 /* open-pick · /papers (public): agentic AI research papers from Hugging Face Daily Papers, arXiv and X.
-   No gate: every visitor (signed out or in) gets the papers at once. A stored session is only used for the cross-device sync of Like / Save / Dismiss.
+   No gate: every visitor (signed out or in) gets the papers at once. A stored session is only used for the cross-device sync of Like / Save / Hide.
    Data: papers/papers.jsonl in the HF dataset chansung/open-pick-media (one paper per line; schema in the collector runbook).
    Reading list: /papers/#list=<id>,<id>,... opens a shared list (only those papers, banner with Save all / BibTeX / Markdown); the Saved view copies the same link, BibTeX or Markdown.
    Deep link: /papers/#car=<arXiv id> opens the carousel on that paper's poster (a legacy #paper=<id> is rewritten to #car=<id>). Pure helpers (parse/sort/filter) are exported for node tests. */
@@ -74,16 +74,16 @@
     "tool-use": ["도구 사용", "Tool use"], "skills": ["스킬", "Skills"], "multimodal": ["멀티모달", "Multimodal"], "enterprise": ["업무 환경", "Enterprise"],
     "user-simulation": ["사용자 시뮬레이션", "User simulation"], "survey": ["서베이", "Survey"], "empirical": ["실증 연구", "Empirical study"],
   };
-  // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기), pure helpers ----------
+  // ---------- marks: Like / Save / Hide, pure helpers ----------
   const MARK_FIELDS = { like: "liked", save: "saved", hide: "hidden" };
   const emptyMarks = () => ({ liked: {}, saved: {}, hidden: {} });
   function normMarks(m) {
     const out = emptyMarks(); if (!m || typeof m !== "object") return out;
     for (const f of ["liked", "saved", "hidden"]) { const o = m[f]; if (o && typeof o === "object") for (const id of Object.keys(o)) if (o[id] === true && /^[\w.\-]+$/.test(id)) out[f][id] = true; }
-    for (const id of Object.keys(out.saved)) if (out.hidden[id]) delete out.saved[id]; // Save and Dismiss exclude each other
+    for (const id of Object.keys(out.saved)) if (out.hidden[id]) delete out.saved[id]; // Save and Hide exclude each other
     return out;
   }
-  // toggle one mark in place and return its new state; turning Save on clears Dismiss and the other way round (like the X explore view)
+  // toggle one mark in place and return its new state; turning Save on clears Hide and the other way round (like the X explore view)
   function toggleMark(m, kind, id) {
     const f = MARK_FIELDS[kind]; if (!f || !id) return false;
     const on = !m[f][id];
@@ -495,7 +495,7 @@
   const markCounts = (m) => ({ liked: Object.keys((m && m.liked) || {}).length, saved: Object.keys((m && m.saved) || {}).length, hidden: Object.keys((m && m.hidden) || {}).length });
   const CHROME_I18N = {
     ko: {
-      bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", syncLabel: "동기화", close: "닫기", helpBtn: "사용법 보기",
+      bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", bmcLead: "open-pick이 유용했다면", footNav: "사이트 정보", privacy: "개인정보처리방침", terms: "이용약관", syncLabel: "동기화", close: "닫기", helpBtn: "사용법 보기",
       nextUpd: (t) => "다음 업데이트까지 <b>" + t + "</b>", nextUpdIn: (h, m) => (h ? h + "시간" : "") + (h && m ? " " : "") + (m || !h ? m + "분" : ""), nextUpdAt: (t) => "다음 업데이트 " + t + " KST",
       dataNote: (n, t) => n + "편 · 갱신 " + t,
       fd: {
@@ -504,16 +504,16 @@
         byAxis: "주제별", byAxisSub: "세 축 중 하나를 누르면 그 주제만 보여줘", papers: "논문", results: (n) => n + "편",
         noRes: "맞는 논문이 없어", noResSub: "다른 말로 찾거나 위 주제에서 골라 봐",
         noteOn: (labs, n, all) => labs + " 필터 적용 중 · " + all + "편 중 " + n + "편", noteAll: "필터 무시하고 모두 보기", noteBack: "필터 다시 적용", noteOff: "필터를 끄고 전체를 보는 중",
-        hiddenOut: (n) => "버린 논문 " + n + "편은 뺐어",
+        hiddenOut: (n) => "숨긴 논문 " + n + "편은 뺐어",
       },
       gd: {
         title: "사용법 안내", done: "알겠어", next: "다음",
-        sw: "X ↔ Papers 전환은 여기서",
+        sw: "Built · Papers · News 전환은 여기서",
         chips: "주제는 딱 세 가지: 리서치·평가·RSI (서베이는 뺐어)",
         dockTabs: "목록·캐러셀로 보기, 트렌딩·최신으로 정렬",
-        dockFlt: "안 본 것·관심·저장·숨김만 골라 봐",
-        dock: "아래 독: 목록·캐러셀, 트렌딩·최신, 그리고 안 본 것·관심·저장·숨김 (여러 개 가능)",
-        acts: "공감·담기·버리기로 표시하고, 오른쪽 위 공유로 링크·PNG를 가져가",
+        dockFlt: "안 본 것·관심·북마크·숨김만 골라 봐",
+        dock: "아래 독: 목록·캐러셀, 트렌딩·최신, 그리고 안 본 것·관심·북마크·숨김 (여러 개 가능)",
+        acts: "관심·북마크·숨김으로 표시하고, 오른쪽 위 공유로 링크·PNG를 가져가",
         ev: "근거: 이 주장이 나온 원문 인용을 확인해",
         nav: "섹션 이동, 자동 읽기 재생·정지. 눌러서 펼쳐",
         find: "검색: 제목·저자·요약·arXiv ID로 바로 찾기",
@@ -521,7 +521,7 @@
       },
     },
     en: {
-      bmc: "Buy me a coffee", bmcShort: "Coffee", syncLabel: "Sync", close: "Close", helpBtn: "How to use",
+      bmc: "Buy me a coffee", bmcShort: "Coffee", bmcLead: "If open-pick helps you", footNav: "Site info", privacy: "Privacy", terms: "Terms", syncLabel: "Sync", close: "Close", helpBtn: "How to use",
       nextUpd: (t) => "Next update in <b>" + t + "</b>", nextUpdIn: (h, m) => (h ? h + "h" : "") + (h && m ? " " : "") + (m || !h ? m + "m" : ""), nextUpdAt: (t) => "Next update " + t + " KST",
       dataNote: (n, t) => n + (n === 1 ? " paper" : " papers") + " · updated " + t,
       fd: {
@@ -530,16 +530,16 @@
         byAxis: "By topic", byAxisSub: "Tap one of the three axes to see just that topic", papers: "Papers", results: (n) => n + (n === 1 ? " paper" : " papers"),
         noRes: "Nothing matches", noResSub: "Try other words, or pick a topic above",
         noteOn: (labs, n, all) => labs + " filter on · " + n + " of " + all, noteAll: "Ignore filter, show all", noteBack: "Apply filter again", noteOff: "Filter off, showing everything",
-        hiddenOut: (n) => n + " dismissed " + (n === 1 ? "paper" : "papers") + " left out",
+        hiddenOut: (n) => n + " hidden " + (n === 1 ? "paper" : "papers") + " left out",
       },
       gd: {
         title: "How to use", done: "Got it", next: "Next",
-        sw: "Switch between X and Papers here",
+        sw: "Switch between Built, Papers and News here",
         chips: "Just 3 topics: Research Agents, Evaluation, RSI. No surveys",
         dockTabs: "List or Carousel to read, Trending or Newest to sort",
         dockFlt: "Show only Unseen, Liked, Saved or Hidden",
         dock: "In the dock: List or Carousel, Trending or Newest, and Unseen, Liked, Saved or Hidden (pick several)",
-        acts: "Like, Save or Dismiss, and share a link or PNG at the top right",
+        acts: "Like, Save or Hide, and share a link or PNG at the top right",
         ev: "Evidence: the quote in the paper behind each claim",
         nav: "Jump between sections, play or pause auto-read. Tap to unfold",
         find: "Search titles, authors, summaries or arXiv IDs",
@@ -744,18 +744,18 @@
       partL: { abstract: "초록", intro: "서론", related: "관련 연구", method: "방법", results: "실험·결과", discussion: "논의·한계", other: "본문" },
       pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
-      actsL: "논문 반응", like: "공감", save: "담기", saveOn: "담음", hide: "버리기", hideOn: "되돌리기",
-      fLbl: { unseen: "안 본 것", liked: "관심", saved: "저장", hidden: "숨김" },
-      fTip: { unseen: "안 본 것: 공감·담기·버리기를 아직 안 한 논문만 보기", liked: "관심: 공감(하트)한 논문만 보기", saved: "저장: 담은 논문만 보기", hidden: "숨김: 버린 논문만 보기" },
-      fltL: "상태 필터", fltOpen: "상태 필터 열기", fltClose: "상태 필터 닫기", fltReset: "필터 해제", fltAll: "필터 풀기",
+      actsL: "논문 반응", like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 해제",
+      fLbl: { unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
+      fTip: { unseen: "안 본 것: 아직 표시 안 한 논문만 보기", liked: "관심: 관심 표시한 논문만 보기", saved: "북마크: 북마크한 논문만 보기", hidden: "숨김: 숨긴 논문만 보기" },
+      fltL: "상태 필터", fltOpen: "상태 필터 열기", fltClose: "상태 필터 닫기", fltReset: "기본 보기로", fltAll: "필터 풀기",
       fltNote: (n, l) => `${l} 논문 ${n}편`,
-      ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "담은 논문 내보내기",
-      lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "내 장바구니에 담기", lbSaved: (n) => `담았어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
-      toastSaved: "담은 논문에 넣었어", toastUnsaved: "담기를 풀었어", toastHidden: "버렸어", toastRestored: "되돌렸어", undo: "되돌리기",
-      feH: "고른 조건에 맞는 논문이 없어", feP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", feBtn: "기본 보기로",
-      emUnseenT: "다 봤어! 새로 안 본 논문이 없어", emUnseenP: "새 논문이 올라오면 여기에 먼저 떠. 관심·저장·숨김으로 정리한 논문은 각 필터에서 볼 수 있어.", emLikedT: "아직 관심 표시한 논문이 없어", emLikedP: "공감(하트)을 누르면 여기에 모여.", emFltT: "이 조합에 맞는 논문이 없어", emFltP: "필터를 바꾸거나 풀어 봐.",
-      emSavedT: "아직 담은 논문이 없어", emSavedP: "논문에서 담기를 누르면 여기에 모여.", emHiddenT: "버린 논문이 없어", emHiddenP: "버리기를 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
-      emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
+      ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "북마크한 논문 내보내기",
+      lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "모두 북마크하기", lbSaved: (n) => `북마크했어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
+      toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어", undo: "되돌리기",
+      feH: "고른 조건에 맞는 논문이 없어", feP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fePRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", feBtn: "기본 보기로",
+      emUnseenT: "다 봤어! 새로 안 본 논문이 없어", emUnseenP: "새 논문이 올라오면 여기에 먼저 떠. 관심·북마크·숨김으로 정리한 논문은 각 필터에서 볼 수 있어.", emLikedT: "아직 관심 표시한 논문이 없어", emLikedP: "관심을 누르면 여기에 모여.", emFltT: "이 조합에 맞는 논문이 없어", emFltP: "필터를 바꾸거나 풀어 봐.",
+      emSavedT: "아직 북마크한 논문이 없어", emSavedP: "논문에서 북마크를 누르면 여기에 모여.", emHiddenT: "숨긴 논문이 없어", emHiddenP: "숨김을 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
+      emAllHiddenT: "이 주제의 논문을 모두 숨겼어", emAllHiddenP: "숨긴 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `숨긴 논문 보기 (${n})`, allTopics: "전체 주제 보기",
       syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
     },
     en: {
@@ -784,18 +784,18 @@
       partL: { abstract: "Abstract", intro: "Introduction", related: "Related work", method: "Method", results: "Results", discussion: "Discussion", other: "Body" },
       pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
-      actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Dismiss", hideOn: "Restore",
+      actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Hide", hideOn: "Unhide",
       fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
-      fTip: { unseen: "Unseen: papers you haven't liked, saved or dismissed yet", liked: "Liked: only papers you hearted", saved: "Saved: only saved papers", hidden: "Hidden: only dismissed papers" },
-      fltL: "Status filter", fltOpen: "Open status filter", fltClose: "Close status filter", fltReset: "Clear filters", fltAll: "Clear filters",
+      fTip: { unseen: "Unseen: only papers you haven't marked yet", liked: "Liked: only papers you liked", saved: "Saved: only papers you saved", hidden: "Hidden: only papers you hid" },
+      fltL: "Status filter", fltOpen: "Open status filter", fltClose: "Close status filter", fltReset: "Back to default", fltAll: "Clear filters",
       fltNote: (n, l) => `${n} paper${n === 1 ? "" : "s"} · ${l}`,
       ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
       lbT: (n) => `Shared reading list · ${n} paper${n === 1 ? "" : "s"}`, lbSave: "Save all to my list", lbSaved: (n) => `Saved (${n})`, lbAll: "Show all papers", lbL: "Shared reading list",
-      toastSaved: "Saved for later", toastUnsaved: "Removed from saved", toastHidden: "Dismissed", toastRestored: "Restored", undo: "Undo",
-      feH: "No papers match this filter", feP: "Turn other statuses on or off in the filter below, or go back to the default view.", feBtn: "Back to default view",
+      toastSaved: "Saved", toastUnsaved: "Removed from saved", toastHidden: "Hidden", toastRestored: "Unhidden", undo: "Undo",
+      feH: "No papers match this filter", feP: "Turn other statuses on or off in the filter below, or go back to the default view.", fePRail: "Toggle another status in the left filter, or jump back to the default view.", feBtn: "Back to default",
       emUnseenT: "All caught up", emUnseenP: "New papers land here first. The ones you liked, saved or hid live under their own filters.", emLikedT: "No liked papers yet", emLikedP: "Tap Like on a paper and it shows up here.", emFltT: "No papers match this mix", emFltP: "Change or clear the filters.",
-      emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No dismissed papers", emHiddenP: "Papers you dismiss pile up here. You can restore them any time.",
-      emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
+      emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No hidden papers", emHiddenP: "Papers you hide pile up here. You can restore them any time.",
+      emAllHiddenT: "You hid every paper in this topic", emAllHiddenP: "View the hidden papers again, or switch to another topic.", viewHidden: (n) => `View hidden (${n})`, allTopics: "Show all topics",
       syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
     },
   };
@@ -811,7 +811,18 @@
   const T = () => I[LANG];
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
-  const fmtN = (n) => (n >= 10000 ? (n / 1000).toFixed(0) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n));
+  // compact counts: same K / M / B rules as the X page's and News' fmtCompact (one decimal at most)
+  const fmtN = (v) => {
+    let n = Number(v || 0); if (!isFinite(n)) n = 0;
+    const sign = n < 0 ? "-" : "", a0 = Math.abs(n);
+    if (Math.round(a0) < 1000) return sign + String(Math.round(a0));
+    const one = (x) => { const r = Math.round(x * 10) / 10; return r % 1 === 0 ? String(r) : r.toFixed(1); };
+    let a = a0;
+    for (const [div, suf, next] of [[1e3, "K", 1e6], [1e6, "M", 1e9], [1e9, "B", Infinity]]) {
+      if (a < next || next === Infinity) { const r = Math.round((a / div) * 10) / 10; if (r < 1000 || next === Infinity) return sign + one(a / div) + suf; a = r * div; }
+    }
+    return sign + String(a);
+  };
   function fmtDate(s) {
     const t = dayOf(s); if (!t) return "";
     const d = new Date(t);
@@ -913,7 +924,7 @@
       <h1>${esc(t.title)}</h1>
       <p class="pp-sub">${esc(sub || t.sub(n, d))}</p></header>`;
   }
-  // curation-axis chips (counts follow the box in view) + the Saved / Dismissed boxes, pinned to the right end
+  // curation-axis chips (counts follow the box in view) + the Saved / Hidden boxes, pinned to the right end
   function chipsInner() {
     const all = st.rows || [], c = groupCounts(all.filter((p) => fMatch(p.id, mk, st.flt))), on = st.grp || "all";
     return GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`).join("");
@@ -967,7 +978,7 @@
     const allHidden = !f.length && !st.list && c.hidden;
     const extra = allHidden ? '<button type="button" class="ghost-btn" data-pp="flt" data-v="hidden">' + esc(t.viewHidden(c.hidden)) + '</button>' : "";
     const reset = st.list ? "" : '<button type="button" class="ghost-btn' + (extra ? " fe-alt" : "") + '" data-pp="default">' + esc(t.feBtn) + '</button>';
-    return '<div class="flt-empty glass pp-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(allHidden ? t.emAllHiddenT : t.feH) + '</h3><p>' + esc(allHidden ? t.emAllHiddenP : t.feP) + '</p>' + (extra || reset ? '<div class="fe-btns">' + extra + reset + '</div>' : "") + '</div>';
+    return '<div class="flt-empty glass pp-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(allHidden ? t.emAllHiddenT : t.feH) + '</h3><p>' + esc(allHidden ? t.emAllHiddenP : railOn() ? t.fePRail : t.feP) + '</p>' + (extra || reset ? '<div class="fe-btns">' + extra + reset + '</div>' : "") + '</div>';
   }
   const ubBtn = (v, ic, label, cls) => `<button type="button" class="pp-ubtn${cls ? " " + cls : ""}" data-pp="${v === "save" ? "lsave" : v === "exit" ? "lexit" : "ucopy"}" data-v="${v}" data-l="${esc(label)}">${ic}<span>${esc(label)}</span></button>`;
   // Saved view: share the reading list as a link, or copy it as BibTeX / Markdown
@@ -2132,10 +2143,10 @@
     view.addEventListener("touchcancel", tswAbort);
   }
 
-  // ---------- marks: Like (공감) / Save (담기) / Dismiss (버리기) ----------
+  // ---------- marks: Like / Save / Hide ----------
   // Same model as the X explore view: Like toggles in place; Save toggles in place (a saved paper stays in the carousel and is collected under
-  // "담은 논문"); Dismiss removes the paper from the default view, slides the carousel on to the next one and offers Undo, and the dismissed
-  // papers can be viewed and restored under "버린 논문". Save and Dismiss exclude each other.
+  // Saved); Hide removes the paper from the default view, slides the carousel on to the next one and offers Undo, and the hidden
+  // papers can be viewed and restored under Hidden. Save and Hide exclude each other.
   // Storage: localStorage (works signed out), plus cross-device sync through public.paper_state (see the sync section below).
   const MK_KEY = "openpick-papers-marks-v1";
   let mk = (() => { try { return normMarks(JSON.parse(localStorage.getItem(MK_KEY) || "null")); } catch (e) { return emptyMarks(); } })();
@@ -2172,7 +2183,7 @@
     toastUndo = undo || null;
     toastEl.innerHTML = `<span class="pp-tico${bad ? " bad" : ""}">${bad ? IC.x : IC.check}</span><span class="pp-tmsg">${esc(msg)}</span>${undo ? `<button type="button" data-pp="undo">${esc(t.undo)}</button>` : ""}`;
     toastEl.hidden = false; toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
-    clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 5200 : 2600);
+    clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 4000 : 2400);
   }
 
   // ----- applying a mark -----
@@ -2196,7 +2207,7 @@
     const on = toggleMark(mk, kind, id);
     marksStore();
     // a paper you are reading never vanishes because of a like or a save: it stays in the deck until the filter changes.
-    // Dismiss, and un-saving inside Saved, still slide on to the next paper (with Undo).
+    // Hide, and un-saving inside Saved, still slide on to the next paper (with Undo).
     if (st.list) { /* a shared list shows exactly its papers */ }
     else if (kind === "like" || (kind === "save" && on)) { if (!fMatch(id, mk, st.flt)) st.keep.add(id); }
     else st.keep.delete(id);
@@ -2288,7 +2299,7 @@
     const t = T();
     const tabs = tabGroup("pp-tg-view", t.viewLabel, [["list", t.viewList], ["car", t.viewCar]], "view") + (st.list ? "" : `<i class="pp-dsep2" aria-hidden="true"></i>` + tabGroup("pp-tg-sort", t.sortLabel, [["trend", t.trending], ["new", t.newest]], "sort"));
     const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false" data-tip="${esc(t.fTip[k])}">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden data-tip="${esc(t.fltReset)}">${IC.x}</button></div>`;
-    const find = `<div class="dock-pill dock-find" id="ppSDFind"><button type="button" class="dk dk-find" data-sd="find" aria-haspopup="dialog" aria-expanded="false" data-tip="${esc(t.findTitle + " · " + t.kbd)}">${dsvg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>')}<span class="dk-l"></span></button></div>`;
+    const find = `<div class="dock-pill dock-find" id="ppSDFind"><button type="button" class="dk dk-find" data-sd="find" aria-haspopup="dialog" aria-expanded="false" data-tip="${esc(CH().fd.find + " (/)")}">${dsvg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>')}<span class="dk-l"></span></button></div>`;
     sdEl.innerHTML = `<div class="dock-in"><nav class="dock-pill dock-tabs pp-sd-tabs">${tabs}</nav>${flt}${find}</div>`;
     sdEl.classList.remove("ind-ready");
   }
@@ -2624,7 +2635,7 @@
     const db = sdEl && sdEl.querySelector(".dk-find");
     if (db) {
       const l = db.querySelector(".dk-l"); if (l.textContent !== t.find) l.textContent = t.find;
-      db.setAttribute("aria-label", t.findTitle); db.title = t.findTitle + " · " + t.kbd; db.setAttribute("aria-expanded", String(fd.open)); db.classList.toggle("on", fd.open);
+      db.setAttribute("aria-label", t.findTitle); db.title = t.find + " (/)"; db.setAttribute("aria-expanded", String(fd.open)); db.classList.toggle("on", fd.open);
     }
   }
 
@@ -2753,6 +2764,11 @@
     if (bmc) { bmc.setAttribute("aria-label", c.bmc); bmc.title = c.bmc; const t = bmc.querySelector(".bmc-t"); if (t && t.textContent !== c.bmcShort) t.textContent = c.bmcShort; }
     const gb = document.getElementById("guideBtn");
     if (gb) { gb.setAttribute("aria-label", c.helpBtn); gb.title = c.helpBtn; }
+    // the site footer (coffee / privacy / terms) ships Korean in the HTML; keep it in the chosen language
+    const setTx = (sel, v) => { const el = document.querySelector(sel); if (el && el.textContent !== v) el.textContent = v; };
+    setTx(".site-foot .sf-lead", c.bmcLead); setTx(".site-foot .bmc-foot span", c.bmc);
+    const fnav = document.querySelector(".site-foot .sf-links"); if (fnav) fnav.setAttribute("aria-label", c.footNav);
+    setTx('.site-foot .sf-links a[href$="privacy/"]', c.privacy); setTx('.site-foot .sf-links a[href$="terms/"]', c.terms);
     if (SyncUI) SyncUI.paintButton(document.getElementById("syncBtn"), syCtx(), FL, SyncUI.morphInto);
   }
   function renderSync() {

@@ -932,6 +932,8 @@ html.gd-lock { overflow: hidden; scrollbar-gutter: stable; }
 }
 
 .nu-row .mk-findpill + .next-upd { margin-left: auto; }
+/* NB-601: below 1150px (Fold 7, tablets, phones) the countdown + search row is gone, like on /papers/ and /news/: Built starts right under the header and search lives in the bottom dock */
+@media (max-width: 1149px) { .nu-row { display: none; } }
 
 /* ---------- mobile: smaller carousel control bar (expand · prev · pause ring · next) ---------- */
 /* Buttons stay 40px tap targets; the bar shrinks through padding, gaps and the larger pause ring (48 -> 40). */
@@ -954,8 +956,9 @@ html.gd-lock { overflow: hidden; scrollbar-gutter: stable; }
   #syncBtn { padding: 0 10px; }
   #syncBtn.in { padding: 0 5px; }
 }
-/* very narrow phones: tighten the top row so the language toggle is fully on screen */
-@media (max-width: 359px) {
+@media (max-width: 400px) { .lang button { padding: 4px 8px; } }
+/* very narrow phones (360px and below): tighten the top row so the language toggle is fully on screen */
+@media (max-width: 360px) {
   .hero { padding-left: 10px; padding-right: 10px; }
   .hero-top { gap: 6px; }
   .brand { font-size: 15px; gap: 5px; }

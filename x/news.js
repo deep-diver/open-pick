@@ -148,18 +148,20 @@
   }
 
   function markOf(S, p) { return { liked: !!(S && S.liked && S.liked[p.id]), saved: !!(S && S.saved && S.saved[p.id]), hidden: !!(S && S.hidden && S.hidden[p.id]) }; }
-  // theme: "" = all; mark: "" (default: hidden left out) | unseen | liked | saved | hidden
+  // theme: "" = all; marks: any of unseen | liked | saved | hidden (OR-ed, like Built and Papers); [] = default view (hidden left out).
+  // The old single f.mark string still works (it is the one-item marks list).
+  var MARKS = ["unseen", "liked", "saved", "hidden"];
+  function parseMarks(v) { var a = Array.isArray(v) ? v : typeof v === "string" && v ? v.split(",") : []; return MARKS.filter(function (k) { return a.indexOf(k) >= 0; }); }
+  function toggleMarkSel(sel, k) { var a = parseMarks(sel); return parseMarks(a.indexOf(k) >= 0 ? a.filter(function (x) { return x !== k; }) : a.concat([k])); }
   function filterPosts(list, f, S) {
     f = f || {};
+    var sel = parseMarks(f.marks !== undefined ? f.marks : f.mark);
     return list.filter(function (p) {
       if (f.theme && p.theme !== f.theme) return false;
       var m = markOf(S, p);
-      if (f.mark === "hidden") return m.hidden;
-      if (m.hidden) return false;
-      if (f.mark === "unseen") return !m.liked && !m.saved;
-      if (f.mark === "liked") return m.liked;
-      if (f.mark === "saved") return m.saved;
-      return true;
+      if (m.hidden) return sel.indexOf("hidden") >= 0;
+      if (!sel.length) return true;
+      return (sel.indexOf("unseen") >= 0 && !m.liked && !m.saved) || (sel.indexOf("liked") >= 0 && m.liked) || (sel.indexOf("saved") >= 0 && m.saved);
     });
   }
   function themeCounts(list, S) {
@@ -245,7 +247,7 @@
   }
   var core = { agoText: agoText, densityPlan: densityPlan, tagsOf: tagsOf, dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
     traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
-    filterPosts: filterPosts, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
+    filterPosts: filterPosts, parseMarks: parseMarks, toggleMarkSel: toggleMarkSel, MARKS: MARKS, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
   if (typeof document === "undefined" || !root || !root.document) return core;
 
   // ======================================================================
@@ -257,26 +259,27 @@
       sortL: "정렬", sortHeat: "반응 비례", sortNew: "최신순", markL: "표시", marks: { "": "전체", unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
       hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "여러 주제", count: function (n) { return n + "건"; }, slide: function (i, n) { return i + " / " + n + " 슬라이드"; },
       slides: "슬라이드 이동", prevSlide: "이전 슬라이드", nextSlide: "다음 슬라이드",
-      tLike: "관심", tSave: "담기", tHide: "노관심", triage: "바로 분류", hideToast: "노관심 처리했어", undoT: "되돌리기",
+      tLike: "관심", tSave: "북마크", tHide: "숨김", triage: "바로 분류", hideToast: "숨겼어", undoT: "되돌리기",
       secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
-      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로",
+      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       why: "왜 중요해", orig: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
-      dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "필터 해제",
-      markTip: { unseen: "안 본 것만", liked: "관심 표시한 것만", saved: "북마크한 것만", hidden: "숨긴 것만" }, findS: "검색",
+      dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "기본 보기로",
+      markTip: { unseen: "안 본 것: 아직 표시 안 한 소식만 보기", liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식만 보기" }, findS: "검색",
       find: "News 검색", findPh: "제목, @계정, 주제로 검색", findHint: "↑↓ 이동 · Enter 열기 · Esc 닫기", noRes: "검색 결과가 없어", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "영상", gen: "AI 일러스트",
       guide: {
         wall: "반응이 큰 소식일수록 큰 칸을 차지해. 누르면 원문·영상·요약이 열려",
         nav: "한 슬라이드에 같은 주제 1~4건. 점·화살표·스와이프·←/→ 로 넘겨",
         auto: "1~4건씩 슬라이드. 자동으로 넘어가고 마우스를 올리면 멈춰. ⏸/▶ 또는 Space, 점·화살표·스와이프로 직접도",
-        triage: "타일에서 바로 관심 · 담기 · 노관심. 원문을 안 열어도 돼",
+        autoM: "1~4건씩 슬라이드. 자동으로 넘어가. ⏸/▶ 버튼으로 멈추거나, 점·스와이프로 직접 넘겨",
+        triage: "타일에서 바로 관심 · 북마크 · 숨김. 원문을 안 열어도 돼",
         themes: "주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬은 이 버튼에서",
-        controls: "안 본 것 · 관심 · 북마크 · 숨김만 골라 보기. 숫자는 개수",
+        controls: "안 본 것 · 관심 · 북마크 · 숨김을 골라 봐 (여러 개 가능). 숫자는 개수",
         find: "검색은 여기 (키보드 /)",
         tools: "위: 주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬 · 아래: 검색 (키보드 /)",
-        dockAll: "아래 독: 안 본 것·관심·북마크·숨김, 주제·정렬, 검색",
+        dockAll: "아래 독: 안 본 것·관심·북마크·숨김 (여러 개 가능), 주제·정렬, 검색",
         sync: "로그인과 프리뷰 설정은 여기. News 표시는 이 기기에 저장돼",
         lang: "한국어 / English 전환",
         syncLang: "왼쪽: 로그인·프리뷰 설정 (News 표시는 이 기기에 저장) · 오른쪽: 한국어 / English 전환"
@@ -289,24 +292,25 @@
       slides: "Jump to a slide", prevSlide: "Previous slide", nextSlide: "Next slide",
       tLike: "Like", tSave: "Save", tHide: "Hide", triage: "Quick actions", hideToast: "Hidden", undoT: "Undo",
       secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
-      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyReset: "Back to default view",
+      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       why: "Why it matters", orig: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
-      dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Clear filter",
-      markTip: { unseen: "Only unseen", liked: "Only liked", saved: "Only saved", hidden: "Only hidden" }, findS: "Search",
+      dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Back to default",
+      markTip: { unseen: "Unseen: only stories you haven't marked yet", liked: "Liked: only stories you liked", saved: "Saved: only stories you saved", hidden: "Hidden: only stories you hid" }, findS: "Search",
       find: "Search News", findPh: "Search titles, @accounts, topics", findHint: "↑↓ move · Enter open · Esc close", noRes: "No results", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "Video", gen: "AI illustration",
       guide: {
         wall: "The more traction, the bigger the tile. Tap one for the post, media and summary",
         nav: "1-4 stories of one topic per slide. Flip with dots, arrows, swipe or ←/→",
         auto: "1-4 stories per slide. They advance on their own and pause on hover. ⏸/▶ or Space; dots, arrows, swipe work too",
+        autoM: "1-4 stories per slide. They advance on their own. Pause with ⏸/▶, or flip with the dots and swipes",
         triage: "Like, save or hide right on a tile, no need to open it",
         themes: "Topic (launches, research, takes, industry) and traction ↔ newest sort live here",
-        controls: "Only unseen, liked, saved or hidden. Numbers are counts",
+        controls: "Pick Unseen, Liked, Saved or Hidden (pick several). Numbers are counts",
         find: "Search lives here (press /)",
         tools: "Top: topic (launches, research, takes, industry) and traction ↔ newest sort · Bottom: search (press /)",
-        dockAll: "The dock: unseen, liked, saved, hidden · topic & sort · search",
+        dockAll: "The dock: Unseen, Liked, Saved, Hidden (pick several) · topic & sort · search",
         sync: "Sign-in and preview settings. News marks stay on this device",
         lang: "Switch Korean / English",
         syncLang: "Left: sign-in and preview settings (News marks stay on this device) · Right: Korean / English"
@@ -315,7 +319,7 @@
   };
 
   var api = null, mounted = false;
-  var st = { theme: "", sort: "heat", mark: "", openId: "", pushed: false, lastFocus: null, list: [], slides: [], slide: 0, tiers: {}, raf: 0, gi: 0 };
+  var st = { theme: "", sort: "heat", marks: [], openId: "", pushed: false, lastFocus: null, list: [], slides: [], slide: 0, tiers: {}, raf: 0, gi: 0 };
   var au = { elapsed: 0, last: 0, raf: 0, user: false, pref: undefined, hover: false, reason: "single" };
   var sr = { open: false, q: "", sel: 0, res: [] };
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -361,12 +365,12 @@
     var s = S(), u = (s && s.nw) || {};
     st.theme = THEMES.indexOf(u.theme) >= 0 ? u.theme : "";
     st.sort = u.sort === "new" ? "new" : "heat";
-    st.mark = ["", "unseen", "liked", "saved", "hidden"].indexOf(u.mark) >= 0 ? u.mark : "";
+    st.marks = parseMarks(u.marks !== undefined ? u.marks : u.mark); // "mark" (one string) is what older versions saved
     au.pref = u.autoOff === true ? true : u.autoOff === false ? false : undefined;
     var rm = false; try { rm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* ignore */ }
     au.user = au.pref === undefined ? rm : au.pref; // reduced motion starts paused unless the visitor chose otherwise
   }
-  function saveUi() { var s = S(); s.nw = { theme: st.theme, sort: st.sort, mark: st.mark }; if (au.pref !== undefined) s.nw.autoOff = au.pref; api.persist(); }
+  function saveUi() { var s = S(); s.nw = { theme: st.theme, sort: st.sort, marks: st.marks.slice() }; if (au.pref !== undefined) s.nw.autoOff = au.pref; api.persist(); }
 
   // ---------- render ----------
   // ---------- floating dock (NB-597): status filters + topic/sort popover + search; left rail on desktop, bottom dock elsewhere ----------
@@ -492,12 +496,12 @@
     if (dk.sig !== sig) { dockBuild(); dk.sig = sig; }
     var mc = markCounts(posts(), S());
     dk.el.querySelectorAll("[data-nw-dmark]").forEach(function (b) {
-      var k = b.getAttribute("data-nw-dmark"), on = st.mark === k;
+      var k = b.getAttribute("data-nw-dmark"), on = st.marks.indexOf(k) >= 0;
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
       b.title = t.markTip[k]; b.setAttribute("aria-label", t.markTip[k] + " (" + mc[k] + ")"); b.setAttribute("data-tip", t.markTip[k]);
       b.querySelector(".dk-n").textContent = mc[k];
     });
-    var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.mark;
+    var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.marks.length;
     var fb = $("#nwDockFlt");
     if (fb) {
       var act = !!st.theme || st.sort === "new";
@@ -594,8 +598,8 @@
     if (b.hasAttribute("data-nw-pop")) { if (dk.pop) closePop(true); else openPop(); return; }
     if (b.hasAttribute("data-nw-find")) { closePop(); openSearch(); return; }
     closePop();
-    if (b.hasAttribute("data-nw-dreset")) st.mark = "";
-    else { var k = b.getAttribute("data-nw-dmark"); st.mark = st.mark === k ? "" : k; }
+    if (b.hasAttribute("data-nw-dreset")) st.marks = [];
+    else st.marks = toggleMarkSel(st.marks, b.getAttribute("data-nw-dmark"));
     if (e.detail > 0) b.blur();
     saveUi(); st.slide = 0; au.elapsed = 0;
     render();
@@ -647,7 +651,7 @@
   var ES_CHECK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function emptyHTML() {
     var t = T();
-    return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(t.emptyP) + '</p><button type="button" class="ghost-btn" data-nw-reset>' + esc(t.emptyReset) + "</button></div>";
+    return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(railOn() ? t.emptyPRail : t.emptyP) + '</p><button type="button" class="ghost-btn" data-nw-reset>' + esc(t.emptyReset) + "</button></div>";
   }
   function render() {
     if (!api) return;
@@ -655,8 +659,8 @@
     document.body.classList.add("nw-on");
     au.hover = false;
     var all = posts();
-    var pool = all.filter(function (p) { return !(S().hidden || {})[p.id] || st.mark === "hidden"; });
-    var vis = filterPosts(all, { theme: st.theme, mark: st.mark }, S());
+    var pool = all.filter(function (p) { return !(S().hidden || {})[p.id] || st.marks.indexOf("hidden") >= 0; });
+    var vis = filterPosts(all, { theme: st.theme, marks: st.marks }, S());
     st.slides = packSlides(vis, { sort: st.sort, ref: pool });
     st.list = [].concat.apply([], st.slides.map(function (s) { return s.posts; }));
     st.tiers = heatTiers(pool);
@@ -979,7 +983,7 @@
     var kind = btn.getAttribute("data-nw-act"), id = btn.getAttribute("data-nw-pid"), p = byId(id); if (!p) return;
     var on = toggleMark(S(), kind, id, Date.now()); api.persist();
     if (kind === "hidden" && on) showUndo(id);
-    var leaves = !stillMatches(p, { theme: st.theme, mark: st.mark }, S());
+    var leaves = !stillMatches(p, { theme: st.theme, marks: st.marks }, S());
     var tile = btn.closest(".nw-tile");
     if (leaves && tile) { tile.classList.add("nw-out"); refreshBar(); setTimeout(function () { render(); }, 240); return; }
     if (leaves) { render(); return; }
@@ -1001,7 +1005,7 @@
     if (go) { if (go.hasAttribute("data-nw-go")) setSlide(+go.getAttribute("data-nw-go")); else setSlide(st.slide + +go.getAttribute("data-nw-arrow")); return; }
     var b = e.target.closest("[data-nw-reset]");
     if (!b) return;
-    st.theme = ""; st.mark = "";
+    st.theme = ""; st.marks = [];
     saveUi();
     st.slide = 0; au.elapsed = 0;
     render();
@@ -1058,7 +1062,7 @@
     var s = {
       wall: mk("wall", [bx(tiles[0] || null, "y", 6)], G.wall, { sides: ["inside", "right", "below"], mw: 320 }),
       nav: mk("nav", [bx(one("#nwNav"), "m", 6)], G.nav, { sides: ["below", "above"], mw: 320 }),
-      auto: mk("auto", [bx(one("#nwPlay"), "y", 5)], G.auto, { sides: ["above", "below", "left"], mw: 300 }),
+      auto: mk("auto", [bx(one("#nwPlay"), "y", 5)], o.mobile ? G.autoM : G.auto, { sides: ["above", "below", "left"], mw: 300 }),
       triage: mk("triage", [bx(pillIn, "p", 5)], G.triage, { sides: ["above", "left", "inside"], mw: 300 }),
       themes: mk("themes", [bx(one("#nwDockFlt"), "p", 6)], G.themes, { sides: rail ? ["right"] : ["above"], mw: 300 }),
       controls: mk("controls", [bx(one("#nwDockMarks"), "m", 6)], G.controls, { sides: rail ? ["right"] : ["above"], mw: 300 }),
