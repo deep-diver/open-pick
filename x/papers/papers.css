@@ -1048,11 +1048,6 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
 /* ---- v29: header utilities (Buy Me a Coffee, Sync, ?) next to Home and KO/EN; Sync + Help dialogs reuse the home page's .sm-* look from /app.css ---- */
 .pp-hero .top-right > * { pointer-events: auto; }
 .pp-hero .top-right { flex-wrap: nowrap; }
-.ppsm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 18px; }
-.ppsm-stat { display: grid; justify-items: center; gap: 2px; padding: 12px 6px 10px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
-.ppsm-stat b { font-family: var(--f-disp); font-weight: 800; font-size: 28px; line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
-.ppsm-stat span { font-size: 13px; color: var(--ink2); word-break: keep-all; }
-.ppsm-stat.liked b { color: #ff8fb6; } .ppsm-stat.saved b { color: #8ef5d6; } .ppsm-stat.hidden b { color: var(--ink2); }
 @media (max-width: 639px) { /* phones and narrow windows: one compact row (the unfolded Fold 7 is wider and keeps the roomy row) */
   .pp-hero .hero-top { gap: 6px; }
   .pp-hero .brand { font-size: 15px; gap: 5px; }
@@ -1204,3 +1199,14 @@ body.pp-page.pp-sdb main:not(:has(.pp-car-mode)) { padding-bottom: 120px; }
 
 /* v37: the "?" doodle guide (the .gd-* look lives in /app.css, shared with the home page). The section navigator rests half-transparent: keep it fully visible inside its cut-out. */
 html.gd-lock .ps-dock { opacity: 1; }
+
+/* ---- v38: the X page's header countdown + live note, its finder (search), and the shared Sync dialog ---- */
+/* countdown row under the top bar (wide screens: app.css dissolves the row into the top bar, left of the buttons) */
+.pp-hero .hero-top + .nu-row { margin: -10px 0 12px; }
+@media (max-width: 639px) { .pp-hero .hero-top + .nu-row { margin: -2px 0 8px; } }
+/* the finder: phones get a full sheet, so the bottom dock steps aside (same as the X page's dock) */
+@media (max-width: 600px) { body.mk-on .pp-sdock { transform: translateY(calc(100% + 40px)); opacity: 0; visibility: hidden; } }
+.pp-find .mk-th.none .mk-ic { width: 30px; height: 30px; }
+.pp-find .pp-fid { font-family: var(--f-mono, "JetBrains Mono", ui-monospace, monospace); font-size: .95em; }
+.pp-find .mk-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.pp-find .mk-all { margin-top: 26px; }

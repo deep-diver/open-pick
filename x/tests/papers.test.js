@@ -62,7 +62,7 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app.css\?v=56/.test(home) && /flags.js\?v=6/.test(home) && /app.js\?v=59/.test(home) && /app.css\?v=56/.test(html));
+  assert.ok(/app.css\?v=56/.test(home) && /flags.js\?v=6/.test(home) && /app.js\?v=60/.test(home) && /app.css\?v=56/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=37/.test(html) && /papers.js\?v=37/.test(html));
+  assert.ok(/papers\.css\?v=38/.test(html) && /papers.js\?v=38/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=37/.test(html) && /papers\.js\?v=37/.test(html) && /app\.css\?v=56/.test(html));
+  assert.ok(/papers\.css\?v=38/.test(html) && /papers\.js\?v=38/.test(html) && /app\.css\?v=56/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -461,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=37/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=38/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -600,17 +600,17 @@ t("header: the utility buttons sit in .top-right (coffee, sync, ?, KO/EN) with t
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=37/.test(html) && /papers.js\?v=37/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=38/.test(html) && /papers.js\?v=38/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
-  assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats"), "narrow phones keep the header on one line");
+  assert.ok(css.includes("v29: header utilities") && !css.includes(".ppsm-stats"), "narrow phones keep the header on one line; the old papers-only Sync stats block is gone (the dialog is the shared one)");
 });
 t("header: KO and EN copy has the same keys, and the \"?\" doodle copy covers every callout in both languages", () => {
   const ko = P.CHROME_I18N.ko, en = P.CHROME_I18N.en;
   assert.deepStrictEqual(Object.keys(ko).sort(), Object.keys(en).sort());
   for (const k of Object.keys(ko)) assert.strictEqual(typeof ko[k], typeof en[k], k);
   assert.ok(!("hpRows" in ko) && !("hpTitle" in en), "the old help modal copy is gone");
-  const keys = ["title", "done", "next", "sw", "chips", "dockTabs", "dockFlt", "dock", "acts", "ev", "nav", "sync"];
+  const keys = ["title", "done", "next", "sw", "chips", "dockTabs", "dockFlt", "dock", "acts", "ev", "nav", "find", "sync"];
   assert.deepStrictEqual(Object.keys(ko.gd), keys); assert.deepStrictEqual(Object.keys(en.gd), keys);
   for (const k of keys) assert.ok(ko.gd[k] && en.gd[k] && ko.gd[k] !== en.gd[k], k);
   assert.ok(/RSI/.test(ko.gd.chips) && /RSI/.test(en.gd.chips) && /서베이/.test(ko.gd.chips) && /survey/i.test(en.gd.chips), "three axes, no surveys");
@@ -651,10 +651,12 @@ t("auth wiring: same Supabase project, key and session storage key as the home p
 });
 t("dialogs: role=dialog + aria-modal, Escape / backdrop / close button, focus trap, arrows blocked behind the dialog", () => {
   const src = readX("papers", "papers.js");
-  assert.strictEqual((src.match(/role="dialog" aria-modal="true" aria-labelledby="ppSyTitle"/g) || []).length, 1, "one modal left (sync); the ? opens the doodle overlay");
-  assert.ok(/e\.key === "Escape"[^\n]*hdrClose/.test(src) && /data-hd="close"/.test(src) && /e\.key === "Tab"/.test(src));
+  const ui = readX("sync-ui.js");
+  assert.ok(!/ppSyTitle|ppSyncModal|data-hd=/.test(src), "the papers-only Sync dialog is gone: the shared one (sync-ui.js, #syncModal) is used");
+  assert.strictEqual((ui.match(/role="dialog" aria-modal="true" aria-labelledby="smTitle"/g) || []).length, 2, "sync-ui.js: the Sync dialog + the update-email question");
+  assert.ok(/e\.key === "Escape"[^\n]*hdrClose/.test(src) && /data-sy="close"/.test(ui) && /data-sy=close/.test(src) && /e\.key === "Tab"/.test(src));
   assert.ok(/addEventListener\("keydown", hdrKeys, true\)/.test(src) && /Arrow\(Left\|Right\)\|\[0-9\]/.test(src));
-  assert.ok(/aria-label="' \+ esc\(c\.close\)/.test(src));
+  assert.ok(/aria-label="' \+ esc\(L\.close\)/.test(ui));
 });
 
 // ---- v32: hands-free walkthrough (carousel poster): section -> top-level block spotlight ----
@@ -949,3 +951,81 @@ t("doodle guide wiring: ? opens the home page's .gd overlay (no copied styles), 
 });
 
 wlDone.then(() => console.log(`papers: ${n} tests passed`));
+
+// ---- v38: next-update countdown (daily 09:00 KST), search, and the shared Sync button / dialog ----
+t("next update: counts down to the next 09:00 KST, rolls over at 09:00, always at least 1 minute", () => {
+  const at = (iso) => Date.parse(iso);
+  let n = P.nextDailyInfo(at("2026-12-13T03:37:00Z"), 9); // 12:37 KST
+  assert.deepStrictEqual([n.hours, n.mins, n.slot], [20, 23, "09:00"]);
+  assert.strictEqual(new Date(n.at).toISOString(), "2026-12-14T00:00:00.000Z", "next run = 09:00 KST tomorrow");
+  n = P.nextDailyInfo(at("2026-12-12T23:59:30Z"), 9); assert.deepStrictEqual([n.hours, n.mins], [0, 1], "08:59:30 KST -> 1 minute (rounded up)");
+  n = P.nextDailyInfo(at("2026-12-13T00:00:00Z"), 9); assert.deepStrictEqual([n.hours, n.mins], [24, 0], "exactly 09:00 KST -> the next day's run");
+  n = P.nextDailyInfo(at("2026-12-13T00:00:01Z"), 9); assert.deepStrictEqual([n.hours, n.mins], [24, 0]);
+  n = P.nextDailyInfo(at("2026-12-12T15:00:00Z"), 9); assert.deepStrictEqual([n.hours, n.mins], [9, 0], "midnight KST -> 9h");
+  n = P.nextDailyInfo(at("2026-12-12T22:10:00Z"), 9); assert.deepStrictEqual([n.hours, n.mins], [1, 50], "07:10 KST, independent of the viewer's time zone");
+  assert.strictEqual(P.nextDailyInfo(0).slot, "09:00", "hour defaults to 09");
+});
+t("next update copy: same pattern as the X page (KO/EN), with the run time in the tooltip", () => {
+  const ko = P.CHROME_I18N.ko, en = P.CHROME_I18N.en, app = readX("app.js"), BT = String.fromCharCode(96), D = "$";
+  assert.strictEqual(ko.nextUpd(ko.nextUpdIn(20, 23)), "다음 업데이트까지 <b>20시간 23분</b>");
+  assert.strictEqual(en.nextUpd(en.nextUpdIn(20, 23)), "Next update in <b>20h 23m</b>");
+  assert.strictEqual(ko.nextUpdIn(0, 5), "5분"); assert.strictEqual(ko.nextUpdIn(3, 0), "3시간"); assert.strictEqual(en.nextUpdIn(0, 1), "1m"); assert.strictEqual(en.nextUpdIn(24, 0), "24h");
+  assert.strictEqual(ko.nextUpdAt("09:00"), "다음 업데이트 09:00 KST"); assert.strictEqual(en.nextUpdAt("09:00"), "Next update 09:00 KST");
+  assert.ok(app.includes("nextUpd: (t) => " + BT + "다음 업데이트까지 <b>" + D + "{t}</b>" + BT) && app.includes("nextUpd: (t) => " + BT + "Next update in <b>" + D + "{t}</b>" + BT), "the X page uses the same words");
+  assert.strictEqual(ko.dataNote(17, "12월 13일 09:30 KST"), "17편 · 갱신 12월 13일 09:30 KST"); assert.strictEqual(en.dataNote(1, "x"), "1 paper · updated x");
+  const html = readX("papers", "index.html"), home = readX("index.html");
+  for (const id of ['class="nu-row" id="nextUpdRow"', 'class="next-upd" id="nextUpd"', 'id="nextUpdText"', '<span class="live"><i class="pulse"></i><span id="dataNote">']) { assert.ok(html.includes(id), id); assert.ok(home.includes(id), "home has " + id); }
+  assert.ok(html.indexOf('id="langToggle"') < html.indexOf('id="dataNote"') && html.indexOf('id="dataNote"') < html.indexOf('id="nextUpdRow"'), "same order as the home header");
+  const src = readX("papers", "papers.js");
+  assert.ok(/PAPER_RUN_HOUR = 9/.test(src) && /matchMedia\("\(min-width: 1150px\)"\)/.test(src) && /60e3 - \(Date\.now\(\) % 60e3\) \+ 50/.test(src), "same placement breakpoint + per-minute tick as the X page");
+});
+const rowS = (o) => Object.assign({ id: "2612.00001", title: "Harness Evolution for Search Agents", authors: ["Xikai Liu", "Bin Wen"], affiliations: ["Kling"], subtags: ["benchmark"], axes: ["eval-methodology"], x_posts: [], published: "2026-12-01",
+  summary: { en: "SearchEvo evolves the harness.", ko: "SearchEvo는 하네스를 진화시켜." }, key_points: { en: ["Locked evaluation layers"], ko: ["평가 계층은 잠금"] }, abstract: "We study open-web agents.", claims: [{ key: "s0", type: "s", en: "Up to +10.1 DRACO points", ko: "DRACO 최대 +10.1" }],
+  poster: { oneliner: { ko: "평가는 고정, 하네스만 진화", en: "Evaluation locked, only the harness evolves" } } }, o);
+t("search: every word must match; title > arXiv id > authors > tags > summary/key points > abstract/claims; KO and EN text both searchable", () => {
+  const a = rowS(), b = rowS({ id: "2612.00002", title: "Deep Research Agents", authors: ["Ana Kim"], affiliations: [], subtags: ["deep-research"], axes: ["research-agent"], summary: { en: "A harness for research.", ko: "리서치 하네스" }, key_points: {}, claims: [], poster: null, abstract: "" });
+  const ids = (q) => P.searchPapers([a, b], q).map((p) => p.id);
+  assert.deepStrictEqual(ids("harness"), ["2612.00001", "2612.00002"], "title hit ranks above a summary hit");
+  assert.deepStrictEqual(ids("harness  research"), ["2612.00002"], "every word must match somewhere");
+  assert.deepStrictEqual(ids("2612.00002"), ["2612.00002"]); assert.deepStrictEqual(ids("arxiv:2612.00001"), ["2612.00001"]);
+  assert.deepStrictEqual(ids("Bin Wen"), ["2612.00001"]); assert.deepStrictEqual(ids("kling"), ["2612.00001"], "affiliation");
+  assert.deepStrictEqual(ids("하네스만"), ["2612.00001"], "Korean poster one-liner"); assert.deepStrictEqual(ids("평가 계층"), ["2612.00001"], "Korean key point");
+  assert.deepStrictEqual(ids("DRACO"), ["2612.00001"], "claims"); assert.deepStrictEqual(ids("open-web"), ["2612.00001"], "abstract");
+  assert.deepStrictEqual(ids("리서치 에이전트"), ["2612.00002"], "axis label (KO)");
+  assert.deepStrictEqual(ids("Evaluation"), ["2612.00001"]);
+  assert.deepStrictEqual(ids(""), ["2612.00001", "2612.00002"], "an empty query keeps the given order"); assert.deepStrictEqual(ids("zzz"), []);
+  assert.deepStrictEqual(ids("HARNESS evolution"), ["2612.00001"], "case-insensitive, NFKC");
+  assert.deepStrictEqual(ids("harnessevolution"), ["2612.00001"], "spaces ignored as a fallback (like the X finder)");
+  assert.ok(P.paperScore(a, P.searchTokens("harness")) > P.paperScore(b, P.searchTokens("harness")));
+  assert.deepStrictEqual(P.searchTokens("  arXiv:2612.1  @Kim "), ["2612.1", "kim"]);
+  assert.strictEqual(P.hlHTML("Harness <x> harness", ["harness"]), "<mark>Harness</mark> &lt;x&gt; <mark>harness</mark>");
+  assert.strictEqual(P.hlHTML("a&b", []), "a&amp;b");
+});
+t("search UI: the X finder's entry points (dock button incl. the desktop rail, the row pill on phones, the / key), overlay classes from /make.css, Esc / clear / live filtering", () => {
+  const src = readX("papers", "papers.js"), html = readX("papers", "index.html"), mk = readX("make.css"), css = readX("papers", "papers.css");
+  assert.ok(/\/make\.css\?v=4/.test(html), "papers loads the X finder's stylesheet");
+  for (const c of ["dock-pill dock-find", "dk dk-find", "mk-findpill", "mk-root", "mk-panel", "mk-sbox", "mk-input", "mk-clear", "mk-close", "mk-body", "mk-list", "mk-row", "mk-empty", "mk-count", "mk-fnote"]) assert.ok(src.includes(c), c);
+  for (const c of [".dock-find .dk-find", ".mk-findpill", ".mk-root", ".mk-row mark"]) assert.ok(mk.includes(c), "make.css " + c);
+  assert.ok(/e\.key === "\/"/.test(src) && /e\.key === "Escape"[^\n]*fdClose/.test(src) && /data-fd="clear"/.test(src), "/ opens, Esc closes, a clear button");
+  assert.ok(/if \(fd\.open\) return; \/\/ the finder owns the keyboard/.test(src), "arrows never move the poster behind the finder");
+  assert.ok(/fd\.typing = setTimeout\(\(\) => \{ fd\.q = inp\.value\.trim\(\)/.test(src) && /140\)/.test(src), "live filtering, debounced like the X finder");
+  assert.ok(/location\.hash = "car=" \+ encodeURIComponent\(id\)/.test(src), "a result opens that paper's poster (list or carousel)");
+  assert.ok(/body\.mk-on \.pp-sdock/.test(css), "phones: the finder sheet hides the bottom dock, like the X page");
+  for (const l of ["ko", "en"]) { const f = P.CHROME_I18N[l].fd; for (const k of ["find", "findLong", "findTitle", "kbd", "ph", "clear", "byAxis", "byAxisSub", "papers", "noRes", "noResSub", "noteAll", "noteBack", "noteOff"]) assert.ok(typeof f[k] === "string" && f[k], l + " " + k); assert.ok(typeof f.results === "function" && typeof f.noteOn === "function" && typeof f.hiddenOut === "function"); }
+  assert.strictEqual(P.CHROME_I18N.ko.fd.find, "검색"); assert.strictEqual(P.CHROME_I18N.en.fd.find, "Search");
+});
+t("sync: / and /papers render the SAME button and dialog (sync-ui.js), copy identical to the X page, P pip for admins with preview on", () => {
+  const S = require("../sync-ui.js"), app = readX("app.js"), src = readX("papers", "papers.js"), html = readX("papers", "index.html"), home = readX("index.html");
+  assert.strictEqual(P.SyncUI, S, "papers.js uses the shared module");
+  for (const l of ["ko", "en"]) for (const [k, v] of Object.entries(S.STR[l])) assert.strictEqual(typeof v === "function" ? String(P.CHROME_I18N[l][k]) : P.CHROME_I18N[l][k], typeof v === "function" ? String(v) : v, l + " " + k);
+  assert.ok(/sync-ui\.js\?v=1[\s\S]*app\.js\?v=60/.test(home) && /sync-ui\.js\?v=1[\s\S]*papers\.js\?v=38/.test(html), "both pages load it before their app script");
+  assert.ok(/SyncUI\.paintButton\(\$\("#syncBtn"\), syncCtx\(\), Flags, morphInto\)/.test(app) && /SyncUI\.paintButton\(document\.getElementById\("syncBtn"\), syCtx\(\), FL, SyncUI\.morphInto\)/.test(src), "same button renderer");
+  assert.ok(/SyncUI\.modalHTML\(syncCtx\(\)/.test(app) && /SyncUI\.modalHTML\(syCtx\(\)/.test(src), "same dialog renderer");
+  assert.ok(!/syTitle:|syLead:|syRow1:/.test(app) && !/syTitle:|syLead:/.test(src), "the copy lives only in sync-ui.js");
+  assert.ok(/m\.id = "syncModal"; m\.className = "sm"/.test(src) && /decorateSyncModal/.test(src) && /pwa\.js\?v=4/.test(html) && /pwa\.js\?v=4/.test(home), "same #syncModal, pwa.js rows on both pages");
+  assert.ok(/data-sy=close/.test(src) && /"pv-master"/.test(src) && /"pv-flag"/.test(src) && /"ml-toggle"/.test(src), "papers wires the same actions (preview panel, update emails)");
+  assert.ok(/FL\.subscribe\(\(\) => \{ applyFlagsNow\(\); hdrPaint\(\); \}\)/.test(src), "the P pip follows the admin / preview switches live");
+  const btn = '<button type="button" class="sync-btn" id="syncBtn" aria-haspopup="dialog"><span class="sb-t">Sync</span></button>';
+  assert.ok(html.includes(btn) && home.includes(btn), "same static markup");
+  assert.ok(/fetch\(location\.pathname \+ "\?_="/.test(readX("pwa.js")), "pwa.js compares a page against its own HTML (so /papers never sees a fake update)");
+});

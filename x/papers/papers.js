@@ -13,6 +13,8 @@
   const DAY = 86400000;
   // the same pure sync core the X explore view uses (browser: /sync-core.js sets root.OpenPickSync; node tests: require)
   const SyncCore = root.OpenPickSync || (typeof require === "function" ? (() => { try { return require("../sync-core.js"); } catch (e) { return null; } })() : null);
+  // the ONE Sync button + dialog renderer and its KO/EN copy (/sync-ui.js), shared with the X page so / and /papers can never drift apart
+  const SyncUI = root.OpenPickSyncUI || (typeof require === "function" ? (() => { try { return require("../sync-ui.js"); } catch (e) { return null; } })() : null);
 
   // ---------- pure helpers ----------
   function parseJSONL(text) {
@@ -412,6 +414,69 @@
     if (!(lineH > 0) || !(avail > 0)) return 0;
     return Math.max(0, Math.min(max || 6, Math.floor((avail + 0.5) / lineH)));
   }
+  // ---------- next update (pure; node-tested): the paper routine (open-pick-ai) runs once a day at 09:00 KST (UTC+9, no DST) ----------
+  const KST_MS = 9 * 3600e3, DAY_MS = 864e5;
+  function nextDailyInfo(now, hour) {
+    const h = Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : 9;
+    const kst = Number(now) + KST_MS;
+    const into = (((kst - h * 3600e3) % DAY_MS) + DAY_MS) % DAY_MS;
+    const remain = DAY_MS - into; // exactly on 09:00 -> the next day's run
+    const totalMin = Math.max(1, Math.ceil(remain / 60e3));
+    return { hours: Math.floor(totalMin / 60), mins: totalMin % 60, slot: String(h).padStart(2, "0") + ":00", at: Number(now) + remain };
+  }
+  // ---------- search (pure; node-tested): the X page's finder scoring (every word must hit somewhere; the best field per word counts) ----------
+  const sNorm = (s) => String(s == null ? "" : s).normalize("NFKC").toLowerCase();
+  const searchTokens = (q) => sNorm(q).split(/\s+/).map((s) => s.replace(/^(arxiv:|@)/, "")).filter(Boolean);
+  const SEARCH_W = { title: 10, id: 9, author: 7, tags: 6, sum: 4, body: 1 };
+  const hayCache = typeof WeakMap === "function" ? new WeakMap() : null;
+  function paperHay(p) {
+    if (hayCache && hayCache.has(p)) return hayCache.get(p);
+    const o = (p && p.poster && p.poster.oneliner) || {}, sm = (p && p.summary) || {}, kp = (p && p.key_points) || {};
+    const lst = (v) => (Array.isArray(v) ? v : []);
+    const axes = lst(p.axes).map(axisKey), grps = GROUPS.filter((g) => g.axis && (axes.includes(g.axis) || lst(p.subtags).some((t) => (g.tags || []).includes(t))));
+    const h = {
+      title: sNorm([p.title, o.ko, o.en].join(" \n ")),
+      id: sNorm([p.id, "arxiv " + p.id, "arxiv:" + p.id].join(" \n ")),
+      author: sNorm(lst(p.authors).concat(lst(p.affiliations)).join(" \n ")),
+      tags: sNorm(lst(p.subtags).map((t) => [t, tagLabel(t, "ko"), tagLabel(t, "en")].join(" ")).concat(axes, grps.map((g) => [g.ko, g.en, g.kos, g.ens].join(" ")), [p.topic || ""]).join(" \n ")),
+      sum: sNorm([sm.ko, sm.en].concat(lst(kp.ko), lst(kp.en)).join(" \n ")),
+      body: sNorm([p.abstract].concat(lst(p.claims).map((c) => (c ? [c.ko, c.en].join(" \n ") : ""))).join(" \n ")),
+    };
+    for (const k of Object.keys(SEARCH_W)) h[k + "NS"] = h[k].replace(/\s+/g, "");
+    if (hayCache && p && typeof p === "object") hayCache.set(p, h);
+    return h;
+  }
+  function paperScore(p, toks) {
+    if (!toks || !toks.length) return 1;
+    const h = paperHay(p);
+    let total = 0;
+    for (const tk of toks) {
+      const ns = tk.replace(/\s+/g, "");
+      let best = 0;
+      for (const k of Object.keys(SEARCH_W)) if (h[k].includes(tk) || (ns && h[k + "NS"].includes(ns))) best = Math.max(best, SEARCH_W[k]);
+      if (!best) return 0;
+      total += best;
+    }
+    return total;
+  }
+  // best match first; ties keep the order they came in (the page's current sort)
+  function searchPapers(list, q) {
+    const toks = searchTokens(q), arr = Array.isArray(list) ? list : [];
+    if (!toks.length) return arr.slice();
+    return arr.map((p, i) => [p, paperScore(p, toks), i]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]);
+  }
+  // highlight the words in a plain string (escaped)
+  function hlHTML(text, toks) {
+    const e = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const s = String(text == null ? "" : text);
+    if (!toks || !toks.length) return e(s);
+    const low = s.toLowerCase(), marks = [];
+    for (const tk of toks) { let i = low.indexOf(tk); while (i >= 0 && marks.length < 40) { marks.push([i, i + tk.length]); i = low.indexOf(tk, i + tk.length); } }
+    marks.sort((a, b) => a[0] - b[0]);
+    let out = "", at = 0;
+    for (const [a, b] of marks) { if (a < at) continue; out += e(s.slice(at, a)) + "<mark>" + e(s.slice(a, b)) + "</mark>"; at = b; }
+    return out + e(s.slice(at));
+  }
   // ---------- header utilities: Buy Me a Coffee, Sync, Help (pure parts; node-tested) ----------
   const BMC_URL = "https://buymeacoffee.com/chansung";
   const RET_KEY = "openpick-papers-return";
@@ -431,19 +496,16 @@
   const CHROME_I18N = {
     ko: {
       bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", syncLabel: "동기화", close: "닫기", helpBtn: "사용법 보기",
-      syTitle: "기기끼리 이어 보기",
-      syLead: "GitHub나 Google로 로그인하면 폰에서 누른 공감·담기·버리기가 노트북에도 그대로 떠. 로그인 안 해도 지금처럼 이 브라우저에서 다 돼.",
-      syLeadIn: "로그인돼 있어. 홈에서 쓰는 계정과 같아서, 이 계정으로 연 모든 기기가 같은 표시를 공유해.",
-      stLiked: "공감", stSaved: "담은 논문", stHidden: "버린 논문",
-      syLogin: "GitHub로 로그인", syLoginGoogle: "Google로 로그인", syWait: "잠깐만…",
-      syPrivacy: "저장되는 건 공감·담기·버리기 표시뿐이야. 홈의 동기화와 같은 계정을 쓰니까 어느 쪽에서 로그인해도 이어져.",
-      syNow: "지금 동기화", syLogout: "로그아웃",
-      syLocal: "로그인 안 됨 · 이 브라우저에만 저장 중", sySyncing: "동기화 중…", syOffline: "오프라인 · 연결되면 자동으로 올릴게", syError: "동기화 실패 · 곧 다시 시도해",
-      syDone: (t) => "동기화됨 · " + t + " KST", syDoneNow: "동기화됨",
-      syWelcome: "로그인했어. 표시를 합쳤어", syBye: "로그아웃했어. 이 브라우저의 표시는 그대로 남아 있어.",
-      syNotReadyGoogle: "Google 로그인이 아직 준비 중이야. 그동안은 GitHub로 로그인하거나 이 브라우저에 저장하면 돼.",
-      syNotReady: "GitHub 로그인이 아직 준비 중이야. 그동안은 이 브라우저에 저장돼.",
-      syNeedNet: "인터넷 연결을 확인하고 다시 눌러줘.", syLoginFail: "로그인을 끝내지 못했어. 잠시 뒤 다시 해봐.",
+      nextUpd: (t) => "다음 업데이트까지 <b>" + t + "</b>", nextUpdIn: (h, m) => (h ? h + "시간" : "") + (h && m ? " " : "") + (m || !h ? m + "분" : ""), nextUpdAt: (t) => "다음 업데이트 " + t + " KST",
+      dataNote: (n, t) => n + "편 · 갱신 " + t,
+      fd: {
+        find: "검색", findLong: "검색 · 주제별", findTitle: "논문 검색과 주제별 모아보기", kbd: "/ 키로 바로 열기",
+        ph: "제목, 저자, 요약, 핵심 주장, 태그, arXiv ID로 찾기", clear: "지우기",
+        byAxis: "주제별", byAxisSub: "세 축 중 하나를 누르면 그 주제만 보여줘", papers: "논문", results: (n) => n + "편",
+        noRes: "맞는 논문이 없어", noResSub: "다른 말로 찾거나 위 주제에서 골라 봐",
+        noteOn: (labs, n, all) => labs + " 필터 적용 중 · " + all + "편 중 " + n + "편", noteAll: "필터 무시하고 모두 보기", noteBack: "필터 다시 적용", noteOff: "필터를 끄고 전체를 보는 중",
+        hiddenOut: (n) => "버린 논문 " + n + "편은 뺐어",
+      },
       gd: {
         title: "사용법 안내", done: "알겠어", next: "다음",
         sw: "X ↔ Papers 전환은 여기서",
@@ -454,24 +516,22 @@
         acts: "공감·담기·버리기로 표시하고, 오른쪽 위 공유로 링크·PNG를 가져가",
         ev: "근거: 이 주장이 나온 원문 인용을 확인해",
         nav: "섹션 이동, 자동 읽기 재생·정지. 눌러서 펼쳐",
+        find: "검색: 제목·저자·요약·arXiv ID로 바로 찾기",
         sync: "로그인하면 기기끼리 이어져",
       },
     },
     en: {
       bmc: "Buy me a coffee", bmcShort: "Coffee", syncLabel: "Sync", close: "Close", helpBtn: "How to use",
-      syTitle: "Pick up on any device",
-      syLead: "Sign in with GitHub or Google and the likes, saves and dismissals you tap on your phone show up on your laptop too. Without signing in, everything still works in this browser.",
-      syLeadIn: "You're signed in. It's the same account as on the home page, so every device using it shares the same marks.",
-      stLiked: "Liked", stSaved: "Saved", stHidden: "Dismissed",
-      syLogin: "Sign in with GitHub", syLoginGoogle: "Sign in with Google", syWait: "One moment…",
-      syPrivacy: "Only your like, save and dismiss marks are stored. It's the same account as the home page's Sync, so signing in on either one carries over.",
-      syNow: "Sync now", syLogout: "Sign out",
-      syLocal: "Signed out · saved in this browser only", sySyncing: "Syncing…", syOffline: "Offline · will upload when you're back", syError: "Sync failed · retrying soon",
-      syDone: (t) => "Synced · " + t + " KST", syDoneNow: "Synced",
-      syWelcome: "Signed in. Your marks are merged", syBye: "Signed out. The marks in this browser stay put.",
-      syNotReadyGoogle: "Google sign-in isn't switched on yet. Until then, sign in with GitHub or keep your marks in this browser.",
-      syNotReady: "GitHub sign-in isn't switched on yet. Until then your marks stay in this browser.",
-      syNeedNet: "Check your connection and try again.", syLoginFail: "Couldn't finish signing in. Please try again in a moment.",
+      nextUpd: (t) => "Next update in <b>" + t + "</b>", nextUpdIn: (h, m) => (h ? h + "h" : "") + (h && m ? " " : "") + (m || !h ? m + "m" : ""), nextUpdAt: (t) => "Next update " + t + " KST",
+      dataNote: (n, t) => n + (n === 1 ? " paper" : " papers") + " · updated " + t,
+      fd: {
+        find: "Search", findLong: "Search · By topic", findTitle: "Search papers and browse by topic", kbd: "Press / to open",
+        ph: "Search titles, authors, summaries, claims, tags, arXiv IDs", clear: "Clear",
+        byAxis: "By topic", byAxisSub: "Tap one of the three axes to see just that topic", papers: "Papers", results: (n) => n + (n === 1 ? " paper" : " papers"),
+        noRes: "Nothing matches", noResSub: "Try other words, or pick a topic above",
+        noteOn: (labs, n, all) => labs + " filter on · " + n + " of " + all, noteAll: "Ignore filter, show all", noteBack: "Apply filter again", noteOff: "Filter off, showing everything",
+        hiddenOut: (n) => n + " dismissed " + (n === 1 ? "paper" : "papers") + " left out",
+      },
       gd: {
         title: "How to use", done: "Got it", next: "Next",
         sw: "Switch between X and Papers here",
@@ -482,10 +542,13 @@
         acts: "Like, Save or Dismiss, and share a link or PNG at the top right",
         ev: "Evidence: the quote in the paper behind each claim",
         nav: "Jump between sections, play or pause auto-read. Tap to unfold",
+        find: "Search titles, authors, summaries or arXiv IDs",
         sync: "Sign in to follow your marks across devices",
       },
     },
   };
+  // the Sync button / dialog copy (sy*, ml*, pv*) is the X page's, from sync-ui.js: one source for both pages
+  if (SyncUI) for (const k of ["ko", "en"]) for (const [kk, v] of Object.entries(SyncUI.STR[k])) if (!(kk in CHROME_I18N[k])) CHROME_I18N[k][kk] = v;
 
   // ---- carousel walkthrough: hands-free section -> top-level block spotlight (pure helpers; the controller lives in the page part) ----
   // Top-level blocks of a poster section = its direct content children (the section header .ps-sh is skipped):
@@ -644,7 +707,7 @@
     const notes = info.map((it, si) => ({ sp: it.sp, si, nr: best.pick[si].nr, side: best.pick[si].side, u: it.u, own: it.own }));
     return { notes, holes };
   }
-  const core = { WALK, GD_COL, gdPlace, gdRoughBox, gdRoughArrow, gdUnion, gdPad, gdOverlap, gdSeeded, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  const core = { nextDailyInfo, searchTokens, paperHay, paperScore, searchPapers, hlHTML, SyncUI, WALK, GD_COL, gdPlace, gdRoughBox, gdRoughArrow, gdUnion, gdPad, gdOverlap, gdSeeded, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -1349,7 +1412,7 @@
   const wakeWanted = () => !!wk.run && st.view === "car" && !!psCur() && document.visibilityState === "visible" && !walkBlocked();
   function wakeSync() { try { wl.set(wakeWanted()); } catch (e) { /* ignore */ } }
   function walkBlocked() {
-    if (document.hidden || ovl || sheet || shareMenu || hd.sync.open || gd.open) return true;
+    if (document.hidden || ovl || sheet || shareMenu || hd.sync.open || gd.open || fd.open) return true;
     const m = document.getElementById("brandSwMenu"); return !!(m && !m.hidden);
   }
   function walkClear() { clearTimeout(wk.t); wk.t = 0; }
@@ -1733,6 +1796,7 @@
     document.title = T().doc;
     mountCar();
     dockTop(); // the poster / grid now exist: re-align the rail with them
+    renderDataNote(); if (fd.open) fdRender();
     syncHash();
     st.sig = st.rows ? cur().map((q) => q.id).join(",") : "";
   }
@@ -2226,7 +2290,8 @@
     const t = T();
     const tabs = tabGroup("pp-tg-view", t.viewLabel, [["list", t.viewList], ["car", t.viewCar]], "view") + (st.list ? "" : `<i class="pp-dsep2" aria-hidden="true"></i>` + tabGroup("pp-tg-sort", t.sortLabel, [["trend", t.trending], ["new", t.newest]], "sort"));
     const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden>${IC.x}</button></div>`;
-    sdEl.innerHTML = `<div class="dock-in"><nav class="dock-pill dock-tabs pp-sd-tabs">${tabs}</nav>${flt}</div>`;
+    const find = `<div class="dock-pill dock-find" id="ppSDFind"><button type="button" class="dk dk-find" data-sd="find" aria-haspopup="dialog" aria-expanded="false">${dsvg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>')}<span class="dk-l"></span></button></div>`;
+    sdEl.innerHTML = `<div class="dock-in"><nav class="dock-pill dock-tabs pp-sd-tabs">${tabs}</nav>${flt}${find}</div>`;
     sdEl.classList.remove("ind-ready");
   }
   function sdWire() {
@@ -2235,6 +2300,7 @@
       if (b.dataset.sd === "view" || b.dataset.sd === "sort") { if (e.detail > 0) b.blur(); if (b.dataset.sd === "view") setView(b.dataset.v); else setSort(b.dataset.v); }
       else if (b.dataset.sd === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
       else if (b.dataset.sd === "x") setFilter([]);
+      else if (b.dataset.sd === "find") fdToggle(e.detail === 0 || !!(root.matchMedia && root.matchMedia("(pointer: fine)").matches));
     });
     const onRail = () => dockPaint();
     root.addEventListener("resize", () => { tabInd(); });
@@ -2258,20 +2324,27 @@
       b.querySelector(".dk-n").textContent = c[k];
     });
     const x = sdEl.querySelector(".dk-reset"); if (x) { x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset; }
-    dockLayout(); tabInd();
+    fdEntries(); dockLayout(); tabInd();
   }
   // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing
   function dockLayout() {
     const body = document.body, de = document.documentElement, on = !!sdEl && !sdEl.hidden && railOn();
     body.classList.toggle("pp-rail", on);
     body.classList.toggle("pp-sdb", !!sdEl && !sdEl.hidden && !railOn()); // the bottom-centre dock is showing: toasts and the page end clear of it
-    if (!on) { for (const k of ["--pp-rail-pad", "--pp-rail-left", "--pp-rail-top"]) de.style.removeProperty(k); return; }
+    if (!on) {
+      for (const k of ["--pp-rail-pad", "--pp-rail-left", "--pp-rail-top", "--rail-left", "--rail-w"]) de.style.removeProperty(k);
+      const din = sdEl && !sdEl.hidden && sdEl.querySelector(".dock-in"); // the finder overlay stops just above the bottom dock (make.css --dock-h)
+      if (din) de.style.setProperty("--dock-h", Math.max(0, Math.round(root.innerHeight - din.getBoundingClientRect().top)) + "px"); else de.style.removeProperty("--dock-h");
+      return;
+    }
+    de.style.removeProperty("--dock-h");
     const main = document.querySelector("main"); if (!main) return;
     const railW = Math.ceil(sdEl.querySelector(".dock-in").getBoundingClientRect().width), gap = st.view === "car" ? 56 : 24, need = RAIL_EDGE + railW + gap;
     const left = () => main.getBoundingClientRect().left + (parseFloat(getComputedStyle(main).paddingLeft) || 0);
     let pad = 0; de.style.setProperty("--pp-rail-pad", "0px");
     for (let i = 0; i < 8; i++) { const l = left(); if (l >= need - 0.5) break; pad += Math.ceil(need - l); de.style.setProperty("--pp-rail-pad", pad + "px"); }
     de.style.setProperty("--pp-rail-left", Math.max(RAIL_EDGE, Math.round(left() - gap - railW)) + "px");
+    de.style.setProperty("--rail-left", Math.max(RAIL_EDGE, Math.round(left() - gap - railW)) + "px"); de.style.setProperty("--rail-w", railW + "px"); // the finder overlay clears the rail
     dockTop();
   }
   function dockTop() {
@@ -2282,6 +2355,191 @@
     let top = Math.max(RAIL_TOP, anchor ? anchor.getBoundingClientRect().top : (v ? v.getBoundingClientRect().top : 0) + 6);
     top = Math.min(top, Math.max(RAIL_TOP, root.innerHeight - h - 16));
     document.documentElement.style.setProperty("--pp-rail-top", Math.round(top) + "px");
+  }
+
+  // ---------- next-update countdown + data note (the X page's header pill and live note; the paper routine runs daily at 09:00 KST) ----------
+  const PAPER_RUN_HOUR = 9;
+  let nuTimer = 0;
+  function renderNextUpd() {
+    const el = document.getElementById("nextUpd"), txt = document.getElementById("nextUpdText");
+    if (!el || !txt) return;
+    const c = CH(), n = nextDailyInfo(Date.now(), PAPER_RUN_HOUR);
+    const h = c.nextUpd(c.nextUpdIn(n.hours, n.mins));
+    if (txt.innerHTML !== h) txt.innerHTML = h;
+    el.title = c.nextUpdAt(n.slot);
+  }
+  function placeNextUpd() { // wide screens: the pill sits in the top row just left of the buttons; otherwise its own row under it (same breakpoint as the X page)
+    const row = document.getElementById("nextUpdRow"), top = document.querySelector(".pp-hero .hero-top"), right = top && top.querySelector(".top-right");
+    if (!row || !top || !right) return;
+    if (root.matchMedia("(min-width: 1150px)").matches) { if (row.parentElement !== top) top.insertBefore(row, right); }
+    else if (row.previousElementSibling !== top) top.after(row);
+  }
+  function scheduleNextUpd() {
+    clearTimeout(nuTimer);
+    const wait = 60e3 - (Date.now() % 60e3) + 50; // wake just after the next whole minute
+    nuTimer = setTimeout(() => { renderNextUpd(); scheduleNextUpd(); }, wait);
+  }
+  function initNextUpd() {
+    if (!document.getElementById("nextUpd")) return;
+    placeNextUpd(); renderNextUpd(); scheduleNextUpd();
+    const q = root.matchMedia("(min-width: 1150px)");
+    const onQ = () => { placeNextUpd(); dockLayout(); };
+    if (q.addEventListener) q.addEventListener("change", onQ); else if (q.addListener) q.addListener(onQ);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { renderNextUpd(); scheduleNextUpd(); } });
+  }
+  const EN_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtTs(t) { // same format as the X page's "updated" note
+    const f = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const o = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+    return LANG === "en" ? EN_MON[+o.month - 1] + " " + +o.day + ", " + o.hour + ":" + o.minute + " KST" : o.month + "월 " + o.day + "일 " + o.hour + ":" + o.minute + " KST";
+  }
+  function renderDataNote() {
+    const el = document.getElementById("dataNote"); if (!el) return;
+    const live = el.closest(".live");
+    if (!st.rows) { el.textContent = st.err ? "-" : "…"; return; }
+    const t = Date.parse(st.meta || ""), full = CH().dataNote(st.rows.length, isNaN(t) ? "-" : fmtTs(t)), i = full.indexOf(" · ");
+    // two parts so mid-width screens can drop "· updated …" (kept in the pill's tooltip)
+    const h = i < 0 ? esc(full) : '<span class="ln-n">' + esc(full.slice(0, i)) + '</span><span class="ln-u">' + esc(full.slice(i)) + "</span>";
+    if (el.innerHTML !== h) el.innerHTML = h;
+    if (live) live.title = full;
+  }
+
+  // ---------- search: the X page's finder (same entry points: a dock button, the row pill on phones, and the / key; same overlay look from /make.css) ----------
+  const fd = { open: false, q: "", ignoreFlt: false, root: null, typing: 0, scroll: 0, last: null };
+  const fsv = (d) => '<svg class="mk-ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+  const FD_IC = {
+    search: fsv('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>'), x: fsv('<path d="M6 6l12 12M18 6L6 18"/>'),
+    heart: fsv('<path d="M12 20.3s-7.3-4.5-9.1-9C1.7 8.2 3.8 4.8 7.2 4.8c1.9 0 3.4 1 4.8 2.8 1.4-1.8 2.9-2.8 4.8-2.8 3.4 0 5.5 3.4 4.3 6.5-1.8 4.5-9.1 9-9.1 9z"/>'),
+    bm: fsv('<path d="M7 3.8h10a1 1 0 0 1 1 1V20.2l-6-4-6 4V4.8a1 1 0 0 1 1-1z"/>'), hid: fsv('<path d="M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6z"/><path d="M4 4l16 16"/>'),
+    doc: fsv('<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>'),
+  };
+  const AXIS_TC = { research_agents: "#5fd4ff", eval_benchmarks: "#ffc46b", rsi: "#b49bff" };
+  const fdT = () => CH().fd;
+  const fdWalkHold = () => setTimeout(wakeSync, 0); // the walkthrough (and the wake lock) holds while the finder is open
+  function fdEnsure() {
+    if (fd.root) return fd.root;
+    const r = document.createElement("div");
+    r.className = "mk-root pp-find"; r.id = "ppFind"; r.hidden = true;
+    r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true");
+    r.innerHTML = '<div class="mk-scrim" data-fd="close"></div><section class="mk-panel"><header class="mk-head"><label class="mk-sbox">' + FD_IC.search + '<input type="search" class="mk-input" enterkeyhint="search" autocomplete="off" spellcheck="false"><button type="button" class="mk-clear" data-fd="clear" hidden>' + FD_IC.x + '</button></label><button type="button" class="mk-close" data-fd="close">' + FD_IC.x + "<span></span></button></header><div class=\"mk-body\"></div></section>";
+    document.body.appendChild(r);
+    const inp = r.querySelector(".mk-input");
+    inp.addEventListener("input", () => {
+      clearTimeout(fd.typing);
+      r.querySelector('[data-fd="clear"]').hidden = !inp.value;
+      fd.typing = setTimeout(() => { fd.q = inp.value.trim(); fd.scroll = 0; fdRender(); }, 140);
+    });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+    r.querySelector(".mk-body").addEventListener("scroll", (e) => { fd.scroll = e.target.scrollTop; }, { passive: true });
+    r.addEventListener("click", fdClick);
+    fd.root = r;
+    return r;
+  }
+  function fdOpen(focus) {
+    const r = fdEnsure();
+    if (fd.open) return;
+    fd.open = true; fd.last = document.activeElement; fd.scroll = 0;
+    r.hidden = false; document.body.classList.add("mk-on");
+    fdRender(); fdEntries(); fdWalkHold();
+    requestAnimationFrame(() => r.classList.add("in"));
+    if (focus) setTimeout(() => { const i = r.querySelector(".mk-input"); if (i) i.focus({ preventScroll: true }); }, 60);
+  }
+  function fdClose(back) {
+    if (!fd.open) return;
+    fd.open = false; clearTimeout(fd.typing);
+    const r = fd.root; r.classList.remove("in"); r.hidden = true;
+    document.body.classList.remove("mk-on");
+    fdEntries(); fdWalkHold();
+    if (back !== false && fd.last && fd.last.focus && document.contains(fd.last)) { try { fd.last.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  const fdToggle = (focus) => { if (fd.open) fdClose(); else fdOpen(focus); };
+  function fdCtx() { // the dock's status filters apply here too (like the X finder); without a filter, dismissed papers stay out
+    const fOn = st.flt.length > 0, useF = fOn && !fd.ignoreFlt;
+    return { fOn, useF, ok: (p) => (useF ? fMatch(p.id, mk, st.flt) : fOn || !mk.hidden[p.id]) };
+  }
+  function fdThumb(p) {
+    const m = mediaOf(p), x = m.concept || m.fig1, src = (x && safeUrl(x.url)) || safeUrl(p.thumbnail);
+    return src ? '<span class="mk-th"><img loading="lazy" decoding="async" alt="" src="' + esc(src) + '"></span>' : '<span class="mk-th none">' + FD_IC.doc + "</span>";
+  }
+  function fdRow(p, toks) {
+    const o = (p.poster && p.poster.oneliner) || {}, gist = o[LANG] || o.en || (p.summary || {})[LANG] || "";
+    const au = (p.authors || []).slice(0, 3).join(", ") + ((p.author_count || (p.authors || []).length) > 3 ? " +" + ((p.author_count || p.authors.length) - 3) : "");
+    const fl = T().fLbl;
+    const marks = (mk.liked[p.id] ? '<i class="mk-mk like" title="' + esc(fl.liked) + '">' + FD_IC.heart + "</i>" : "") + (mk.saved[p.id] ? '<i class="mk-mk save" title="' + esc(fl.saved) + '">' + FD_IC.bm + "</i>" : "") + (mk.hidden[p.id] ? '<i class="mk-mk hid" title="' + esc(fl.hidden) + '">' + FD_IC.hid + "</i>" : "");
+    return '<li class="mk-row"><button type="button" class="mk-rowbtn" data-fd-go="' + esc(p.id) + '">' + fdThumb(p) + '<span class="mk-rt"><b class="mk-title">' + hlHTML(p.title, toks) + '</b><span class="mk-gist">' + hlHTML(gist, toks) + '</span><span class="mk-meta"><span class="mk-who">' + hlHTML(au, toks) + ' · arXiv <span class="pp-fid">' + hlHTML(p.id, toks) + "</span></span>" + marks + "</span></span></button></li>";
+  }
+  function fdRender() {
+    if (!fd.open) return;
+    const r = fdEnsure(), t = fdT(), c = CH();
+    r.setAttribute("aria-label", t.findTitle);
+    const inp = r.querySelector(".mk-input");
+    inp.placeholder = t.ph; inp.setAttribute("aria-label", t.findTitle);
+    if (document.activeElement !== inp && inp.value !== fd.q) inp.value = fd.q;
+    const clr = r.querySelector('[data-fd="clear"]'); clr.hidden = !inp.value; clr.setAttribute("aria-label", t.clear);
+    const cb = r.querySelector(".mk-close"); cb.setAttribute("aria-label", c.close); cb.querySelector("span").textContent = c.close;
+    const body = r.querySelector(".mk-body");
+    if (!st.rows) { body.innerHTML = '<div class="mk-empty">' + FD_IC.search + "<b>" + esc(st.err ? T().err : T().loading) + "</b></div>"; return; }
+    const ctx = fdCtx(), toks = searchTokens(fd.q), all = sortPapers(st.rows, st.sort === "new" ? "new" : "trend", Date.now());
+    const hits = searchPapers(all, fd.q);
+    let html = "";
+    if (ctx.fOn) {
+      const labs = st.flt.map((k) => T().fLbl[k]).filter(Boolean).join(" · "), n = hits.filter((p) => fMatch(p.id, mk, st.flt)).length;
+      html += '<div class="mk-fnote ' + (fd.ignoreFlt ? "off" : "") + '"><span>' + esc(fd.ignoreFlt ? t.noteOff : t.noteOn(labs, n, hits.length)) + '</span><button type="button" data-fd="flt">' + esc(fd.ignoreFlt ? t.noteBack : t.noteAll) + "</button></div>";
+    }
+    if (!toks.length) { // browse: the three curation axes (like the X finder's tools), then every paper
+      const axes = GROUPS.filter((g) => g.k !== "all").map((g) => [g, all.filter((p) => matchGroup(p, g.k) && ctx.ok(p)).length]);
+      html += '<div class="mk-sec mk-browse"><h3 class="mk-sh big">' + esc(t.byAxis) + '</h3><p class="mk-sub">' + esc(t.byAxisSub) + '</p><div class="mk-tiles">' +
+        axes.map(([g, n]) => '<button type="button" class="mk-tile ' + (n ? "" : "zero") + '" data-fd-grp="' + g.k + '" style="--tc:' + AXIS_TC[g.k] + '"><span class="mk-ti">' + FD_IC.doc + '</span><span class="mk-tn">' + esc(g[LANG]) + '</span><b class="mk-tc">' + n + "</b></button>").join("") + "</div></div>";
+    }
+    const hiddenOut = !ctx.fOn ? hits.filter((p) => mk.hidden[p.id]).length : 0;
+    const vis = hits.filter(ctx.ok);
+    html += '<div class="mk-sec' + (toks.length ? "" : " mk-all") + '"><h3 class="mk-sh">' + esc(t.papers) + ' <span class="mk-count">' + esc(t.results(vis.length)) + "</span>" + (hiddenOut ? '<span class="mk-hout">' + esc(t.hiddenOut(hiddenOut)) + "</span>" : "") + "</h3>";
+    html += vis.length ? '<ul class="mk-list">' + vis.map((p) => fdRow(p, toks)).join("") + "</ul>" : '<div class="mk-empty">' + FD_IC.search + "<b>" + esc(t.noRes) + "</b><span>" + esc(t.noResSub) + "</span></div>";
+    html += "</div>";
+    body.innerHTML = html;
+    body.scrollTop = fd.scroll || 0;
+  }
+  function fdClick(e) {
+    const el = e.target.closest("[data-fd],[data-fd-go],[data-fd-grp]"); if (!el) return;
+    e.preventDefault();
+    const k = el.getAttribute("data-fd");
+    if (k === "close") return fdClose();
+    if (k === "clear") { const i = fd.root.querySelector(".mk-input"); i.value = ""; fd.q = ""; fd.scroll = 0; fdRender(); i.focus(); return; }
+    if (k === "flt") { fd.ignoreFlt = !fd.ignoreFlt; fdRender(); return; }
+    if (el.hasAttribute("data-fd-grp")) { st.grp = el.getAttribute("data-fd-grp"); st.ci = 0; st.ps = 0; st.keep.clear(); fdClose(false); render(); return; }
+    const id = el.getAttribute("data-fd-go"); if (!id) return;
+    fdClose(false);
+    // open that paper's poster (the same #car= link a list card uses); a dismissed paper or one outside the topic / filter is shown anyway
+    if (location.hash === "#car=" + encodeURIComponent(id)) { st.carHash = ""; render(); } else location.hash = "car=" + encodeURIComponent(id);
+  }
+  function fdKeys(e) {
+    if (fd.open) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fdClose(); return; }
+      if (e.key === "Tab") { const f = [...fd.root.querySelectorAll("input, button:not([disabled])")].filter((x) => x.offsetParent !== null); if (f.length) { const i = f.indexOf(document.activeElement); if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } }
+      return; // (the page's own key handler ignores everything while the finder is open, so the poster behind never moves)
+    }
+    if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) {
+      if (ovl || sheet || shareMenu || hd.sync.open || gd.open || document.querySelector(".sm:not([hidden])")) return;
+      e.preventDefault(); e.stopPropagation(); fdOpen(true);
+    }
+  }
+  // the entry points: the dock button (its label + state) and, on phones, the pill in the countdown row
+  function fdEntries() {
+    const t = fdT();
+    const row = document.getElementById("nextUpdRow");
+    if (row && !document.getElementById("ppRowFind")) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "mk-findpill"; b.id = "ppRowFind"; b.setAttribute("data-fd-open", "");
+      b.innerHTML = FD_IC.search + "<span></span>";
+      row.insertBefore(b, row.firstChild);
+    }
+    const rb = document.getElementById("ppRowFind");
+    if (rb) { const s = rb.querySelector("span"); if (s.textContent !== t.findLong) s.textContent = t.findLong; rb.setAttribute("aria-label", t.findTitle); rb.setAttribute("aria-expanded", String(fd.open)); }
+    const db = sdEl && sdEl.querySelector(".dk-find");
+    if (db) {
+      const l = db.querySelector(".dk-l"); if (l.textContent !== t.find) l.textContent = t.find;
+      db.setAttribute("aria-label", t.findTitle); db.title = t.findTitle + " · " + t.kbd; db.setAttribute("aria-expanded", String(fd.open)); db.classList.toggle("on", fd.open);
+    }
   }
 
   // ---------- cross-device sync ----------
@@ -2319,11 +2577,12 @@
     for (const f of ["liked", "saved", "hidden"]) if (keys(mk[f]) !== keys(v[f])) { mk[f] = v[f]; ch = true; }
     if (ch) { mk = normMarks(mk); try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* ignore */ } marksChanged(); hdrPaint(); }
   }
-  async function syCycle() {
+  async function syCycle(show) { // show = true when the visitor pressed "Sync now": the status says so right away (like the X page)
     if (!SyncCore || !sy.client || !sy.user) return;
     if (sy.busy) { sy.again = true; return; }
     if (typeof navigator !== "undefined" && navigator.onLine === false) { sySet("offline"); return; }
     sy.busy = true; clearTimeout(sy.pushT); clearTimeout(sy.retryT);
+    if (show === true) sySet("syncing");
     try {
       let pushed = null;
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -2381,119 +2640,90 @@
     syPaint();
   }
 
-  // ----- header utilities: Buy Me a Coffee, Sync button + modal, Help (?) modal. Look and feel come from /app.css (.bmc-btn, .sync-btn, .guide-btn, .sm-*) -----
+  // ----- header utilities: Buy Me a Coffee, Sync button + dialog, Help (?). The Sync button and dialog come from /sync-ui.js, the SAME renderer the
+  //       X page uses (same avatar / status dot / admin "P" pip, same sections, logins, preview features, update emails; pwa.js adds its rows to both) -----
   const CH = () => CHROME_I18N[LANG];
-  const hd = { sync: { open: false, msg: "", kind: "", busy: false, provider: "", last: null }, html: { btn: "", sync: "" } };
-  const hsvg = (d) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>";
-  const H_IC = {
-    sync: hsvg('<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.2a4.7 4.7 0 0 1-.5 9.3H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
-    gh: hsvg('<path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/>'),
-    google: '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
-    x: hsvg('<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
-  };
-  const hAvatar = (u) => { const a = u && u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture); return typeof a === "string" && /^https:\/\//.test(a) ? a : ""; };
-  const hLogin = (u) => { const m = (u && u.user_metadata) || {}; return String(m.user_name || m.preferred_username || m.name || (u && u.email) || ""); };
-  function hStatusText() {
-    const c = CH();
-    if (!sy.user) return c.syLocal;
-    if (sy.status === "syncing") return c.sySyncing;
-    if (sy.status === "offline") return c.syOffline;
-    if (sy.status === "error") return c.syError;
-    return sy.lastSync ? c.syDone(new Date(sy.lastSync).toLocaleTimeString(LANG === "ko" ? "ko-KR" : "en-US", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Seoul" })) : c.syDoneNow;
+  const hd = { sync: { open: false, msg: "", kind: "", busy: false, provider: "", last: null } };
+  const syCtx = () => ({ lang: LANG, user: sy.user, status: sy.status, lastSync: sy.lastSync });
+  // update emails (public.email_prefs, own row; shared with the X page): undefined = not loaded, null = never answered, else { opted_in, lang }
+  const mail = { row: undefined, busy: false, check: false };
+  async function loadMail() {
+    const uid = sy.user && sy.user.id; if (!uid || !sy.client || !SyncUI) return;
+    try { const row = await SyncUI.mailLoad(sy.client); if (!sy.user || sy.user.id !== uid) return; mail.row = row; if (hd.sync.open) renderSync(); } catch (e) { /* offline: shown on a later open */ }
   }
-  const hDot = () => "sd-" + (sy.status === "local" ? "synced" : sy.status);
-
+  async function setMailOpt(on) {
+    if (!mail.row || mail.busy || !sy.user || !SyncUI) return;
+    const prev = mail.row.opted_in, c = CH(), S = hd.sync;
+    mail.busy = true; mail.row.opted_in = on; renderSync();
+    try { await SyncUI.mailSet(sy.client, sy.user.id, on, LANG); mail.row.lang = LANG; S.msg = on ? c.mlOn : c.mlOff; S.kind = "ok"; }
+    catch (e) { mail.row.opted_in = prev; S.msg = c.mlFail; S.kind = "warn"; }
+    mail.busy = false;
+    if (hd.sync.open) renderSync();
+  }
   // the three header controls (the static HTML ships Korean labels; this keeps them in the chosen language and shows the sign-in state)
   function hdrPaintButtons() {
-    const c = CH(), u = sy.user, av = hAvatar(u);
+    const c = CH();
     const bmc = document.getElementById("bmcBtn");
     if (bmc) { bmc.setAttribute("aria-label", c.bmc); bmc.title = c.bmc; const t = bmc.querySelector(".bmc-t"); if (t && t.textContent !== c.bmcShort) t.textContent = c.bmcShort; }
     const gb = document.getElementById("guideBtn");
     if (gb) { gb.setAttribute("aria-label", c.helpBtn); gb.title = c.helpBtn; }
-    const b = document.getElementById("syncBtn");
-    if (b) {
-      b.className = "sync-btn" + (u ? " in" : "");
-      b.setAttribute("aria-label", c.syncLabel + ": " + hStatusText()); b.title = hStatusText();
-      const h = (u && av ? '<img class="sb-av" alt="" referrerpolicy="no-referrer" src="' + esc(av) + '">' : H_IC.sync) + '<span class="sb-t">' + esc(c.syncLabel) + "</span>" + (u ? '<i class="sdot ' + hDot() + '" aria-hidden="true"></i>' : "");
-      if (hd.html.btn !== h) { hd.html.btn = h; b.innerHTML = h; }
-    }
+    if (SyncUI) SyncUI.paintButton(document.getElementById("syncBtn"), syCtx(), FL, SyncUI.morphInto);
   }
-  function hStatsHTML() {
-    const c = CH(), n = markCounts(mk);
-    return '<div class="ppsm-stats" role="group" aria-label="paper_state">' + [["liked", c.stLiked, n.liked], ["saved", c.stSaved, n.saved], ["hidden", c.stHidden, n.hidden]].map(([k, l, v]) => '<div class="ppsm-stat ' + k + '"><b>' + v + "</b><span>" + esc(l) + "</span></div>").join("") + "</div>";
-  }
-  function hSyncModalHTML() {
-    const c = CH(), u = sy.user, av = hAvatar(u), S = hd.sync;
-    const body = u
-      ? '<div class="sm-user"><span class="sm-av">' + (av ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(av) + '">' : H_IC.gh) + '</span><div class="sm-who"><b>' + esc(hLogin(u)) + '</b><span><i class="sdot ' + hDot() + '" aria-hidden="true"></i>' + esc(hStatusText()) + "</span></div></div>" +
-        '<div class="sm-actions"><button type="button" class="sm-btn ghost" data-hd="now"' + (S.busy || sy.status === "syncing" ? " disabled" : "") + ">" + esc(c.syNow) + '</button><button type="button" class="sm-btn ghost danger" data-hd="logout"' + (S.busy ? " disabled" : "") + ">" + esc(c.syLogout) + "</button></div>"
-      : '<div class="sm-logins"><button type="button" class="sm-gh" data-hd="login"' + (S.busy ? " disabled" : "") + ">" + H_IC.gh + "<span>" + esc(S.busy && S.provider === "github" ? c.syWait : c.syLogin) + '</span></button>' +
-        '<button type="button" class="sm-gh" data-hd="login-google"' + (S.busy ? " disabled" : "") + ">" + H_IC.google + "<span>" + esc(S.busy && S.provider === "google" ? c.syWait : c.syLoginGoogle) + "</span></button></div>" +
-        '<p class="sm-note">' + esc(c.syPrivacy) + "</p>";
-    return '<div class="sm-back" data-hd="close"></div><div class="sm-card glass" role="dialog" aria-modal="true" aria-labelledby="ppSyTitle">' +
-      '<button type="button" class="sm-x" data-hd="close" aria-label="' + esc(c.close) + '">' + H_IC.x + "</button>" +
-      '<div class="sm-orb" aria-hidden="true"><i></i>' + H_IC.sync + "</div>" +
-      '<h2 id="ppSyTitle">' + esc(c.syTitle) + '</h2><p class="sm-lead">' + esc(u ? c.syLeadIn : c.syLead) + "</p>" +
-      hStatsHTML() + body +
-      '<p class="sm-msg ' + esc(S.kind) + '" role="status"' + (S.msg ? "" : " hidden") + ">" + esc(S.msg) + "</p></div>";
-  }
-  function hModal(id, key, html, open) {
-    let m = document.getElementById(id);
+  function renderSync() {
+    let m = document.getElementById("syncModal");
     if (!m) {
-      m = document.createElement("div"); m.id = id; m.className = "sm"; m.hidden = true; m.lang = LANG;
+      m = document.createElement("div"); m.id = "syncModal"; m.className = "sm"; m.hidden = true;
       m.addEventListener("click", hdrModalClick);
       document.body.appendChild(m);
     }
-    m.lang = LANG;
-    if (hd.html[key] !== html) { // patch only when something changed; keep the card's scroll and the focused button
-      const card = m.querySelector(".sm-card"), top = card ? card.scrollTop : 0;
-      const fo = document.activeElement && m.contains(document.activeElement) ? document.activeElement.getAttribute("data-hd") : "";
-      hd.html[key] = html; m.innerHTML = html;
-      const c2 = m.querySelector(".sm-card"); if (c2) c2.scrollTop = top;
-      if (fo && open) { const nb = m.querySelector('[data-hd="' + fo + '"]:not([disabled])'); if (nb) nb.focus({ preventScroll: true }); }
-    }
+    const S = hd.sync;
+    if (SyncUI) SyncUI.morphInto(m, SyncUI.modalHTML(syCtx(), { busy: S.busy, provider: S.provider, msg: S.msg, msgKind: S.kind }, mail, FL), (r) => { if (root.__opPwa) root.__opPwa.decorateSyncModal(r); }); // pwa.js: install + push rows
     return m;
   }
-  const renderSync = () => hModal("ppSyncModal", "sync", hSyncModalHTML(), hd.sync.open);
-  function hdrPaint() { // anything that changes the sync state or the mark counts lands here
+  root.__opSyncRender = () => { if (hd.sync.open) renderSync(); }; // pwa.js patches the open dialog through this
+  function applyFlagsNow() { if (SyncUI && FL) SyncUI.applyFlags(document, FL, LANG); }
+  function hdrPaint() { // anything that changes the sync state, the admin / preview flags or the language lands here
     hdrPaintButtons();
     if (hd.sync.open) renderSync();
   }
-  function hdrOpen(which) {
+  function hdrOpen() {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const o = hd.sync;
     o.open = true; o.last = document.activeElement;
     const m = renderSync();
     m.hidden = false;
-    const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0;
+    const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0; // a fresh open starts at the top
     document.body.classList.add("sm-open");
-    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sm-gh, [data-hd=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".ml-check, .sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
     ensureClient().catch(() => { /* shown when the visitor tries to sign in */ }); // load the library now so the login click is instant
   }
-  function hdrClose(which) {
+  function hdrClose() {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const o = hd.sync;
     if (!o.open) return;
     o.open = false;
-    hd.sync.msg = ""; hd.sync.busy = false;
-    const m = document.getElementById("ppSyncModal");
+    o.msg = ""; o.busy = false;
+    const m = document.getElementById("syncModal");
     if (m) { m.classList.remove("on"); setTimeout(() => { if (!o.open) m.hidden = true; }, 260); }
     document.body.classList.remove("sm-open");
     if (o.last && o.last.focus && document.contains(o.last)) { try { o.last.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
   function hdrModalClick(e) {
-    const a = e.target.closest("[data-hd]"); if (!a) return;
-    const k = a.dataset.hd;
-    if (k === "close") return hdrClose("sync");
+    if (e.target.classList.contains("sm-back") || e.target.closest("[data-sy=close]")) return hdrClose();
+    const a = e.target.closest("[data-sy]"); if (!a) return;
+    const k = a.dataset.sy;
     if (k === "login") hdrSignIn("github");
     else if (k === "login-google") hdrSignIn("google");
     else if (k === "logout") hdrSignOut();
-    else if (k === "now") { sy.lastPull = Date.now(); syCycle(); }
+    else if (k === "now") { sy.lastPull = Date.now(); syCycle(true); }
+    else if (k === "ml-toggle") setMailOpt(!(mail.row && mail.row.opted_in));
+    else if (k === "pv-master") { if (FL && FL.isAdmin()) FL.setMaster(!FL.master()); }
+    else if (k === "pv-flag") { if (FL && FL.isAdmin() && FL.master()) FL.setFlag(a.dataset.flag, !FL.flagOn(a.dataset.flag)); }
   }
   function hdrKeys(e) {
     if (!hd.sync.open) return;
-    const m = document.getElementById("ppSyncModal");
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hdrClose("sync"); }
+    const m = document.getElementById("syncModal");
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hdrClose(); }
     else if (e.key === "Tab" && m) {
       const els = [...m.querySelectorAll("button:not([disabled])")]; if (!els.length) return;
       const first = els[0], last = els[els.length - 1];
@@ -2533,8 +2763,8 @@
     try { const r = await sy.client.rpc("is_admin"); if (!r.error && sy.user && sy.user.id === user.id) FL.setAdmin(r.data === true, user.id); } catch (e) { /* offline: keep this browser's cached answer */ }
   }
   function onSession(user) {
-    if (user) { if (!sy.user || sy.user.id !== user.id) { syStart(sy.client, user); adminHint(user); } else sy.user = user; }
-    else { if (sy.user) syStop(); adminHint(null); }
+    if (user) { if (!sy.user || sy.user.id !== user.id) { mail.row = undefined; syStart(sy.client, user); adminHint(user); loadMail(); } else sy.user = user; }
+    else { if (sy.user) syStop(); mail.row = undefined; adminHint(null); }
     hdrPaint();
   }
   async function hdrSignIn(provider) {
@@ -2587,7 +2817,10 @@
     document.getElementById("syncBtn")?.addEventListener("click", () => hdrOpen("sync"));
     document.getElementById("guideBtn")?.addEventListener("click", () => gdOpen());
     document.addEventListener("keydown", hdrKeys, true);
+    document.addEventListener("keydown", fdKeys, true);
+    document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-fd-open]"); if (b) { e.preventDefault(); fdToggle(e.detail === 0 || !!(root.matchMedia && root.matchMedia("(pointer: fine)").matches)); } });
     root.addEventListener("offline", () => { if (sy.user) sySet("offline"); });
+    if (FL && FL.subscribe) FL.subscribe(() => { applyFlagsNow(); hdrPaint(); }); // admin check, preview master / flag toggles: same button pip + dialog as the X page
   }
 
   // /papers is public: nothing waits for the session. A stored session (or a login redirect coming back) only starts the cross-device sync of the marks.
@@ -2623,6 +2856,7 @@
     const chipsR = () => { const cs = [...document.querySelectorAll(".pp-chips .pp-chip")].map(gdRect).filter(Boolean); return cs.length ? gdUnion(cs) : null; }; // the chips themselves, not the row they sit in
     const dockOn = !!sdEl && !sdEl.hidden;
     const sd = (sel) => (dockOn ? one(sel) : null);
+    const findEl = () => [sd("#ppSDock .dk-find"), one("#ppRowFind")].find((el) => el && gdRect(el)) || null; // the dock button, or the countdown-row pill on phones
     const s = {
       sw: mk2("sw", [bx(one("#brandSw"), "y", 8)], G.sw, { sides: ["below", "right"], mw: 330 }),
       chips: mk2("chips", [bx(chipsR(), "p", 6)], G.chips, { sides: ["below", "above"], mw: 400 }),
@@ -2632,10 +2866,11 @@
       acts: mk2("acts", [bx(one("#psAct"), "m", 5), bx(one("#psShare"), "y", 5)], G.acts, { sides: ["below", "left", "above"], mw: 360 }),
       ev: mk2("ev", [bx(evEl(), "p", 5)], G.ev, { sides: ["below", "above", "right", "left"], mw: 320 }),
       nav: mk2("nav", [bx(one("#psDock"), "y", 6)], G.nav, { sides: ["left", "above"], mw: 320 }),
+      find: mk2("find", [bx(findEl(), "m", 6)], G.find, { sides: mobile ? ["above", "below"] : ["right", "above"], mw: 320 }),
       sync: mk2("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["below", "left"], mw: 380 }),
     };
     // (on a wide screen the dock callouts go first: their side of the rail is the tightest spot, the rest have room above / below)
-    const order = mobile ? ["sw", "chips", "acts", "ev", "nav", "dock", "sync"] : ["dockTabs", "dockFlt", "sw", "chips", "acts", "ev", "nav", "sync"];
+    const order = mobile ? ["sw", "chips", "acts", "ev", "nav", "dock", "find", "sync"] : ["dockTabs", "dockFlt", "find", "sw", "chips", "acts", "ev", "nav", "sync"];
     return order.map((k) => s[k]).filter((x) => x.boxes.length);
   }
   function gdFonts() {
@@ -2798,7 +3033,7 @@
     document.body.dataset.lang = LANG;
     document.querySelectorAll("#langToggle button[data-lang]").forEach((b) => { const on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     requestAnimationFrame(moveLangPill);
-    hdrPaint();
+    hdrPaint(); applyFlagsNow(); renderNextUpd(); renderDataNote(); fdEntries(); if (fd.open) fdRender();
   }
   function setLang(l) {
     if (l !== "ko" && l !== "en") return;
@@ -2857,6 +3092,7 @@
     root.addEventListener("hashchange", () => { closeOverlay(true); legacyPaperHash(); if (!(location.hash || "").slice(1) && st.view === "car" && document.querySelector(".ps-poster")) st.view = "list"; render(); });
     document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", (e) => {
+      if (fd.open) return; // the finder owns the keyboard (Esc / Tab in fdKeys); the poster behind never moves
       if (shareMenu) { // the share sheet owns the keyboard: Esc closes, Tab stays inside, Left/Right close it and change paper
         const f = [...shareMenu.el.querySelectorAll("button, a[href]")];
         if (e.key === "Escape") { e.preventDefault(); closeShare(true); }
@@ -2919,6 +3155,7 @@
     applyLang();
     wire();
     hdrWire();
+    initNextUpd();
     const codeBack = authReturn(); // before the first render: it puts the #hash back
     render();
     verify(codeBack);

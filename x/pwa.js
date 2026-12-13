@@ -69,7 +69,7 @@
   function checkUpdate(force) {
     if (!navigator.onLine || (!force && Date.now() - lastCheck < 5 * 60000)) return;
     lastCheck = Date.now();
-    fetch("/?_=" + Date.now(), { cache: "no-store", credentials: "omit" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (txt) {
+    /* this page's own HTML (/, /papers/ ...), so a page never compares itself against another page's assets */ fetch(location.pathname + "?_=" + Date.now(), { cache: "no-store", credentials: "omit" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (txt) {
       if (!txt) return;
       var d = new DOMParser().parseFromString(txt, "text/html");
       var sig = assetSig(d);
