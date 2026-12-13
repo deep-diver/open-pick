@@ -7,6 +7,9 @@
     id: "built", path: "/", dataPath: "posts.jsonl", flag: "", stateKey: "openpick-x-v1", syncKey: "openpick-x-sync-v1", guideKey: "openpick-x-guide",
     remoteSync: true, community: true, shareManifest: true, stat4: "tools", themeOrder: null, themeAcc: null, i18n: null };
   document.body.classList.add("feed-" + FEED.id);
+  // News (/news/) draws its own traction heatmap wall (news.js); this shell keeps the header, gate, sync and guide
+  const WALL = FEED.id === "news" && window.OpenPickNewsWall && window.OpenPickNewsWall.mount ? window.OpenPickNewsWall : null;
+  if (WALL) document.body.classList.add("nw-page");
   // ---------- language (ko / en) ----------
   // Priority: ?lang= in the URL (also remembered) > choice saved in localStorage > auto-detect
   // (Korean when the time zone is Asia/Seoul or a browser language starts with "ko").
@@ -852,25 +855,28 @@
     renderStats();
     document.body.classList.add("ready");
     car.curId = pick(pool(), "");
-    readHash();
+    if (!WALL) readHash();
     // make.js (따라 만들기, search, browse by tool) reads the app through this
     window.OPApp = { get posts() { return POSTS; }, get by() { return BY; }, get S() { return S; }, get lang() { return LANG; },
       fMatch: (p) => fMatch(p), fActive: () => fActive(), visual, openDetail, rerender: () => render() };
+    if (WALL) WALL.mount({ posts: () => POSTS, lang: () => LANG, S, persist, toast, visual, hf, kst,
+      blocked: () => guide.open || syncUI.open || shareUI.open || lb.open });
     render();
     requestAnimationFrame(() => { syncDockH(); requestAnimationFrame(syncDockH); }); // re-place the desktop rail against the rendered feed (not the gate card it replaced)
     if (window.OPMake) window.OPMake.init();
-    requestAnimationFrame(tick);
+    if (!WALL) requestAnimationFrame(tick);
     if (!guideSeen() && !ui.openId) setTimeout(() => { if (!guideSeen()) openGuide(true); }, 1100);
   }
 
   function bindStatic() {
     bindDock();
     document.addEventListener("click", (e) => { if (ui.settingsOpen && !e.composedPath().some((n) => n.id === "settings")) { ui.settingsOpen = false; renderSettings(); } });
-    window.addEventListener("hashchange", () => { readHash(); if (!ui.openId) ui.pushed = false; render(); fadeDetailOut(); });
+    window.addEventListener("hashchange", () => { if (WALL) { if (!gated && POSTS.length) WALL.onHash(); return; } readHash(); if (!ui.openId) ui.pushed = false; render(); fadeDetailOut(); });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
     $("#guideBtn")?.addEventListener("click", () => openGuide(false));
     document.addEventListener("visibilitychange", () => { car.lastTs = 0; });
+    if (WALL) return; // the wall binds its own #view handlers
     $("#view").addEventListener("click", onClick);
     $("#view").addEventListener("change", onChange);
     $("#view").addEventListener("pointerdown", onDown);
@@ -935,6 +941,7 @@
   }
   function render() {
     if (gated) { $("#view").innerHTML = gateHTML(); return; } // News preview gate: language changes re-draw the card, nothing else
+    if (WALL) return WALL.render(); // News heatmap wall
     document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
     if (ui.openId) document.body.classList.add("is-detail");
@@ -2045,7 +2052,7 @@
   }
   function onTouchCancel() { tswAbort(); }
   function onKey(e) {
-    if (gated) return;
+    if (gated || WALL) return; // the News wall handles its own keys
     if (guide.open || (window.OPMake && window.OPMake.isOpen())) return;
     if (syncUI.open || shareUI.open || lb.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
@@ -2915,6 +2922,7 @@
   function guideSpecs(mobile) {
     const G = L.guide;
     const one = (sel) => $(sel);
+    if (WALL) return WALL.guideSpecs({ mobile, one, mk: (key, boxes, note, o = {}) => ({ key, boxes: boxes.filter((b) => b.rect), note, ...o }), bx: (el, col, pad = 7) => ({ rect: el instanceof Element ? gRect(el) : el, col, pad }) });
     const chipsEl = () => { const cs = [...document.querySelectorAll("#chips .dk-f")].map(gRect).filter(Boolean); return cs.length ? gUnion(cs) : null; };
     const mk = (key, boxes, note, o = {}) => ({ key, boxes: boxes.filter((b) => b.rect), note, ...o });
     const bx = (el, col, pad = 7) => ({ rect: el instanceof Element ? gRect(el) : el, col, pad });
@@ -2951,13 +2959,14 @@
 
   async function openGuide(auto) {
     if (guide.open || !POSTS.length) return;
-    if (auto && (ui.openId || ui.mode !== "carousel" || lb.open || syncUI.open || shareUI.open)) return;
+    if (auto && (ui.openId || ui.mode !== "carousel" || lb.open || syncUI.open || shareUI.open || (WALL && WALL.isOpen()))) return;
     guide.open = true; // pauses the carousel while fonts load
     try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) { /* ignore */ }
     guide.prevFocus = document.activeElement;
     if (shareUI.open) closeShare();
     let rerendered = false;
-    if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.mode = "carousel"; render(); rerendered = true; }
+    if (WALL) WALL.beforeGuide();
+    else if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.mode = "carousel"; render(); rerendered = true; }
     else if (ui.mode !== "carousel") { ui.mode = "carousel"; render(); rerendered = true; }
     window.scrollTo(0, 0);
     await Promise.all([guideFonts(), rerendered ? new Promise((r) => setTimeout(r, 700)) : null]);

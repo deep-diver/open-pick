@@ -1,6 +1,6 @@
 /* open-pick: which X feed this page shows. One app shell (app.js + app.css) serves two feeds:
  *   built  (/, /en/, /built/)  people showing what they actually built with AI  -> posts.jsonl
- *   news   (/news/, preview)   AI news, launches, research, takes, tool lists    -> news/posts.jsonl
+ *   news   (/news/, preview)   official AI news + takes from well-known AI people -> news/posts.jsonl (heatmap wall: news.js)
  * A page picks its feed with  <body data-feed="news">  (no attribute = built). Everything that differs between the
  * feeds lives here: data path, localStorage keys (so marks, filters and the guide never collide), themes and their
  * colours, the copy that changes, whether marks sync to the account, and the preview flag that gates the page.
@@ -10,7 +10,7 @@
   else root.OpenPickFeed = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
-  var NEWS_THEMES = ["모델·제품 발표", "연구·벤치마크", "연구자 의견·논쟁", "툴·리소스 모음", "업계 동향"];
+  var NEWS_THEMES = ["모델·제품 발표", "연구·벤치마크", "연구자 의견·논쟁", "업계 동향"]; // NB-596: official news only ("툴·리소스 모음" retired; still labelled below for old rows)
   var FEEDS = {
     built: {
       id: "built", path: "/", dataPath: "posts.jsonl", flag: "",
@@ -30,9 +30,9 @@
       i18n: {
         ko: {
           docTitle: "open-pick News · 반응 터진 AI 소식",
-          docDesc: "X에서 반응이 큰 AI 모델·제품 발표, 연구·벤치마크, 연구자 의견, 툴 모음을 6시간마다 모아 보는 프리뷰 페이지.",
-          heroH1: '지금 X에서 <span class="grad">반응 터진 AI 소식</span>만 모았어',
-          about1: "모델·제품 발표, 연구·벤치마크, 연구자·빌더 의견과 논쟁, 툴·리소스 모음, 업계 동향을 담은 X 글만 모았어. 좋아요나 북마크가 100 넘는 글 위주로 6시간마다 채워지고, 이벤트·에어드롭·광고·댓글 유도 글은 뺐어. 한 줄 요약은 AI가 썼어.",
+          docDesc: "AI 연구소·기업의 공식 발표와 AI 연구자·공인의 의견 중 X에서 반응이 큰 글을 반응 비례 히트맵으로 6시간마다 모아 보는 프리뷰 페이지.",
+          heroH1: '공식 발표와 AI 공인의 말, <span class="grad">반응 크기대로</span> 한 벽에',
+          about1: "AI 연구소·기업의 공식 발표(모델·제품, 연구·벤치마크, 업계 동향)와 잘 알려진 AI 연구자·공인의 의견·논쟁만 모았어. 개인이 만든 툴·스킬·데모는 Built로 가. 타일 크기는 반응(좋아요 + 북마크×2)에 비례하고, 6시간마다 채워져. 한 줄 요약은 AI가 썼어.",
           about2: "'안 본 것'은 관심·저장·숨김을 아직 하나도 안 누른 글이야. News 표시는 Built 표시와 따로 이 브라우저(localStorage)에 저장되고, 프리뷰 동안은 기기 간 동기화 없이 이 기기에만 남아. 데이터는 <a href=\"https://huggingface.co/datasets/chansung/open-pick-media/tree/main/news\" target=\"_blank\" rel=\"noopener\">Hugging Face 데이터셋 news</a>에서 바로 불러와.",
           stats: ["소식", "좋아요 합계", "북마크 합계", "출처 계정"],
           tabTip: { carousel: "캐러셀: 소식을 한 장씩 자동으로 넘겨 봐", catchup: "따라잡기: 새 소식을 주제별로 훑어봐", board: "보드: 모든 소식을 카드로 모아 정렬해서 봐", community: "" },
@@ -52,16 +52,16 @@
           },
           gate: {
             eyebrow: "PREVIEW", title: "News는 아직 프리뷰야",
-            body: "반응 터진 AI 소식(모델·제품 발표, 연구, 의견, 툴 모음)을 모아 보는 새 섹션이야. 지금은 프리뷰를 켠 관리자 계정에서만 보여.",
+            body: "AI 연구소·기업의 공식 발표와 AI 연구자·공인의 의견을 반응 크기대로 보여 주는 새 섹션이야. 지금은 프리뷰를 켠 관리자 계정에서만 보여.",
             how: "동기화 창에서 관리자 계정으로 로그인하고 '프리뷰 기능'과 News 피드를 켜면 바로 열려.",
             enable: "프리뷰 켜기", openSync: "동기화 창 열기", back: "Built로 돌아가기"
           }
         },
         en: {
           docTitle: "open-pick News · AI news people are talking about",
-          docDesc: "A preview page with high-traction AI launches, research and benchmarks, researcher takes and tool lists from X, refreshed every 6 hours.",
-          heroH1: 'Only the <span class="grad">AI news people are talking about</span> on X',
-          about1: "Only X posts with model and product launches, research and benchmarks, takes and debates from researchers and builders, tool and resource lists, and industry news. Mostly posts with 100+ likes or bookmarks, refreshed every 6 hours; giveaways, airdrops, ads and engagement bait are left out. Short summaries are written by AI.",
+          docDesc: "A preview page with official AI lab and company announcements and takes from well-known AI people on X, laid out as a traction heatmap and refreshed every 6 hours.",
+          heroH1: 'Official AI news and takes, <span class="grad">sized by traction</span>',
+          about1: "Only official announcements from AI labs and companies (launches, research and benchmarks, industry news) and takes and debates from well-known AI researchers and public figures. Things people built themselves live in Built. Each tile's size follows its traction (likes + 2× bookmarks); refreshed every 6 hours. Short summaries are written by AI.",
           about2: "\"Unseen\" means posts you haven't liked, saved or hidden yet. News marks are kept in this browser (localStorage), separately from Built, and stay on this device while News is a preview. The data comes straight from the <a href=\"https://huggingface.co/datasets/chansung/open-pick-media/tree/main/news\" target=\"_blank\" rel=\"noopener\">Hugging Face dataset (news)</a>.",
           stats: ["Stories", "Total likes", "Total bookmarks", "Source accounts"],
           tabTip: { carousel: "Carousel: flip through stories one at a time, automatically", catchup: "Catch up: skim new stories by topic", board: "Board: every story as cards you can sort and filter", community: "" },
@@ -81,7 +81,7 @@
           },
           gate: {
             eyebrow: "PREVIEW", title: "News is still a preview",
-            body: "A new section for the AI news people are talking about: launches, research, takes and tool lists. Right now it only shows for an admin account with preview on.",
+            body: "A new section with official AI announcements and takes from well-known AI people, sized by traction. Right now it only shows for an admin account with preview on.",
             how: "Sign in with the admin account in the Sync dialog and switch on Preview features and the News feed.",
             enable: "Turn on preview", openSync: "Open Sync", back: "Back to Built"
           }

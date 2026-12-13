@@ -27,7 +27,7 @@ t("/news feed config: news/posts.jsonl, own localStorage keys, preview flag news
 });
 t("news themes: five, each with a colour and KO/EN name + gist; same list as the collector (news_ingest.py)", () => {
   const f = F.get("news");
-  assert.deepStrictEqual(f.themeOrder, ["모델·제품 발표", "연구·벤치마크", "연구자 의견·논쟁", "툴·리소스 모음", "업계 동향"]);
+  assert.deepStrictEqual(f.themeOrder, ["모델·제품 발표", "연구·벤치마크", "연구자 의견·논쟁", "업계 동향"]);
   for (const th of f.themeOrder) {
     assert.ok(/^#[0-9a-f]{6}$/i.test(f.themeAcc[th]), th + " colour");
     for (const l of ["ko", "en"]) { assert.ok(f.i18n[l].themes[th], l + " name " + th); assert.ok(f.i18n[l].themeGist[th], l + " gist " + th); }
@@ -63,8 +63,8 @@ t("/news/ page: data-feed=news, noindex, News switcher, shared shell with absolu
   const h = rd("news", "index.html");
   assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(h.includes('<meta name="robots" content="noindex, nofollow"'));
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
-  for (const a of ["/app.css?v=57", "/feed.js?v=1", "/flags.js?v=7", "/nav-switch.js?v=4", "/sync-ui.js?v=1", "/sync-core.js?v=22", "/app.js?v=62"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/feed\.js\?v=1[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
+  for (const a of ["/app.css?v=57", "/feed.js?v=2", "/flags.js?v=7", "/nav-switch.js?v=4", "/sync-ui.js?v=1", "/sync-core.js?v=22", "/app.js?v=63"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/feed\.js\?v=2[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
   assert.ok(!h.includes('og:image'), "no share card while News is a preview");
