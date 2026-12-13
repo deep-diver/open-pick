@@ -65,6 +65,27 @@ t("trending: engagement is ranked inside each source, so 90K-like X posts can't 
   const latest = A.sortItems(items, "new", NOW); for (let i = 1; i < latest.length; i++) assert.ok(latest[i - 1].ts >= latest[i].ts);
   assert.strictEqual(latest[latest.length - 1].key, "built:b3");
 });
+t("lean-back mix: trending interleaves News, Built and Papers by share, keeping each source's own order; Latest stays chronological", () => {
+  const mk = (src, n) => Array.from({ length: n }, (_, i) => ({ key: src + ":" + i, src, rank: i }));
+  const list = [].concat(mk("built", 67), mk("papers", 21), mk("news", 13));
+  const out = A.interleave(list);
+  assert.strictEqual(out.length, 101); assert.deepStrictEqual(new Set(out.map((x) => x.key)).size, 101);
+  for (const s of ["built", "papers", "news"]) { const r = out.filter((x) => x.src === s).map((x) => x.rank); assert.deepStrictEqual(r, r.slice().sort((a, b) => a - b), s + " keeps its order"); }
+  assert.ok(A.maxRun(out) <= 4, "no long single-source runs: " + A.maxRun(out)); assert.ok(A.maxRun(list) === 67);
+  const first12 = new Set(out.slice(0, 12).map((x) => x.src)); assert.strictEqual(first12.size, 3, "all three show up early");
+  assert.deepStrictEqual(A.interleave([]), []);
+  const tr = A.interleave(A.sortItems(items, "trend", NOW)); assert.strictEqual(tr.length, items.length); assert.ok(A.maxRun(tr) <= 2);
+  assert.strictEqual(A.AUTO_MS, 10000);
+});
+t("carousel page: no source-filter bar, carousel controls, source badges link to the dedicated views", () => {
+  const js = rd("all.js"), css = rd("all.css");
+  assert.ok(!js.includes('data-al="src"'), "source pills are gone");
+  for (const k of ['data-al="cprev"', 'data-al="cnext"', 'data-al="auto"', "aria-roledescription", "al-more"]) assert.ok(js.includes(k), k);
+  assert.ok(js.includes('news: "/news/", built: "/built/", papers: "/papers/"'));
+  assert.ok(/ArrowLeft|ArrowRight/.test(js) && js.includes('e.key === " "') && js.includes("pointerup"));
+  assert.ok(css.includes(".al-nav") && /opacity: .3/.test(css) && css.includes(".al-car:hover .al-nav, .al-nav:focus-visible { opacity: 1; }"));
+  assert.ok(A.I18N.ko.secs(10) === "10초" && A.I18N.en.secs(10) === "10s" && A.I18N.ko.more === "자세히" && A.I18N.en.more === "Details");
+});
 t("shared marks: each mark lands in its home section's own localStorage key + sync document", () => {
   assert.deepStrictEqual(A.HOME.built.state, "openpick-x-v1"); assert.deepStrictEqual(A.HOME.built.sync, "openpick-x-sync-v1");
   assert.deepStrictEqual(A.HOME.news.state, "openpick-news-v1"); assert.deepStrictEqual(A.HOME.news.sync, "openpick-news-sync-v1");
@@ -155,12 +176,12 @@ t("page wiring: /all/ HTML loads its assets with versions, the gate, the switche
   const h = rd("all", "index.html");
   assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">통합</span>'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/all/"'));
-  for (const a of ["/app.css?v=59", "/make.css?v=5", "/all.css?v=1", "/sync-core.js?v=22", "/card.js?v=18", "/news.js?v=10", "/sync-ui.js?v=2", "/flags.js?v=8", "/nav-switch.js?v=5", "/all.js?v=1"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/flags\.js\?v=8[\s\S]*nav-switch\.js\?v=5[\s\S]*all\.js\?v=1/.test(h), "flags before the switcher before all.js");
+  for (const a of ["/app.css?v=59", "/make.css?v=5", "/all.css?v=2", "/sync-core.js?v=22", "/card.js?v=18", "/news.js?v=10", "/sync-ui.js?v=2", "/flags.js?v=8", "/nav-switch.js?v=5", "/all.js?v=2"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/flags\.js\?v=8[\s\S]*nav-switch\.js\?v=5[\s\S]*all\.js\?v=2/.test(h), "flags before the switcher before all.js");
   assert.ok(h.includes('<footer class="site-foot" id="siteFoot">') && h.includes('id="toast"') && h.includes('id="view"') && h.includes('id="guideBtn"'));
   assert.ok(!h.includes("app.js"), "the Built/News app shell is not loaded here");
   const js = rd("all.js"), css = rd("all.css");
-  for (const id of ["allDock", "allDockMarks", "allDockTools", "allSort", "allFind", "alSrc", "alGrid", "shareModal"]) assert.ok(js.includes('"' + id + '"') || js.includes("#" + id) || js.includes('id="' + id), id);
+  for (const id of ["allDock", "allDockMarks", "allDockTools", "allSort", "allFind", "alCar", "alStage", "alSlot", "alAuto", "alCount", "shareModal"]) assert.ok(js.includes('"' + id + '"') || js.includes("#" + id) || js.includes('id="' + id), id);
   assert.ok(js.includes("dock-tip") && js.includes("openpick-all-guide") && css.includes("(min-width: 1180px) and (not (any-pointer: coarse))"));
 });
 console.log("all: " + n + " passed");
