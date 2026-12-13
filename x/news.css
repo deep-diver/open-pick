@@ -341,3 +341,91 @@ html.nw-lock, html.nw-lock body { overflow: hidden; }
 @keyframes nwtoast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.nw-a.pop .nw-ic,.nw-toast.in{animation:none}.nw-tile.nw-out{transition:none !important}}
 @media (max-width:420px){.nw-play span{display:none}.nw-play{padding:0 11px}}
+
+/* ======================================================================
+   NB-597: nothing stacked on top. The header is one row; filters, topic / sort and search live in a floating dock
+   (#nwDock: left rail beside the slides on desktop >= 1180px with a mouse, bottom-centre pill dock on Fold / phones / touch).
+   ====================================================================== */
+body.nw-page .hero-main { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+body.nw-page .hero > .nu-row { display: none; }
+body.nw-page main { padding-top: 12px; }
+body.nw-page.nw-rail { padding-left: var(--nw-rail-pad, 0px); }
+body.feed-gated .nw-dock, body.feed-gated .nw-pop { display: none !important; }
+
+.nw-dock { position: fixed; z-index: 40; left: 0; right: 0; bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px)); display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+.nw-dock .dock-in { flex-wrap: nowrap; gap: 8px; }
+.nw-dock .dock-pill { pointer-events: auto; }
+.nw-dock .dk-reset[hidden] { display: none; }
+.nw-dock .dk-reset .nw-ic { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+.nw-dock .dk-l { display: none; }
+.nw-dock .nw-dflt { --fc: #8f98ff; }
+.nw-dock .nw-dflt.act { color: #fff; background: color-mix(in srgb, var(--fc) 24%, rgba(14, 14, 24, .86)); box-shadow: 0 0 0 1.5px var(--fc) inset; }
+.nw-dock .nw-dflt.act .dk-svg { color: var(--fc); }
+.nw-dock .nw-dfd { display: none; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 8px var(--fc); }
+.nw-dock .nw-dflt.act .nw-dfd { display: block; }
+.nw-dock .nw-dflt[aria-expanded="true"] { color: #0b0b12; background: linear-gradient(120deg, #fff, #dfe2ff); box-shadow: none; }
+.nw-dock .nw-dflt[aria-expanded="true"] .dk-svg { color: #0b0b12; }
+.nw-dock .nw-dfind { color: var(--ink2); }
+.nw-dock .nw-dfind[aria-expanded="true"] { color: #0b0b12; background: linear-gradient(120deg, #fff, #dfe2ff); }
+.nw-dock kbd { display: none; margin-left: auto; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line2); font: 700 11px/1.4 var(--f-mono); color: var(--ink3); background: rgba(255, 255, 255, .04); }
+@media (max-width: 600px) { .nw-dock { padding: 0 6px; } .nw-dock .dock-in { gap: 6px; } }
+@media (max-width: 389px) { .nw-dock .dk { min-width: 38px; padding: 0 5px; } }
+
+/* desktop rail */
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  .nw-dock { left: var(--nw-rail-left, 12px); right: auto; top: var(--nw-rail-top, 120px); bottom: auto; padding: 0; justify-content: flex-start; }
+  .nw-dock .dock-in { flex-direction: column; align-items: stretch; gap: 14px; width: 176px; }
+  .nw-dock .dock-pill { flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; border-radius: 26px; }
+  .nw-dock .dk { justify-content: flex-start; height: 44px; padding: 0 10px 0 13px; gap: 11px; border-radius: 18px; }
+  .nw-dock .dk-l { display: inline; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .nw-dock .dk-f .dk-n { position: static; margin-left: auto; min-width: 22px; height: 22px; border-radius: 11px; font-size: 12px; line-height: 20px; }
+  .nw-dock .nw-dfd { position: static; margin-left: auto; flex: none; }
+  .nw-dock kbd { display: inline-block; }
+  .nw-dock .dk-reset { top: -9px; right: -6px; }
+  .nw-dock .dock-filters { margin-top: 0; }
+  .nw-dock .dock-filters::before { display: none; }
+}
+
+/* topic / sort popover: beside the rail button on desktop, a sheet above the bottom dock elsewhere */
+.nw-pop { position: fixed; z-index: 60; width: 340px; max-width: calc(100vw - 20px); padding: 14px 16px 16px; border-radius: 22px; border: 1px solid var(--line2);
+  background: linear-gradient(180deg, rgba(30, 30, 50, .97), rgba(14, 14, 26, .97)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 24px 70px rgba(0, 0, 0, .6);
+  opacity: 0; transform: translateY(6px) scale(.98); transition: opacity .18s, transform .25s var(--spring); }
+.nw-pop.on { opacity: 1; transform: none; }
+.nw-pop.sheet { left: 10px; right: 10px; width: auto; max-width: 520px; margin: 0 auto; }
+.nw-poph { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.nw-poph b { font: 800 16px/1.2 var(--f-sans); color: var(--ink); }
+.nw-poph .nw-ib { width: 34px; height: 34px; }
+.nw-popl { margin: 10px 0 8px; font: 700 12px/1 var(--f-mono); letter-spacing: .06em; color: var(--ink3); text-transform: uppercase; }
+.nw-pop .nw-themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible; }
+.nw-pop .nw-th { min-height: 40px; }
+.nw-pop .nw-seg { display: flex; width: 100%; }
+.nw-pop .nw-seg button { flex: 1; min-height: 40px; font-size: 14.5px; }
+
+/* the slide bar: one slim row (topic badge, n / N, play, arrows); slide dots only where they fit on the same row */
+.nw-nav { margin: 0 0 10px; }
+@media (max-width: 899px) {
+  .nw-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .nw-dots { display: none !important; }
+  .nw-nh { gap: 8px; }
+  .nw-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 34px; }
+}
+@media (max-width: 600px) {
+  .nw-badge { min-height: 34px; line-height: 34px; font-size: 13.5px; padding: 0 10px 0 9px; border-left-width: 4px; }
+  .nw-cnt2 { font-size: 13px; }
+  .nw-arrows { gap: 6px; }
+  .nw-arrows .nw-ib { width: 36px; height: 36px; }
+  .nw-play { height: 36px; margin-right: 2px; }
+}
+
+/* small tiles keep their picture too (NB-597): a bit brighter, same dark scrim for the text */
+.nw-tile.t-mid .nw-bg img, .nw-tile.t-quiet .nw-bg img { opacity: .46; filter: saturate(.92); }
+.nw-tile.sz-s .nw-bg img { opacity: .5; }
+
+/* the bottom dock: toasts, the undo toast and the footer stay clear of it */
+body.nw-dockb .toast { bottom: calc(var(--nw-dock-h, 76px) + 6px); }
+body.nw-dockb .nw-toast { bottom: calc(var(--nw-dock-h, 76px) + 10px); }
+body.nw-page.nw-dockb .site-foot { padding-bottom: calc(18px + var(--nw-dock-h, 76px)); }
+body.nw-page main { padding-bottom: 28px; }
+body.nw-page.nw-dockb main { padding-bottom: calc(var(--nw-dock-h, 76px) + 10px); }
+/* the "?" guide's button bar rides above the bottom dock so it never hides the dock it explains */
+body.nw-dockb .gd-bar:not(.top) { bottom: calc(var(--nw-dock-h, 76px) + 10px); }

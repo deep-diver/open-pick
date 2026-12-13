@@ -2,7 +2,8 @@
  * Official AI news (labs, companies, products, research) and takes from well-known AI people, laid out as a wall whose
  * tile areas follow each post's traction (likes + 2 x bookmarks, softened), so the biggest story of the day is the
  * biggest tile. app.js keeps the header chrome (language, sync / sign-in, preview gate, countdown, guide engine) and hands
- * the #view area to this file through window.OpenPickNewsWall.mount(api) / render().
+ * the #view area to this file through window.OpenPickNewsWall.mount(api) / render(). NB-597: no control strip on top; status filters, the
+ * topic / sort popover and search live in a floating dock (#nwDock: left rail on desktop, bottom dock on Fold / phones), like / and /papers/.
  * The pure layout helpers (weights, squarified treemap, phone bento, heat tiers, filters, search, compact numbers) are
  * exported for node unit tests (x/tests/news.test.js). */
 (function (root, factory) {
@@ -228,6 +229,8 @@
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       why: "왜 중요해", orig: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
+      dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "필터 해제",
+      markTip: { unseen: "안 본 것만", liked: "관심 표시한 것만", saved: "북마크한 것만", hidden: "숨긴 것만" }, findS: "검색",
       find: "News 검색", findPh: "제목, @계정, 주제로 검색", findHint: "↑↓ 이동 · Enter 열기 · Esc 닫기", noRes: "검색 결과가 없어", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "영상", gen: "AI 일러스트",
       guide: {
@@ -235,9 +238,11 @@
         nav: "한 슬라이드에 같은 주제 1~4건. 점·화살표·스와이프·←/→ 로 넘겨",
         auto: "1~4건씩 슬라이드. 자동으로 넘어가고 마우스를 올리면 멈춰. ⏸/▶ 또는 Space, 점·화살표·스와이프로 직접도",
         triage: "타일에서 바로 관심 · 담기 · 노관심. 원문을 안 열어도 돼",
-        themes: "발표 / 연구 / 의견·논쟁 / 업계 동향으로 골라 봐",
-        controls: "반응 비례 ↔ 최신순, 안 본 것·관심·북마크만 보기. 타일 우하단 ♥ 🔖 ✕ 로 바로 관심·담기·노관심",
+        themes: "주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬은 이 버튼에서",
+        controls: "안 본 것 · 관심 · 북마크 · 숨김만 골라 보기. 숫자는 개수",
         find: "검색은 여기 (키보드 /)",
+        tools: "위: 주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬 · 아래: 검색 (키보드 /)",
+        dockAll: "아래 독: 안 본 것·관심·북마크·숨김, 주제·정렬, 검색",
         sync: "로그인과 프리뷰 설정은 여기. News 표시는 이 기기에 저장돼",
         lang: "한국어 / English 전환"
       }
@@ -253,6 +258,8 @@
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       why: "Why it matters", orig: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
+      dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Clear filter",
+      markTip: { unseen: "Only unseen", liked: "Only liked", saved: "Only saved", hidden: "Only hidden" }, findS: "Search",
       find: "Search News", findPh: "Search titles, @accounts, topics", findHint: "↑↓ move · Enter open · Esc close", noRes: "No results", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "Video", gen: "AI illustration",
       guide: {
@@ -260,9 +267,11 @@
         nav: "1-4 stories of one topic per slide. Flip with dots, arrows, swipe or ←/→",
         auto: "1-4 stories per slide. They advance on their own and pause on hover. ⏸/▶ or Space; dots, arrows, swipe work too",
         triage: "Like, save or hide right on a tile, no need to open it",
-        themes: "Pick launches, research, takes or industry",
-        controls: "Traction ↔ newest, or only unseen / liked / saved. Tile corner ♥ 🔖 ✕ = like, save, hide in one tap",
+        themes: "Topic (launches, research, takes, industry) and traction ↔ newest sort live here",
+        controls: "Only unseen, liked, saved or hidden. Numbers are counts",
         find: "Search lives here (press /)",
+        tools: "Top: topic (launches, research, takes, industry) and traction ↔ newest sort · Bottom: search (press /)",
+        dockAll: "The dock: unseen, liked, saved, hidden · topic & sort · search",
         sync: "Sign-in and preview settings. News marks stay on this device",
         lang: "Switch Korean / English"
       }
@@ -300,6 +309,8 @@
     search: svg('<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.3-4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
     play: svg('<path d="M8 5.5v13l11-6.5z"/>'),
     pause: svg('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'),
+    funnel: '<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
+    dsearch: '<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></svg>',
     flame: svg('<path d="M12 2.5c.6 3.2 4.8 5.4 4.8 10.2A4.8 4.8 0 0 1 12 17.5a4.8 4.8 0 0 1-4.8-4.8c0-2 1-3.3 2-4.4.2 1.6 1 2.6 2 3-.6-3 .2-6.2.8-8.8z"/>')
   };
 
@@ -327,30 +338,158 @@
   function saveUi() { var s = S(); s.nw = { theme: st.theme, sort: st.sort, mark: st.mark }; if (au.pref !== undefined) s.nw.autoOff = au.pref; api.persist(); }
 
   // ---------- render ----------
-  function controlsHTML(all) {
-    var t = T(), c = themeCounts(all, S());
-    var pills = ['<button type="button" class="nw-th' + (st.theme ? "" : " on") + '" data-nw-theme="" aria-pressed="' + !st.theme + '">' + esc(t.all) + "<i>" + c[""] + "</i></button>"]
+  // ---------- floating dock (NB-597): status filters + topic/sort popover + search; left rail on desktop, bottom dock elsewhere ----------
+  var dsvg = function (d) { return '<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>"; };
+  var DK_IC = {
+    unseen: dsvg('<path d="M11 3.6l1.9 5.4 5.4 1.9-5.4 1.9L11 18.2l-1.9-5.4L3.7 10.9 9.1 9z"/><path d="M19 15.3l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>'),
+    liked: dsvg('<path d="M12 20.3s-7.3-4.5-9.1-9C1.7 8.2 3.8 4.8 7.2 4.8c1.9 0 3.4 1 4.8 2.8 1.4-1.8 2.9-2.8 4.8-2.8 3.4 0 5.5 3.4 4.3 6.5-1.8 4.5-9.1 9-9.1 9z"/>'),
+    saved: dsvg('<path d="M6.8 3.8h10.4a1 1 0 0 1 1 1v15.6l-6.2-4-6.2 4V4.8a1 1 0 0 1 1-1z"/>'),
+    hidden: dsvg('<path d="M3.5 3.5l17 17"/><path d="M10.4 6.1A9.6 9.6 0 0 1 12 6c5 0 8.4 4 9.5 6-.5 1-1.4 2.3-2.7 3.5M6.4 7.7C4.5 9 3.1 10.8 2.5 12c1.1 2 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>')
+  };
+  var DMARKS = ["unseen", "liked", "saved", "hidden"];
+  var dk = { el: null, sig: "", pop: false };
+  var railQ = null;
+  function railOn() { try { if (!railQ) railQ = matchMedia("(min-width: 1180px) and (not (any-pointer: coarse))"); return railQ.matches; } catch (e) { return false; } }
+  function dockBuild() {
+    var t = T();
+    dk.el.setAttribute("aria-label", t.dockL);
+    dk.el.innerHTML = '<div class="dock-in">' +
+      '<div class="dock-pill dock-filters nw-dmarks" id="nwDockMarks" role="group" aria-label="' + esc(t.markDock) + '">' +
+        DMARKS.map(function (k) { return '<button type="button" class="dk dk-f f-' + k + '" data-nw-dmark="' + k + '" aria-pressed="false">' + DK_IC[k] + '<span class="dk-l">' + esc(t.marks[k]) + '</span><b class="dk-n">0</b></button>'; }).join("") +
+        '<button type="button" class="dk-reset" data-nw-dreset hidden aria-label="' + esc(t.reset) + '" title="' + esc(t.reset) + '">' + IC.x + "</button></div>" +
+      '<div class="dock-pill nw-dtools" id="nwDockTools">' +
+        '<button type="button" class="dk nw-dflt" id="nwDockFlt" data-nw-pop aria-haspopup="dialog" aria-expanded="false" aria-controls="nwPop">' + IC.funnel + '<span class="dk-l"></span><i class="nw-dfd" aria-hidden="true"></i></button>' +
+        '<button type="button" class="dk dk-find nw-dfind" id="nwFind" data-nw-find aria-haspopup="dialog" aria-expanded="false">' + IC.dsearch + '<span class="dk-l">' + esc(t.findS) + '</span><kbd aria-hidden="true">/</kbd></button>' +
+      "</div></div>";
+  }
+  function paintDock() {
+    if (!api) return;
+    if (!dk.el) {
+      dk.el = document.createElement("nav");
+      dk.el.className = "nw-dock"; dk.el.id = "nwDock";
+      document.body.appendChild(dk.el);
+      dk.el.addEventListener("click", onDockClick);
+    }
+    var t = T(), sig = LANG();
+    if (dk.sig !== sig) { dockBuild(); dk.sig = sig; }
+    var mc = markCounts(posts(), S());
+    dk.el.querySelectorAll("[data-nw-dmark]").forEach(function (b) {
+      var k = b.getAttribute("data-nw-dmark"), on = st.mark === k;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+      b.title = t.markTip[k]; b.setAttribute("aria-label", t.markTip[k] + " (" + mc[k] + ")");
+      b.querySelector(".dk-n").textContent = mc[k];
+    });
+    var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.mark;
+    var fb = $("#nwDockFlt");
+    if (fb) {
+      var act = !!st.theme || st.sort === "new";
+      var lab = (st.theme ? themeLabel(st.theme) : t.fltBtn) + (st.sort === "new" ? " · " + t.sortNew : "");
+      fb.querySelector(".dk-l").textContent = lab;
+      fb.classList.toggle("act", act);
+      fb.style.setProperty("--fc", st.theme ? THEME_ACC[st.theme] : "#8f98ff");
+      fb.title = t.fltTitle + (act ? ": " + lab : ""); fb.setAttribute("aria-label", t.fltTitle + (act ? ": " + lab : ""));
+      fb.setAttribute("aria-expanded", String(dk.pop));
+    }
+    var ff = $("#nwFind"); if (ff) { ff.title = t.find + " (/)"; ff.setAttribute("aria-label", t.find); ff.setAttribute("aria-expanded", String(sr.open)); }
+    if (dk.pop) paintPop();
+    dockLayout();
+  }
+  // desktop: the rail sits just left of the content column (the column shifts right by what is missing); elsewhere a bottom-centre dock
+  var RAIL_EDGE = 12, RAIL_GAP = 22, RAIL_TOP = 24;
+  function dockLayout() {
+    if (!dk.el) return;
+    var body = document.body, de = document.documentElement, on = railOn(), inn = dk.el.querySelector(".dock-in");
+    body.classList.toggle("nw-rail", on); body.classList.toggle("nw-dockb", !on);
+    if (!on) {
+      de.style.removeProperty("--nw-rail-pad");
+      var top = inn ? inn.getBoundingClientRect().top : 0;
+      de.style.setProperty("--nw-dock-h", (top > 0 ? Math.max(0, Math.round(innerHeight - top)) : 76) + "px");
+      return;
+    }
+    var main = $("main"); if (!main || !inn) return;
+    var railW = Math.ceil(inn.getBoundingClientRect().width), need = RAIL_EDGE + railW + RAIL_GAP;
+    var left = function () { return main.getBoundingClientRect().left + (parseFloat(getComputedStyle(main).paddingLeft) || 0); };
+    var pad = 0; de.style.setProperty("--nw-rail-pad", "0px");
+    for (var i = 0; i < 8; i++) { var l = left(); if (l >= need - 0.5) break; pad += Math.ceil(need - l); de.style.setProperty("--nw-rail-pad", pad + "px"); }
+    de.style.setProperty("--nw-rail-left", Math.max(RAIL_EDGE, Math.round(left() - RAIL_GAP - railW)) + "px");
+    var anchor = $("#nwStage") || $("#view"), h = inn.getBoundingClientRect().height;
+    var tp = Math.max(RAIL_TOP, anchor ? anchor.getBoundingClientRect().top : RAIL_TOP);
+    tp = Math.min(tp, Math.max(RAIL_TOP, innerHeight - h - 16));
+    de.style.setProperty("--nw-rail-top", Math.round(tp) + "px");
+    if (dk.pop) placePop();
+  }
+  function popHTML() {
+    var t = T(), c = themeCounts(posts(), S());
+    var pills = ['<button type="button" class="nw-th' + (st.theme ? "" : " on") + '" data-nw-ptheme="" aria-pressed="' + !st.theme + '">' + esc(t.all) + "<i>" + c[""] + "</i></button>"]
       .concat(THEMES.map(function (th) {
         var on = st.theme === th;
-        return '<button type="button" class="nw-th' + (on ? " on" : "") + '" data-nw-theme="' + esc(th) + '" aria-pressed="' + on + '" style="--tacc:' + THEME_ACC[th] + '"><span class="nw-dot" aria-hidden="true"></span>' + esc(t.themes[th]) + "<i>" + (c[th] || 0) + "</i></button>";
+        return '<button type="button" class="nw-th' + (on ? " on" : "") + '" data-nw-ptheme="' + esc(th) + '" aria-pressed="' + on + '" style="--tacc:' + THEME_ACC[th] + '"><span class="nw-dot" aria-hidden="true"></span>' + esc(t.themes[th]) + "<i>" + (c[th] || 0) + "</i></button>";
       })).join("");
-    var seg = function (label, key, items, cur) {
-      return '<div class="nw-seg" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) { var on = it[0] === cur; return '<button type="button" data-nw-' + key + '="' + it[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(it[1]) + (key === "mark" ? cnt(it[0]) : "") + "</button>"; }).join("") + "</div>";
-    };
-    var mc = markCounts(all, S());
-    var cnt = function (k) { return "<i>" + (k === "" ? mc.all : mc[k]) + "</i>"; };
-    return '<section class="nw-bar" id="nwBar" aria-label="News filters">' +
-      '<div class="nw-themes" id="nwThemes" role="group">' + pills + "</div>" +
-      '<div class="nw-ctl" id="nwCtl">' + seg(t.sortL, "sort", [["heat", t.sortHeat], ["new", t.sortNew]], st.sort) +
-        seg(t.markL, "mark", [["", t.marks[""]], ["unseen", t.marks.unseen], ["liked", t.marks.liked], ["saved", t.marks.saved], ["hidden", t.marks.hidden]], st.mark) + "</div>" +
-      "</section>";
+    var sort = [["heat", t.sortHeat], ["new", t.sortNew]].map(function (it) { var on = it[0] === st.sort; return '<button type="button" data-nw-psort="' + it[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(it[1]) + "</button>"; }).join("");
+    return '<div class="nw-poph"><b>' + esc(t.fltTitle) + '</b><button type="button" class="nw-ib" data-nw-pclose aria-label="' + esc(t.close) + '">' + IC.x + "</button></div>" +
+      '<p class="nw-popl">' + esc(t.themeL) + '</p><div class="nw-themes" id="nwThemes" role="group" aria-label="' + esc(t.themeL) + '">' + pills + "</div>" +
+      '<p class="nw-popl">' + esc(t.sortL) + '</p><div class="nw-seg" id="nwSort" role="group" aria-label="' + esc(t.sortL) + '">' + sort + "</div>";
   }
+  function paintPop() { var el = $("#nwPop"); if (el) { el.innerHTML = popHTML(); placePop(); } }
+  function placePop() {
+    var el = $("#nwPop"), b = $("#nwDockFlt"); if (!el || !b) return;
+    var r = b.getBoundingClientRect();
+    if (railOn()) {
+      el.classList.remove("sheet");
+      el.style.left = Math.round(r.right + 14) + "px"; el.style.right = "auto"; el.style.bottom = "auto";
+      el.style.top = Math.round(Math.max(12, Math.min(r.top - 10, innerHeight - el.offsetHeight - 12))) + "px";
+    } else {
+      el.classList.add("sheet");
+      el.style.left = ""; el.style.right = ""; el.style.top = "auto";
+      el.style.bottom = Math.round(innerHeight - r.top + 14) + "px";
+    }
+  }
+  function openPop() {
+    if (dk.pop) return;
+    dk.pop = true;
+    var el = document.createElement("div");
+    el.id = "nwPop"; el.className = "nw-pop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", T().fltTitle);
+    document.body.appendChild(el);
+    el.addEventListener("click", onPopClick);
+    paintPop();
+    requestAnimationFrame(function () { el.classList.add("on"); });
+    var f = el.querySelector(".nw-th.on"); if (f) f.focus({ preventScroll: true });
+    paintDock();
+  }
+  function closePop(refocus) {
+    if (!dk.pop) return;
+    dk.pop = false;
+    var el = $("#nwPop"); if (el) el.remove();
+    var fb = $("#nwDockFlt"); if (fb) { fb.setAttribute("aria-expanded", "false"); if (refocus) fb.focus({ preventScroll: true }); }
+  }
+  function onPopClick(e) {
+    var b = e.target.closest("[data-nw-ptheme],[data-nw-psort],[data-nw-pclose]"); if (!b) return;
+    if (b.hasAttribute("data-nw-pclose")) return closePop(true);
+    if (b.hasAttribute("data-nw-ptheme")) st.theme = b.getAttribute("data-nw-ptheme");
+    else st.sort = b.getAttribute("data-nw-psort") === "new" ? "new" : "heat";
+    saveUi(); st.slide = 0; au.elapsed = 0;
+    closePop(true);
+    render();
+  }
+  function onDockClick(e) {
+    var b = e.target.closest("[data-nw-dmark],[data-nw-dreset],[data-nw-pop],[data-nw-find]"); if (!b) return;
+    if (b.hasAttribute("data-nw-pop")) { if (dk.pop) closePop(true); else openPop(); return; }
+    if (b.hasAttribute("data-nw-find")) { closePop(); openSearch(); return; }
+    closePop();
+    if (b.hasAttribute("data-nw-dreset")) st.mark = "";
+    else { var k = b.getAttribute("data-nw-dmark"); st.mark = st.mark === k ? "" : k; }
+    if (e.detail > 0) b.blur();
+    saveUi(); st.slide = 0; au.elapsed = 0;
+    render();
+  }
+  function onDocDown(e) { if (dk.pop && !(e.target.closest && e.target.closest("#nwPop, #nwDockFlt"))) closePop(); }
+  function hasBg(bg) { return !!(bg && bg.src); }
   function tileInner(p, info, sz, narrow) {
     var t = T(), m = metricsOf(p), bg = bgSrc(p);
     var big = sz === "hero" || sz === "xl" || sz === "l";
-    var showBg = bg && (info.tier === "hot" || big || (sz === "m" && info.tier !== "quiet"));
     var gist = big || (sz === "m" && info.tier !== "quiet");
-    return (showBg ? '<span class="nw-bg" aria-hidden="true"><img alt="" loading="lazy" decoding="async" src="' + esc(bg.src) + '"' + (bg.fb ? ' data-fb="' + esc(bg.fb) + '"' : "") + "></span>" : "") +
+    // NB-597: every post with media gets its scrimmed picture, whatever the tile size / heat tier (small phone tiles used to drop it)
+    return (hasBg(bg) ? '<span class="nw-bg" aria-hidden="true"><img alt="" decoding="async" src="' + esc(bg.src) + '"' + (bg.fb ? ' data-fb="' + esc(bg.fb) + '"' : "") + "></span>" : "") +
       '<span class="nw-tt">' +
         '<span class="nw-src"><b>@' + esc(p.author_handle || "") + "</b>" + (sz !== "s" ? '<span class="nw-ago">' + esc(ago(p)) + "</span>" : "") + "</span>" +
         (info.tier === "hot" ? '<span class="nw-rank">' + IC.flame + esc(t.rank(info.rank)) + "</span>" : "") +
@@ -394,20 +533,24 @@
     st.list = [].concat.apply([], st.slides.map(function (s) { return s.posts; }));
     st.tiers = heatTiers(pool);
     if (st.slide >= st.slides.length) st.slide = Math.max(0, st.slides.length - 1);
-    view.innerHTML = controlsHTML(all) + (st.slides.length ? carouselHTML()
+    view.innerHTML = (st.slides.length ? carouselHTML()
       : '<div class="nw-empty glass"><p>' + esc(T().empty) + '</p><button type="button" data-nw-reset>' + esc(T().emptyReset) + "</button></div>");
+    paintDock();
     layout();
-    paintFind();
     if (st.openId && !$("#nwModal")) openDetail(st.openId, true);
   }
-  function stageHeight(W, wide) {
+  // the slide fills the room between the slim slide bar and the bottom dock (or the screen edge beside the desktop rail)
+  function stageHeight(W, wide, stage) {
     var vh = window.innerHeight || 800, clamp = function (v, a, b) { return Math.max(a, Math.min(b, Math.round(v))); };
-    return W >= 1000 ? clamp(vh * 0.72, 520, 700) : wide ? clamp(vh * 0.8, 600, 720) : clamp(vh * 0.7, 560, 660);
+    var top = stage ? stage.getBoundingClientRect().top + (window.scrollY || 0) : 120;
+    var inn = !railOn() && dk.el && dk.el.querySelector(".dock-in"), dockH = inn ? inn.getBoundingClientRect().height + 12 : 0;
+    var room = vh - top - (railOn() ? 22 : dockH + 14);
+    return W >= 1000 ? clamp(room, 480, 720) : wide ? clamp(room, 440, 720) : clamp(room, 420, 680);
   }
   function layout() {
     var stage = $("#nwStage"); if (!stage) return;
     var W = Math.floor(stage.clientWidth); if (!W) return;
-    var wide = W >= 600, G = W >= 1000 ? 12 : 10, H = stageHeight(W, wide);
+    var wide = W >= 600, G = W >= 1000 ? 12 : 10, H = stageHeight(W, wide, stage);
     stage.style.height = H + "px";
     var maxT = Math.max.apply(null, st.list.map(traction)), els = stage.querySelectorAll(".nw-slide");
     st.slides.forEach(function (sl, si) {
@@ -423,6 +566,7 @@
     });
     fitTiles(stage);
     paintNav(true);
+    dockLayout();
   }
   // never clip: drop the gist, then headline lines, then step the headline down until every tile's content fits
   function fitTiles(root) {
@@ -630,21 +774,12 @@
   }
 
   // ---------- search ----------
-  function paintFind() {
-    var row = $("#nextUpdRow"), t = T();
-    if (row && !$("#nwFind")) {
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "mk-findpill nw-findpill"; b.id = "nwFind";
-      row.insertBefore(b, row.firstChild);
-      b.addEventListener("click", function () { openSearch(); });
-    }
-    var fb = $("#nwFind");
-    if (fb) { fb.innerHTML = IC.search + "<span>" + esc(t.find) + '</span><kbd>/</kbd>'; fb.setAttribute("aria-label", t.find); }
-  }
   function openSearch() {
     if (sr.open || (api.blocked && api.blocked())) return;
     if (st.openId) closeDetail();
+    closePop();
     sr.open = true; sr.sel = 0;
+    var ffb = $("#nwFind"); if (ffb) ffb.setAttribute("aria-expanded", "true");
     var el = document.createElement("div");
     el.id = "nwSearch"; el.className = "nw-search"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", T().find);
     el.innerHTML = '<div class="nw-scrim" data-nw-sclose></div><section class="nw-spanel"><label class="nw-sbox">' + IC.search + '<input type="search" id="nwQ" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(T().findPh) + '"><button type="button" class="nw-ib" data-nw-sclose aria-label="' + esc(T().close) + '">' + IC.x + '</button></label><div class="nw-sres" id="nwRes"></div><p class="nw-shint">' + esc(T().findHint) + "</p></section>";
@@ -663,7 +798,7 @@
     var el = $("#nwSearch"); sr.open = false;
     if (el) { el.classList.remove("on"); setTimeout(function () { el.remove(); }, 180); }
     if (!st.openId) document.documentElement.classList.remove("nw-lock");
-    var fb = $("#nwFind"); if (fb) fb.focus({ preventScroll: true });
+    var fb = $("#nwFind"); if (fb) { fb.setAttribute("aria-expanded", "false"); fb.focus({ preventScroll: true }); }
   }
   function hl(text, toks) {
     var s = esc(text);
@@ -699,7 +834,7 @@
     clearTimeout(toastT); hideUndo();
     render();
   }
-  function refreshBar() { var bar = $("#nwBar"); if (bar) { var d = document.createElement("div"); d.innerHTML = controlsHTML(posts()); bar.replaceWith(d.firstElementChild); } }
+  function refreshBar() { paintDock(); }
   function onAct(btn) {
     var kind = btn.getAttribute("data-nw-act"), id = btn.getAttribute("data-nw-pid"), p = byId(id); if (!p) return;
     var on = toggleMark(S(), kind, id, Date.now()); api.persist();
@@ -724,17 +859,12 @@
     if (tile) return openDetail(tile.getAttribute("data-nw-id"));
     var go = e.target.closest("[data-nw-go],[data-nw-arrow]");
     if (go) { if (go.hasAttribute("data-nw-go")) setSlide(+go.getAttribute("data-nw-go")); else setSlide(st.slide + +go.getAttribute("data-nw-arrow")); return; }
-    var b = e.target.closest("[data-nw-theme],[data-nw-sort],[data-nw-mark],[data-nw-reset]");
+    var b = e.target.closest("[data-nw-reset]");
     if (!b) return;
-    if (b.hasAttribute("data-nw-theme")) st.theme = b.getAttribute("data-nw-theme");
-    else if (b.hasAttribute("data-nw-sort")) st.sort = b.getAttribute("data-nw-sort");
-    else if (b.hasAttribute("data-nw-mark")) st.mark = b.getAttribute("data-nw-mark");
-    else { st.theme = ""; st.mark = ""; }
+    st.theme = ""; st.mark = "";
     saveUi();
     st.slide = 0; au.elapsed = 0;
     render();
-    var again = b.hasAttribute("data-nw-theme") ? '[data-nw-theme="' + st.theme + '"]' : b.hasAttribute("data-nw-sort") ? '[data-nw-sort="' + st.sort + '"]' : b.hasAttribute("data-nw-mark") ? '#nwCtl [data-nw-mark="' + st.mark + '"]' : null;
-    var f = again && $(again); if (f) f.focus({ preventScroll: true });
   }
   // touch swipe on the stage: a clear horizontal drag flips the slide, and the click that ends it is swallowed
   var sw = { x: 0, y: 0, on: false, swiped: false };
@@ -747,6 +877,7 @@
   }
   function onKey(e) {
     if (api.blocked && api.blocked()) return;
+    if (dk.pop && e.key === "Escape") { e.preventDefault(); closePop(true); return; }
     if (sr.open) {
       if (e.key === "Escape") { e.preventDefault(); closeSearch(); }
       else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = Math.min(30, sr.res.length); if (n) { sr.sel = (sr.sel + (e.key === "ArrowDown" ? 1 : -1) + n) % n; paintRes(); var on = $("#nwRes .nw-hit.on"); if (on) on.scrollIntoView({ block: "nearest" }); } }
@@ -777,7 +908,7 @@
 
   // the "?" guide: app.js draws it; these are the carousel's targets and notes
   function guideSpecs(o) {
-    var G = T().guide, mk = o.mk, bx = o.bx, one = o.one;
+    var G = T().guide, mk = o.mk, bx = o.bx, one = o.one, rail = railOn();
     var tiles = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-tile")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 70 && r.height < innerHeight * 0.7; });
     var pillIn = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-acts3")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 70 && r.bottom <= innerHeight - 40; })[0] || null;
     var s = {
@@ -785,18 +916,21 @@
       nav: mk("nav", [bx(one("#nwNav"), "m", 6)], G.nav, { sides: ["below", "above"], mw: 320 }),
       auto: mk("auto", [bx(one("#nwPlay"), "y", 5)], G.auto, { sides: ["above", "below", "left"], mw: 300 }),
       triage: mk("triage", [bx(pillIn, "p", 5)], G.triage, { sides: ["above", "left", "inside"], mw: 300 }),
-      themes: mk("themes", [bx(one("#nwThemes"), "p", 6)], G.themes, { sides: ["below", "above"], mw: 300 }),
-      controls: mk("controls", [bx(one("#nwCtl"), "m", 6)], G.controls, { sides: ["below", "above", "left"], mw: 300 }),
-      find: mk("find", [bx(one("#nwFind"), "y", 6)], G.find, { sides: ["below", "right", "left"], mw: 240 }),
+      themes: mk("themes", [bx(one("#nwDockFlt"), "p", 6)], G.themes, { sides: rail ? ["right"] : ["above"], mw: 300 }),
+      controls: mk("controls", [bx(one("#nwDockMarks"), "m", 6)], G.controls, { sides: rail ? ["right"] : ["above"], mw: 300 }),
+      find: mk("find", [bx(one("#nwFind"), "y", 6)], G.find, { sides: rail ? ["right", "below"] : ["above"], mw: 240 }),
       sync: mk("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["left", "below"], mw: 320 }),
       lang: mk("lang", [bx(one("#langToggle"), "p", 6)], G.lang, { sides: ["below", "left"], mw: 200 })
     };
-    if (!o.mobile && innerWidth < 1000) { s.find.sides = ["right", "below"]; s.themes.sides = ["below"]; s.wall.sides = ["inside", "below"]; s.nav.sides = ["below"]; }
-    // Fold-width screens get fewer notes so nothing covers a target
-    var order = o.mobile ? ["auto", "triage", "wall", "themes", "controls", "find", "sync", "lang"] : innerWidth < 1000 ? ["find", "themes", "auto", "triage", "wall"] : ["sync", "lang", "find", "themes", "controls", "auto", "triage", "wall"];
+    if (!o.mobile && innerWidth < 1000) { s.wall.sides = ["inside", "below"]; s.nav.sides = ["below"]; }
+    // Fold-width / phone screens get fewer notes so nothing covers a target; the bottom dock gets one note (its whole pill set)
+    if (!rail) s.controls = mk("controls", [bx(one("#nwDockMarks"), "m", 6), bx(one("#nwDockTools"), "p", 6)], G.dockAll, { sides: ["above"], mw: 230 });
+    // on the rail the topic / sort button and search share one note (two separate ones do not fit side by side)
+    if (rail) s.themes = mk("themes", [bx(one("#nwDockTools"), "p", 6)], G.tools, { sides: ["right", "below"], mw: 300 });
+    var order = rail ? ["controls", "themes", "sync", "lang", "auto", "triage", "wall"] : o.mobile ? ["controls", "auto", "triage", "wall", "sync", "lang"] : ["controls", "auto", "wall", "triage"];
     return order.map(function (k) { return s[k]; }).filter(function (x) { return x.boxes.length; });
   }
-  function beforeGuide() { if (sr.open) closeSearch(); if (st.openId) closeDetail(); window.scrollTo(0, 0); }
+  function beforeGuide() { closePop(); if (sr.open) closeSearch(); if (st.openId) closeDetail(); window.scrollTo(0, 0); }
 
   function mount(a) {
     api = a;
@@ -815,8 +949,10 @@
     view.addEventListener("touchstart", onTouchStart, { passive: true });
     view.addEventListener("touchend", onTouchEnd, { passive: true });
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDocDown, true);
+    railOn(); try { railQ.addEventListener("change", function () { closePop(); relayoutSoon(); paintDock(); }); } catch (e) { /* ignore */ }
     var lastW = innerWidth;
-    window.addEventListener("resize", function () { if (Math.abs(innerWidth - lastW) > 2) { lastW = innerWidth; relayoutSoon(); } });
+    window.addEventListener("resize", function () { if (Math.abs(innerWidth - lastW) > 2) { lastW = innerWidth; relayoutSoon(); } dockLayout(); if (dk.pop) placePop(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayoutSoon);
   }
 

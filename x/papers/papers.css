@@ -1210,3 +1210,24 @@ html.gd-lock .ps-dock { opacity: 1; }
 .pp-find .pp-fid { font-family: var(--f-mono, "JetBrains Mono", ui-monospace, monospace); font-size: .95em; }
 .pp-find .mk-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .pp-find .mk-all { margin-top: 26px; }
+
+/* ======================================================================
+   NB-597: nothing stacked on top of the papers. The header stays one row; the big title block is kept for screen readers only,
+   the countdown row is gone below 1150px (it sits in the header row on wide screens), and search lives in the floating dock on
+   every width (phones included), so the first poster / card starts right under the header.
+   ====================================================================== */
+.pp-view > .pp-head, .pp-view.pp-car-mode > .pp-head { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px !important; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+body.pp-page .pp-hero > .nu-row { display: none; }
+@media (max-width: 600px) {
+  .pp-sdock .dock-find { display: flex; padding: 3px; }
+  .pp-sdock .dock-find .dk-find { width: 38px; min-width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+  .pp-sdock .dock-in { gap: 5px; }
+  .pp-sdock .dock-pill { padding: 3px; }
+  .pp-sdock .dk { min-width: 35px; padding: 0 4px; height: 38px; }
+  .pp-sdock .pp-dsep2 { margin: 0 2px; }
+}
+body.pp-page .pp-hero { padding-bottom: 0; }
+body.pp-page .pp-hero .hero-top { margin-bottom: 4px; }
+.pp-view:not(.pp-car-mode) > .pp-ctl { margin-bottom: 14px; }
+/* the "?" guide's button bar rides above the bottom dock instead of covering it */
+body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }

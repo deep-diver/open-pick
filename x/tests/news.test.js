@@ -212,11 +212,25 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
   assert.strictEqual(slides.reduce((a, s) => a + s.posts.length, 0), 12);
   assert.ok(!slides.some((s) => s.posts.some((p) => p.id === FEED[0].id)));
 });
-t("news page wiring: assets are v3, news code carries the triage + auto-advance hooks", () => {
+t("news page wiring: assets are v4, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=3/.test(html) && /news\.js\?v=3/.test(html));
+  assert.ok(/news\.css\?v=4/.test(html) && /news\.js\?v=4/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
+});
+t("NB-597: every tile with media shows its picture (no size / tier gate), no top strip, floating dock + topic/sort popover + dock search", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
+  assert.ok(!/showBg/.test(js) && /hasBg\(bg\) \? '<span class="nw-bg"/.test(js), "the background is not gated on tile size or heat tier any more");
+  assert.ok(!/<img alt="" loading="lazy" decoding="async" src="' \+ esc\(bg\.src\)/.test(js), "tile pictures load eagerly (off-screen slides are ready when they slide in)");
+  assert.ok(!/function controlsHTML|id="nwBar"|nwCtl|function paintFind|nw-findpill/.test(js), "no control strip / search row above the tiles");
+  for (const k of ['id = "nwDock"', 'id="nwDockMarks"', 'id="nwDockFlt"', 'id="nwFind"', 'id = "nwPop"', "data-nw-dmark", "data-nw-ptheme", "data-nw-psort", "data-nw-pclose"]) assert.ok(js.includes(k), k);
+  assert.ok(js.includes('"(min-width: 1180px) and (not (any-pointer: coarse))"') && fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").includes('"(min-width: 1180px) and (not (any-pointer: coarse))"'), "same rail breakpoint as / (app.js)");
+  assert.ok(/body\.nw-page \.hero-main \{ position: absolute !important;[^}]*clip-path: inset\(50%\)/.test(css), "hero title + stats kept for screen readers only");
+  assert.ok(/body\.nw-page \.hero > \.nu-row \{ display: none; \}/.test(css), "no countdown / search row under the header");
+  assert.ok(/@media \(max-width: 899px\) \{[^}]*\}\s*\.nw-dots \{ display: none !important; \}/.test(css) || /\.nw-dots \{ display: none !important; \}/.test(css), "one slim slide bar: no second row of slide pills on narrow screens");
+  assert.ok(/@media \(min-width: 1180px\) and \(not \(any-pointer: coarse\)\) \{\s*\.nw-dock \{ left: var\(--nw-rail-left/.test(css), "desktop rail");
+  assert.ok(/body\.nw-dockb \.gd-bar:not\(\.top\)/.test(css), "guide buttons ride above the bottom dock");
+  for (const l of ["ko", "en"]) { const I = N.I18N; if (I) { assert.ok(I[l].fltBtn && I[l].guide.tools && I[l].guide.dockAll, l); } }
 });
 console.log("news: " + n + " passed");
