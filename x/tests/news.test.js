@@ -28,47 +28,86 @@ t("traction = likes + 2 x bookmarks, at least 1", () => {
   assert.strictEqual(N.traction(P(1, 100, 50)), 200);
   assert.strictEqual(N.traction({ id: "x" }), 1);
 });
-t("weights are softened and clamped to maxRatio", () => {
-  const w = N.tileWeights(FEED, { power: 0.55, maxRatio: 8 });
-  const mx = Math.max(...w), mn = Math.min(...w);
-  assert.ok(mx / mn <= 8 + 1e-9, "ratio " + mx / mn);
-  assert.ok(w[0] > w[1] && w[1] > w[2], "order kept at the top");
-  const raw = N.traction(FEED[0]) / N.traction(FEED[12]);
-  assert.ok(mx / mn < raw, "softer than raw traction");
+t("splitSizes: 1-4 per slide, never a 4+1 orphan", () => {
+  const want = { 1: [1], 2: [2], 3: [3], 4: [4], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4], 9: [3, 3, 3], 10: [4, 3, 3], 13: [4, 3, 3, 3] };
+  for (const k of Object.keys(want)) assert.deepStrictEqual(N.splitSizes(+k), want[k], "n=" + k);
+  for (let n = 2; n <= 60; n++) { const z = N.splitSizes(n); assert.strictEqual(z.reduce((x, y) => x + y, 0), n); assert.ok(z.every((v) => v >= 2 && v <= 4), "n=" + n + " " + z); }
+  assert.deepStrictEqual(N.splitSizes(0), []);
 });
-t("squarify fills the rectangle exactly with no overlaps", () => {
-  const ws = N.tileWeights(FEED);
-  const R = N.squarify(ws, { x: 0, y: 0, w: 1300, h: 800 });
-  assert.strictEqual(R.length, FEED.length);
-  const tot = R.reduce((s, r) => s + area(r), 0);
-  assert.ok(Math.abs(tot - 1300 * 800) < 1, "area " + tot);
-  for (let i = 0; i < R.length; i++) {
-    const r = R[i];
-    assert.ok(r.x >= -1e-6 && r.y >= -1e-6 && r.x + r.w <= 1300 + 1e-6 && r.y + r.h <= 800 + 1e-6, "inside " + i);
-    for (let j = i + 1; j < R.length; j++) assert.ok(overlap(r, R[j]) < 1e-3, "overlap " + i + "/" + j);
+const FT = (id) => ({ ...FEED[id - 1] });
+t("megaLine: >= 45% of the biggest traction and >= 3x the median; nothing is a mega-hit in a feed of fewer than 3", () => {
+  assert.ok(Math.abs(N.megaLine(FEED) - N.traction(FEED[0]) * 0.45) < 1e-6);
+  const flat = [P(1, 300, 0), P(2, 290, 0), P(3, 280, 0), P(4, 270, 0)]; assert.ok(N.megaLine(flat) >= 3 * 280, "a flat feed has no mega-hit");
+  assert.strictEqual(N.megaLine(FEED.slice(0, 2)), Infinity);
+});
+t("packSlides: GPT-6.3 Astra is a solo hero slide", () => {
+  const S = N.packSlides(FEED, { sort: "heat" });
+  assert.strictEqual(S[0].layout, "solo"); assert.ok(S[0].mega); assert.deepStrictEqual(S[0].posts.map((p) => p.id), ["1"]);
+  assert.strictEqual(S.filter((s) => s.mega).length, 1, "only the blockbuster is a mega-hit");
+});
+// real-feed shape: 5 launches (incl. the blockbuster), 2 industry, 4 research, 2 takes; (+ 13 posts in total)
+const LIVE = [P(1, 88357, 21871), P(2, 26879, 8976, { theme: "업계 동향" }), P(3, 9679, 6357), P(4, 6368, 1760, { theme: "연구·벤치마크" }), P(5, 6087, 2118, { theme: "연구자 의견·논쟁" }),
+  P(6, 4428, 2461, { theme: "업계 동향" }), P(7, 4410, 1795, { theme: "연구·벤치마크" }), P(8, 3762, 1217), P(9, 2192, 624), P(10, 1738, 677), P(11, 568, 178, { theme: "연구자 의견·논쟁" }),
+  P(12, 518, 142, { theme: "연구·벤치마크" }), P(13, 163, 89, { theme: "연구·벤치마크" })];
+t("packSlides: the 13 live-shaped posts become 5 cohesive slides (1 + 4 + 2 + 2 + 4)", () => {
+  const S = N.packSlides(LIVE, { sort: "heat" });
+  assert.deepStrictEqual(S.map((s) => s.posts.length), [1, 4, 2, 2, 4]);
+  assert.deepStrictEqual(S.map((s) => s.layout), ["solo", "metro4", "split", "split", "metro4"]);
+  assert.deepStrictEqual(S.map((s) => s.theme), ["모델·제품 발표", "모델·제품 발표", "업계 동향", "연구자 의견·논쟁", "연구·벤치마크"]);
+  S.forEach((s) => assert.ok(s.posts.every((p) => p.theme === s.theme), "slide is one theme"));
+  assert.strictEqual(S.reduce((n, s) => n + s.posts.length, 0), 13);
+  const ids = S.flatMap((s) => s.posts.map((p) => p.id)); assert.strictEqual(new Set(ids).size, 13, "every post once");
+  S.forEach((s) => { const t = s.posts.map(N.traction); assert.deepStrictEqual(t.slice().sort((a, b) => b - a), t, "tiles by traction inside a slide"); });
+});
+t("packSlides: 5 left in a theme -> 3 + 2, 6 -> 3 + 3, never 4 + 1", () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => P(100 + i, 300 - i * 10, 10, { theme: "연구·벤치마크" }));
+  assert.deepStrictEqual(N.packSlides(mk(5), {}).map((s) => s.posts.length), [3, 2]);
+  assert.deepStrictEqual(N.packSlides(mk(6), {}).map((s) => s.posts.length), [3, 3]);
+  assert.deepStrictEqual(N.packSlides(mk(7), {}).map((s) => s.posts.length), [4, 3]);
+  assert.deepStrictEqual(N.packSlides(mk(3), {}).map((s) => s.layout), ["metro3"]);
+  assert.deepStrictEqual(N.packSlides(mk(2), {}).map((s) => s.layout), ["split"]);
+});
+t("packSlides: a single post is one slide; empty is none; two lone posts of different themes share a slide", () => {
+  assert.deepStrictEqual(N.packSlides([], {}), []);
+  const one = N.packSlides([P(1, 500, 5)], {}); assert.strictEqual(one.length, 1); assert.strictEqual(one[0].layout, "solo"); assert.ok(!one[0].mega);
+  const two = N.packSlides([P(1, 500, 5), P(2, 400, 5, { theme: "업계 동향" })], {});
+  assert.strictEqual(two.length, 1); assert.strictEqual(two[0].layout, "split"); assert.ok(two[0].mixed && two[0].theme === "");
+  const same = N.packSlides([P(1, 500, 5), P(2, 400, 5)], {}); assert.ok(!same[0].mixed && same[0].theme === "모델·제품 발표");
+});
+t("packSlides: a filtered list keeps the global mega-hit line (ref), so a lone theme is not forced into a solo slide", () => {
+  const ind = LIVE.filter((p) => p.theme === "업계 동향");
+  assert.deepStrictEqual(N.packSlides(ind, { ref: LIVE }).map((s) => s.layout), ["split"]);
+  assert.deepStrictEqual(N.packSlides(LIVE.filter((p) => p.theme === "모델·제품 발표"), { ref: LIVE }).map((s) => s.layout), ["solo", "metro4"]);
+});
+t("packSlides: newest sort orders groups and tiles by time", () => {
+  const S = N.packSlides(LIVE, { sort: "new", ref: LIVE });
+  S.forEach((s) => { const ts = s.posts.map((p) => Date.parse(p.posted_at)); if (!s.mega) assert.deepStrictEqual(ts.slice().sort((a, b) => b - a), ts); });
+  const top = S.map((s) => Math.max(...s.posts.map((p) => Date.parse(p.posted_at))));
+  // groups ordered by their newest post
+  const seen = []; S.forEach((s, i) => { if (!seen.includes(s.theme)) seen.push(s.theme); });
+  const newest = (th) => Math.max(...LIVE.filter((p) => p.theme === th).map((p) => Date.parse(p.posted_at)));
+  for (let i = 1; i < seen.length; i++) assert.ok(newest(seen[i - 1]) >= newest(seen[i]), "group order");
+  assert.strictEqual(S.reduce((n, s) => n + s.posts.length, 0), 13);
+});
+const areaSum = (R) => R.reduce((s, r) => s + r.w * r.h, 0);
+const ov = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+t("slideRects: 1, 2, 3 and 4 tiles tile the stage exactly, wide and stacked", () => {
+  for (const wide of [true, false]) for (const ts of [[100], [900, 100], [500, 400], [900, 300, 200], [900, 100, 80, 60], [500, 450, 400, 380]]) {
+    const R = N.slideRects(ts, wide);
+    assert.strictEqual(R.length, ts.length);
+    assert.ok(Math.abs(areaSum(R) - 1) < 1e-9, "fills " + ts + " " + wide);
+    for (let i = 0; i < R.length; i++) { assert.ok(R[i].x >= 0 && R[i].y >= 0 && R[i].x + R[i].w <= 1 + 1e-9 && R[i].y + R[i].h <= 1 + 1e-9); for (let j = i + 1; j < R.length; j++) assert.ok(ov(R[i], R[j]) < 1e-9, "overlap"); }
   }
-  const sum = ws.reduce((a, b) => a + b, 0);
-  R.forEach((r, i) => assert.ok(Math.abs(area(r) / (1300 * 800) - ws[i] / sum) < 1e-6, "proportional " + i));
 });
-t("squarify edge cases", () => {
-  assert.deepStrictEqual(N.squarify([], { x: 0, y: 0, w: 10, h: 10 }), []);
-  const one = N.squarify([5], { x: 0, y: 0, w: 300, h: 200 });
-  assert.deepStrictEqual(one, [{ x: 0, y: 0, w: 300, h: 200 }]);
+t("slideRects: 2-split is 50/50 to 62/38 by traction, 3 is 58/42 asymmetric, strong 4 spans wider", () => {
+  const eq = N.slideRects([400, 400], true); assert.ok(Math.abs(eq[0].w - 0.5) < 1e-9);
+  const sk = N.slideRects([9000, 100], true); assert.ok(Math.abs(sk[0].w - 0.62) < 1e-9);
+  const st2 = N.slideRects([9000, 100], false); assert.ok(st2[0].w === 1 && Math.abs(st2[0].h - 0.62) < 1e-9);
+  const m3 = N.slideRects([900, 300, 200], true); assert.ok(Math.abs(m3[0].w - 0.58) < 1e-9 && m3[0].h === 1 && m3[1].h === 0.5 && m3[2].x === m3[1].x);
+  const m3s = N.slideRects([900, 300, 200], false); assert.ok(m3s[0].w === 1 && m3s[1].w === 0.5);
+  const even = N.slideRects([500, 450, 400, 380], true), strong = N.slideRects([900, 300, 200, 100], true);
+  assert.ok(even[0].w === 0.5 && even[0].h === 0.5); assert.ok(strong[0].w > 0.5 && strong[0].h > 0.5);
 });
-t("desktop wall: every tile legible, biggest clearly bigger than smallest", () => {
-  const L = N.layoutWall(FEED, 1320, { minW: 210, minH: 146, hMin: 660, hMax: 1848 });
-  assert.ok(L.ok, "min tile reached");
-  const as = L.rects.map(area);
-  assert.ok(Math.max(...as) / Math.min(...as) >= 4, "proportional spread " + Math.max(...as) / Math.min(...as));
-  assert.strictEqual(as.indexOf(Math.max(...as)), 0, "the #1 post gets the biggest tile");
-  L.rects.forEach((r) => assert.ok(r.w >= 210 - 1e-6 && r.h >= 146 - 1e-6));
-});
-t("fold-width wall (680px) also satisfies the minimum tile", () => {
-  const L = N.layoutWall(FEED, 680, { minW: 166, minH: 126, hMin: 680, hMax: 2040 });
-  assert.ok(L.ok);
-  assert.ok(L.height <= 2040);
-});
-t("layoutWall with no posts", () => { assert.strictEqual(N.layoutWall([], 1000).rects.length, 0); });
 t("heat tiers: top 20% hot, next 40% mid, the rest quiet; heat 1..0", () => {
   const H = N.heatTiers(FEED);
   const c = { hot: 0, mid: 0, quiet: 0 };
@@ -78,27 +117,8 @@ t("heat tiers: top 20% hot, next 40% mid, the rest quiet; heat 1..0", () => {
   assert.strictEqual(N.heatTiers([P(1, 5, 5)])["1"].tier, "hot");
 });
 t("size classes", () => {
-  assert.strictEqual(N.sizeClass(600, 400), "xl"); assert.strictEqual(N.sizeClass(320, 220), "l");
+  assert.strictEqual(N.sizeClass(900, 600), "hero"); assert.strictEqual(N.sizeClass(600, 400), "xl"); assert.strictEqual(N.sizeClass(320, 220), "l");
   assert.strictEqual(N.sizeClass(230, 160), "m"); assert.strictEqual(N.sizeClass(180, 130), "s");
-});
-t("phone bento: no holes, lone tiles go full width, pairs share a height", () => {
-  const list = N.sortPosts(FEED, "heat"), H = N.heatTiers(FEED);
-  for (const cols of [1, 2]) {
-    const S = N.bentoSpans(list, H, cols);
-    assert.strictEqual(S.length, list.length);
-    // row-major simulation: every row is filled completely
-    let col = 0, rowH = 0;
-    S.forEach((s) => {
-      if (s.c === cols) { assert.strictEqual(col, 0, "full-width tile starts a row"); return; }
-      if (col === 0) { rowH = s.r; col = 1; } else { assert.strictEqual(s.r, rowH, "pair heights match"); col = 0; }
-    });
-    assert.strictEqual(col, 0, "no half row left");
-  }
-  const S2 = N.bentoSpans(list, H, 2);
-  assert.strictEqual(S2[0].c, 2); assert.ok(S2[0].r >= 4, "hot is big");
-  // odd one out before a hot tile
-  const odd = N.bentoSpans([P(20, 1, 1), P(21, 9e4, 1)], { 20: { tier: "quiet" }, 21: { tier: "hot" } }, 2);
-  assert.deepStrictEqual(odd.map((s) => s.c), [2, 2]);
 });
 t("filters: theme, marks, hidden left out by default", () => {
   const S = { liked: { 1: 1 }, saved: { 2: 1 }, hidden: { 3: 1 } };
@@ -126,7 +146,7 @@ t("search: handles with or without @, titles in both languages, all tokens must 
   assert.strictEqual(N.searchNews(FEED, "nomatchzzz").length, 0);
   assert.ok(N.searchNews(FEED, "industry").every((p) => p.theme === "업계 동향"));
 });
-t("news page wiring: preview-gated shell + wall assets, make.js left out", () => {
+t("news page wiring: preview-gated shell + carousel assets, make.js left out", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
   assert.ok(/data-feed="news"/.test(html));
   assert.ok(/\/news\.css\?v=\d+/.test(html) && /\/news\.js\?v=\d+/.test(html));

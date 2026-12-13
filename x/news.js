@@ -42,75 +42,6 @@
   function metricsOf(p) { var m = (p && p.metrics) || {}; return { likes: +m.likes || 0, bookmarks: +m.bookmarks || 0, reposts: +m.reposts || 0, replies: +m.replies || 0, quotes: +m.quotes || 0 }; }
   // raw traction: likes + 2 x bookmarks (a bookmark is a stronger "I want this later" signal)
   function traction(p) { var m = metricsOf(p); return Math.max(1, m.likes + m.bookmarks * 2); }
-  // tile weights: power-softened traction, clamped so the smallest tile is at least 1/maxRatio of the biggest
-  function tileWeights(list, o) {
-    o = o || {};
-    var pw = o.power == null ? 0.55 : o.power, ratio = o.maxRatio == null ? 10 : o.maxRatio;
-    var raw = list.map(function (p) { return Math.pow(traction(p), pw); });
-    var mx = raw.length ? Math.max.apply(null, raw) : 1, floor = mx / Math.max(1, ratio);
-    return raw.map(function (w) { return Math.max(w, floor); });
-  }
-
-  // squarified treemap (Bruls et al.): rectangles for values, in the given order, filling x/y/w/h exactly
-  function squarify(values, rect) {
-    var out = [], n = values.length;
-    if (!n) return out;
-    var x = rect.x || 0, y = rect.y || 0, w = rect.w, h = rect.h;
-    var total = values.reduce(function (s, v) { return s + Math.max(0, v); }, 0) || 1;
-    var scale = (w * h) / total;
-    var areas = values.map(function (v) { return Math.max(0, v) * scale; });
-    function worst(row, side) {
-      var s = 0, mx = -Infinity, mn = Infinity;
-      for (var k = 0; k < row.length; k++) { s += row[k]; if (row[k] > mx) mx = row[k]; if (row[k] < mn) mn = row[k]; }
-      if (!s || !mn) return Infinity;
-      var s2 = s * s, side2 = side * side;
-      return Math.max((side2 * mx) / s2, s2 / (side2 * mn));
-    }
-    var i = 0;
-    while (i < n) {
-      var side = Math.min(w, h), row = [areas[i]], j = i + 1;
-      while (j < n) {
-        var nr = row.concat(areas[j]);
-        if (worst(nr, side) <= worst(row, side)) { row = nr; j++; } else break;
-      }
-      var s = row.reduce(function (a, b) { return a + b; }, 0), k2;
-      var last = j >= n;
-      if (w >= h) { // a column on the left
-        var cw = last ? w : s / h, yy = y;
-        for (k2 = 0; k2 < row.length; k2++) { var hh = k2 === row.length - 1 ? y + h - yy : row[k2] / cw; out.push({ x: x, y: yy, w: cw, h: hh }); yy += hh; }
-        x += cw; w -= cw;
-      } else { // a row on top
-        var rh = last ? h : s / w, xx = x;
-        for (k2 = 0; k2 < row.length; k2++) { var ww = k2 === row.length - 1 ? x + w - xx : row[k2] / rh; out.push({ x: xx, y: y, w: ww, h: rh }); xx += ww; }
-        y += rh; h -= rh;
-      }
-      i = j;
-    }
-    return out;
-  }
-
-  // wall layout for a width: tries softer clamps and taller walls until every tile is at least minW x minH
-  function layoutWall(list, width, o) {
-    o = o || {};
-    var minW = o.minW || 180, minH = o.minH || 128;
-    var hMin = o.hMin || Math.max(420, Math.round(width * 0.5)), hMax = o.hMax || Math.round(width * 2.6), step = o.step || 24;
-    var ratios = o.ratios || [10, 8, 6, 5, 4, 3];
-    var best = null;
-    if (!list.length) return { height: 0, rects: [], ratio: 0, ok: true };
-    for (var r = 0; r < ratios.length; r++) {
-      var ws = tileWeights(list, { power: o.power, maxRatio: ratios[r] });
-      for (var H = hMin; H <= hMax; H += step) {
-        var rects = squarify(ws, { x: 0, y: 0, w: width, h: H });
-        var mw = Infinity, mh = Infinity;
-        rects.forEach(function (q) { if (q.w < mw) mw = q.w; if (q.h < mh) mh = q.h; });
-        var res = { height: H, rects: rects, ratio: ratios[r], ok: mw >= minW && mh >= minH, minSide: Math.min(mw / minW, mh / minH) };
-        if (res.ok) return res;
-        if (!best || res.minSide > best.minSide) best = res;
-      }
-    }
-    return best;
-  }
-
   // heat tiers by traction rank: hot = top 20% (at least 1), mid = next 40%, quiet = the rest; heat 1 (top) .. 0 (last)
   function heatTiers(list) {
     var ord = list.slice().sort(function (a, b) { return traction(b) - traction(a); });
@@ -121,29 +52,75 @@
 
   // tile size class from its pixel box (decides how much text it carries)
   function sizeClass(w, h) {
+    if (w >= 760 && h >= 480) return "hero";
     if (w >= 440 && h >= 300) return "xl";
     if (w >= 300 && h >= 210) return "l";
     if (w >= 220 && h >= 150) return "m";
     return "s";
   }
 
-  // phone bento: 2 columns, hot tiles full width; 1-column tiles are paired with equal heights; a lone one goes full width.
-  // Returns [{ id, c, r }] in display order with no holes (row-major flow, no dense packing needed).
-  function bentoSpans(list, tiers, cols) {
-    cols = cols || 2;
-    var out = [], pend = null;
-    function full(p, r) { out.push({ id: p.id, c: cols, r: r }); }
-    list.forEach(function (p) {
-      var t = (tiers[p.id] || {}).tier || "quiet";
-      if (cols < 2) { full(p, t === "hot" ? 4 : t === "mid" ? 3 : 2); return; }
-      if (t === "hot") { if (pend) { full(pend.p, 2); pend = null; } full(p, 4); return; }
-      var r = t === "mid" ? 3 : 2;
-      if (!pend) { pend = { p: p, r: r }; return; }
-      var rr = Math.max(pend.r, r);
-      out.push({ id: pend.p.id, c: 1, r: rr }); out.push({ id: p.id, c: 1, r: rr }); pend = null;
-    });
-    if (pend) full(pend.p, 2);
+  // ---- Metro slides (NB-597): 1 to 4 tiles per carousel slide, same theme together, mega-hits get a whole slide ----
+  var MEGA_SHARE = 0.45;
+  // sizes for n posts: as few slides as possible with at most 4 tiles each, spread evenly (5 -> 3+2, 6 -> 3+3, 7 -> 4+3), never a 4+1 orphan
+  function splitSizes(n) {
+    if (n <= 0) return [];
+    var k = Math.ceil(n / 4), base = Math.floor(n / k), extra = n % k, out = [];
+    for (var i = 0; i < k; i++) out.push(base + (i < extra ? 1 : 0));
     return out;
+  }
+  // a mega-hit is far ahead of the pack: at least 45% of the biggest traction AND at least 3x the median
+  function megaLine(ref) {
+    if (!ref || ref.length < 3) return Infinity;
+    var ts = ref.map(traction).sort(function (x, y) { return x - y; }), n = ts.length;
+    var med = n % 2 ? ts[(n - 1) / 2] : (ts[n / 2 - 1] + ts[n / 2]) / 2;
+    return Math.max(ts[n - 1] * MEGA_SHARE, med * 3);
+  }
+  // list -> slides [{ theme, layout: "solo" | "split" | "metro3" | "metro4", mega, posts }]
+  // o.sort: "heat" (traction) | "new"; o.ref: the posts the mega-hit line is measured on (default: list), so a filtered view keeps the same line
+  function packSlides(list, o) {
+    o = o || {};
+    var mode = o.sort === "new" ? "new" : "heat", line = megaLine(o.ref || list);
+    var groups = {}, order = [];
+    (list || []).forEach(function (p) { var t = p.theme || ""; if (!groups[t]) { groups[t] = []; order.push(t); } groups[t].push(p); });
+    var gs = order.map(function (t, i) { return { theme: t, i: i, posts: sortPosts(groups[t], mode) }; });
+    gs.sort(function (a, b) {
+      var d = mode === "new" ? postedMs(b.posts[0]) - postedMs(a.posts[0]) : traction(b.posts[0]) - traction(a.posts[0]);
+      return d || a.i - b.i;
+    });
+    var slides = [];
+    gs.forEach(function (g) {
+      var rest = [];
+      g.posts.forEach(function (p) { if (traction(p) >= line) slides.push({ theme: g.theme, layout: "solo", mega: true, posts: [p] }); else rest.push(p); });
+      var at = 0;
+      splitSizes(rest.length).forEach(function (n) {
+        var ps = rest.slice(at, at + n); at += n;
+        slides.push({ theme: g.theme, layout: n === 1 ? "solo" : n === 2 ? "split" : n === 3 ? "metro3" : "metro4", mega: false, posts: ps });
+      });
+    });
+    // two lone leftovers of neighbouring themes share one slide instead of two near-empty ones
+    var out = [];
+    for (var i = 0; i < slides.length; i++) {
+      var s = slides[i], nx = slides[i + 1];
+      if (s.posts.length === 1 && !s.mega && nx && nx.posts.length === 1 && !nx.mega) { out.push({ theme: s.theme === nx.theme ? s.theme : "", layout: "split", mega: false, mixed: s.theme !== nx.theme, posts: [s.posts[0], nx.posts[0]] }); i++; }
+      else out.push(s);
+    }
+    return out;
+  }
+  // tile boxes of one slide as fractions of the stage (they tile it exactly). ts = tractions in tile order; wide = side by side, else stacked
+  function slideRects(ts, wide) {
+    var n = ts.length, clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+    if (n <= 1) return [{ x: 0, y: 0, w: 1, h: 1 }];
+    if (n === 2) {
+      var a = Math.sqrt(ts[0]), b = Math.sqrt(ts[1]), r = clamp(a / (a + b), 0.5, 0.62);
+      return wide ? [{ x: 0, y: 0, w: r, h: 1 }, { x: r, y: 0, w: 1 - r, h: 1 }] : [{ x: 0, y: 0, w: 1, h: r }, { x: 0, y: r, w: 1, h: 1 - r }];
+    }
+    if (n === 3) {
+      var big = wide ? 0.58 : 0.5;
+      return wide ? [{ x: 0, y: 0, w: big, h: 1 }, { x: big, y: 0, w: 1 - big, h: 0.5 }, { x: big, y: 0.5, w: 1 - big, h: 0.5 }]
+        : [{ x: 0, y: 0, w: 1, h: big }, { x: 0, y: big, w: 0.5, h: 1 - big }, { x: 0.5, y: big, w: 0.5, h: 1 - big }];
+    }
+    var strong = ts[0] >= 2 * ts[1], cw = strong ? 0.56 : 0.5, lr = strong ? 0.58 : 0.5;
+    return [{ x: 0, y: 0, w: cw, h: lr }, { x: cw, y: 0, w: 1 - cw, h: 0.5 }, { x: 0, y: lr, w: cw, h: 1 - lr }, { x: cw, y: 0.5, w: 1 - cw, h: 0.5 }];
   }
 
   function markOf(S, p) { return { liked: !!(S && S.liked && S.liked[p.id]), saved: !!(S && S.saved && S.saved[p.id]), hidden: !!(S && S.hidden && S.hidden[p.id]) }; }
@@ -193,8 +170,8 @@
   }
 
   var core = { THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
-    traction: traction, tileWeights: tileWeights, squarify: squarify, layoutWall: layoutWall, heatTiers: heatTiers, sizeClass: sizeClass,
-    bentoSpans: bentoSpans, filterPosts: filterPosts, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
+    traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
+    filterPosts: filterPosts, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
   if (typeof document === "undefined" || !root || !root.document) return core;
 
   // ======================================================================
@@ -204,7 +181,8 @@
     ko: {
       all: "전체", themes: { "모델·제품 발표": "모델·제품 발표", "연구·벤치마크": "연구·벤치마크", "연구자 의견·논쟁": "연구자 의견·논쟁", "업계 동향": "업계 동향", "툴·리소스 모음": "툴·리소스" },
       sortL: "정렬", sortHeat: "반응 비례", sortNew: "최신순", markL: "표시", marks: { "": "전체", unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
-      legend: "타일 크기 = 반응 (좋아요 + 북마크×2)", hot: "HOT", mid: "MID", quiet: "QUIET",
+      hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "여러 주제", count: function (n) { return n + "건"; }, slide: function (i, n) { return i + " / " + n + " 슬라이드"; },
+      slides: "슬라이드 이동", prevSlide: "이전 슬라이드", nextSlide: "다음 슬라이드",
       empty: "조건에 맞는 소식이 없어.", emptyReset: "필터 초기화",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       why: "왜 중요해", orig: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
@@ -212,7 +190,8 @@
       find: "News 검색", findPh: "제목, @계정, 주제로 검색", findHint: "↑↓ 이동 · Enter 열기 · Esc 닫기", noRes: "검색 결과가 없어", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "영상", gen: "AI 일러스트",
       guide: {
-        wall: "타일이 클수록 반응이 큰 소식이야. 누르면 원문·영상·요약이 열려",
+        wall: "반응이 큰 소식일수록 큰 칸을 차지해. 누르면 원문·영상·요약이 열려",
+        nav: "한 슬라이드에 같은 주제 1~4건. 점·화살표·스와이프·←/→ 로 넘겨",
         themes: "발표 / 연구 / 의견·논쟁 / 업계 동향으로 골라 봐",
         controls: "반응 비례 ↔ 최신순, 안 본 것·관심·북마크만 보기",
         find: "검색은 여기 (키보드 /)",
@@ -223,7 +202,8 @@
     en: {
       all: "All", themes: { "모델·제품 발표": "Launches", "연구·벤치마크": "Research", "연구자 의견·논쟁": "Takes & debates", "업계 동향": "Industry", "툴·리소스 모음": "Tools" },
       sortL: "Sort", sortHeat: "By traction", sortNew: "Newest", markL: "Show", marks: { "": "All", unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
-      legend: "Tile size = traction (likes + 2× bookmarks)", hot: "HOT", mid: "MID", quiet: "QUIET",
+      hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "Mixed", count: function (n) { return n + (n === 1 ? " story" : " stories"); }, slide: function (i, n) { return "Slide " + i + " of " + n; },
+      slides: "Jump to a slide", prevSlide: "Previous slide", nextSlide: "Next slide",
       empty: "No stories match.", emptyReset: "Reset filters",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       why: "Why it matters", orig: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
@@ -231,7 +211,8 @@
       find: "Search News", findPh: "Search titles, @accounts, topics", findHint: "↑↓ move · Enter open · Esc close", noRes: "No results", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "Video", gen: "AI illustration",
       guide: {
-        wall: "Bigger tile = more traction. Tap one for the post, media and summary",
+        wall: "The more traction, the bigger the tile. Tap one for the post, media and summary",
+        nav: "1-4 stories of one topic per slide. Flip with dots, arrows, swipe or ←/→",
         themes: "Pick launches, research, takes or industry",
         controls: "Traction ↔ newest, or only unseen / liked / saved",
         find: "Search lives here (press /)",
@@ -242,7 +223,7 @@
   };
 
   var api = null, mounted = false;
-  var st = { theme: "", sort: "heat", mark: "", openId: "", pushed: false, lastFocus: null, list: [], tiers: {}, raf: 0, gi: 0 };
+  var st = { theme: "", sort: "heat", mark: "", openId: "", pushed: false, lastFocus: null, list: [], slides: [], slide: 0, tiers: {}, raf: 0, gi: 0 };
   var sr = { open: false, q: "", sel: 0, res: [] };
   var $ = function (s, r) { return (r || document).querySelector(s); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -304,19 +285,17 @@
     var seg = function (label, key, items, cur) {
       return '<div class="nw-seg" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) { var on = it[0] === cur; return '<button type="button" data-nw-' + key + '="' + it[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(it[1]) + "</button>"; }).join("") + "</div>";
     };
-    var sv = all.filter(function (p) { return !(S().hidden || {})[p.id]; }).map(traction);
-    var mx = sv.length ? Math.max.apply(null, sv) : 0, mn = sv.length ? Math.min.apply(null, sv) : 0;
     return '<section class="nw-bar" id="nwBar" aria-label="News filters">' +
       '<div class="nw-themes" id="nwThemes" role="group">' + pills + "</div>" +
       '<div class="nw-ctl" id="nwCtl">' + seg(t.sortL, "sort", [["heat", t.sortHeat], ["new", t.sortNew]], st.sort) +
         seg(t.markL, "mark", [["", t.marks[""]], ["unseen", t.marks.unseen], ["liked", t.marks.liked], ["saved", t.marks.saved], ["hidden", t.marks.hidden]], st.mark) + "</div>" +
-      '<div class="nw-legend" aria-hidden="true"><span class="nw-lg-t">' + esc(t.legend) + '</span><span class="nw-lg-scale"><em' + exactTitle(mn) + ">" + fmtCompact(mn) + '</em><span class="nw-lg-bar"></span><em' + exactTitle(mx) + ">" + fmtCompact(mx) + '</em></span><span class="nw-lg-tiers"><b class="q">' + t.quiet + '</b><b class="m">' + t.mid + '</b><b class="h">' + t.hot + "</b></span></div>" +
       "</section>";
   }
   function tileInner(p, info, sz) {
     var t = T(), m = metricsOf(p), mk = markOf(S(), p), bg = bgSrc(p);
-    var showBg = bg && (info.tier === "hot" || (info.tier === "mid" && (sz === "xl" || sz === "l")));
-    var gist = sz === "xl" || sz === "l" || (sz === "m" && info.tier !== "quiet");
+    var big = sz === "hero" || sz === "xl" || sz === "l";
+    var showBg = bg && (info.tier === "hot" || big || (sz === "m" && info.tier !== "quiet"));
+    var gist = big || (sz === "m" && info.tier !== "quiet");
     return (showBg ? '<span class="nw-bg" aria-hidden="true"><img alt="" loading="lazy" decoding="async" src="' + esc(bg.src) + '"' + (bg.fb ? ' data-fb="' + esc(bg.fb) + '"' : "") + "></span>" : "") +
       '<span class="nw-tt">' +
         '<span class="nw-src"><b>@' + esc(p.author_handle || "") + "</b>" + (sz !== "s" ? '<span class="nw-ago">' + esc(ago(p)) + "</span>" : "") + "</span>" +
@@ -326,62 +305,69 @@
       '<span class="nw-h">' + esc(cf(p, "title")) + "</span>" +
       (gist ? '<span class="nw-g">' + esc(cf(p, "gist")) + "</span>" : "") +
       '<span class="nw-ft">' +
-        '<span class="nw-ms">' + metricHTML(IC.heart, m.likes) + metricHTML(IC.bm, m.bookmarks) + (sz === "xl" || sz === "l" ? metricHTML(IC.rp, m.reposts) : "") + "</span>" +
+        '<span class="nw-ms">' + metricHTML(IC.heart, m.likes) + metricHTML(IC.bm, m.bookmarks) + (big ? metricHTML(IC.rp, m.reposts) : "") + "</span>" +
         '<span class="nw-flags">' + (bg && bg.video && sz !== "s" ? '<span class="nw-vid" title="' + esc(t.video) + '">' + IC.play + "</span>" : "") + (mk.liked ? '<span class="nw-fl l">' + IC.heart + "</span>" : "") + (mk.saved ? '<span class="nw-fl s">' + IC.bm + "</span>" : "") + "</span>" +
       "</span>" +
       '<span class="nw-heatbar" aria-hidden="true"><i style="width:' + Math.max(4, Math.round(info.share * 100)) + '%"></i></span>';
+  }
+  function slideAcc(sl) { return sl.mixed || !sl.theme ? "#a0a6ba" : THEME_ACC[sl.theme] || "#a0a6ba"; }
+  function slideName(sl) { return sl.mixed ? T().mixed : themeLabel(sl.theme); }
+  function slideLabel(sl) { return slideName(sl) + " · " + T().count(sl.posts.length); }
+  function carouselHTML() {
+    var t = T(), n = st.slides.length;
+    var dots = st.slides.map(function (sl, i) {
+      return '<button type="button" class="nw-dotb" data-nw-go="' + i + '" style="--tacc:' + slideAcc(sl) + '" title="' + esc(slideLabel(sl)) + '" aria-label="' + esc(t.slide(i + 1, n) + ": " + slideLabel(sl)) + '"><i aria-hidden="true"></i><span class="nw-dl">' + esc(slideName(sl)) + "</span><b>" + sl.posts.length + "</b></button>";
+    }).join("");
+    var slides = st.slides.map(function (sl, i) { return '<div class="nw-slide" data-nw-slide="' + i + '" role="group" aria-roledescription="slide" aria-label="' + esc(t.slide(i + 1, n)) + '"></div>'; }).join("");
+    return '<section class="nw-car" id="nwCar" aria-roledescription="carousel" aria-label="News">' +
+      '<div class="nw-nav" id="nwNav"><div class="nw-nh"><span class="nw-badge" id="nwBadge"></span><span class="nw-cnt2" id="nwCnt2" aria-live="polite"></span></div>' +
+      '<div class="nw-dots" id="nwDots" role="group" aria-label="' + esc(t.slides) + '">' + dots + "</div>" +
+      '<div class="nw-arrows"><button type="button" class="nw-ib" data-nw-arrow="-1" aria-label="' + esc(t.prevSlide) + '">' + IC.prev + '</button><button type="button" class="nw-ib" data-nw-arrow="1" aria-label="' + esc(t.nextSlide) + '">' + IC.next + "</button></div></div>" +
+      '<div class="nw-stage" id="nwStage"><div class="nw-track" id="nwTrack">' + slides + "</div></div></section>";
   }
   function render() {
     if (!api) return;
     var view = $("#view"); if (!view) return;
     document.body.classList.add("nw-on");
     var all = posts();
-    var vis = sortPosts(filterPosts(all, { theme: st.theme, mark: st.mark }, S()), st.sort);
-    st.list = vis;
-    st.tiers = heatTiers(all.filter(function (p) { return !(S().hidden || {})[p.id] || st.mark === "hidden"; }));
-    view.innerHTML = controlsHTML(all) + (vis.length
-      ? '<section class="nw-wall" id="nwWall" aria-label="News heatmap"></section>'
+    var pool = all.filter(function (p) { return !(S().hidden || {})[p.id] || st.mark === "hidden"; });
+    var vis = filterPosts(all, { theme: st.theme, mark: st.mark }, S());
+    st.slides = packSlides(vis, { sort: st.sort, ref: pool });
+    st.list = [].concat.apply([], st.slides.map(function (s) { return s.posts; }));
+    st.tiers = heatTiers(pool);
+    if (st.slide >= st.slides.length) st.slide = Math.max(0, st.slides.length - 1);
+    view.innerHTML = controlsHTML(all) + (st.slides.length ? carouselHTML()
       : '<div class="nw-empty glass"><p>' + esc(T().empty) + '</p><button type="button" data-nw-reset>' + esc(T().emptyReset) + "</button></div>");
     layout();
     paintFind();
     if (st.openId && !$("#nwModal")) openDetail(st.openId, true);
   }
+  function stageHeight(W, wide) {
+    var vh = window.innerHeight || 800, clamp = function (v, a, b) { return Math.max(a, Math.min(b, Math.round(v))); };
+    return W >= 1000 ? clamp(vh * 0.72, 520, 700) : wide ? clamp(vh * 0.8, 600, 720) : clamp(vh * 0.7, 560, 660);
+  }
   function layout() {
-    var wall = $("#nwWall"); if (!wall) return;
-    var list = st.list, W = Math.floor(wall.clientWidth);
-    if (!W || !list.length) return;
-    var maxT = Math.max.apply(null, list.map(traction));
-    var info = function (p) { var i = st.tiers[p.id] || { rank: 0, tier: "quiet", heat: 0 }; return { rank: i.rank, tier: i.tier, heat: i.heat, share: traction(p) / maxT }; };
-    var html = "", G = W >= 1000 ? 10 : 8;
-    if (W >= 600) {
-      var wide = W >= 1000;
-      // prefer a wall that reads in about one screen (desktop <= 0.72 x width, Fold <= 1.6 x width); taller only when it must be
-      var lo = { minW: (wide ? 200 : 158) + G, minH: (wide ? 136 : 118) + G, hMin: Math.round(W * (wide ? 0.42 : 0.9)), hMax: Math.round(W * (wide ? 0.72 : 1.6)) };
-      var L = layoutWall(list, W + G, lo);
-      if (!L.ok) { lo.hMax = Math.round(W * (wide ? 1.6 : 3.2)); L = layoutWall(list, W + G, lo); }
-      wall.classList.remove("bento");
-      wall.style.height = Math.round(L.height - G) + "px";
-      list.forEach(function (p, i) {
-        var q = L.rects[i], x = Math.round(q.x), y = Math.round(q.y), w = Math.round(q.x + q.w) - x - G, h = Math.round(q.y + q.h) - y - G, inf = info(p), sz = sizeClass(w, h);
+    var stage = $("#nwStage"); if (!stage) return;
+    var W = Math.floor(stage.clientWidth); if (!W) return;
+    var wide = W >= 600, G = W >= 1000 ? 12 : 10, H = stageHeight(W, wide);
+    stage.style.height = H + "px";
+    var maxT = Math.max.apply(null, st.list.map(traction)), els = stage.querySelectorAll(".nw-slide");
+    st.slides.forEach(function (sl, si) {
+      var rects = slideRects(sl.posts.map(traction), wide), html = "";
+      sl.posts.forEach(function (p, i) {
+        var q = rects[i], x = Math.round(q.x * (W + G)), y = Math.round(q.y * (H + G)), w = Math.round((q.x + q.w) * (W + G)) - x - G, h = Math.round((q.y + q.h) * (H + G)) - y - G;
+        var ti = st.tiers[p.id] || { rank: 0, tier: "quiet", heat: 0 }, inf = { rank: ti.rank, tier: ti.tier, heat: ti.heat, share: traction(p) / maxT };
+        var sz = sl.mega && sl.posts.length === 1 && w >= 600 && h >= 420 ? "hero" : sizeClass(w, h);
         html += '<button type="button" class="nw-tile t-' + inf.tier + " sz-" + sz + '" data-nw-id="' + p.id + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;--heat:" + inf.heat.toFixed(3) + ";--tacc:" + acc(p) + '" aria-label="' + esc("@" + p.author_handle + " · " + cf(p, "title")) + '">' + tileInner(p, inf, sz) + "</button>";
       });
-    } else {
-      var cols = W >= 340 ? 2 : 1, spans = bentoSpans(list, st.tiers, cols), colW = (W - G * (cols - 1)) / cols;
-      wall.classList.add("bento");
-      wall.style.height = "";
-      wall.style.setProperty("--cols", cols);
-      spans.forEach(function (s) {
-        var p = byId(s.id), inf = info(p), w = s.c === cols ? W : colW, h = s.r * 64 + (s.r - 1) * G, sz = sizeClass(w, h);
-        if (s.c === cols && inf.tier !== "hot" && sz === "s") sz = "m";
-        html += '<button type="button" class="nw-tile t-' + inf.tier + " sz-" + sz + '" data-nw-id="' + p.id + '" style="grid-column:span ' + s.c + ";grid-row:span " + s.r + ";--heat:" + inf.heat.toFixed(3) + ";--tacc:" + acc(p) + '" aria-label="' + esc("@" + p.author_handle + " · " + cf(p, "title")) + '">' + tileInner(p, inf, sz) + "</button>";
-      });
-    }
-    wall.innerHTML = html;
-    fitTiles(wall);
+      els[si].innerHTML = html;
+    });
+    fitTiles(stage);
+    paintNav(true);
   }
   // never clip: drop the gist, then headline lines, then step the headline down until every tile's content fits
-  function fitTiles(wall) {
-    wall.querySelectorAll(".nw-tile").forEach(function (el) {
+  function fitTiles(root) {
+    root.querySelectorAll(".nw-tile").forEach(function (el) {
       var fits = function () { return el.scrollHeight <= el.clientHeight + 1; };
       if (fits()) return;
       var g = el.querySelector(".nw-g"), h = el.querySelector(".nw-h"), ago_ = el.querySelector(".nw-ago");
@@ -394,15 +380,37 @@
   }
   function relayoutSoon() { if (st.raf) return; st.raf = requestAnimationFrame(function () { st.raf = 0; layout(); }); }
 
+  // ---------- carousel ----------
+  function paintNav(instant) {
+    var track = $("#nwTrack"); if (!track) return;
+    var n = st.slides.length, i = Math.max(0, Math.min(n - 1, st.slide)), sl = st.slides[i];
+    st.slide = i;
+    if (instant) track.style.transition = "none";
+    track.style.transform = "translate3d(" + -i * 100 + "%,0,0)";
+    if (instant) { void track.offsetWidth; track.style.transition = ""; }
+    document.querySelectorAll("#nwTrack .nw-slide").forEach(function (el, k) { var cur = k === i; el.classList.toggle("on", cur); el.setAttribute("aria-hidden", cur ? "false" : "true"); if (cur) el.removeAttribute("inert"); else el.setAttribute("inert", ""); });
+    document.querySelectorAll("#nwDots .nw-dotb").forEach(function (b, k) { b.classList.toggle("on", k === i); if (k === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+    var badge = $("#nwBadge"); if (badge && sl) { badge.style.setProperty("--tacc", slideAcc(sl)); badge.textContent = slideLabel(sl); }
+    var c = $("#nwCnt2"); if (c) c.textContent = (i + 1) + " / " + n;
+    document.querySelectorAll("#nwNav [data-nw-arrow]").forEach(function (b) { b.disabled = n < 2; });
+    var on = $("#nwDots .nw-dotb.on"); if (on && on.scrollIntoView && $("#nwDots").scrollWidth > $("#nwDots").clientWidth + 1) { var d = $("#nwDots"); d.scrollLeft = on.offsetLeft - (d.clientWidth - on.offsetWidth) / 2; }
+  }
+  function setSlide(i, instant) {
+    var n = st.slides.length; if (!n) return;
+    st.slide = ((i % n) + n) % n;
+    paintNav(!!instant);
+  }
+  function slideOf(id) { for (var i = 0; i < st.slides.length; i++) for (var j = 0; j < st.slides[i].posts.length; j++) if (st.slides[i].posts[j].id === id) return i; return -1; }
+
   // ---------- detail ----------
   function mediaHTML(p) {
     var ms = (p.media || []).filter(function (m) { return m && (m.hf_path || m.x_url); });
     if (!ms.length) return "";
     var m = ms[0], t = T();
-    if (m.type === "video") {
+    if (m.type === "video" || m.type === "gif") {
       return '<div class="nw-dm"><video controls playsinline muted autoplay loop preload="metadata" src="' + esc(hf(m.hf_path) || m.x_url) + '" poster="' + esc(hf(m.poster_hf_path) || m.poster_x_url || "") + '"' + (m.x_url ? ' data-fb="' + esc(m.x_url) + '"' : "") + "></video></div>";
     }
-    var imgs = ms.filter(function (x) { return x.type !== "video"; });
+    var imgs = ms.filter(function (x) { return x.type !== "video" && x.type !== "gif"; });
     var main = '<div class="nw-dm"><img alt="" decoding="async" src="' + esc(hf(imgs[0].hf_path) || imgs[0].x_url) + '"' + (imgs[0].x_url ? ' data-fb="' + esc(imgs[0].x_url) + '"' : "") + ">" + (imgs[0].type === "generated" ? '<span class="nw-gen">' + esc(t.gen) + "</span>" : "") + "</div>";
     var thumbs = imgs.length > 1 ? '<div class="nw-thumbs">' + imgs.slice(0, 8).map(function (x, i) { return '<button type="button" class="' + (i ? "" : "on") + '" data-nw-img="' + esc(hf(x.hf_path) || x.x_url) + '"><img alt="" loading="lazy" src="' + esc(hf(x.hf_path) || x.x_url) + '"></button>'; }).join("") + "</div>" : "";
     return main + thumbs;
@@ -448,6 +456,7 @@
     if (st.list.indexOf(p) < 0) st.list = st.list.concat([p]);
     if (!st.openId || !$("#nwModal")) st.lastFocus = document.activeElement;
     st.openId = id;
+    var si = slideOf(id); if (si >= 0 && si !== st.slide) setSlide(si, true);
     var s = S(); if (s.seen) { s.seen[id] = Date.now(); api.persist(); }
     var el = $("#nwModal");
     if (!el) {
@@ -572,8 +581,11 @@
 
   // ---------- events ----------
   function onViewClick(e) {
+    if (sw.swiped) { sw.swiped = false; return; }
     var tile = e.target.closest("[data-nw-id]");
     if (tile) return openDetail(tile.getAttribute("data-nw-id"));
+    var go = e.target.closest("[data-nw-go],[data-nw-arrow]");
+    if (go) { if (go.hasAttribute("data-nw-go")) setSlide(+go.getAttribute("data-nw-go")); else setSlide(st.slide + +go.getAttribute("data-nw-arrow")); return; }
     var b = e.target.closest("[data-nw-theme],[data-nw-sort],[data-nw-mark],[data-nw-reset]");
     if (!b) return;
     if (b.hasAttribute("data-nw-theme")) st.theme = b.getAttribute("data-nw-theme");
@@ -581,9 +593,19 @@
     else if (b.hasAttribute("data-nw-mark")) st.mark = b.getAttribute("data-nw-mark");
     else { st.theme = ""; st.mark = ""; }
     saveUi();
+    st.slide = 0;
     render();
     var again = b.hasAttribute("data-nw-theme") ? '[data-nw-theme="' + st.theme + '"]' : b.hasAttribute("data-nw-sort") ? '[data-nw-sort="' + st.sort + '"]' : b.hasAttribute("data-nw-mark") ? '#nwCtl [data-nw-mark="' + st.mark + '"]' : null;
     var f = again && $(again); if (f) f.focus({ preventScroll: true });
+  }
+  // touch swipe on the stage: a clear horizontal drag flips the slide, and the click that ends it is swallowed
+  var sw = { x: 0, y: 0, on: false, swiped: false };
+  function onTouchStart(e) { var t = e.touches[0]; sw.on = !!(t && e.target.closest && e.target.closest("#nwStage")) && e.touches.length === 1; sw.x = t ? t.clientX : 0; sw.y = t ? t.clientY : 0; sw.swiped = false; }
+  function onTouchEnd(e) {
+    if (!sw.on) return; sw.on = false;
+    var t = e.changedTouches[0]; if (!t) return;
+    var dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw.swiped = true; setSlide(st.slide + (dx < 0 ? 1 : -1)); setTimeout(function () { sw.swiped = false; }, 350); }
   }
   function onKey(e) {
     if (api.blocked && api.blocked()) return;
@@ -601,6 +623,7 @@
       return;
     }
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && st.slides.length > 1) { e.preventDefault(); setSlide(st.slide + (e.key === "ArrowRight" ? 1 : -1)); return; }
     if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openSearch(); }
   }
   function readHash() {
@@ -613,21 +636,22 @@
     else if (!id && st.openId) { st.pushed = false; closeDetail(true); }
   }
 
-  // the "?" guide: app.js draws it; these are the wall's targets and notes
+  // the "?" guide: app.js draws it; these are the carousel's targets and notes
   function guideSpecs(o) {
     var G = T().guide, mk = o.mk, bx = o.bx, one = o.one;
-    var tiles = Array.prototype.slice.call(document.querySelectorAll("#nwWall .nw-tile")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 70; });
+    var tiles = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-tile")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 70 && r.height < innerHeight * 0.7; });
     var s = {
       wall: mk("wall", [bx(tiles[0] || null, "y", 6)], G.wall, { sides: ["inside", "right", "below"], mw: 320 }),
+      nav: mk("nav", [bx(one("#nwNav"), "m", 6)], G.nav, { sides: ["below", "above"], mw: 320 }),
       themes: mk("themes", [bx(one("#nwThemes"), "p", 6)], G.themes, { sides: ["below", "above"], mw: 300 }),
       controls: mk("controls", [bx(one("#nwCtl"), "m", 6)], G.controls, { sides: ["below", "above", "left"], mw: 300 }),
       find: mk("find", [bx(one("#nwFind"), "y", 6)], G.find, { sides: ["below", "right", "left"], mw: 240 }),
       sync: mk("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["left", "below"], mw: 320 }),
       lang: mk("lang", [bx(one("#langToggle"), "p", 6)], G.lang, { sides: ["below", "left"], mw: 200 })
     };
-    if (!o.mobile && innerWidth < 1000) { s.find.sides = ["right", "below"]; s.themes.sides = ["below"]; s.wall.sides = ["inside", "below"]; }
-    // Fold-width screens get the three notes that matter (search, themes, tiles) so nothing covers a target
-    var order = o.mobile ? ["wall", "themes", "controls", "find", "sync", "lang"] : innerWidth < 1000 ? ["find", "themes", "wall"] : ["sync", "lang", "find", "themes", "controls", "wall"];
+    if (!o.mobile && innerWidth < 1000) { s.find.sides = ["right", "below"]; s.themes.sides = ["below"]; s.wall.sides = ["inside", "below"]; s.nav.sides = ["below"]; }
+    // Fold-width screens get fewer notes so nothing covers a target
+    var order = o.mobile ? ["nav", "wall", "themes", "controls", "find", "sync", "lang"] : innerWidth < 1000 ? ["find", "themes", "nav", "wall"] : ["sync", "lang", "find", "themes", "controls", "nav", "wall"];
     return order.map(function (k) { return s[k]; }).filter(function (x) { return x.boxes.length; });
   }
   function beforeGuide() { if (sr.open) closeSearch(); if (st.openId) closeDetail(); window.scrollTo(0, 0); }
@@ -640,6 +664,8 @@
     var id = readHash(); if (id) st.openId = id;
     var view = $("#view");
     view.addEventListener("click", onViewClick);
+    view.addEventListener("touchstart", onTouchStart, { passive: true });
+    view.addEventListener("touchend", onTouchEnd, { passive: true });
     document.addEventListener("keydown", onKey);
     var lastW = innerWidth;
     window.addEventListener("resize", function () { if (Math.abs(innerWidth - lastW) > 2) { lastW = innerWidth; relayoutSoon(); } });
