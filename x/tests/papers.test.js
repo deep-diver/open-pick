@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=36/.test(html) && /papers.js\?v=36/.test(html));
+  assert.ok(/papers\.css\?v=37/.test(html) && /papers.js\?v=37/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=36/.test(html) && /papers\.js\?v=36/.test(html) && /app\.css\?v=56/.test(html));
+  assert.ok(/papers\.css\?v=37/.test(html) && /papers\.js\?v=37/.test(html) && /app\.css\?v=56/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -461,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=36/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=37/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -586,11 +586,13 @@ t("Fold density: compact top chrome (title row folded away, toggles + chips on o
 // ---------- header utilities: Buy Me a Coffee, Sync, Help ----------
 const fsH = require("fs"), pathH = require("path");
 const readX = (...p) => fsH.readFileSync(pathH.join(__dirname, "..", ...p), "utf8");
-t("header: the three utility buttons sit in .top-right between Home and KO/EN, with the home page's ids and classes", () => {
+t("header: the utility buttons sit in .top-right (coffee, sync, ?, KO/EN) with the home page's ids and classes; no \"< 홈\" button: X and Papers are peer views of the top-left switcher", () => {
   const html = readX("papers", "index.html");
   const row = html.slice(html.indexOf('<div class="top-right">'), html.indexOf("</header>"));
-  const order = ['id="ppHome"', 'id="bmcBtn"', 'id="syncBtn"', 'id="guideBtn"', 'id="langToggle"'].map((k) => row.indexOf(k));
-  assert.ok(order.every((i) => i >= 0) && order.every((v, i) => i === 0 || v > order[i - 1]), "order home, coffee, sync, ?, language: " + order);
+  const order = ['id="bmcBtn"', 'id="syncBtn"', 'id="guideBtn"', 'id="langToggle"'].map((k) => row.indexOf(k));
+  assert.ok(order.every((i) => i >= 0) && order.every((v, i) => i === 0 || v > order[i - 1]), "order coffee, sync, ?, language: " + order);
+  assert.ok(!/ppHome|pp-home/.test(html) && !/ppHome|pp-home/.test(readX("papers", "papers.js")) && !/pp-home/.test(readX("papers", "papers.css")), "the home link and every reference to it are gone");
+  assert.ok(!("home" in P.CHROME_I18N.ko) && /id="brandSwBtn"/.test(html), "the brand switcher is the way to X");
   assert.ok(/class="bmc-btn" id="bmcBtn" href="https:\/\/buymeacoffee\.com\/chansung" target="_blank" rel="noopener"/.test(row));
   assert.ok(/class="sync-btn" id="syncBtn" aria-haspopup="dialog"/.test(row) && /class="guide-btn" id="guideBtn" aria-haspopup="dialog"/.test(row));
   const home = readX("index.html"); // same link as the home page's header button
@@ -598,20 +600,21 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=36/.test(html) && /papers.js\?v=36/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=37/.test(html) && /papers.js\?v=37/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
-  assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
+  assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats"), "narrow phones keep the header on one line");
 });
-t("header: KO and EN copy has the same keys, the help rows cover axes / daily / marks / sync / share / keys", () => {
+t("header: KO and EN copy has the same keys, and the \"?\" doodle copy covers every callout in both languages", () => {
   const ko = P.CHROME_I18N.ko, en = P.CHROME_I18N.en;
   assert.deepStrictEqual(Object.keys(ko).sort(), Object.keys(en).sort());
   for (const k of Object.keys(ko)) assert.strictEqual(typeof ko[k], typeof en[k], k);
-  assert.deepStrictEqual(ko.hpRows.map((r) => r[0]), ["axes", "daily", "marks", "sync", "share", "keys"]);
-  assert.deepStrictEqual(en.hpRows.map((r) => r[0]), ko.hpRows.map((r) => r[0]));
-  for (const l of [ko, en]) for (const r of l.hpRows) assert.ok(r.length === 3 && r[1] && r[2]);
-  assert.ok(/RSI/.test(ko.hpRows[0][2]) && /RSI|self-improvement/i.test(en.hpRows[0][2]) && /survey/i.test(en.hpRows[0][2]) && /서베이/.test(ko.hpRows[0][2]));
-  assert.ok(/BibTeX/.test(ko.hpRows[4][2]) && /BibTeX/.test(en.hpRows[4][2]) && /PNG/.test(en.hpRows[4][2]));
+  assert.ok(!("hpRows" in ko) && !("hpTitle" in en), "the old help modal copy is gone");
+  const keys = ["title", "done", "next", "sw", "chips", "dockTabs", "dockFlt", "dock", "acts", "ev", "nav", "sync"];
+  assert.deepStrictEqual(Object.keys(ko.gd), keys); assert.deepStrictEqual(Object.keys(en.gd), keys);
+  for (const k of keys) assert.ok(ko.gd[k] && en.gd[k] && ko.gd[k] !== en.gd[k], k);
+  assert.ok(/RSI/.test(ko.gd.chips) && /RSI/.test(en.gd.chips) && /서베이/.test(ko.gd.chips) && /survey/i.test(en.gd.chips), "three axes, no surveys");
+  assert.ok(/공감·담기·버리기/.test(ko.gd.acts) && /근거/.test(ko.gd.ev) && /자동 읽기/.test(ko.gd.nav) && /동기화|기기/.test(ko.gd.sync));
   assert.strictEqual(ko.syDone("10:00"), "동기화됨 · 10:00 KST"); assert.strictEqual(en.syDone("10:00"), "Synced · 10:00 KST");
 });
 t("oauth redirect: same pattern as the home page (origin + pathname), always the /papers/ directory", () => {
@@ -648,7 +651,7 @@ t("auth wiring: same Supabase project, key and session storage key as the home p
 });
 t("dialogs: role=dialog + aria-modal, Escape / backdrop / close button, focus trap, arrows blocked behind the dialog", () => {
   const src = readX("papers", "papers.js");
-  assert.strictEqual((src.match(/role="dialog" aria-modal="true" aria-labelledby="pp(Sy|Hp)Title"/g) || []).length, 2);
+  assert.strictEqual((src.match(/role="dialog" aria-modal="true" aria-labelledby="ppSyTitle"/g) || []).length, 1, "one modal left (sync); the ? opens the doodle overlay");
   assert.ok(/e\.key === "Escape"[^\n]*hdrClose/.test(src) && /data-hd="close"/.test(src) && /e\.key === "Tab"/.test(src));
   assert.ok(/addEventListener\("keydown", hdrKeys, true\)/.test(src) && /Arrow\(Left\|Right\)\|\[0-9\]/.test(src));
   assert.ok(/aria-label="' \+ esc\(c\.close\)/.test(src));
@@ -734,7 +737,7 @@ t("walkthrough controller wiring: Play/Pause in the dock (KO/EN labels, aria-pre
   assert.ok(/id="psDock"[^\n]*\$\{walkBtnHTML\(\)\}<i class="ps-dsep"/.test(src), "the toggle sits in the floating dock");
   assert.ok(/a === "pswalk"\) \{ walkToggle\(\); psDockOpen\(false\); \}/.test(src));
   const blk = src.slice(src.indexOf("function walkBlocked()"), src.indexOf("function walkClear()"));
-  for (const k of ["document.hidden", "ovl", "sheet", "shareMenu", "hd.sync.open", "hd.help.open", "brandSwMenu"]) assert.ok(blk.includes(k), "holds while " + k);
+  for (const k of ["document.hidden", "ovl", "sheet", "shareMenu", "hd.sync.open", "gd.open", "brandSwMenu"]) assert.ok(blk.includes(k), "holds while " + k);
   for (const ev of ['addEventListener("wheel"', 'addEventListener("touchmove"', 'addEventListener("pointerdown"', 'addEventListener("visibilitychange", () => { if (!wk.run)']) assert.ok(src.includes(ev), ev);
   assert.ok(/walkUserGesture\(\{ type: "wheel"[^\n]*walkUser\(\)/.test(src) && /walkUserGesture\(\{ type: "touchmove"[^\n]*walkUser\(\)/.test(src));
   assert.ok(/function walkUser\(\)[\s\S]{0,260}walkPause\(false\)/.test(src), "a gesture pauses without turning auto-play off");
@@ -891,6 +894,58 @@ t("desktop rail: its top lines up with the poster card (carousel) / first grid r
   assert.ok(dt.includes('document.getElementById("psScroll")') && dt.includes(".pp-view .pp-grid") && /anchor\.getBoundingClientRect\(\)\.top/.test(dt), "anchored to the poster card / grid");
   assert.ok(/root\.innerHeight - h - 16/.test(dt) && /Math\.max\(RAIL_TOP/.test(dt), "never clipped at the bottom, never above the top margin");
   assert.ok(/mountCar\(\);\s+dockTop\(\);/.test(src) && src.includes("fitCar(); dockTop();"), "re-aligned after the view is rebuilt and on resize");
+});
+
+// ---------- "?" doodle guide ----------
+t("doodle guide: notes are placed clear of each other, the button bar, their own box and the screen edge, on desktop and phone-sized screens", () => {
+  const measure = (text, maxW) => { const w = Math.min(maxW, Math.ceil(text.length * 15)) + 18, lines = Math.ceil(text.length * 15 / Math.max(60, maxW)); return { w, h: lines * 34 + 4 }; };
+  const box = (x, y, w, h, col) => ({ rect: { x, y, w, h }, col, pad: 7 });
+  const long = "가나다라마바사 아자차카타파하 가나다라마";
+  const cases = [
+    { W: 1360, H: 800, mobile: false, specs: [
+      { key: "sw", boxes: [box(24, 16, 210, 40, "y")], note: long, sides: ["below", "right"], mw: 330 },
+      { key: "chips", boxes: [box(420, 90, 520, 44, "p")], note: long, sides: ["below", "above"], mw: 400 },
+      { key: "t", boxes: [box(40, 190, 190, 110, "y")], note: long, sides: ["right", "above"], mw: 300 },
+      { key: "f", boxes: [box(40, 310, 190, 200, "p")], note: long, sides: ["right", "above"], mw: 320 },
+      { key: "a", boxes: [box(900, 150, 200, 44, "m"), box(1120, 150, 40, 40, "y")], note: long, sides: ["below", "left", "above"], mw: 360 },
+      { key: "n", boxes: [box(1240, 700, 46, 46, "y")], note: long, sides: ["left", "above"], mw: 320 },
+    ], placed: [{ x: 600, y: 730, w: 160, h: 50 }] },
+    { W: 390, H: 844, mobile: true, specs: [{ key: "dock", boxes: [box(20, 770, 120, 50, "y"), box(150, 770, 220, 50, "p")], note: long, sides: ["above"], mw: 360 }], placed: [{ x: 10, y: 12, w: 370, h: 54 }] },
+  ];
+  for (const c of cases) {
+    const { notes, holes } = P.gdPlace(c.specs, Object.assign({ M: 10, measure }, c));
+    assert.strictEqual(notes.length, c.specs.length);
+    notes.forEach((a, i) => {
+      assert.ok(a.nr.x >= 10 && a.nr.y >= 10 && a.nr.x + a.nr.w <= c.W - 10 && a.nr.y + a.nr.h <= c.H - 10, a.sp.key + " stays on screen");
+      a.own.forEach((o) => assert.strictEqual(P.gdOverlap(a.nr, o), 0, a.sp.key + " never covers its own control"));
+      c.placed.forEach((p) => assert.strictEqual(P.gdOverlap(a.nr, p), 0, a.sp.key + " clears the button bar"));
+      notes.slice(i + 1).forEach((b) => assert.strictEqual(P.gdOverlap(a.nr, b.nr, 6), 0, a.sp.key + " / " + b.sp.key + " never overlap"));
+      holes.filter((h) => !a.own.includes(h)).forEach((h) => assert.strictEqual(P.gdOverlap(a.nr, h), 0, a.sp.key + " keeps off other highlighted controls"));
+    });
+  }
+});
+t("doodle guide: hand-drawn geometry is deterministic and a rough box is drawn twice", () => {
+  const r = { x: 10, y: 20, w: 120, h: 40 };
+  assert.deepStrictEqual(P.gdRoughBox(r, 5), P.gdRoughBox(r, 5)); assert.strictEqual(P.gdRoughBox(r, 5).length, 2);
+  assert.ok(/^M[\d. -]+ C/.test(P.gdRoughArrow({ x: 0, y: 0 }, { x: 80, y: 60 }, 3)) && (P.gdRoughArrow({ x: 0, y: 0 }, { x: 80, y: 60 }, 3).match(/ M/g) || []).length === 1, "a curved shaft plus a two-stroke head");
+  assert.deepStrictEqual(P.gdUnion([{ x: 0, y: 0, w: 10, h: 10 }, { x: 20, y: 5, w: 10, h: 10 }]), { x: 0, y: 0, w: 30, h: 15 });
+  assert.deepStrictEqual(P.gdPad({ x: 5, y: 5, w: 10, h: 10 }, 2), { x: 3, y: 3, w: 14, h: 14 });
+  assert.deepStrictEqual(P.GD_COL, { y: "#ffe14d", p: "#ff7ab8", m: "#5ff5cc" });
+});
+t("doodle guide wiring: ? opens the home page's .gd overlay (no copied styles), holds the walkthrough and wake lock, closes on click / button / Esc, no help modal left", () => {
+  const src = readX("papers", "papers.js"), css = readX("papers", "papers.css"), app = readX("app.css");
+  for (const c of [".gd {", ".gd-svg", ".gd-dim", ".gd-ink", ".gd-note", ".gd-bar", ".gd-skip", ".gd-next", ".gd-dots", "html.gd-lock", ".guide-btn"]) assert.ok(app.includes(c), c + " comes from /app.css");
+  assert.ok(!/^\.gd[-\s{.]/m.test(css), "papers.css must not redefine the shared doodle look");
+  assert.ok(/getElementById\("guideBtn"\)\?\.addEventListener\("click", \(\) => gdOpen\(\)\)/.test(src) && !/hdrOpen\("help"\)|ppHelpModal|hHelpModalHTML/.test(src));
+  for (const sel of ["#brandSw", ".pp-chips", "#ppSDock .pp-sd-tabs", "#ppSDock .pp-sd-panel", "#psAct", "#psShare", ".ps-evb", "#psDock", "#syncBtn"]) assert.ok(src.includes('"' + sel + '"') || src.includes(sel), "targets " + sel);
+  const key = src.slice(src.indexOf("function gdKey(e)"), src.indexOf("function gdSoon()"));
+  assert.ok(/e\.key === "Escape"[^\n]*gdClose\(\)/.test(key) && /e\.key === "Tab"/.test(key) && /ArrowRight/.test(key) && /stopPropagation/.test(key));
+  const open = src.slice(src.indexOf("async function gdOpen()"), src.indexOf("function gdClose()")), close = src.slice(src.indexOf("function gdClose()"), src.indexOf("function gdKey(e)"));
+  assert.ok(/gd\.open = true;[^\n]*\n\s*setTimeout\(wakeSync, 0\)/.test(open), "opening holds the walkthrough and releases the wake lock");
+  assert.ok(/gd\.open = false;/.test(close) && /setTimeout\(wakeSync, 0\)/.test(close) && /classList\.remove\("gd-lock"\)/.test(close), "closing resumes it");
+  assert.ok(/gd-skip"\)\) return gdClose\(\);\s+if \(gd\.mobile\) gdStep\(1\); else gdClose\(\);/.test(open), "click closes (a phone steps through, the last step closes)");
+  assert.ok(/mobile = W <= 700/.test(src) && /gd\.steps = mobile \? all : \[0\]/.test(src), "same breakpoint and one-step-at-a-time phone flow as the home page");
+  assert.ok(/html\.gd-lock \.ps-dock \{ opacity: 1; \}/.test(css));
 });
 
 wlDone.then(() => console.log(`papers: ${n} tests passed`));

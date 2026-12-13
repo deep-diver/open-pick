@@ -3,16 +3,12 @@
 .pp-hero { padding-bottom: 6px; }
 .pp-hero .hero-top { margin-bottom: 18px; }
 .pp-bx { font-size: .82em; letter-spacing: -0.01em; }
-.pp-home { pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 14px 0 9px; border-radius: 999px; text-decoration: none; font-size: 14.5px; font-weight: 600; color: var(--ink2); background: rgba(14, 14, 24, .7); border: 1px solid var(--line); transition: color .2s, border-color .2s; }
-.pp-home:hover { color: var(--ink); border-color: var(--line2); }
-.pp-home .pp-i { width: 17px; height: 17px; }
 .pp-page .lang { pointer-events: auto; }
 .pp-page .lang button { cursor: pointer; }
 .pp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; padding: 0 20px 0 15px; border-radius: 999px; border: 0; cursor: pointer; text-decoration: none; font: inherit; font-size: 16px; font-weight: 700; color: #0b0b12; background: linear-gradient(120deg, #fff, #dfe2ff); box-shadow: 0 10px 30px -12px rgba(160, 170, 255, .8); transition: transform .25s var(--spring); }
 .pp-btn:hover { transform: translateY(-1px); }
 .pp-btn .pp-i { width: 18px; height: 18px; }
 @media (max-width: 600px) {
-  .pp-home { height: 32px; font-size: 13.5px; padding: 0 12px 0 7px; }
 }
 .pp-view, .pp-ovl { --g-intro: #8f98ff; --g-method: #5fe3c0; --g-results: #ffbf5e; --g-disc: #ff8fb8; --g-other: #a3a8bd; }
 .pp-view { --pp-bleed: var(--pad); --pp-acc: #8f98ff; --pp-hf: #ffcf4d; --pp-x: #ff6fae; padding-bottom: 12px; }
@@ -168,8 +164,6 @@ html.pp-lock { overflow: hidden; }
   
 }
 @media (max-width: 360px) {
-  .pp-home { padding: 0 9px; }
-  .pp-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 
 .pp-view.pp-car-mode .pp-head { margin: 0 0 10px; }
@@ -302,7 +296,6 @@ html.pp-lock { overflow: hidden; }
 @media (min-aspect-ratio: 6/5) and (max-height: 560px) and (max-width: 599px) {
   .pp-hero { padding-bottom: 0; }
   .pp-hero .hero-top, .pp-hero .hero-top:not(#x) { margin-bottom: 6px; }
-  .pp-home { height: 32px; font-size: 13.5px; padding: 0 12px 0 7px; }
   .pp-view.pp-car-mode > .pp-head { display: none; }
   .pp-view.pp-car-mode .pp-ctl { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px; }
   .pp-view.pp-car-mode .pp-segs { flex-wrap: nowrap; gap: 6px; }
@@ -1060,24 +1053,15 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
 .ppsm-stat b { font-family: var(--f-disp); font-weight: 800; font-size: 28px; line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ppsm-stat span { font-size: 13px; color: var(--ink2); word-break: keep-all; }
 .ppsm-stat.liked b { color: #ff8fb6; } .ppsm-stat.saved b { color: #8ef5d6; } .ppsm-stat.hidden b { color: var(--ink2); }
-.pp-hp .sm-list { margin-bottom: 4px; }
-.pp-hp .sm-list li { align-items: flex-start; }
-.pp-hp .sm-ic { margin-top: 1px; flex: none; }
-.pp-hp-t { display: grid; gap: 2px; min-width: 0; }
-.pp-hp-t b { font-size: 15px; font-weight: 800; color: var(--ink); }
-.pp-hp-t small { font-size: 13.5px; line-height: 1.5; color: var(--ink2); word-break: keep-all; }
 @media (max-width: 639px) { /* phones and narrow windows: one compact row (the unfolded Fold 7 is wider and keeps the roomy row) */
   .pp-hero .hero-top { gap: 6px; }
   .pp-hero .brand { font-size: 15px; gap: 5px; }
   .pp-hero .brand .logo { width: 22px; height: 22px; }
-  .pp-hero .pp-home { width: 32px; height: 32px; padding: 0; justify-content: center; }
-  .pp-hero .pp-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .pp-hero .top-right { gap: 4px; }
   .pp-hero #bmcBtn, .pp-hero #syncBtn { width: 32px; height: 32px; padding: 0; justify-content: center; }
   .pp-hero .guide-btn { width: 32px; height: 32px; }
   .pp-hero .lang button { padding: 4px 8px; font-size: 12px; }
 }
-@media (max-width: 440px) { .pp-hero .pp-home { display: none; } } /* the logo and name already link home */
 @media (max-width: 379px) {
   .pp-hero .bname { display: none; }
   .pp-hero #bmcBtn, .pp-hero #syncBtn, .pp-hero .guide-btn { width: 30px; height: 30px; }
@@ -1217,3 +1201,6 @@ body.pp-page.pp-sdb main:not(:has(.pp-car-mode)) { padding-bottom: 120px; }
 .ps-dock .ps-dmenu .ps-dk:hover { background: color-mix(in srgb, var(--dkc) 14%, transparent); }
 .ps-dock .ps-dmenu .ps-dsep { background: color-mix(in srgb, var(--dkc) 35%, rgba(255, 255, 255, .1)); }
 @media (prefers-reduced-motion: reduce) { .ps-dock { transition: none; } .ps-dock.pop { animation: none; box-shadow: var(--dk-peak); border-color: color-mix(in srgb, var(--dkc) 92%, #fff); } .ps-dock.pop .ps-dtrig .pp-i { animation: none; filter: drop-shadow(0 0 6px var(--dkc)); } }
+
+/* v37: the "?" doodle guide (the .gd-* look lives in /app.css, shared with the home page). The section navigator rests half-transparent: keep it fully visible inside its cut-out. */
+html.gd-lock .ps-dock { opacity: 1; }

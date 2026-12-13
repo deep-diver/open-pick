@@ -444,15 +444,18 @@
       syNotReadyGoogle: "Google 로그인이 아직 준비 중이야. 그동안은 GitHub로 로그인하거나 이 브라우저에 저장하면 돼.",
       syNotReady: "GitHub 로그인이 아직 준비 중이야. 그동안은 이 브라우저에 저장돼.",
       syNeedNet: "인터넷 연결을 확인하고 다시 눌러줘.", syLoginFail: "로그인을 끝내지 못했어. 잠시 뒤 다시 해봐.",
-      hpTitle: "논문 모아 보기, 이렇게 써", hpLead: "에이전틱 AI 논문을 매일 골라서 보여주는 곳이야.",
-      hpRows: [
-        ["axes", "딱 세 가지 주제만", "리서치 에이전트 · 평가·벤치마크 방법론 · 자가개선(RSI). 서베이 논문은 빼."],
-        ["daily", "매일 새로 채워", "하루에 많아야 5편이고, 맞는 논문이 없으면 억지로 채우지 않아."],
-        ["marks", "공감 · 담기 · 버리기", "왼쪽 필터(좁은 화면에선 왼쪽 아래 버튼)로 안 본 것 · 관심 · 저장 · 숨김만 골라 볼 수 있어. 버린 논문은 목록에서 빠지고 '숨김'에서 언제든 되돌릴 수 있어."],
-        ["sync", "기기끼리 이어 보기", "위쪽 동기화에서 GitHub나 Google로 로그인하면 폰과 노트북이 같은 표시를 써. 로그인 안 해도 이 브라우저에 저장돼."],
-        ["share", "공유하고 내보내기", "'저장' 필터에서 리딩 리스트 링크를 공유하거나 BibTeX·Markdown으로 복사해. 포스터는 공유 버튼에서 링크나 PNG로 가져가."],
-        ["keys", "단축키", "가만히 두면 섹션 속 블록을 차례로 짚으며 읽어 줘 · ← → 논문 넘기기 · 1–4 섹션 · 0 처음으로 · P 자동 읽기 재생/정지"],
-      ],
+      gd: {
+        title: "사용법 안내", done: "알겠어", next: "다음",
+        sw: "X ↔ Papers 전환은 여기서",
+        chips: "주제는 딱 세 가지: 리서치·평가·RSI (서베이는 뺐어)",
+        dockTabs: "목록·캐러셀로 보기, 트렌딩·최신으로 정렬",
+        dockFlt: "안 본 것·관심·저장·숨김만 골라 봐",
+        dock: "아래 독: 목록·캐러셀, 트렌딩·최신, 그리고 안 본 것·관심·저장·숨김 (여러 개 가능)",
+        acts: "공감·담기·버리기로 표시하고, 오른쪽 위 공유로 링크·PNG를 가져가",
+        ev: "근거: 이 주장이 나온 원문 인용을 확인해",
+        nav: "섹션 이동, 자동 읽기 재생·정지. 눌러서 펼쳐",
+        sync: "로그인하면 기기끼리 이어져",
+      },
     },
     en: {
       bmc: "Buy me a coffee", bmcShort: "Coffee", syncLabel: "Sync", close: "Close", helpBtn: "How to use",
@@ -469,15 +472,18 @@
       syNotReadyGoogle: "Google sign-in isn't switched on yet. Until then, sign in with GitHub or keep your marks in this browser.",
       syNotReady: "GitHub sign-in isn't switched on yet. Until then your marks stay in this browser.",
       syNeedNet: "Check your connection and try again.", syLoginFail: "Couldn't finish signing in. Please try again in a moment.",
-      hpTitle: "How to use Papers", hpLead: "A daily pick of agentic AI papers.",
-      hpRows: [
-        ["axes", "Just three topics", "Research Agents · Evaluation and benchmark methodology · Recursive self-improvement (RSI). No survey papers."],
-        ["daily", "Refreshed every day", "At most 5 papers a day, and never padded: if nothing fits, nothing is added."],
-        ["marks", "Like · Save · Dismiss", "Use the status filter on the left (the bottom-left button on narrow screens) to see only Unseen, Liked, Saved or Hidden papers. Dismissed papers leave the list and can be restored from Hidden any time."],
-        ["sync", "Pick up on any device", "Sign in with GitHub or Google under Sync and your phone and laptop share the same marks. Without signing in they stay in this browser."],
-        ["share", "Share and export", "In the Saved filter, share a reading-list link or copy it as BibTeX or Markdown. From a poster's share button, grab the link or the PNG."],
-        ["keys", "Shortcuts", "Leave it be and it walks you through each section block by block · ← → switch paper · 1–4 sections · 0 back to the top · P play/pause the walkthrough"],
-      ],
+      gd: {
+        title: "How to use", done: "Got it", next: "Next",
+        sw: "Switch between X and Papers here",
+        chips: "Just 3 topics: Research Agents, Evaluation, RSI. No surveys",
+        dockTabs: "List or Carousel to read, Trending or Newest to sort",
+        dockFlt: "Show only Unseen, Liked, Saved or Hidden",
+        dock: "In the dock: List or Carousel, Trending or Newest, and Unseen, Liked, Saved or Hidden (pick several)",
+        acts: "Like, Save or Dismiss, and share a link or PNG at the top right",
+        ev: "Evidence: the quote in the paper behind each claim",
+        nav: "Jump between sections, play or pause auto-read. Tap to unfold",
+        sync: "Sign in to follow your marks across devices",
+      },
     },
   };
 
@@ -533,7 +539,112 @@
     if (e.type === "keydown") return WALK_KEYS.indexOf(e.key) >= 0 && !e.inControl;
     return false;
   }
-  const core = { WALK, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  // ---- "?" doodle guide geometry (pure). Ports the home page's hand-drawn guide (x/app.js) so /papers draws and lays out its notes the same way ----
+  const GD_COL = { y: "#ffe14d", p: "#ff7ab8", m: "#5ff5cc" };
+  function gdSeeded(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const gdF1 = (n) => Math.round(n * 10) / 10;
+  // a marker-drawn rectangle: bowed sides, jittered corners, a little overshoot, drawn twice
+  function gdRoughBox(r, seed) {
+    const R = gdSeeded(seed), j = (m) => (R() * 2 - 1) * m;
+    const out = [];
+    for (let pass = 0; pass < 2; pass++) {
+      const k = pass ? 2.6 : 1.6;
+      const P = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(([x, y]) => [x + j(3 * k), y + j(3 * k)]);
+      const s = pass ? 2 : 0;
+      let d = "M" + gdF1(P[s][0] - 5) + " " + gdF1(P[s][1] + j(2));
+      for (let i = 0; i < 4; i++) {
+        const a = P[(s + i) % 4], b = P[(s + i + 1) % 4];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        const b1 = j(Math.min(5, 1.5 + len * 0.02) * k), b2 = j(Math.min(5, 1.5 + len * 0.02) * k);
+        const end = i === 3 ? [a[0] + (b[0] - a[0]) + dx / len * 9, b[1] + dy / len * 9] : b;
+        d += " C" + gdF1(a[0] + dx / 3 + nx * b1) + " " + gdF1(a[1] + dy / 3 + ny * b1) + " " + gdF1(a[0] + dx * 2 / 3 + nx * b2) + " " + gdF1(a[1] + dy * 2 / 3 + ny * b2) + " " + gdF1(end[0]) + " " + gdF1(end[1]);
+      }
+      out.push(d);
+    }
+    return out;
+  }
+  // a curved arrow from a to its tip b, with a hand-drawn head
+  function gdRoughArrow(a, b, seed) {
+    const R = gdSeeded(seed), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const bend = (R() < .5 ? -1 : 1) * Math.min(46, len * .25);
+    const c1 = [a.x + dx * .3 + nx * bend, a.y + dy * .3 + ny * bend], c2 = [a.x + dx * .72 + nx * bend * .7, a.y + dy * .72 + ny * bend * .7];
+    const tx = b.x - c2[0], ty = b.y - c2[1], tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl;
+    const head = (ang, hl) => { const c = Math.cos(ang), s = Math.sin(ang); return [b.x - (ux * c - uy * s) * hl, b.y - (ux * s + uy * c) * hl]; };
+    const h1 = head(.5 + (R() - .5) * .2, 17), h2 = head(-.5 + (R() - .5) * .2, 15);
+    return "M" + gdF1(a.x) + " " + gdF1(a.y) + " C" + gdF1(c1[0]) + " " + gdF1(c1[1]) + " " + gdF1(c2[0]) + " " + gdF1(c2[1]) + " " + gdF1(b.x) + " " + gdF1(b.y) + " M" + gdF1(h1[0]) + " " + gdF1(h1[1]) + " L" + gdF1(b.x) + " " + gdF1(b.y) + " L" + gdF1(h2[0]) + " " + gdF1(h2[1]);
+  }
+  const gdUnion = (rs) => { const l = Math.min(...rs.map((r) => r.x)), t = Math.min(...rs.map((r) => r.y)), rt = Math.max(...rs.map((r) => r.x + r.w)), b = Math.max(...rs.map((r) => r.y + r.h)); return { x: l, y: t, w: rt - l, h: b - t }; };
+  const gdPad = (r, p) => ({ x: r.x - p, y: r.y - p, w: r.w + p * 2, h: r.h + p * 2 });
+  const gdOverlap = (a, b, m) => { m = m || 0; return Math.max(0, Math.min(a.x + a.w + m, b.x + b.w) - Math.max(a.x - m, b.x)) * Math.max(0, Math.min(a.y + a.h + m, b.y + b.h) - Math.max(a.y - m, b.y)); };
+  // Where each handwritten note goes. specs: [{ boxes: [{ rect, col, pad }], note, sides, mw }]; o: { W, H, M, mobile, placed (rects already taken: the button bar), barH, measure(text, maxW) -> { w, h } }.
+  // Every note gets a short list of candidate spots (its preferred sides, a few gaps / alignments / widths) that never touch its own box, the bar or another highlighted box;
+  // a small depth-first search then picks one spot per note so that no two notes touch, preferring the cheapest layout. A note with no free spot is compromised last (it may cover a box, then slide up from the bottom).
+  function gdPlace(specs, o) {
+    const W = o.W, H = o.H, M = o.M || 10, base = (o.placed || []).slice();
+    const memo = {}, measure = (text, maxW) => { const k = maxW + "|" + text; return memo[k] || (memo[k] = o.measure(text, maxW)); };
+    const clampv = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const holes = specs.flatMap((sp) => sp.boxes.map((b) => gdPad(b.rect, b.pad)));
+    const info = specs.map((sp) => {
+      const u = gdUnion(sp.boxes.map((b) => b.rect)), own = sp.boxes.map((b) => gdPad(b.rect, b.pad)), up = gdPad(u, Math.max(...sp.boxes.map((b) => b.pad))), mw = Math.min(sp.mw || 320, W - 2 * M - 18); // 18 = the note's side padding
+      const otherHoles = holes.filter((h) => !own.includes(h)), cands = [];
+      [1, .86, .72, .58, .46, .36].forEach((wf, wi) => {
+        const m = measure(sp.note, Math.round(mw * wf)), w = m.w, h = m.h;
+        sp.sides.concat(["below", "above", "right", "left"].filter((q) => !sp.sides.includes(q))).forEach((side, sdi) => { // the preferred sides first, the others only when those are taken
+          for (const gap of [24, 34, 52, 78, 110, 150, 200]) for (const al of ["c", "s", "e"]) {
+            let x, y;
+            if (side === "below" || side === "above") {
+              x = al === "c" ? up.x + up.w / 2 - w / 2 : al === "s" ? up.x : up.x + up.w - w;
+              y = side === "below" ? up.y + up.h + gap : up.y - gap - h;
+            } else {
+              y = al === "c" ? up.y + up.h / 2 - h / 2 : al === "s" ? up.y : up.y + up.h - h;
+              x = side === "right" ? up.x + up.w + gap : up.x - gap - w;
+            }
+            const e = Math.ceil(w * .032) + 1; // a note is tilted a little: its box grows by what the tilt adds
+            x = clampv(x, M, W - M - w); y = clampv(y, M + e, H - M - h - e);
+            const nr = { x, y, w, h }, ir = { x, y: y - e, w, h: h + 2 * e };
+            if (own.some((q) => gdOverlap(ir, q, 8) > 0) || base.some((q) => gdOverlap(ir, q, 16) > 0)) continue; // the clamp can pull a note back onto its own box
+            const hit = otherHoles.reduce((a, q) => a + gdOverlap(ir, q), 0);
+            cands.push({ nr, ir, side, hit, cost: sdi * 70 + wi * 18 + gap * .15 + (al === "c" ? 0 : 6) + (hit ? 2000 + hit / 12 : 0) });
+          }
+        });
+      });
+      cands.sort((a, b) => a.cost - b.cost);
+      const keep = [], seen = {};
+      for (const c of cands) { const k = Math.round(c.nr.x / 40) + "," + Math.round(c.nr.y / 40) + "," + Math.round(c.nr.w / 40); if (seen[k]) continue; seen[k] = 1; if (c.hit ? keep.filter((q) => q.hit).length < 3 : keep.filter((q) => !q.hit && q.side === c.side).length < 8) keep.push(c); } // a few per side, so a crowded screen can still pick another side
+      return { sp, u, own, mw, cands: keep };
+    });
+    let best = null, nodes = 0, allowFar = false; const pick = new Array(info.length);
+    const far = (it, placed) => { // nothing free: slide it up from the bottom of the screen until it clears the other notes
+      const m = measure(it.sp.note, Math.round(it.mw * .7)), w = m.w, h = m.h, x = clampv(it.u.x, M, W - M - w);
+      let y = H - M - h - (o.barH ? o.barH + 14 : 0);
+      while (y - 12 >= M && placed.some((q) => gdOverlap({ x, y, w, h }, q, 16) > 0)) y -= 12;
+      const e = Math.ceil(w * .032) + 1; return { nr: { x, y, w, h }, ir: { x, y: y - e, w, h: h + 2 * e }, side: "far", cost: 100000 };
+    };
+    // depth first, always continuing with the note that has the fewest free spots left (and giving up at once when one has none)
+    const rec = (placed, left, cost) => {
+      if (best && cost >= best.cost) return;
+      if (!left.length) { best = { cost, pick: pick.slice() }; return; }
+      let mi = -1, mf = null;
+      for (const si of left) {
+        const f = info[si].cands.filter((c) => !placed.some((q) => gdOverlap(c.ir, q, 16) > 0));
+        if (!f.length) { if (!allowFar) return; const fr = far(info[si], placed); pick[si] = fr; placed.push(fr.ir); rec(placed, left.filter((x) => x !== si), cost + fr.cost); placed.pop(); return; }
+        if (!mf || f.length < mf.length) { mi = si; mf = f; }
+      }
+      for (const c of mf) {
+        if (++nodes > 12000) return;
+        pick[mi] = c; placed.push(c.ir); rec(placed, left.filter((x) => x !== mi), cost + c.cost); placed.pop();
+      }
+    };
+    const all = info.map((_, i) => i);
+    rec(base.slice(), all, 0);
+    if (!best) { allowFar = true; nodes = 0; rec(base.slice(), all, 0); }
+    const notes = info.map((it, si) => ({ sp: it.sp, si, nr: best.pick[si].nr, side: best.pick[si].side, u: it.u, own: it.own }));
+    return { notes, holes };
+  }
+  const core = { WALK, GD_COL, gdPlace, gdRoughBox, gdRoughArrow, gdUnion, gdPad, gdOverlap, gdSeeded, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -545,7 +656,7 @@
   const SB_AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
   const I = {
     ko: {
-      doc: "논문 · open-pick", home: "홈",
+      doc: "논문 · open-pick",
       eyebrow: "PAPERS · AGENTIC AI", title: "에이전틱 AI 논문", tag: "논문",
       sub: (n, d) => `Hugging Face Daily Papers, arXiv, X에서 모은 에이전트 연구 ${n}편${d ? ` · ${d} 업데이트` : ""}`,
       trending: "트렌딩", newest: "최신", all: "전체", sortLabel: "정렬", fltLabel: "큐레이션 축",
@@ -584,7 +695,7 @@
       syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
     },
     en: {
-      doc: "Papers · open-pick", home: "Home",
+      doc: "Papers · open-pick",
       eyebrow: "PAPERS · AGENTIC AI", title: "Agentic AI papers", tag: "Papers",
       sub: (n, d) => `${n} agent research papers from Hugging Face Daily Papers, arXiv and X${d ? ` · updated ${d}` : ""}`,
       trending: "Trending", newest: "Newest", all: "All", sortLabel: "Sort", fltLabel: "Curation axis",
@@ -1238,7 +1349,7 @@
   const wakeWanted = () => !!wk.run && st.view === "car" && !!psCur() && document.visibilityState === "visible" && !walkBlocked();
   function wakeSync() { try { wl.set(wakeWanted()); } catch (e) { /* ignore */ } }
   function walkBlocked() {
-    if (document.hidden || ovl || sheet || shareMenu || hd.sync.open || hd.help.open) return true;
+    if (document.hidden || ovl || sheet || shareMenu || hd.sync.open || gd.open) return true;
     const m = document.getElementById("brandSwMenu"); return !!(m && !m.hidden);
   }
   function walkClear() { clearTimeout(wk.t); wk.t = 0; }
@@ -2272,19 +2383,13 @@
 
   // ----- header utilities: Buy Me a Coffee, Sync button + modal, Help (?) modal. Look and feel come from /app.css (.bmc-btn, .sync-btn, .guide-btn, .sm-*) -----
   const CH = () => CHROME_I18N[LANG];
-  const hd = { sync: { open: false, msg: "", kind: "", busy: false, provider: "", last: null }, help: { open: false, last: null }, html: { btn: "", sync: "", help: "" } };
+  const hd = { sync: { open: false, msg: "", kind: "", busy: false, provider: "", last: null }, html: { btn: "", sync: "" } };
   const hsvg = (d) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>";
   const H_IC = {
     sync: hsvg('<path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.2a4.7 4.7 0 0 1-.5 9.3H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 13.5l2.5-2.5 2.5 2.5M12 11v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
     gh: hsvg('<path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/>'),
     google: '<svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
     x: hsvg('<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
-    help: hsvg('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.6a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9M12 17.2v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
-    axes: hsvg('<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
-    daily: hsvg('<rect x="4" y="5.5" width="16" height="14.5" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
-    marks: hsvg('<path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
-    share: hsvg('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
-    keys: hsvg('<rect x="3" y="6.5" width="18" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 10.5h.01M10.5 10.5h.01M14 10.5h.01M17 10.5h.01M8 14h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
   };
   const hAvatar = (u) => { const a = u && u.user_metadata && (u.user_metadata.avatar_url || u.user_metadata.picture); return typeof a === "string" && /^https:\/\//.test(a) ? a : ""; };
   const hLogin = (u) => { const m = (u && u.user_metadata) || {}; return String(m.user_name || m.preferred_username || m.name || (u && u.email) || ""); };
@@ -2332,14 +2437,6 @@
       hStatsHTML() + body +
       '<p class="sm-msg ' + esc(S.kind) + '" role="status"' + (S.msg ? "" : " hidden") + ">" + esc(S.msg) + "</p></div>";
   }
-  function hHelpModalHTML() {
-    const c = CH();
-    const rows = c.hpRows.map(([k, t, d]) => '<li><span class="sm-ic">' + H_IC[k] + '</span><span class="pp-hp-t"><b>' + esc(t) + "</b><small>" + esc(d) + "</small></span></li>").join("");
-    return '<div class="sm-back" data-hd="close"></div><div class="sm-card glass pp-hp" role="dialog" aria-modal="true" aria-labelledby="ppHpTitle">' +
-      '<button type="button" class="sm-x" data-hd="close" aria-label="' + esc(c.close) + '">' + H_IC.x + "</button>" +
-      '<div class="sm-orb" aria-hidden="true"><i></i>' + H_IC.help + "</div>" +
-      '<h2 id="ppHpTitle">' + esc(c.hpTitle) + '</h2><p class="sm-lead">' + esc(c.hpLead) + '</p><ul class="sm-list">' + rows + "</ul></div>";
-  }
   function hModal(id, key, html, open) {
     let m = document.getElementById(id);
     if (!m) {
@@ -2358,47 +2455,45 @@
     return m;
   }
   const renderSync = () => hModal("ppSyncModal", "sync", hSyncModalHTML(), hd.sync.open);
-  const renderHelp = () => hModal("ppHelpModal", "help", hHelpModalHTML(), hd.help.open);
   function hdrPaint() { // anything that changes the sync state or the mark counts lands here
     hdrPaintButtons();
     if (hd.sync.open) renderSync();
   }
   function hdrOpen(which) {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
-    const o = which === "sync" ? hd.sync : hd.help;
-    hdrClose(which === "sync" ? "help" : "sync");
+    const o = hd.sync;
     o.open = true; o.last = document.activeElement;
-    const m = which === "sync" ? renderSync() : renderHelp();
+    const m = renderSync();
     m.hidden = false;
     const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0;
     document.body.classList.add("sm-open");
     requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sm-gh, [data-hd=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
-    if (which === "sync") ensureClient().catch(() => { /* shown when the visitor tries to sign in */ }); // load the library now so the login click is instant
+    ensureClient().catch(() => { /* shown when the visitor tries to sign in */ }); // load the library now so the login click is instant
   }
   function hdrClose(which) {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
-    const o = which === "sync" ? hd.sync : hd.help;
+    const o = hd.sync;
     if (!o.open) return;
     o.open = false;
-    if (which === "sync") { hd.sync.msg = ""; hd.sync.busy = false; }
-    const m = document.getElementById(which === "sync" ? "ppSyncModal" : "ppHelpModal");
+    hd.sync.msg = ""; hd.sync.busy = false;
+    const m = document.getElementById("ppSyncModal");
     if (m) { m.classList.remove("on"); setTimeout(() => { if (!o.open) m.hidden = true; }, 260); }
-    if (!hd.sync.open && !hd.help.open) document.body.classList.remove("sm-open");
+    document.body.classList.remove("sm-open");
     if (o.last && o.last.focus && document.contains(o.last)) { try { o.last.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
   function hdrModalClick(e) {
     const a = e.target.closest("[data-hd]"); if (!a) return;
     const k = a.dataset.hd;
-    if (k === "close") return hdrClose(hd.help.open ? "help" : "sync");
+    if (k === "close") return hdrClose("sync");
     if (k === "login") hdrSignIn("github");
     else if (k === "login-google") hdrSignIn("google");
     else if (k === "logout") hdrSignOut();
     else if (k === "now") { sy.lastPull = Date.now(); syCycle(); }
   }
   function hdrKeys(e) {
-    if (!hd.sync.open && !hd.help.open) return;
-    const m = document.getElementById(hd.help.open ? "ppHelpModal" : "ppSyncModal");
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hdrClose(hd.help.open ? "help" : "sync"); }
+    if (!hd.sync.open) return;
+    const m = document.getElementById("ppSyncModal");
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); hdrClose("sync"); }
     else if (e.key === "Tab" && m) {
       const els = [...m.querySelectorAll("button:not([disabled])")]; if (!els.length) return;
       const first = els[0], last = els[els.length - 1];
@@ -2490,7 +2585,7 @@
   }
   function hdrWire() {
     document.getElementById("syncBtn")?.addEventListener("click", () => hdrOpen("sync"));
-    document.getElementById("guideBtn")?.addEventListener("click", () => hdrOpen("help"));
+    document.getElementById("guideBtn")?.addEventListener("click", () => gdOpen());
     document.addEventListener("keydown", hdrKeys, true);
     root.addEventListener("offline", () => { if (sy.user) sySet("offline"); });
   }
@@ -2512,7 +2607,184 @@
     } catch (e) { /* offline: the marks stay local */ }
   }
 
-  // ----- chrome: language toggle, home link -----
+  // ----- "?" guide: hand-drawn boxes, arrows and notes laid over the live controls. Same look as the home page's guide (the .gd-* classes come from /app.css) -----
+  const gd = { open: false, mobile: false, step: 0, steps: [], root: null, prevFocus: null, raf: 0, fresh: false, fonts: {}, listening: false };
+  const gdRect = (el) => { const r = el && el.getBoundingClientRect(); return r && r.width >= 10 && r.height >= 10 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+  // what to annotate; every target is measured live and skipped when it is not on screen (the carousel-only controls vanish in the list view)
+  function gdSpecs(mobile) {
+    const G = CH().gd, one = (sel) => document.querySelector(sel);
+    const evEl = () => { // the first evidence pill that is really visible inside the poster
+      const post = psCur(), sc = document.getElementById("psScroll"); if (!post || !sc) return null;
+      const s = sc.getBoundingClientRect();
+      return [...post.querySelectorAll(".ps-evb")].find((b) => { const r = b.getBoundingClientRect(); return r.width >= 10 && r.top >= s.top + 2 && r.bottom <= s.bottom - 2 && r.left >= s.left && r.right <= s.right; }) || null;
+    };
+    const mk2 = (key, boxes, note, o) => Object.assign({ key, boxes: boxes.filter((b) => b.rect), note }, o);
+    const bx = (el, col, pad) => ({ rect: el instanceof Element ? gdRect(el) : el, col, pad: pad == null ? 7 : pad });
+    const chipsR = () => { const cs = [...document.querySelectorAll(".pp-chips .pp-chip")].map(gdRect).filter(Boolean); return cs.length ? gdUnion(cs) : null; }; // the chips themselves, not the row they sit in
+    const dockOn = !!sdEl && !sdEl.hidden;
+    const sd = (sel) => (dockOn ? one(sel) : null);
+    const s = {
+      sw: mk2("sw", [bx(one("#brandSw"), "y", 8)], G.sw, { sides: ["below", "right"], mw: 330 }),
+      chips: mk2("chips", [bx(chipsR(), "p", 6)], G.chips, { sides: ["below", "above"], mw: 400 }),
+      dockTabs: mk2("dockTabs", [bx(sd("#ppSDock .pp-sd-tabs"), "y", 6)], G.dockTabs, { sides: mobile ? ["above"] : ["right", "above"], mw: 300 }),
+      dockFlt: mk2("dockFlt", [bx(sd("#ppSDock .pp-sd-panel"), "p", 6)], G.dockFlt, { sides: mobile ? ["above"] : ["right", "above"], mw: 320 }),
+      dock: mk2("dock", [bx(sd("#ppSDock .pp-sd-tabs"), "y", 6), bx(sd("#ppSDock .pp-sd-panel"), "p", 6)], G.dock, { sides: ["above"], mw: 360 }),
+      acts: mk2("acts", [bx(one("#psAct"), "m", 5), bx(one("#psShare"), "y", 5)], G.acts, { sides: ["below", "left", "above"], mw: 360 }),
+      ev: mk2("ev", [bx(evEl(), "p", 5)], G.ev, { sides: ["below", "above", "right", "left"], mw: 320 }),
+      nav: mk2("nav", [bx(one("#psDock"), "y", 6)], G.nav, { sides: ["left", "above"], mw: 320 }),
+      sync: mk2("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["below", "left"], mw: 380 }),
+    };
+    // (on a wide screen the dock callouts go first: their side of the rail is the tightest spot, the rest have room above / below)
+    const order = mobile ? ["sw", "chips", "acts", "ev", "nav", "dock", "sync"] : ["dockTabs", "dockFlt", "sw", "chips", "acts", "ev", "nav", "sync"];
+    return order.map((k) => s[k]).filter((x) => x.boxes.length);
+  }
+  function gdFonts() {
+    const fam = LANG === "ko" ? "Gaegu" : "Caveat";
+    if (gd.fonts[fam]) return gd.fonts[fam];
+    const link = document.createElement("link");
+    link.rel = "stylesheet"; link.href = "https://fonts.googleapis.com/css2?family=" + fam + ":wght@700&display=swap";
+    const css = new Promise((res) => { link.onload = res; link.onerror = res; });
+    document.head.appendChild(link);
+    const cap = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(res, ms))]);
+    const G = CH().gd;
+    gd.fonts[fam] = cap(css.then(() => (document.fonts ? document.fonts.load("700 26px " + fam, Object.values(G).join(" ")) : null)).catch(() => {}), 2500);
+    return gd.fonts[fam];
+  }
+  async function gdOpen() {
+    if (gd.open) return;
+    gd.open = true; // holds the walkthrough (and releases the screen wake lock) while the fonts load
+    setTimeout(wakeSync, 0);
+    gd.prevFocus = document.activeElement;
+    if (hd.sync.open) hdrClose("sync");
+    closeShare(); if (sheet) closeSheet(true);
+    const mn = document.getElementById("brandSwMenu"); if (mn && !mn.hidden) document.getElementById("brandSwBtn")?.click();
+    root.scrollTo(0, 0);
+    await gdFonts();
+    if (!gd.open) return;
+    const G = CH().gd, el = document.createElement("div");
+    el.className = "gd"; el.id = "gd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", G.title); el.lang = LANG;
+    el.innerHTML = '<svg class="gd-svg" aria-hidden="true"></svg><div class="gd-layer"></div><div class="gd-bar"><button type="button" class="gd-skip">' + esc(G.done) + '</button><span class="gd-dots" aria-hidden="true"></span><button type="button" class="gd-next gd-done"></button></div>';
+    document.body.appendChild(el);
+    document.documentElement.classList.add("gd-lock");
+    gd.root = el; gd.step = 0; gd.fresh = true;
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".gd-skip")) return gdClose();
+      if (gd.mobile) gdStep(1); else gdClose();
+    });
+    if (!gd.listening) {
+      gd.listening = true;
+      root.addEventListener("resize", gdSoon);
+      root.addEventListener("scroll", gdSoon, { passive: true });
+      document.addEventListener("keydown", gdKey, true);
+      if (document.fonts) document.fonts.addEventListener("loadingdone", gdSoon);
+    }
+    gdLayout();
+    requestAnimationFrame(() => el.classList.add("on"));
+    const f = el.querySelector(gd.mobile ? ".gd-next" : ".gd-done"); if (f) f.focus({ preventScroll: true });
+  }
+  function gdClose() {
+    if (!gd.open) return;
+    gd.open = false;
+    const el = gd.root; gd.root = null;
+    document.documentElement.classList.remove("gd-lock");
+    if (el) { el.classList.remove("on"); setTimeout(() => el.remove(), 220); }
+    setTimeout(wakeSync, 0); // the walkthrough picks the block up again and the screen may stay awake
+    const back = gd.prevFocus && document.contains(gd.prevFocus) && gd.prevFocus !== document.body ? gd.prevFocus : document.getElementById("guideBtn");
+    if (back && back.focus) back.focus({ preventScroll: true });
+  }
+  function gdKey(e) {
+    if (!gd.open) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); gdClose(); return; }
+    if (e.key === "Tab") {
+      if (!gd.root) return;
+      const bs = [...gd.root.querySelectorAll("button")].filter((b) => b.offsetParent !== null);
+      if (!bs.length) return;
+      const i = bs.indexOf(document.activeElement);
+      e.preventDefault(); e.stopPropagation();
+      bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus({ preventScroll: true });
+      return;
+    }
+    if (gd.mobile && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); e.stopPropagation(); gdStep(e.key === "ArrowRight" ? 1 : -1); return; }
+    if (!e.metaKey && !e.ctrlKey && !e.altKey) e.stopPropagation(); // the poster behind (arrows, 1-4, P ...) stays put while the guide is open
+  }
+  function gdSoon() { if (gd.open && !gd.raf) gd.raf = requestAnimationFrame(() => { gd.raf = 0; gdLayout(); }); }
+  function gdStep(d) {
+    const i = gd.step + d;
+    if (i >= gd.steps.length) return gdClose();
+    if (i < 0) return;
+    gd.step = i; gd.fresh = true;
+    gdLayout();
+  }
+  function gdLayout() {
+    const el = gd.root; if (!el) return;
+    const W = el.clientWidth, H = el.clientHeight, M = 10, mobile = W <= 700;
+    if (mobile !== gd.mobile || !gd.steps.length) { gd.mobile = mobile; gd.step = 0; gd.fresh = true; }
+    el.classList.toggle("mob", mobile);
+    const G = CH().gd, all = gdSpecs(mobile);
+    gd.steps = mobile ? all : [0];
+    let specs = all;
+    if (mobile) { if (gd.step >= all.length) gd.step = Math.max(0, all.length - 1); specs = all.length ? [all[gd.step]] : []; }
+    const anim = gd.fresh; gd.fresh = false;
+    const vis = (r) => { const iw = Math.max(0, Math.min(r.x + r.w, W) - Math.max(r.x, 0)), ih = Math.max(0, Math.min(r.y + r.h, H) - Math.max(r.y, 0)); return iw * ih >= r.w * r.h * 0.9; };
+    specs = specs.map((sp) => Object.assign({}, sp, { boxes: sp.boxes.filter((b) => vis(b.rect)) })).filter((sp) => sp.boxes.length);
+    // the button bar: on a phone it moves to the top whenever the step points at something near the bottom edge (the dock, the navigator)
+    const bar = el.querySelector(".gd-bar"), dots = el.querySelector(".gd-dots"), next = el.querySelector(".gd-next"), skip = el.querySelector(".gd-skip");
+    const last = !mobile || gd.step >= gd.steps.length - 1;
+    next.textContent = last ? G.done : G.next; next.classList.toggle("gd-done", last); skip.hidden = last;
+    dots.innerHTML = mobile ? gd.steps.map((_, i) => '<i class="' + (i === gd.step ? "on" : "") + '"></i>').join("") : "";
+    const u0 = specs[0] && gdUnion(specs[0].boxes.map((b) => b.rect));
+    bar.classList.toggle("top", !!(mobile && u0 && u0.y + u0.h > H - 96));
+    const layer = el.querySelector(".gd-layer");
+    layer.innerHTML = "";
+    const bb = bar.getBoundingClientRect(), barR = bb.width ? { x: bb.left, y: bb.top, w: bb.width, h: bb.height } : null;
+    const meas = document.createElement("div");
+    meas.className = "gd-note gd-meas"; layer.appendChild(meas);
+    const measure = (text, maxW) => { meas.textContent = text; meas.style.maxWidth = maxW + "px"; return { w: meas.offsetWidth, h: meas.offsetHeight }; };
+    const { notes, holes } = gdPlace(specs, { W, H, M, mobile, placed: barR ? [gdPad(barR, 6)] : [], barH: barR ? barR.h : 0, measure });
+    meas.remove();
+    // draw
+    const svg = el.querySelector(".gd-svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    const rr = (r, rad) => "M" + gdF1(r.x + rad) + " " + gdF1(r.y) + "h" + gdF1(r.w - 2 * rad) + "a" + rad + " " + rad + " 0 0 1 " + rad + " " + rad + "v" + gdF1(r.h - 2 * rad) + "a" + rad + " " + rad + " 0 0 1 -" + rad + " " + rad + "h-" + gdF1(r.w - 2 * rad) + "a" + rad + " " + rad + " 0 0 1 -" + rad + " -" + rad + "v-" + gdF1(r.h - 2 * rad) + "a" + rad + " " + rad + " 0 0 1 " + rad + " -" + rad + "z";
+    let dim = "M0 0H" + W + "V" + H + "H0z";
+    holes.forEach((h) => { dim += rr(gdPad(h, -1), Math.min(16, h.h / 2, h.w / 2)); });
+    let g = '<path class="gd-dim" fill-rule="evenodd" d="' + dim + '"/>';
+    const dl = (i) => 'style="--d:' + (anim ? .12 * i : 0).toFixed(2) + 's"';
+    const cls = anim ? "gd-ink gd-draw" : "gd-ink";
+    const clampv = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    let n = 0;
+    notes.forEach((nt) => {
+      nt.sp.boxes.forEach((b, bi) => {
+        const pr = gdPad(b.rect, b.pad);
+        gdRoughBox(pr, 101 + nt.si * 17 + bi * 5).forEach((d, k) => { g += '<path class="' + cls + '" pathLength="1" d="' + d + '" stroke="' + GD_COL[b.col] + '" ' + (k ? 'stroke-width="2" opacity=".55"' : 'stroke-width="3.6"') + " " + dl(n++) + "/>"; });
+      });
+      // arrow from the note to the nearest box
+      const nr = nt.nr, nc = { x: nr.x + nr.w / 2, y: nr.y + nr.h / 2 };
+      const tgt = nt.sp.boxes.map((b) => gdPad(b.rect, b.pad)).sort((a, b) => Math.hypot(a.x + a.w / 2 - nc.x, a.y + a.h / 2 - nc.y) - Math.hypot(b.x + b.w / 2 - nc.x, b.y + b.h / 2 - nc.y))[0];
+      const tip0 = { x: clampv(nc.x, tgt.x, tgt.x + tgt.w), y: clampv(nc.y, tgt.y, tgt.y + tgt.h) };
+      if (nt.side !== "far" && !(tip0.x === nc.x && tip0.y === nc.y)) {
+        const from = { x: clampv(tip0.x, nr.x, nr.x + nr.w), y: clampv(tip0.y, nr.y, nr.y + nr.h) };
+        const dx = tip0.x - from.x, dy = tip0.y - from.y, len = Math.hypot(dx, dy);
+        if (len > 22) {
+          const ux = dx / len, uy = dy / len;
+          g += '<path class="' + cls + '" pathLength="1" d="' + gdRoughArrow({ x: from.x + ux * 8, y: from.y + uy * 8 }, { x: tip0.x - ux * 8, y: tip0.y - uy * 8 }, 300 + nt.si * 13) + '" stroke="' + GD_COL[nt.sp.boxes[0].col] + '" stroke-width="3.2" ' + dl(n++) + "/>";
+        }
+      }
+    });
+    svg.innerHTML = g;
+    notes.forEach((nt) => {
+      const d = document.createElement("div");
+      d.className = "gd-note" + (anim ? " gd-pop" : "");
+      d.dataset.c = nt.sp.boxes[0].col; d.dataset.k = nt.sp.key; d.textContent = nt.sp.note;
+      d.style.maxWidth = Math.ceil(nt.nr.w - 18) + 3 + "px"; // minus the note padding, plus slack so a fractional text width never wraps
+      d.style.left = gdF1(nt.nr.x) + "px"; d.style.top = gdF1(nt.nr.y) + "px";
+      d.style.setProperty("--rot", ((nt.si % 3) - 1) * 1.6 + "deg");
+      d.style.setProperty("--d", (anim ? .12 * (n++) : 0).toFixed(2) + "s");
+      layer.appendChild(d);
+    });
+  }
+
+  // ----- chrome: language toggle -----
   function moveLangPill() {
     const bar = document.getElementById("langToggle"); if (!bar) return;
     const on = bar.querySelector("button.on"), pill = bar.querySelector(".lang-ind");
@@ -2525,9 +2797,8 @@
     document.documentElement.lang = LANG;
     document.body.dataset.lang = LANG;
     document.querySelectorAll("#langToggle button[data-lang]").forEach((b) => { const on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-    const h = document.querySelector("#ppHome span"); if (h) h.textContent = T().home;
     requestAnimationFrame(moveLangPill);
-    hdrPaint(); if (hd.help.open) renderHelp();
+    hdrPaint();
   }
   function setLang(l) {
     if (l !== "ko" && l !== "en") return;
