@@ -63,7 +63,7 @@ t("/news/ page: data-feed=news, noindex, News switcher, shared shell with absolu
   const h = rd("news", "index.html");
   assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(h.includes('<meta name="robots" content="noindex, nofollow"'));
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
-  for (const a of ["/app.css?v=57", "/feed.js?v=2", "/flags.js?v=7", "/nav-switch.js?v=4", "/sync-ui.js?v=1", "/sync-core.js?v=22", "/app.js?v=63"]) assert.ok(h.includes('"' + a + '"'), a);
+  for (const a of ["/app.css?v=58", "/feed.js?v=2", "/flags.js?v=7", "/nav-switch.js?v=4", "/sync-ui.js?v=1", "/sync-core.js?v=22", "/app.js?v=64"]) assert.ok(h.includes('"' + a + '"'), a);
   assert.ok(/feed\.js\?v=2[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
@@ -95,5 +95,14 @@ t("app.js reads its feed: data URL, keys, themes, gate, community + remote sync 
 t("gate styles exist and hide the dock / stats while gated", () => {
   const css = rd("app.css");
   for (const k of [".feed-gate", "body.feed-gated .dock", ".brand-sw[data-section=\"news\"]"]) assert.ok(css.includes(k), k);
+});
+t("NB-599 Built: the old bottom Saved / Hidden list under the carousel is gone (markup, renderer, handlers, CSS) and the dock status filters stay", () => {
+  const js = rd("app.js"), css = rd("app.css");
+  for (const s of ['id="lists"', 'renderLists', "hiddenOpen", '"restore"', "hidden-toggle", "savedBox", "hiddenBox", "savedEmpty"]) assert.ok(!js.includes(s), "app.js no longer has " + s);
+  for (const s of [".lists", ".box-h", ".mini-list", ".mini-t", ".chev"]) assert.ok(!css.includes(s), "app.css no longer has " + s);
+  assert.ok(!/아래 저장함|saved or hidden list below/.test(js), "the all-done copy no longer points at a list below");
+  assert.ok(js.includes("dk-f f-"), "dock status filters kept");
+  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html"]) { const h = rd(f); assert.ok(/app\.css\?v=58/.test(h), f + " app.css bumped"); }
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(/app\.js\?v=64/.test(rd(f)), f + " app.js bumped");
 });
 console.log("feed tests ok (" + n + ")");

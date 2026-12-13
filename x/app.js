@@ -64,9 +64,8 @@
       fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로",
       fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       dgFiltered: (n) => `고른 조건에 맞는 글 <em>${n}건</em>`, dgFilteredSub: "아래 상태 필터가 켜져 있어서, 새 글 말고 모든 기간의 글에서 골랐어.",
-      doneH: "다 봤어!", doneP: "남은 카드가 없어. 아래 저장함이나 숨긴 항목에서 되돌릴 수 있어.",
-      savedBox: "저장함", hiddenBox: "숨긴 항목", remove: "빼기", undo: "되돌리기",
-      savedEmpty: "북마크한 카드가 여기 모여. 마음에 들면 🔖 눌러봐.", none: "없음",
+      doneH: "다 봤어!", doneP: "남은 카드가 없어. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.",
+      undo: "되돌리기",
       toastSaved: "저장함에 넣었어", toastHidden: "숨겼어", unmarked: "표시를 풀었어",
       agoHours: (n) => `${n}시간`, agoDays: (n) => `${n}일`,
       triSave: "저장", triSkip: "건너뜀",
@@ -172,9 +171,8 @@
       fltGroup: "Filter by status (pick several)", fltReset: "Back to default view",
       fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.",
       dgFiltered: (n) => `<em>${n} posts</em> match your filter`, dgFilteredSub: "A status filter is on, so this picks from all time, not just what is new.",
-      doneH: "You're all caught up!", doneP: "No cards left. Bring some back from your saved or hidden list below.",
-      savedBox: "Saved", hiddenBox: "Hidden", remove: "Remove", undo: "Undo",
-      savedEmpty: "Cards you save land here. Hit 🔖 when you like one.", none: "Nothing here",
+      doneH: "You're all caught up!", doneP: "No cards left. Hidden posts are still under the Hidden filter.",
+      undo: "Undo",
       toastSaved: "Saved for later", toastHidden: "Hidden", unmarked: "Mark removed",
       agoHours: (n) => (n === 1 ? "1 hour" : `${n} hours`), agoDays: (n) => (n === 1 ? "1 day" : `${n} days`),
       triSave: "Save", triSkip: "Skip",
@@ -399,7 +397,7 @@
   let POSTS = [];
   let BY = {};
   const S = loadState();
-  const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false, hiddenOpen: false,
+  const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false,
     board: { cls: "all", cat: "*", sort: "bookmarks" },
     cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
   const car = { stick: "", keep: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
@@ -1199,10 +1197,8 @@
   }
   function renderCarousel() {
     const v = $("#view");
-    v.innerHTML = `<div class="car-stage" id="stage"></div>
-      <div class="lists" id="lists"></div>`;
+    v.innerHTML = `<div class="car-stage" id="stage"></div>`;
     renderCard("rise");
-    renderLists();
     refitCarousel();
   }
   function renderSettings() {
@@ -1368,18 +1364,6 @@
       img.src = url;
     }
   }
-  function renderLists() {
-    const el = $("#lists");
-    if (!el) return;
-    const saved = POSTS.filter((p) => S.saved[p.id]);
-    const hidden = POSTS.filter((p) => S.hidden[p.id]);
-    const mini = (p, which) => `<div class="mini" style="--acc:${acc(p)}"><div class="mini-t" data-a="open-id" data-id="${p.id}">${thumbImg(p) || `<span class="mini-ph"></span>`}</div>
-      <div class="mini-x" data-a="open-id" data-id="${p.id}"><div class="g">${esc(title(p))}</div><div class="s">@${esc(p.author_handle)}</div></div>
-      <span class="acts"><a href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="${esc(L.xOriginal)}">${ICON.ext}</a><button data-a="restore" data-id="${p.id}">${esc(which === "save" ? L.remove : L.undo)}</button></span></div>`;
-    el.innerHTML = `<section class="box glass"><div class="box-h"><h3>${ICON.bookmark}${esc(L.savedBox)}</h3><span class="count">${saved.length}</span></div>${saved.length ? `<div class="mini-list">${saved.map((p) => mini(p, "save")).join("")}</div>` : `<p class="muted">${esc(L.savedEmpty)}</p>`}</section>
-      <section class="box glass"><button class="box-h toggle" data-a="hidden-toggle"><h3>${ICON.x}${esc(L.hiddenBox)}</h3><span class="count">${hidden.length}</span><span class="chev">${ui.hiddenOpen ? "▴" : "▾"}</span></button>
-      ${ui.hiddenOpen ? `<div class="mini-list">${hidden.map((p) => mini(p, "hide")).join("") || `<p class="muted">${esc(L.none)}</p>`}</div>` : ""}</section>`;
-  }
   function goNext() {
     if (car.exiting) return;
     const id = pick(pool(), car.curId);
@@ -1443,7 +1427,6 @@
     car.stick = p.id;
     persist();
     refreshLikes();
-    renderLists();
     toast(on ? (which === "save" ? L.toastSaved : L.toastHidden) : L.unmarked, false);
     if (fActive() && !fMatch(p)) leaveCur(which);
   }
@@ -1468,7 +1451,6 @@
     car.curId = pick(pool(), gone);
     renderCard("next");
     updateChips();
-    renderLists();
   }
   function restartAnim(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
   function removeCur(which) {
@@ -1507,7 +1489,6 @@
     car.curId = pick(pool(), gone);
     renderCard("next");
     updateChips(which === "save" ? "cSave" : "cHide");
-    renderLists();
     if (which === "save") toast(L.toastSaved, true); else toast(L.toastHidden, true);
   }
   function undoGone() {
@@ -1522,7 +1503,6 @@
       car.curId = id; car.stick = id;
       renderCard("prev");
       updateChips();
-      renderLists();
     } else render();
   }
   let toastTimer = 0;
@@ -1899,8 +1879,6 @@
       case "tr-toggle": e.preventDefault(); e.stopPropagation(); ui.orig[id] = el.dataset.v === "orig"; refreshTr(id); break;
       case "flt": toggleFilter(el.dataset.k); break;
       case "flt-reset": setFilter([]); break;
-      case "restore": delete S.saved[id]; delete S.hidden[id]; persist(); renderLists(); updateChips(); if (!curPost()) { car.curId = id; car.stick = id; renderCard("rise"); } break;
-      case "hidden-toggle": ui.hiddenOpen = !ui.hiddenOpen; renderLists(); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;
       case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
       case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
@@ -2477,7 +2455,7 @@
     else if (visible && POSTS.length) {
       if (car.curId && !curPost()) car.curId = pick(pool(), "");
       // when the card on screen is untouched, refresh marks in place: rebuilding it would restart its media and timer
-      if (!hard && car.curId === was && ui.mode === "carousel" && !ui.openId && curPost() && $("#card")) { refreshLikes(); renderLists(); }
+      if (!hard && car.curId === was && ui.mode === "carousel" && !ui.openId && curPost() && $("#card")) { refreshLikes(); }
       else render();
     }
   }

@@ -214,7 +214,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=7/.test(html) && /news\.js\?v=7/.test(html));
+  assert.ok(/news\.css\?v=8/.test(html) && /news\.js\?v=8/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -239,7 +239,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=7/.test(html) && /news\.js\?v=7/.test(html));
+  assert.ok(/news\.css\?v=8/.test(html) && /news\.js\?v=8/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -290,5 +290,13 @@ t("NB-598 papers carousel flank arrows sit inside the main card area at ~30% opa
   const css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
   assert.ok(/\.ps-side\.prev \{ left: calc\(var\(--ps-gut\) \+ 10px\); \}\s*\.ps-side\.next \{ right: calc\(var\(--ps-gut\) \+ 10px\); \}/.test(css), "pulled inward");
   assert.ok(/\.ps-side \{ opacity: \.3;/.test(css) && /\.ps-side:hover:not\(:disabled\), \.ps-side:focus-visible, \.ps-side:active:not\(:disabled\) \{ opacity: 1; \}/.test(css), "70% transparent at rest, full on hover / focus / press");
+});
+t("NB-599 news: an empty status / topic filter shows Built's filter empty-state card with a working 'back to default' reset", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
+  const fn = src.slice(src.indexOf("function emptyHTML"), src.indexOf("function render()"));
+  assert.ok(fn.includes('<div class="flt-empty glass nw-flt-empty"><div class="es-ico">') && fn.includes('class="ghost-btn" data-nw-reset'), "Built card markup + classes, reset button");
+  assert.ok(src.includes(": emptyHTML());") && !src.includes("nw-empty") && !css.includes(".nw-empty"), "the old plain empty box is gone");
+  assert.ok(/data-nw-reset[\s\S]*st\.theme = ""; st\.mark = "";/.test(src), "reset clears topic + status");
+  for (const s of ['emptyH: "고른 조건에 맞는 소식이 없어"', 'emptyReset: "기본 보기로"', 'emptyH: "No stories match this filter"', 'emptyReset: "Back to default view"']) assert.ok(src.includes(s), s);
 });
 console.log("news: " + n + " passed");

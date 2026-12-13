@@ -752,6 +752,7 @@
       ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "담은 논문 내보내기",
       lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "내 장바구니에 담기", lbSaved: (n) => `담았어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
       toastSaved: "담은 논문에 넣었어", toastUnsaved: "담기를 풀었어", toastHidden: "버렸어", toastRestored: "되돌렸어", undo: "되돌리기",
+      feH: "고른 조건에 맞는 논문이 없어", feP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", feBtn: "기본 보기로",
       emUnseenT: "다 봤어! 새로 안 본 논문이 없어", emUnseenP: "새 논문이 올라오면 여기에 먼저 떠. 관심·저장·숨김으로 정리한 논문은 각 필터에서 볼 수 있어.", emLikedT: "아직 관심 표시한 논문이 없어", emLikedP: "공감(하트)을 누르면 여기에 모여.", emFltT: "이 조합에 맞는 논문이 없어", emFltP: "필터를 바꾸거나 풀어 봐.",
       emSavedT: "아직 담은 논문이 없어", emSavedP: "논문에서 담기를 누르면 여기에 모여.", emHiddenT: "버린 논문이 없어", emHiddenP: "버리기를 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
       emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
@@ -791,6 +792,7 @@
       ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
       lbT: (n) => `Shared reading list · ${n} paper${n === 1 ? "" : "s"}`, lbSave: "Save all to my list", lbSaved: (n) => `Saved (${n})`, lbAll: "Show all papers", lbL: "Shared reading list",
       toastSaved: "Saved for later", toastUnsaved: "Removed from saved", toastHidden: "Dismissed", toastRestored: "Restored", undo: "Undo",
+      feH: "No papers match this filter", feP: "Turn other statuses on or off in the filter below, or go back to the default view.", feBtn: "Back to default view",
       emUnseenT: "All caught up", emUnseenP: "New papers land here first. The ones you liked, saved or hid live under their own filters.", emLikedT: "No liked papers yet", emLikedP: "Tap Like on a paper and it shows up here.", emFltT: "No papers match this mix", emFltP: "Change or clear the filters.",
       emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No dismissed papers", emHiddenP: "Papers you dismiss pile up here. You can restore them any time.",
       emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
@@ -957,19 +959,15 @@
       ${actsHTML(p.id, "in-card")}
     </article>`;
   }
+  // NB-599: every empty list (a status bucket, a topic, or both) uses Built's filter empty-state card: same markup + classes (.flt-empty.glass, .es-ico, .ghost-btn in app.css)
+  const ES_CHECK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function emptyHTML() {
     const t = T(), rows = st.rows || [], f = st.flt, c = fCounts(rows.filter((r) => matchGroup(r, st.grp)), mk);
-    let ic = IC.doc, h = t.none, p = "", btns = "";
-    const btn = (a, v, l, cls) => `<button type="button" class="pp-btn${cls ? " " + cls : ""}" data-pp="${a}"${v ? ` data-v="${v}"` : ""}>${esc(l)}</button>`;
-    if (f.length) {
-      // a status filter with nothing in it: say what the bucket is, and offer the way out (other topics that do have papers, or all papers)
-      const E = { unseen: [IC.check, t.emUnseenT, t.emUnseenP], liked: [IC.heart, t.emLikedT, t.emLikedP], saved: [IC.bm, t.emSavedT, t.emSavedP], hidden: [IC.x, t.emHiddenT, t.emHiddenP] };
-      [ic, h, p] = f.length === 1 ? E[f[0]] : [IC.doc, t.emFltT, t.emFltP];
-      const elsewhere = st.grp && rows.some((r) => fMatch(r.id, mk, f));
-      btns = (elsewhere ? btn("grp", "all", t.allTopics) : "") + btn("flt", "", t.fltAll, elsewhere ? "ghost" : "");
-    } else if (c.hidden) { ic = IC.x; h = t.emAllHiddenT; p = t.emAllHiddenP; btns = btn("flt", "hidden", t.viewHidden(c.hidden)) + (st.grp ? btn("grp", "all", t.allTopics, "ghost") : ""); }
-    else btns = st.grp ? btn("grp", "all", t.allTopics) : "";
-    return `<div class="pp-empty pp-empty-box glass"><span class="pp-em-ic" aria-hidden="true">${ic}</span><h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ""}${btns ? `<div class="pp-em-btns">${btns}</div>` : ""}</div>`;
+    // the default view hid everything the user dismissed: offer that bucket next to the reset
+    const allHidden = !f.length && !st.list && c.hidden;
+    const extra = allHidden ? '<button type="button" class="ghost-btn" data-pp="flt" data-v="hidden">' + esc(t.viewHidden(c.hidden)) + '</button>' : "";
+    const reset = st.list ? "" : '<button type="button" class="ghost-btn' + (extra ? " fe-alt" : "") + '" data-pp="default">' + esc(t.feBtn) + '</button>';
+    return '<div class="flt-empty glass pp-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(allHidden ? t.emAllHiddenT : t.feH) + '</h3><p>' + esc(allHidden ? t.emAllHiddenP : t.feP) + '</p>' + (extra || reset ? '<div class="fe-btns">' + extra + reset + '</div>' : "") + '</div>';
   }
   const ubBtn = (v, ic, label, cls) => `<button type="button" class="pp-ubtn${cls ? " " + cls : ""}" data-pp="${v === "save" ? "lsave" : v === "exit" ? "lexit" : "ucopy"}" data-v="${v}" data-l="${esc(label)}">${ic}<span>${esc(label)}</span></button>`;
   // Saved view: share the reading list as a link, or copy it as BibTeX / Markdown
@@ -3146,6 +3144,7 @@
       else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
+      else if (a === "default") { st.grp = ""; setFilter([]); }
       else if (a === "flt") { setFilter(el.dataset.v ? [el.dataset.v] : []); }
       else if (a === "ucopy") { copyList(el.dataset.v, el); }
       else if (a === "lsave") { saveAllShared(el); }

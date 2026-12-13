@@ -259,7 +259,7 @@
       slides: "슬라이드 이동", prevSlide: "이전 슬라이드", nextSlide: "다음 슬라이드",
       tLike: "관심", tSave: "담기", tHide: "노관심", triage: "바로 분류", hideToast: "노관심 처리했어", undoT: "되돌리기",
       secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
-      empty: "조건에 맞는 소식이 없어.", emptyReset: "필터 초기화",
+      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       why: "왜 중요해", orig: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
@@ -289,7 +289,7 @@
       slides: "Jump to a slide", prevSlide: "Previous slide", nextSlide: "Next slide",
       tLike: "Like", tSave: "Save", tHide: "Hide", triage: "Quick actions", hideToast: "Hidden", undoT: "Undo",
       secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
-      empty: "No stories match.", emptyReset: "Reset filters",
+      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyReset: "Back to default view",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       why: "Why it matters", orig: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
@@ -643,6 +643,12 @@
       '<div class="nw-arrows"><button type="button" class="nw-play" id="nwPlay" data-nw-play></button><button type="button" class="nw-ib" data-nw-arrow="-1" aria-label="' + esc(t.prevSlide) + '">' + IC.prev + '</button><button type="button" class="nw-ib" data-nw-arrow="1" aria-label="' + esc(t.nextSlide) + '">' + IC.next + "</button></div></div>" +
       '<div class="nw-stage" id="nwStage"><div class="nw-prog" id="nwProg" aria-hidden="true"><i></i></div><div class="nw-track" id="nwTrack">' + slides + "</div></div></section>";
   }
+  // NB-599: an empty bucket / topic shows Built's filter empty-state card (same markup + classes as .flt-empty on /: .es-ico check circle, heading, hint, "back to default" pill)
+  var ES_CHECK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function emptyHTML() {
+    var t = T();
+    return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(t.emptyP) + '</p><button type="button" class="ghost-btn" data-nw-reset>' + esc(t.emptyReset) + "</button></div>";
+  }
   function render() {
     if (!api) return;
     var view = $("#view"); if (!view) return;
@@ -656,7 +662,7 @@
     st.tiers = heatTiers(pool);
     if (st.slide >= st.slides.length) st.slide = Math.max(0, st.slides.length - 1);
     view.innerHTML = (st.slides.length ? carouselHTML()
-      : '<div class="nw-empty glass"><p>' + esc(T().empty) + '</p><button type="button" data-nw-reset>' + esc(T().emptyReset) + "</button></div>");
+      : emptyHTML());
     paintDock();
     layout();
     if (st.openId && !$("#nwModal")) openDetail(st.openId, true);

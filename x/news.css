@@ -99,9 +99,9 @@ html.nw-lock, html.nw-lock body { overflow: hidden; }
 .nw-tile.sz-s .nw-src b { font-size: 13px; }
 .nw-tile.sz-s .nw-mt { font-size: 12px; }
 
-.nw-empty { max-width: 520px; margin: 24px auto; padding: 28px; text-align: center; border-radius: var(--r-lg); }
-.nw-empty p { color: var(--ink2); font-size: 17px; margin: 0 0 14px; }
-.nw-empty button { min-height: 42px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .06); color: var(--ink); font: 700 15px/1 var(--f-sans); cursor: pointer; }
+/* NB-599: the empty state is Built's .flt-empty card (app.css); only the room around it is News-specific */
+.nw-flt-empty { margin-top: clamp(16px, 6vh, 56px); }
+.flt-empty .fe-btns, .nw-flt-empty .fe-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
 /* ---------- detail modal ---------- */
 .nw-modal, .nw-search { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; opacity: 0; transition: opacity .2s; }
