@@ -1,9 +1,10 @@
-/* open-pick: brand section switcher (Built / Papers / News), shared by /, /built/, /papers/ and /news/.
+/* open-pick: brand section switcher (Built / Papers / News / 통합·All), shared by /, /built/, /papers/, /news/ and /all/.
  *
  * Markup lives in each page's header:  <div class="brand brand-sw" id="brandSw" data-section="x|built|papers|news"> ... <button id="brandSwBtn"> ...
  * This script turns the section pill into a dropdown (role="menu") with the sections the visitor may see:
  *   Built (the X builds feed, also data-section="x" on /) and Papers are public. News is a preview section (flag "newsFeed"):
- *   it is listed only while Flags.on("newsFeed") (admin + master switch + flag) and carries a Preview tag.
+ *   it is listed only while Flags.on("newsFeed") (admin + master switch + flag) and carries a Preview tag. The unified view /all/ (flag "unifiedFeed",
+ *   label 통합 in Korean, All in English) works the same way.
  * The language comes from <html lang> (every page already keeps it in sync with the KO/EN toggle), so the menu follows it live.
  * Pure helpers (SECTIONS, items) work in node for the unit tests; the DOM part runs only in a browser. */
 (function (root, factory) {
@@ -15,7 +16,11 @@
     { id: "built", href: "/", label: "Built", ko: "AI로 진짜 만든 것", en: "What people built with AI" },
     { id: "papers", href: "/papers/", label: "Papers", ko: "에이전틱 AI 논문", en: "Agentic AI papers" },
     { id: "news", href: "/news/", label: "News", ko: "AI 소식·발표·의견", en: "AI news, launches & takes", flag: "newsFeed", preview: true },
+    // NB-603: the unified stream (News + Built + Papers). Its label follows the language: 통합 / All
+    { id: "all", href: "/all/", label: "All", label_ko: "통합", label_en: "All", ko: "News·Built·Papers 한 번에", en: "News, Built & Papers together", flag: "unifiedFeed", preview: true },
   ];
+  // the pill / menu label of a section in a language (only "all" differs between KO and EN)
+  function labelOf(s, L) { return (s && (L === "en" ? s.label_en : s.label_ko)) || (s && s.label) || ""; }
   // "x" is the old id of the Builds section (data-section="x" on /)
   function normId(id) { return id === "x" ? "built" : id; }
   var UI = {
@@ -28,10 +33,10 @@
     var L = langOf(lang), on = typeof flagOn === "function" ? flagOn : function () { return false; };
     active = normId(active);
     return SECTIONS.filter(function (s) { return !s.flag || on(s.flag) === true; }).map(function (s) {
-      return { id: s.id, href: s.href, label: s.label, sub: s[L], active: s.id === active, preview: !!s.preview, previewLabel: s.preview ? UI[L].preview : "" };
+      return { id: s.id, href: s.href, label: labelOf(s, L), sub: s[L], active: s.id === active, preview: !!s.preview, previewLabel: s.preview ? UI[L].preview : "" };
     });
   }
-  var api = { SECTIONS: SECTIONS, UI: UI, items: items, normId: normId };
+  var api = { SECTIONS: SECTIONS, UI: UI, items: items, normId: normId, labelOf: labelOf };
   if (!root || !root.document) return api;
 
   var doc = root.document, box, btn, menu, active = "built", isOpen = false;
@@ -42,8 +47,9 @@
 
   function labels() {
     var L = lang(), s = secOf(active), t = btn.querySelector(".bx-t");
-    if (t) t.textContent = s.label;
-    btn.setAttribute("aria-label", UI[L].aria + ": " + s.label);
+    var lb = labelOf(s, L);
+    if (t && t.textContent !== lb) t.textContent = lb;
+    btn.setAttribute("aria-label", UI[L].aria + ": " + lb);
     var h = box.querySelector(".brand-home"); if (h) h.setAttribute("aria-label", UI[L].home);
     if (menu) menu.setAttribute("aria-label", UI[L].menu);
   }

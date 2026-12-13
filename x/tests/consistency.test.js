@@ -132,8 +132,20 @@ t("papers footer: the same site-foot (coffee / privacy / terms) as Built and New
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 59, "app.js": 66, "make.css": 5, "sync-ui.js": 2, "papers.css": 43, "papers.js": 43, "news.css": 10, "news.js": 10 };
-  const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js"] };
+  const want = { "app.css": 59, "app.js": 66, "make.css": 5, "sync-ui.js": 2, "papers.css": 43, "papers.js": 43, "news.css": 10, "news.js": 10, "flags.js": 8, "nav-switch.js": 5, "all.css": 1, "all.js": 1 };
+  const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js", "flags.js", "nav-switch.js"], "all/index.html": ["app.css", "make.css", "sync-ui.js", "news.js", "flags.js", "nav-switch.js", "all.css", "all.js"] };
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) pages[f].push("flags.js", "nav-switch.js");
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }
+});
+t("unified view (/all/): the same vocabulary, empty state, toast lengths, number format, footer and dock tips as the three sections", () => {
+  const A = require("../all.js"), ALL = rd("all.js"), html = rd("all", "index.html");
+  assert.strictEqual(A.UNDO_MS, 4000); assert.strictEqual(A.TOAST_MS, 2400);
+  for (const [k, ko, en] of [["like", "관심", "Like"], ["save", "북마크", "Save"], ["hide", "숨김", "Hide"], ["share", "공유", "Share"]]) assert.ok(A.I18N.ko[k] === ko && A.I18N.en[k] === en, k);
+  const a = APP.indexOf("  const exact ="), b = APP.indexOf("  const hf ="), F = new Function(APP.slice(a, b) + "; return { fmtCompact };")();
+  for (const v of [0, 999, 1000, 1050, 15300, 88357, 999950, 1250000, 999950000, 1230000000, null, "88357"]) assert.strictEqual(A.fmtCompact(v), F.fmtCompact(v), "same K/M/B as Built: " + v);
+  assert.ok(ALL.includes('class="flt-empty glass') && /기본 보기로/.test(A.I18N.ko.reset) && A.I18N.en.reset === "Back to default");
+  assert.ok(/<\/main>\s*<footer class="site-foot" id="siteFoot">/.test(html) && html.includes('href="/privacy/"') && html.includes('href="/terms/"') && html.includes("buymeacoffee.com/chansung"));
+  assert.ok(ALL.includes('id="allDockTip"') || ALL.includes('"allDockTip"'));
+  assert.ok((ALL.match(/data-tip="/g) || []).length >= 3, "dock buttons carry tooltips");
 });
 console.log("consistency: " + n + " passed");
