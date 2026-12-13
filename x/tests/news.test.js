@@ -157,4 +157,66 @@ t("news page wiring: preview-gated shell + carousel assets, make.js left out", (
   assert.ok(/if \(WALL\) return WALL\.render\(\)/.test(app));
   for (const f of ["index.html", "built/index.html", "papers/index.html"]) assert.ok(!/news\.(js|css)/.test(fs.readFileSync(path.join(__dirname, "..", f), "utf8")), f + " untouched by the wall");
 });
+
+// ---- NB-598: auto-advance + one-tap triage ----
+t("slideDuration: 8 s for a solo slide, 12 s for 2-4 tiles", () => {
+  assert.strictEqual(N.slideDuration(1), 8000); assert.strictEqual(N.slideDuration(0), 8000);
+  for (const k of [2, 3, 4]) assert.strictEqual(N.slideDuration(k), 12000);
+});
+t("autoPauseReason: running only when nothing holds it; a single slide never auto-advances", () => {
+  const base = { slides: 3 };
+  assert.strictEqual(N.autoPauseReason(base), "");
+  for (const k of ["user", "hover", "modal", "search", "blocked", "hidden"]) assert.strictEqual(N.autoPauseReason({ slides: 3, [k]: true }), k, k);
+  assert.strictEqual(N.autoPauseReason({ slides: 1 }), "single");
+  assert.strictEqual(N.autoPauseReason({ slides: 0 }), "single");
+  assert.strictEqual(N.autoPauseReason({ slides: 1, user: true }), "single");
+  assert.strictEqual(N.autoPauseReason({ slides: 3, user: true, hover: true }), "user");
+});
+t("autoTick: accumulates, clamps long gaps, advances at the duration and restarts", () => {
+  let e = 0, adv = 0;
+  for (let i = 0; i < 100; i++) { const r = N.autoTick(e, 16.7, 8000); e = r.elapsed; if (r.advance) adv++; }
+  assert.strictEqual(adv, 0); assert.ok(Math.abs(e - 1670) < 1e-6);
+  assert.strictEqual(N.autoTick(0, 60000, 8000).elapsed, 250, "a throttled tab cannot skip slides");
+  assert.deepStrictEqual(N.autoTick(7900, 200, 8000), { elapsed: 0, advance: true });
+  assert.deepStrictEqual(N.autoTick(0, -5, 8000), { elapsed: 0, advance: false });
+  let ticks = 0, el = 0; for (; ticks < 5000; ticks++) { const r = N.autoTick(el, 250, 12000); el = r.elapsed; if (r.advance) break; }
+  assert.strictEqual((ticks + 1) * 250, 12000);
+});
+t("toggleMark: like / save / hide flip independently and undo restores", () => {
+  const S = { liked: {}, saved: {}, hidden: {}, seen: {} };
+  assert.strictEqual(N.toggleMark(S, "liked", "a", 5), true); assert.strictEqual(S.liked.a, 5);
+  assert.strictEqual(N.toggleMark(S, "saved", "a", 6), true);
+  assert.deepStrictEqual(N.markOf(S, { id: "a" }), { liked: true, saved: true, hidden: false });
+  assert.strictEqual(N.toggleMark(S, "liked", "a"), false); assert.ok(!("a" in S.liked) && S.saved.a);
+  assert.strictEqual(N.toggleMark(S, "hidden", "a", 7), true); assert.strictEqual(N.toggleMark(S, "hidden", "a"), false); assert.deepStrictEqual(S.hidden, {});
+  const bare = {}; assert.strictEqual(N.toggleMark(bare, "saved", "z"), true); assert.ok(bare.saved.z);
+});
+t("hide / undo: the tile leaves the default view and the counts move, then come back", () => {
+  const S = { liked: {}, saved: {}, hidden: {} }, f = { theme: "", mark: "" };
+  const c0 = N.markCounts(FEED, S); assert.deepStrictEqual(c0, { all: 13, unseen: 13, liked: 0, saved: 0, hidden: 0 });
+  assert.ok(N.stillMatches(FEED[0], f, S));
+  N.toggleMark(S, "liked", FEED[0].id); N.toggleMark(S, "saved", FEED[0].id); N.toggleMark(S, "saved", FEED[1].id);
+  const c1 = N.markCounts(FEED, S); assert.strictEqual(c1.liked, 1); assert.strictEqual(c1.saved, 2); assert.strictEqual(c1.unseen, 11); assert.strictEqual(c1.all, 13);
+  assert.ok(N.stillMatches(FEED[0], f, S) && !N.stillMatches(FEED[0], { theme: "", mark: "unseen" }, S), "liked leaves the unseen view");
+  N.toggleMark(S, "hidden", FEED[2].id);
+  const c2 = N.markCounts(FEED, S); assert.strictEqual(c2.hidden, 1); assert.strictEqual(c2.all, 12);
+  assert.ok(!N.stillMatches(FEED[2], f, S), "hidden leaves the default view");
+  assert.ok(N.stillMatches(FEED[2], { theme: "", mark: "hidden" }, S));
+  assert.strictEqual(N.filterPosts(FEED, f, S).length, 12);
+  N.toggleMark(S, "hidden", FEED[2].id); // undo
+  assert.deepStrictEqual(N.markCounts(FEED, S).hidden, 0); assert.strictEqual(N.filterPosts(FEED, f, S).length, 13);
+});
+t("a hidden tile does not rank: packing after a hide drops exactly that post", () => {
+  const S = { hidden: { [FEED[0].id]: 1 } };
+  const left = N.filterPosts(FEED, { theme: "", mark: "" }, S); const slides = N.packSlides(left, { sort: "hot" });
+  assert.strictEqual(slides.reduce((a, s) => a + s.posts.length, 0), 12);
+  assert.ok(!slides.some((s) => s.posts.some((p) => p.id === FEED[0].id)));
+});
+t("news page wiring: assets are v3, news code carries the triage + auto-advance hooks", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
+  assert.ok(/news\.css\?v=3/.test(html) && /news\.js\?v=3/.test(html));
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
+  for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
+  assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
+});
 console.log("news: " + n + " passed");

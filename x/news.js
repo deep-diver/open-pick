@@ -169,7 +169,46 @@
     }).filter(Boolean).sort(function (a, b) { return b.s - a.s || traction(b.p) - traction(a.p); }).map(function (x) { return x.p; });
   }
 
-  var core = { THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
+  // ---- auto-advance + one-tap triage (NB-598) ----
+  var DUR_SOLO = 8000, DUR_MULTI = 12000;
+  function slideDuration(n) { return n <= 1 ? DUR_SOLO : DUR_MULTI; }
+  // why the auto-advance timer is not running ("" = running); one slide never auto-advances
+  function autoPauseReason(f) {
+    f = f || {};
+    if ((f.slides || 0) <= 1) return "single";
+    if (f.user) return "user";
+    if (f.modal) return "modal";
+    if (f.search) return "search";
+    if (f.blocked) return "blocked";
+    if (f.hover) return "hover";
+    if (f.hidden) return "hidden";
+    return "";
+  }
+  // advance the slide timer by dt (a long gap, e.g. a throttled tab, counts for at most 250 ms)
+  function autoTick(elapsed, dt, dur) {
+    var e = (elapsed || 0) + Math.max(0, Math.min(dt || 0, 250));
+    return e >= dur ? { elapsed: 0, advance: true } : { elapsed: e, advance: false };
+  }
+  // flips one mark (liked / saved / hidden) for a post; returns whether it is on now
+  function toggleMark(S, kind, id, now) {
+    S[kind] = S[kind] || {};
+    var on = !S[kind][id];
+    if (on) S[kind][id] = now || Date.now(); else delete S[kind][id];
+    return on;
+  }
+  function markCounts(list, S) {
+    var c = { all: 0, unseen: 0, liked: 0, saved: 0, hidden: 0 };
+    list.forEach(function (p) {
+      var m = markOf(S, p);
+      if (m.hidden) { c.hidden++; return; }
+      c.all++; if (m.liked) c.liked++; if (m.saved) c.saved++; if (!m.liked && !m.saved) c.unseen++;
+    });
+    return c;
+  }
+  // does a post still belong to the current filter view after its marks changed?
+  function stillMatches(p, f, S) { return filterPosts([p], f, S).length > 0; }
+
+  var core = { markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
     traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
     filterPosts: filterPosts, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
   if (typeof document === "undefined" || !root || !root.document) return core;
@@ -183,6 +222,8 @@
       sortL: "정렬", sortHeat: "반응 비례", sortNew: "최신순", markL: "표시", marks: { "": "전체", unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
       hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "여러 주제", count: function (n) { return n + "건"; }, slide: function (i, n) { return i + " / " + n + " 슬라이드"; },
       slides: "슬라이드 이동", prevSlide: "이전 슬라이드", nextSlide: "다음 슬라이드",
+      tLike: "관심", tSave: "담기", tHide: "노관심", triage: "바로 분류", hideToast: "노관심 처리했어", undoT: "되돌리기",
+      secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
       empty: "조건에 맞는 소식이 없어.", emptyReset: "필터 초기화",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       why: "왜 중요해", orig: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
@@ -192,8 +233,10 @@
       guide: {
         wall: "반응이 큰 소식일수록 큰 칸을 차지해. 누르면 원문·영상·요약이 열려",
         nav: "한 슬라이드에 같은 주제 1~4건. 점·화살표·스와이프·←/→ 로 넘겨",
+        auto: "1~4건씩 슬라이드. 자동으로 넘어가고 마우스를 올리면 멈춰. ⏸/▶ 또는 Space, 점·화살표·스와이프로 직접도",
+        triage: "타일에서 바로 관심 · 담기 · 노관심. 원문을 안 열어도 돼",
         themes: "발표 / 연구 / 의견·논쟁 / 업계 동향으로 골라 봐",
-        controls: "반응 비례 ↔ 최신순, 안 본 것·관심·북마크만 보기",
+        controls: "반응 비례 ↔ 최신순, 안 본 것·관심·북마크만 보기. 타일 우하단 ♥ 🔖 ✕ 로 바로 관심·담기·노관심",
         find: "검색은 여기 (키보드 /)",
         sync: "로그인과 프리뷰 설정은 여기. News 표시는 이 기기에 저장돼",
         lang: "한국어 / English 전환"
@@ -204,6 +247,8 @@
       sortL: "Sort", sortHeat: "By traction", sortNew: "Newest", markL: "Show", marks: { "": "All", unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
       hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "Mixed", count: function (n) { return n + (n === 1 ? " story" : " stories"); }, slide: function (i, n) { return "Slide " + i + " of " + n; },
       slides: "Jump to a slide", prevSlide: "Previous slide", nextSlide: "Next slide",
+      tLike: "Like", tSave: "Save", tHide: "Hide", triage: "Quick actions", hideToast: "Hidden", undoT: "Undo",
+      secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
       empty: "No stories match.", emptyReset: "Reset filters",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       why: "Why it matters", orig: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
@@ -213,8 +258,10 @@
       guide: {
         wall: "The more traction, the bigger the tile. Tap one for the post, media and summary",
         nav: "1-4 stories of one topic per slide. Flip with dots, arrows, swipe or ←/→",
+        auto: "1-4 stories per slide. They advance on their own and pause on hover. ⏸/▶ or Space; dots, arrows, swipe work too",
+        triage: "Like, save or hide right on a tile, no need to open it",
         themes: "Pick launches, research, takes or industry",
-        controls: "Traction ↔ newest, or only unseen / liked / saved",
+        controls: "Traction ↔ newest, or only unseen / liked / saved. Tile corner ♥ 🔖 ✕ = like, save, hide in one tap",
         find: "Search lives here (press /)",
         sync: "Sign-in and preview settings. News marks stay on this device",
         lang: "Switch Korean / English"
@@ -224,6 +271,7 @@
 
   var api = null, mounted = false;
   var st = { theme: "", sort: "heat", mark: "", openId: "", pushed: false, lastFocus: null, list: [], slides: [], slide: 0, tiers: {}, raf: 0, gi: 0 };
+  var au = { elapsed: 0, last: 0, raf: 0, user: false, pref: undefined, hover: false, reason: "single" };
   var sr = { open: false, q: "", sel: 0, res: [] };
   var $ = function (s, r) { return (r || document).querySelector(s); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -251,6 +299,7 @@
     share: svg('<path d="M12 15V4M8 8l4-4 4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
     search: svg('<circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4.3-4.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
     play: svg('<path d="M8 5.5v13l11-6.5z"/>'),
+    pause: svg('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'),
     flame: svg('<path d="M12 2.5c.6 3.2 4.8 5.4 4.8 10.2A4.8 4.8 0 0 1 12 17.5a4.8 4.8 0 0 1-4.8-4.8c0-2 1-3.3 2-4.4.2 1.6 1 2.6 2 3-.6-3 .2-6.2.8-8.8z"/>')
   };
 
@@ -271,8 +320,11 @@
     st.theme = THEMES.indexOf(u.theme) >= 0 ? u.theme : "";
     st.sort = u.sort === "new" ? "new" : "heat";
     st.mark = ["", "unseen", "liked", "saved", "hidden"].indexOf(u.mark) >= 0 ? u.mark : "";
+    au.pref = u.autoOff === true ? true : u.autoOff === false ? false : undefined;
+    var rm = false; try { rm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* ignore */ }
+    au.user = au.pref === undefined ? rm : au.pref; // reduced motion starts paused unless the visitor chose otherwise
   }
-  function saveUi() { var s = S(); s.nw = { theme: st.theme, sort: st.sort, mark: st.mark }; api.persist(); }
+  function saveUi() { var s = S(); s.nw = { theme: st.theme, sort: st.sort, mark: st.mark }; if (au.pref !== undefined) s.nw.autoOff = au.pref; api.persist(); }
 
   // ---------- render ----------
   function controlsHTML(all) {
@@ -283,16 +335,18 @@
         return '<button type="button" class="nw-th' + (on ? " on" : "") + '" data-nw-theme="' + esc(th) + '" aria-pressed="' + on + '" style="--tacc:' + THEME_ACC[th] + '"><span class="nw-dot" aria-hidden="true"></span>' + esc(t.themes[th]) + "<i>" + (c[th] || 0) + "</i></button>";
       })).join("");
     var seg = function (label, key, items, cur) {
-      return '<div class="nw-seg" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) { var on = it[0] === cur; return '<button type="button" data-nw-' + key + '="' + it[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(it[1]) + "</button>"; }).join("") + "</div>";
+      return '<div class="nw-seg" role="group" aria-label="' + esc(label) + '">' + items.map(function (it) { var on = it[0] === cur; return '<button type="button" data-nw-' + key + '="' + it[0] + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + esc(it[1]) + (key === "mark" ? cnt(it[0]) : "") + "</button>"; }).join("") + "</div>";
     };
+    var mc = markCounts(all, S());
+    var cnt = function (k) { return "<i>" + (k === "" ? mc.all : mc[k]) + "</i>"; };
     return '<section class="nw-bar" id="nwBar" aria-label="News filters">' +
       '<div class="nw-themes" id="nwThemes" role="group">' + pills + "</div>" +
       '<div class="nw-ctl" id="nwCtl">' + seg(t.sortL, "sort", [["heat", t.sortHeat], ["new", t.sortNew]], st.sort) +
         seg(t.markL, "mark", [["", t.marks[""]], ["unseen", t.marks.unseen], ["liked", t.marks.liked], ["saved", t.marks.saved], ["hidden", t.marks.hidden]], st.mark) + "</div>" +
       "</section>";
   }
-  function tileInner(p, info, sz) {
-    var t = T(), m = metricsOf(p), mk = markOf(S(), p), bg = bgSrc(p);
+  function tileInner(p, info, sz, narrow) {
+    var t = T(), m = metricsOf(p), bg = bgSrc(p);
     var big = sz === "hero" || sz === "xl" || sz === "l";
     var showBg = bg && (info.tier === "hot" || big || (sz === "m" && info.tier !== "quiet"));
     var gist = big || (sz === "m" && info.tier !== "quiet");
@@ -301,14 +355,17 @@
         '<span class="nw-src"><b>@' + esc(p.author_handle || "") + "</b>" + (sz !== "s" ? '<span class="nw-ago">' + esc(ago(p)) + "</span>" : "") + "</span>" +
         (info.tier === "hot" ? '<span class="nw-rank">' + IC.flame + esc(t.rank(info.rank)) + "</span>" : "") +
       "</span>" +
-      '<span class="nw-pill" style="--tacc:' + acc(p) + '">' + esc(themeLabel(p.theme)) + "</span>" +
+      '<span class="nw-tr"><span class="nw-pill" style="--tacc:' + acc(p) + '">' + esc(themeLabel(p.theme)) + "</span>" + (bg && bg.video ? '<span class="nw-vid" title="' + esc(t.video) + '">' + IC.play + "</span>" : "") + "</span>" +
       '<span class="nw-h">' + esc(cf(p, "title")) + "</span>" +
       (gist ? '<span class="nw-g">' + esc(cf(p, "gist")) + "</span>" : "") +
-      '<span class="nw-ft">' +
-        '<span class="nw-ms">' + metricHTML(IC.heart, m.likes) + metricHTML(IC.bm, m.bookmarks) + (big ? metricHTML(IC.rp, m.reposts) : "") + "</span>" +
-        '<span class="nw-flags">' + (bg && bg.video && sz !== "s" ? '<span class="nw-vid" title="' + esc(t.video) + '">' + IC.play + "</span>" : "") + (mk.liked ? '<span class="nw-fl l">' + IC.heart + "</span>" : "") + (mk.saved ? '<span class="nw-fl s">' + IC.bm + "</span>" : "") + "</span>" +
-      "</span>" +
+      '<span class="nw-ft"><span class="nw-ms">' + metricHTML(IC.heart, m.likes) + metricHTML(IC.bm, m.bookmarks) + (big && !narrow ? metricHTML(IC.rp, m.reposts) : "") + "</span></span>" +
       '<span class="nw-heatbar" aria-hidden="true"><i style="width:' + Math.max(4, Math.round(info.share * 100)) + '%"></i></span>';
+  }
+  // the one-tap pill on every tile: like, save, hide (never opens the story)
+  function actsHTML(p) {
+    var t = T(), mk = markOf(S(), p);
+    var b = function (kind, cls, icon, label, on) { return '<button type="button" class="nw-a ' + cls + (on ? " on" : "") + '" data-nw-act="' + kind + '" data-nw-pid="' + p.id + '" aria-pressed="' + on + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon + "</button>"; };
+    return '<span class="nw-acts3" role="group" aria-label="' + esc(t.triage) + '">' + b("liked", "l", IC.heart, t.tLike, mk.liked) + b("saved", "s", IC.bm, t.tSave, mk.saved) + b("hidden", "h", IC.x, mk.hidden ? t.unhide : t.tHide, mk.hidden) + "</span>";
   }
   function slideAcc(sl) { return sl.mixed || !sl.theme ? "#a0a6ba" : THEME_ACC[sl.theme] || "#a0a6ba"; }
   function slideName(sl) { return sl.mixed ? T().mixed : themeLabel(sl.theme); }
@@ -322,13 +379,14 @@
     return '<section class="nw-car" id="nwCar" aria-roledescription="carousel" aria-label="News">' +
       '<div class="nw-nav" id="nwNav"><div class="nw-nh"><span class="nw-badge" id="nwBadge"></span><span class="nw-cnt2" id="nwCnt2" aria-live="polite"></span></div>' +
       '<div class="nw-dots" id="nwDots" role="group" aria-label="' + esc(t.slides) + '">' + dots + "</div>" +
-      '<div class="nw-arrows"><button type="button" class="nw-ib" data-nw-arrow="-1" aria-label="' + esc(t.prevSlide) + '">' + IC.prev + '</button><button type="button" class="nw-ib" data-nw-arrow="1" aria-label="' + esc(t.nextSlide) + '">' + IC.next + "</button></div></div>" +
-      '<div class="nw-stage" id="nwStage"><div class="nw-track" id="nwTrack">' + slides + "</div></div></section>";
+      '<div class="nw-arrows"><button type="button" class="nw-play" id="nwPlay" data-nw-play></button><button type="button" class="nw-ib" data-nw-arrow="-1" aria-label="' + esc(t.prevSlide) + '">' + IC.prev + '</button><button type="button" class="nw-ib" data-nw-arrow="1" aria-label="' + esc(t.nextSlide) + '">' + IC.next + "</button></div></div>" +
+      '<div class="nw-stage" id="nwStage"><div class="nw-prog" id="nwProg" aria-hidden="true"><i></i></div><div class="nw-track" id="nwTrack">' + slides + "</div></div></section>";
   }
   function render() {
     if (!api) return;
     var view = $("#view"); if (!view) return;
     document.body.classList.add("nw-on");
+    au.hover = false;
     var all = posts();
     var pool = all.filter(function (p) { return !(S().hidden || {})[p.id] || st.mark === "hidden"; });
     var vis = filterPosts(all, { theme: st.theme, mark: st.mark }, S());
@@ -358,7 +416,8 @@
         var q = rects[i], x = Math.round(q.x * (W + G)), y = Math.round(q.y * (H + G)), w = Math.round((q.x + q.w) * (W + G)) - x - G, h = Math.round((q.y + q.h) * (H + G)) - y - G;
         var ti = st.tiers[p.id] || { rank: 0, tier: "quiet", heat: 0 }, inf = { rank: ti.rank, tier: ti.tier, heat: ti.heat, share: traction(p) / maxT };
         var sz = sl.mega && sl.posts.length === 1 && w >= 600 && h >= 420 ? "hero" : sizeClass(w, h);
-        html += '<button type="button" class="nw-tile t-' + inf.tier + " sz-" + sz + '" data-nw-id="' + p.id + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;--heat:" + inf.heat.toFixed(3) + ";--tacc:" + acc(p) + '" aria-label="' + esc("@" + p.author_handle + " · " + cf(p, "title")) + '">' + tileInner(p, inf, sz) + "</button>";
+        var narrow = w < 300;
+        html += '<div class="nw-tile t-' + inf.tier + " sz-" + sz + (narrow ? " nw-ar" : " nw-ac") + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;--heat:" + inf.heat.toFixed(3) + ";--tacc:" + acc(p) + '"><button type="button" class="nw-main" data-nw-id="' + p.id + '" aria-label="' + esc("@" + p.author_handle + " · " + cf(p, "title")) + '">' + tileInner(p, inf, sz, narrow) + "</button>" + actsHTML(p) + "</div>";
       });
       els[si].innerHTML = html;
     });
@@ -368,7 +427,13 @@
   // never clip: drop the gist, then headline lines, then step the headline down until every tile's content fits
   function fitTiles(root) {
     root.querySelectorAll(".nw-tile").forEach(function (el) {
-      var fits = function () { return el.scrollHeight <= el.clientHeight + 1; };
+      var main = el.querySelector(".nw-main"), ft = el.querySelector(".nw-ft");
+      var fits = function () {
+        if (el.scrollHeight > el.clientHeight + 1) return false;
+        if (!main || !ft) return true;
+        var cs = getComputedStyle(main), ts = getComputedStyle(el);
+        return ft.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(ts.paddingBottom) || 0) - (parseFloat(getComputedStyle(ft).marginBottom) || 0) + 1;
+      };
       if (fits()) return;
       var g = el.querySelector(".nw-g"), h = el.querySelector(".nw-h"), ago_ = el.querySelector(".nw-ago");
       if (g) { var gl = parseInt(getComputedStyle(g).webkitLineClamp, 10) || 2; while (!fits() && gl > 1) { gl--; g.style.webkitLineClamp = gl; } if (!fits()) g.remove(); }
@@ -379,6 +444,41 @@
     });
   }
   function relayoutSoon() { if (st.raf) return; st.raf = requestAnimationFrame(function () { st.raf = 0; layout(); }); }
+
+
+  // ---------- auto-advance ----------
+  function curDur() { var sl = st.slides[st.slide]; return slideDuration(sl ? sl.posts.length : 0); }
+  function paintProg() {
+    var pr = $("#nwProg"); if (!pr) return;
+    var one = st.slides.length <= 1;
+    pr.hidden = one;
+    var i = pr.firstElementChild; if (i) i.style.transform = "scaleX(" + Math.min(1, au.elapsed / curDur()).toFixed(4) + ")";
+    pr.classList.toggle("hold", !!au.reason);
+  }
+  function paintPlay() {
+    var b = $("#nwPlay"); if (!b) return;
+    var t = T(), one = st.slides.length <= 1;
+    b.hidden = one;
+    b.classList.toggle("paused", au.user);
+    b.setAttribute("aria-pressed", String(!au.user));
+    var tip = au.user ? t.autoPlay : t.autoPause;
+    b.title = tip; b.setAttribute("aria-label", tip);
+    b.innerHTML = (au.user ? IC.play : IC.pause) + "<span>" + esc(au.user ? t.paused : t.secs(curDur() / 1000)) + "</span>";
+  }
+  function toggleAuto() {
+    if (st.slides.length <= 1) return;
+    au.user = !au.user; au.pref = au.user; saveUi();
+    paintPlay(); paintProg();
+  }
+  function autoFlags() { return { slides: st.slides.length, user: au.user, hover: au.hover, modal: !!st.openId, search: sr.open, blocked: !!(api && api.blocked && api.blocked()), hidden: document.hidden }; }
+  function autoLoop(ts) {
+    au.raf = requestAnimationFrame(autoLoop);
+    var dt = au.last ? ts - au.last : 0; au.last = ts;
+    if (!api || !st.slides.length) return;
+    var reason = autoPauseReason(autoFlags());
+    if (!reason) { var r = autoTick(au.elapsed, dt, curDur()); au.elapsed = r.elapsed; if (r.advance) { setSlide(st.slide + 1); return; } }
+    if (reason !== au.reason) { au.reason = reason; paintProg(); } else paintProg();
+  }
 
   // ---------- carousel ----------
   function paintNav(instant) {
@@ -393,11 +493,13 @@
     var badge = $("#nwBadge"); if (badge && sl) { badge.style.setProperty("--tacc", slideAcc(sl)); badge.textContent = slideLabel(sl); }
     var c = $("#nwCnt2"); if (c) c.textContent = (i + 1) + " / " + n;
     document.querySelectorAll("#nwNav [data-nw-arrow]").forEach(function (b) { b.disabled = n < 2; });
+    paintPlay(); paintProg();
     var on = $("#nwDots .nw-dotb.on"); if (on && on.scrollIntoView && $("#nwDots").scrollWidth > $("#nwDots").clientWidth + 1) { var d = $("#nwDots"); d.scrollLeft = on.offsetLeft - (d.clientWidth - on.offsetWidth) / 2; }
   }
   function setSlide(i, instant) {
     var n = st.slides.length; if (!n) return;
     st.slide = ((i % n) + n) % n;
+    au.elapsed = 0; // any slide change (arrows, dots, swipe, keys, auto) restarts the timer
     paintNav(!!instant);
   }
   function slideOf(id) { for (var i = 0; i < st.slides.length; i++) for (var j = 0; j < st.slides[i].posts.length; j++) if (st.slides[i].posts[j].id === id) return i; return -1; }
@@ -579,9 +681,45 @@
     }).join("");
   }
 
+
+  // ---------- one-tap triage on tiles ----------
+  var toastT = 0;
+  function showUndo(id) {
+    var el = $("#nwToast");
+    if (!el) { el = document.createElement("div"); el.id = "nwToast"; el.className = "nw-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", function (e) { if (e.target.closest("[data-nw-undo]")) undoHide(el.getAttribute("data-id")); }); }
+    var t = T();
+    el.setAttribute("data-id", id);
+    el.innerHTML = '<span class="nw-tx">' + IC.x + "</span><span>" + esc(t.hideToast) + "</span><button type=\"button\" data-nw-undo>" + esc(t.undoT) + "</button>";
+    el.hidden = false; el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
+    clearTimeout(toastT); toastT = setTimeout(hideUndo, 4000);
+  }
+  function hideUndo() { var el = $("#nwToast"); if (el) el.hidden = true; }
+  function undoHide(id) {
+    var s = S(); if (s.hidden && s.hidden[id]) { delete s.hidden[id]; api.persist(); }
+    clearTimeout(toastT); hideUndo();
+    render();
+  }
+  function refreshBar() { var bar = $("#nwBar"); if (bar) { var d = document.createElement("div"); d.innerHTML = controlsHTML(posts()); bar.replaceWith(d.firstElementChild); } }
+  function onAct(btn) {
+    var kind = btn.getAttribute("data-nw-act"), id = btn.getAttribute("data-nw-pid"), p = byId(id); if (!p) return;
+    var on = toggleMark(S(), kind, id, Date.now()); api.persist();
+    if (kind === "hidden" && on) showUndo(id);
+    var leaves = !stillMatches(p, { theme: st.theme, mark: st.mark }, S());
+    var tile = btn.closest(".nw-tile");
+    if (leaves && tile) { tile.classList.add("nw-out"); refreshBar(); setTimeout(function () { render(); }, 240); return; }
+    if (leaves) { render(); return; }
+    btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on));
+    btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop");
+    refreshBar();
+  }
+
   // ---------- events ----------
   function onViewClick(e) {
     if (sw.swiped) { sw.swiped = false; return; }
+    var act = e.target.closest("[data-nw-act]");
+    if (act) { e.stopPropagation(); e.preventDefault(); return onAct(act); }
+    var pl = e.target.closest("[data-nw-play]");
+    if (pl) return toggleAuto();
     var tile = e.target.closest("[data-nw-id]");
     if (tile) return openDetail(tile.getAttribute("data-nw-id"));
     var go = e.target.closest("[data-nw-go],[data-nw-arrow]");
@@ -593,7 +731,7 @@
     else if (b.hasAttribute("data-nw-mark")) st.mark = b.getAttribute("data-nw-mark");
     else { st.theme = ""; st.mark = ""; }
     saveUi();
-    st.slide = 0;
+    st.slide = 0; au.elapsed = 0;
     render();
     var again = b.hasAttribute("data-nw-theme") ? '[data-nw-theme="' + st.theme + '"]' : b.hasAttribute("data-nw-sort") ? '[data-nw-sort="' + st.sort + '"]' : b.hasAttribute("data-nw-mark") ? '#nwCtl [data-nw-mark="' + st.mark + '"]' : null;
     var f = again && $(again); if (f) f.focus({ preventScroll: true });
@@ -624,6 +762,7 @@
     }
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && st.slides.length > 1) { e.preventDefault(); setSlide(st.slide + (e.key === "ArrowRight" ? 1 : -1)); return; }
+    if (e.key === " " && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest("button, a, summary, video, [role=button]")) && st.slides.length > 1) { e.preventDefault(); toggleAuto(); return; }
     if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openSearch(); }
   }
   function readHash() {
@@ -640,9 +779,12 @@
   function guideSpecs(o) {
     var G = T().guide, mk = o.mk, bx = o.bx, one = o.one;
     var tiles = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-tile")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 70 && r.height < innerHeight * 0.7; });
+    var pillIn = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-acts3")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 70 && r.bottom <= innerHeight - 40; })[0] || null;
     var s = {
       wall: mk("wall", [bx(tiles[0] || null, "y", 6)], G.wall, { sides: ["inside", "right", "below"], mw: 320 }),
       nav: mk("nav", [bx(one("#nwNav"), "m", 6)], G.nav, { sides: ["below", "above"], mw: 320 }),
+      auto: mk("auto", [bx(one("#nwPlay"), "y", 5)], G.auto, { sides: ["above", "below", "left"], mw: 300 }),
+      triage: mk("triage", [bx(pillIn, "p", 5)], G.triage, { sides: ["above", "left", "inside"], mw: 300 }),
       themes: mk("themes", [bx(one("#nwThemes"), "p", 6)], G.themes, { sides: ["below", "above"], mw: 300 }),
       controls: mk("controls", [bx(one("#nwCtl"), "m", 6)], G.controls, { sides: ["below", "above", "left"], mw: 300 }),
       find: mk("find", [bx(one("#nwFind"), "y", 6)], G.find, { sides: ["below", "right", "left"], mw: 240 }),
@@ -651,7 +793,7 @@
     };
     if (!o.mobile && innerWidth < 1000) { s.find.sides = ["right", "below"]; s.themes.sides = ["below"]; s.wall.sides = ["inside", "below"]; s.nav.sides = ["below"]; }
     // Fold-width screens get fewer notes so nothing covers a target
-    var order = o.mobile ? ["nav", "wall", "themes", "controls", "find", "sync", "lang"] : innerWidth < 1000 ? ["find", "themes", "nav", "wall"] : ["sync", "lang", "find", "themes", "controls", "nav", "wall"];
+    var order = o.mobile ? ["auto", "triage", "wall", "themes", "controls", "find", "sync", "lang"] : innerWidth < 1000 ? ["find", "themes", "auto", "triage", "wall"] : ["sync", "lang", "find", "themes", "controls", "auto", "triage", "wall"];
     return order.map(function (k) { return s[k]; }).filter(function (x) { return x.boxes.length; });
   }
   function beforeGuide() { if (sr.open) closeSearch(); if (st.openId) closeDetail(); window.scrollTo(0, 0); }
@@ -664,6 +806,12 @@
     var id = readHash(); if (id) st.openId = id;
     var view = $("#view");
     view.addEventListener("click", onViewClick);
+    var canHover = true; try { canHover = !matchMedia("(pointer: coarse)").matches; } catch (e) { /* ignore */ }
+    if (canHover) {
+      view.addEventListener("mouseover", function (e) { if (e.target.closest && e.target.closest("#nwStage")) au.hover = true; });
+      view.addEventListener("mouseout", function (e) { if (au.hover && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#nwStage"))) au.hover = false; });
+    }
+    if (!au.raf) au.raf = requestAnimationFrame(autoLoop);
     view.addEventListener("touchstart", onTouchStart, { passive: true });
     view.addEventListener("touchend", onTouchEnd, { passive: true });
     document.addEventListener("keydown", onKey);
