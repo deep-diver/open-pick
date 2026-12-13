@@ -26,7 +26,7 @@ t("both pages carry the brand section switcher with the right active section", (
 t("every page loads the shared script and the bumped assets", () => {
   for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=3/.test(h) && /app\.css\?v=56/.test(h), file); assert.ok(/flags\.js\?v=6[\s\S]*nav-switch\.js\?v=3/.test(h), file + " flags.js first"); }
   assert.ok(/nav-switch\.js\?v=3[\s\S]*app\.js\?v=59/.test(rd("index.html")), "home: before app.js");
-  assert.ok(/papers\.css\?v=34/.test(rd("papers/index.html")) && /papers\.js\?v=33/.test(rd("papers/index.html")));
+  assert.ok(/papers\.css\?v=35/.test(rd("papers/index.html")) && /papers\.js\?v=34/.test(rd("papers/index.html")));
 });
 t("the switcher lists exactly two sections, X and Papers, on every page and in both languages", () => {
   for (const sec of ["x", "papers"]) for (const lang of ["ko", "en"]) for (const f of [off, allOn, undefined]) {

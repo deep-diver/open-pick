@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=34/.test(html) && /papers.js\?v=33/.test(html));
+  assert.ok(/papers\.css\?v=35/.test(html) && /papers.js\?v=34/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -411,22 +411,25 @@ t("status filter: papers.js wires it - own storage key, no preview flag, pin-on-
   const sf = src.slice(src.indexOf("function setFilter"), src.indexOf("// marks changed from outside"));
   assert.ok(sf.includes("st.keep.clear()") && sf.includes("st.ci = 0") && sf.includes("st.ps = 0") && sf.includes("render()") && sf.includes("FLT_KEY"), "a new bucket starts at paper 1, top of the poster, and is remembered");
   const dk = src.slice(src.indexOf("// ---------- floating status filter"), src.indexOf("// ---------- cross-device sync"));
-  for (const s of ["(min-width: 1180px) and (not (any-pointer: coarse))", 'class="dock-pill dock-filters pp-sd-panel"', "class=\"dk dk-f f-", "dk-reset", 'data-sd="toggle"', 'aria-expanded="false"']) assert.ok(dk.includes(s), s);
-  assert.ok(src.includes('if (e.key === "Escape" && sdOpen)'), "Esc closes the drawer without touching the poster");
+  for (const s of ["(min-width: 1180px) and (not (any-pointer: coarse))", 'class="dock-pill dock-filters pp-sd-panel"', "class=\"dk dk-f f-", "dk-reset", 'data-sd="flt"', 'data-sd="x"']) assert.ok(dk.includes(s), s);
+  assert.ok(!/pp-sd-trig|sdOpen|sdClose|data-sd="toggle"/.test(src), "no trigger / drawer any more: the bottom-centre dock is always visible");
+  assert.ok(dk.includes("pp-sdb"), "body.pp-sdb marks the bottom-centre dock for the toast / list padding");
+  assert.ok(src.includes('if (e.key === "Escape" && dkOpen)'), "Esc collapses the section navigator without touching the poster");
   assert.ok(src.includes('(e.key === "p" || e.key === "P") && !e.target.closest("a, button")'), "P keeps toggling the walkthrough");
   assert.ok(/applyCarHash\(\);\s+dockPaint\(\);/.test(src), "the dock is painted before the view is rebuilt");
 });
 t("status filter: KO and EN copy has the same keys for labels, tips, notes and every empty state", () => {
   const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
   for (const s of ['fLbl: { unseen: "안 본 것", liked: "관심", saved: "저장", hidden: "숨김" }', 'fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" }'])  assert.ok(src.includes(s), s);
-  for (const k of ["fTip", "fltL", "fltOpen", "fltClose", "fltReset", "fltAll", "fltNote", "emUnseenT", "emUnseenP", "emLikedT", "emLikedP", "emFltT", "emFltP"]) assert.strictEqual(src.split(" " + k + ":").length - 1, 2, k + " in both languages");
+  for (const k of ["fTip", "fltL", "fltReset", "fltAll", "fltNote", "emUnseenT", "emUnseenP", "emLikedT", "emLikedP", "emFltT", "emFltP"]) assert.strictEqual(src.split(" " + k + ":").length - 1, 2, k + " in both languages");
 });
-t("status filter: the dock reuses the X page's pill classes and ships the rail + drawer CSS (cache-busted)", () => {
+t("status filter: the dock reuses the X page's pill classes and ships the bottom-centre + rail CSS (cache-busted)", () => {
   const fs = require("fs"), path = require("path"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8"), app = fs.readFileSync(path.join(__dirname, "..", "app.css"), "utf8"), html = fs.readFileSync(path.join(__dirname, "..", "papers", "index.html"), "utf8");
   for (const s of [".dock-pill {", ".dk-f.on {", ".dk-n {", ".dk-reset {", ".dk-f.f-unseen"]) assert.ok(app.includes(s), "app.css keeps " + s);
-  for (const s of [".pp-sdock {", ".pp-sd-trig", ".pp-sd-panel.dock-pill", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))", "bottom: calc(100% + 10px)"]) assert.ok(css.includes(s), s);
+  for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
-  assert.ok(/papers\.css\?v=34/.test(html) && /papers\.js\?v=33/.test(html) && /app\.css\?v=56/.test(html));
+  assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
+  assert.ok(/papers\.css\?v=35/.test(html) && /papers\.js\?v=34/.test(html) && /app\.css\?v=56/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -458,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=33/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=34/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -572,12 +575,12 @@ t("saved toolbar + shared list banner: wired to the pure helpers, in both views,
   assert.ok(/applyListHash\(\);\s+applyCarHash\(\);/.test(src), "list hash first, then the carousel hash");
   for (const s of [".pp-ubar", ".pp-ubtn", ".pp-lbar", ".pp-ubtn.done"]) assert.ok(css.includes(s), s);
 });
-t("Fold density: compact top chrome (title row folded away, toggles + chips on one row) and a slimmer dock", () => {
+t("Fold density: compact top chrome (title row folded away, toggles + chips on one row) and a smaller section navigator", () => {
   const fs = require("fs"), path = require("path");
   const css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
   const v27 = css.slice(css.indexOf("v27: Galaxy Z Fold 7"));
   assert.ok(v27.includes("@media (min-width: 600px) and (max-width: 899px) and (min-height: 561px)") && v27.includes(".pp-view.pp-car-mode > .pp-head { display: none; }"));
-  assert.ok(/\.pp-view\.pp-car-mode \.pp-chips[^{]*\{ grid-column: 2; \}/.test(v27) && /\.ps-dock \{ height: 40px;/.test(v27));
+  assert.ok(/\.pp-view\.pp-car-mode \.pp-chips[^{]*\{ grid-column: 2; \}/.test(v27) && /@media \(max-width: 600px\) \{ \.ps-car \{ --ps-cs: 42px; \}/.test(css));
 });
 
 // ---------- header utilities: Buy Me a Coffee, Sync, Help ----------
@@ -595,7 +598,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=34/.test(html) && /papers.js\?v=33/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=35/.test(html) && /papers.js\?v=34/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
@@ -729,19 +732,20 @@ t("walkthrough controller wiring: Play/Pause in the dock (KO/EN labels, aria-pre
   const btn = src.slice(src.indexOf("function walkBtnHTML()"), src.indexOf("function walkBtnPaint()"));
   assert.ok(/data-pp="pswalk"/.test(btn) && /aria-pressed="\$\{wk\.run\}"/.test(btn) && /aria-label=/.test(btn) && /title=/.test(btn));
   assert.ok(/id="psDock"[^\n]*\$\{walkBtnHTML\(\)\}<i class="ps-dsep"/.test(src), "the toggle sits in the floating dock");
-  assert.ok(/a === "pswalk"\) \{ walkToggle\(\); \}/.test(src));
+  assert.ok(/a === "pswalk"\) \{ walkToggle\(\); psDockOpen\(false\); \}/.test(src));
   const blk = src.slice(src.indexOf("function walkBlocked()"), src.indexOf("function walkClear()"));
   for (const k of ["document.hidden", "ovl", "sheet", "shareMenu", "hd.sync.open", "hd.help.open", "brandSwMenu"]) assert.ok(blk.includes(k), "holds while " + k);
   for (const ev of ['addEventListener("wheel"', 'addEventListener("touchmove"', 'addEventListener("pointerdown"', 'addEventListener("visibilitychange", () => { if (!wk.run)']) assert.ok(src.includes(ev), ev);
   assert.ok(/walkUserGesture\(\{ type: "wheel"[^\n]*walkUser\(\)/.test(src) && /walkUserGesture\(\{ type: "touchmove"[^\n]*walkUser\(\)/.test(src));
   assert.ok(/function walkUser\(\)[\s\S]{0,260}walkPause\(false\)/.test(src), "a gesture pauses without turning auto-play off");
-  assert.ok(/function walkToggle\(\) \{ if \(wk\.run\) walkPause\(true\); else walkPlay\(\); \}/.test(src), "the button pause is remembered");
+  assert.ok(/function walkToggle\(\) \{ if \(wk\.run\) walkPause\(true\); else walkPlay\(\); psDockPop\(\); \}/.test(src), "the button pause is remembered");
   assert.ok(/if \(nx\.done\) walkTop\(true\); else walkSet\(nx\.s, nx\.b, true\);/.test(src), "after the last block: back to the top of the same paper");
   assert.ok(/if \(id !== wk\.id\) \{ wk\.id = id; wk\.s = -1; wk\.b = -1; wk\.run = wk\.auto;/.test(src), "a new paper starts at its top and plays when auto is on");
   assert.ok(/walkMount\(\);\n  \}\n  \/\/ Share sheet/.test(src), "psShow hands over to the walkthrough");
   assert.ok(/psPaint\(st\.ps > 0\); walkMount\(\); return; \}\n    walkStop\(\);/.test(src), "leaving the poster carousel stops it");
   assert.ok(/behavior: reduced\(\) \? "auto" : "smooth"/.test(src.slice(src.indexOf("function walkScrollTo"))), "reduced motion: no smooth scroll");
-  assert.ok(/safeBottom: Math\.min\(br\.bottom, dr && dr\.height \? dr\.top : br\.bottom\) - 14/.test(src), "the safe zone ends above the dock");
+  const wz = src.slice(src.indexOf("function walkZone()"), src.indexOf("function walkScrollTo"));
+  assert.ok(wz.includes('getElementById("psDTrig")') && wz.includes('#ppSDock:not([hidden]) .pp-sd-panel') && wz.includes("railOn() ? null") && /safeBottom: lim - 14/.test(wz), "the safe zone ends above the navigator circle and the bottom-centre status dock (not the rail)");
   assert.ok(/psGo\(0\); else psGo\(k, bi\);/.test(src), "tapping a block jumps the spotlight to it");
   assert.ok(/e\.key === "p" \|\| e\.key === "P"/.test(src));
   for (const k of [".ps-wk", ".ps-dsep", ".ps-wb-on", '.ps-poster[data-walk][data-focus="1"] .ps-s1 .ps-wb:not(.ps-wb-on)', "@keyframes psWkBar", '.ps-poster[data-walk="hold"] .ps-wb-on::after { animation-play-state: paused; }']) assert.ok(css.includes(k), k);
@@ -766,4 +770,88 @@ t("walkthrough flash fix: a step never strips .ps-wb from blocks that stay, sibl
   for (const n of [1, 2, 3, 4]) assert.ok(css.includes('.ps-poster[data-walk][data-focus="' + n + '"] .ps-s' + n + ' .ps-wb:not(.ps-wb-on)'), "scoped dimming " + n);
 });
 
-console.log(`papers: ${n} tests passed`);
+
+// ---------- v35: bottom-centre status dock, bottom-right section navigator, screen wake lock ----------
+const wlTick = () => new Promise((r) => setImmediate(r));
+function fakeWL(opts) {
+  opts = opts || {};
+  const doc = { visibilityState: "visible" }, log = { req: 0, held: 0, rel: 0, locks: [] };
+  const nav = { wakeLock: { request: async (type) => {
+    log.req++; assert.strictEqual(type, "screen");
+    if (opts.reject && log.req <= opts.reject) throw new Error("NotAllowedError");
+    if (opts.delay) await new Promise((r) => setTimeout(r, opts.delay));
+    let done = false, onRel = null;
+    const l = { release: async () => { if (!done) { done = true; log.held--; log.rel++; } }, addEventListener: (e, f) => { if (e === "release") onRel = f; }, sysRelease: () => { if (!done) { done = true; log.held--; if (onRel) onRel(); } } };
+    log.held++; log.locks.push(l); return l;
+  } } };
+  return { doc, nav, log };
+}
+t("wake lock: createWakeLock is exported, and an unsupported browser is a silent no-op", async () => {
+  assert.strictEqual(typeof P.createWakeLock, "function");
+  for (const nav of [null, {}, { wakeLock: {} }, { wakeLock: { request: 1 } }]) {
+    const w = P.createWakeLock(nav, { visibilityState: "visible" });
+    assert.strictEqual(w.supported, false);
+    w.set(true); w.onVisibility(); w.onGesture(); w.set(false);
+    assert.deepStrictEqual(w.state(), { want: false, held: false, rejected: false });
+  }
+});
+const wlDone = (async () => {
+  // lifecycle: acquire while wanted + visible, release when not, re-acquire on return, retry after a rejection, swallow errors
+  let f = fakeWL(), w = P.createWakeLock(f.nav, f.doc);
+  assert.strictEqual(w.supported, true);
+  w.set(true); await wlTick(); await wlTick();
+  assert.strictEqual(f.log.held, 1, "acquired while the walkthrough runs"); assert.strictEqual(w.state().held, true);
+  w.set(true); await wlTick(); assert.strictEqual(f.log.req, 1, "no second request while held");
+  w.set(false); await wlTick(); assert.strictEqual(f.log.held, 0, "released on pause / list view"); assert.strictEqual(w.state().held, false);
+  w.set(true); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1);
+  f.doc.visibilityState = "hidden"; w.onVisibility(); await wlTick(); assert.strictEqual(f.log.held, 0, "released when the tab is hidden");
+  f.doc.visibilityState = "visible"; w.onVisibility(); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1, "re-acquired when visible again and still wanted");
+  f.log.locks[f.log.locks.length - 1].sysRelease(); assert.strictEqual(w.state().held, false, "a system release clears our handle");
+  w.onVisibility(); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1, "and it is requested again");
+  w.set(false); await wlTick();
+  // hidden at set(true): no request until visible
+  f = fakeWL(); f.doc.visibilityState = "hidden"; w = P.createWakeLock(f.nav, f.doc);
+  w.set(true); await wlTick(); assert.strictEqual(f.log.req, 0, "never requested while hidden");
+  f.doc.visibilityState = "visible"; w.onVisibility(); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1);
+  // rejection (needs a user gesture / battery saver): swallowed, retried on the next gesture only
+  f = fakeWL({ reject: 1 }); w = P.createWakeLock(f.nav, f.doc);
+  w.set(true); await wlTick(); await wlTick(); assert.deepStrictEqual(w.state(), { want: true, held: false, rejected: true }); assert.strictEqual(f.log.req, 1, "no retry loop");
+  w.onVisibility(); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1, "visible again retries");
+  f = fakeWL({ reject: 1 }); w = P.createWakeLock(f.nav, f.doc); w.set(true); await wlTick(); await wlTick();
+  w.onGesture(); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1, "a gesture retries after a rejection");
+  w.onGesture(); await wlTick(); assert.strictEqual(f.log.req, 2, "a gesture while held does nothing");
+  w.set(false); await wlTick(); w.onGesture(); await wlTick(); assert.strictEqual(f.log.req, 2, "a gesture while not wanted does nothing");
+  // want flips off while the request is pending -> the late lock is dropped
+  f = fakeWL({ delay: 15 }); w = P.createWakeLock(f.nav, f.doc);
+  w.set(true); await wlTick(); w.set(false); await new Promise((r) => setTimeout(r, 40));
+  assert.strictEqual(f.log.held, 0, "late lock released"); assert.strictEqual(w.state().held, false);
+  // a throwing release / request never escapes
+  const bad = { wakeLock: { request: async () => ({ release: () => { throw new Error("x"); } }) } };
+  w = P.createWakeLock(bad, { visibilityState: "visible" }); w.set(true); await wlTick(); await wlTick(); w.set(false); await wlTick();
+  n++;
+})().catch((e) => { console.error("FAIL wake lock lifecycle"); console.error(e); process.exit(1); });
+t("wake lock: wired to the walkthrough (running + carousel + visible + not blocked), gestures, visibility and dialogs", () => {
+  const fs = require("fs"), path = require("path"), src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  assert.ok(/const wl = createWakeLock\(/.test(src) && /wk\.run && st\.view === "car"/.test(src) && /!walkBlocked\(\)/.test(src), "wanted only while the auto-walkthrough runs in the carousel");
+  const ws = src.slice(src.indexOf("function walkBtnPaint()"), src.indexOf("function walkBtnPaint()") + 900);
+  assert.ok(ws.includes("wakeSync()"), "synced from the play/pause button paint");
+  assert.ok(/function walkStop\(\)[\s\S]{0,300}wakeSync\(\)/.test(src), "released when the carousel is left");
+  assert.ok(src.includes("wl.onGesture()") && src.includes("wl.onVisibility()"), "retried on a gesture, released when hidden");
+  for (const fn of ["openSheet", "closeSheet", "openOverlay", "closeOverlay", "openShare", "closeShare"]) assert.ok(new RegExp("function " + fn + "\\([^)]*\\) \\{[^\\n]*setTimeout\\(wakeSync, 0\\)").test(src) || new RegExp("function " + fn + "\\([^)]*\\) \\{\\s*setTimeout\\(wakeSync, 0\\)").test(src), fn + " re-syncs the lock");
+  assert.ok(!/addEventListener\("(unhandledrejection)"/.test(src));
+});
+t("section navigator: one circle with the active icon, click unfolds the list, pop cue on every state change, Esc / outside tap collapse", () => {
+  const fs = require("fs"), path = require("path"), src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  assert.ok(/id="psDock"[^\n]*data-open="false"/.test(src) && src.includes('id="psDTrig"') && src.includes('data-pp="psdock"') && src.includes('id="psDMenu"') && src.includes('aria-controls="psDMenu"'), "trigger + menu markup");
+  const pt = src.slice(src.indexOf("function psDockPaint"), src.indexOf("function psDockPaint") + 1400);
+  assert.ok(/dkLast\.act !== act/.test(pt) && /psDockPop\(\)/.test(pt) && /IC\.x/.test(pt), "pops when the section changes (menu closed); the open trigger shows a close icon");
+  assert.ok(/function psDockPop\(\)[\s\S]{0,260}classList\.add\("pop"\)[\s\S]{0,260}1300/.test(src), "pop class held ~1.3s");
+  assert.ok(/a === "psdock"\) \{ psDockOpen\(!dkOpen\); \}/.test(src) && /a === "psstep"\)[^\n]*psDockOpen\(false\); psDockPop\(\)/.test(src), "click toggles; picking a section collapses + pops");
+  assert.ok(/pointerdown[\s\S]{0,400}dkOpen[\s\S]{0,200}psDockOpen\(false\)/.test(src), "an outside tap collapses it");
+  assert.ok(/function psShow\([^)]*\) \{[\s\S]{0,2500}psPaint\(false\); psDockPop\(\);/.test(src), "a paper switch pops it");
+  for (const s of ["wkPauseS", "wkPlayS", "dkOpen:", "dkClose:"]) assert.strictEqual(src.split(s).length - 1 >= 2, true, s + " in both languages");
+  for (const s of [".ps-dock { position: absolute; right: 12px; bottom: 9px;", "opacity: .45", '.ps-dock[data-open="true"]', ".ps-dock.pop", "@keyframes psDockPop", "scale(1.22)", ".ps-dtrig {", ".ps-dmenu {", ".ps-dock:has(:focus-visible) { opacity: 1; }", "@media (hover: hover) { .ps-dock:hover { opacity: 1;", "body.pp-sdb .ps-dock[data-open=\"true\"] { bottom: 66px; }", ".ps-dock.pop { animation: none; }"]) assert.ok(css.includes(s), s);
+  assert.ok(!/\.ps-dock \{[^}]*left: 50%/.test(css), "no longer centred");
+});
+
+wlDone.then(() => console.log(`papers: ${n} tests passed`));

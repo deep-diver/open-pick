@@ -105,6 +105,36 @@
     for (const r of rows) { if (m.hidden[r.id]) { c.hidden++; continue; } if (!m.liked[r.id] && !m.saved[r.id]) c.unseen++; if (m.liked[r.id]) c.liked++; if (m.saved[r.id]) c.saved++; }
     return c;
   }
+  // ---- screen wake lock for the hands-free walkthrough (injectable navigator / document, so it is node-tested; every failure is swallowed) ----
+  // set(true) asks for the lock while the page is visible; set(false) releases it. A request the browser rejects (e.g. before any gesture) is retried by onGesture();
+  // a lock the browser drops when the tab is hidden is requested again by onVisibility() once the page is visible, as long as it is still wanted.
+  function createWakeLock(nav, doc) {
+    const api = nav && nav.wakeLock && typeof nav.wakeLock.request === "function" ? nav.wakeLock : null;
+    const s = { want: false, lock: null, busy: false, rejected: false };
+    const visible = () => !doc || doc.visibilityState === "visible";
+    const drop = (l) => { try { const p = l && l.release && l.release(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
+    function release() { const l = s.lock; s.lock = null; if (l) drop(l); }
+    async function acquire() {
+      if (!api || !s.want || s.lock || s.busy || !visible()) return;
+      s.busy = true;
+      try {
+        const l = await api.request("screen");
+        if (!s.want || !visible()) drop(l);
+        else {
+          s.lock = l; s.rejected = false;
+          if (l && l.addEventListener) l.addEventListener("release", () => { if (s.lock === l) s.lock = null; });
+        }
+      } catch (e) { s.rejected = true; } finally { s.busy = false; }
+      if (s.want && !s.lock && !s.rejected && visible()) acquire();
+    }
+    return {
+      supported: !!api,
+      set(want) { s.want = !!want; if (s.want) acquire(); else { s.rejected = false; release(); } },
+      onVisibility() { if (!visible()) release(); else if (s.want) acquire(); },
+      onGesture() { if (s.want && !s.lock && s.rejected) acquire(); },
+      state() { return { want: s.want, held: !!s.lock, rejected: s.rejected }; },
+    };
+  }
   // ---- reading list: share link, BibTeX, Markdown (pure; node-tested) ----
   const LIST_BASE = "https://openpick.dev/papers/";
   const LIST_ID = /^\d{4}\.\d{4,6}$/, LIST_MAX = 100;
@@ -503,7 +533,7 @@
     if (e.type === "keydown") return WALK_KEYS.indexOf(e.key) >= 0 && !e.inControl;
     return false;
   }
-  const core = { WALK, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  const core = { WALK, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -881,7 +911,7 @@
       steps: ["전체 보기", "① 구성", "② 주장", "③ 평가", "④ 한계"], stepsS: ["전체", "구성", "주장", "평가", "한계"],
       jumpT: "논문 바로가기", jumpOpen: "논문 목록 열기", jumpClose: "닫기", goP: (i, ti) => `${i}번 논문 · ${ti}`, prevTo: "이전", nextTo: "다음",
       prevP: "이전 논문", nextP: "다음 논문", shareL: "공유", shareMenuL: "공유 옵션", shareT: "공유하기", xT: "X에 공유", xS: "미리보기 카드와 함께 게시", ogAlt: (t) => `링크 미리보기 카드: ${t}`, linkT: "링크 복사", linkS: "미리보기 카드가 붙는 링크", posterT: "포스터 전체 공유", posterS: "포스터 전체 · 고해상도 PNG", copied: "복사됨", saved: "저장됨", shared: "공유됨", loadingImg: "이미지 불러오는 중…", imgFail: "불러오기 실패 · 다시 시도", tapAgain: "준비됨 · 한 번 더 누르기", copyFail: "복사 실패", papersL: "논문 이동", stepsLabel: "포스터 섹션",
-      cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계", wkPause: "자동 읽기 일시정지", wkPlay: "자동 읽기 재생",
+      cnt: (i, n) => `논문 ${i} / ${n}`, limT: "저자가 밝힌 한계", wkPause: "자동 읽기 일시정지", wkPlay: "자동 읽기 재생", wkPauseS: "정지", wkPlayS: "재생", dkOpen: (l) => `현재 섹션: ${l} · 섹션 메뉴 열기`, dkClose: "섹션 메뉴 닫기",
       rpT: "재현성 체크", rpYes: "공개", rpProm: "공개 예정", rpNo: "명시 없음",
     },
     en: {
@@ -889,7 +919,7 @@
       steps: ["Overview", "① Setup", "② Claims", "③ Eval", "④ Limits"], stepsS: ["All", "Setup", "Claims", "Eval", "Limits"],
       jumpT: "Jump to a paper", jumpOpen: "Open the paper list", jumpClose: "Close", goP: (i, ti) => `Paper ${i} · ${ti}`, prevTo: "Prev", nextTo: "Next",
       prevP: "Previous paper", nextP: "Next paper", shareL: "Share", shareMenuL: "Share options", shareT: "Share", xT: "Post on X", xS: "Post it with the preview card", ogAlt: (t) => `Link preview card: ${t}`, linkT: "Copy link", linkS: "Link with a preview card", posterT: "Share full poster", posterS: "Whole poster · high-res PNG", copied: "Copied", saved: "Saved", shared: "Shared", loadingImg: "Loading image…", imgFail: "Couldn't load · try again", tapAgain: "Ready · tap again", copyFail: "Copy failed", papersL: "Paper navigation", stepsLabel: "Poster sections",
-      cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations", wkPause: "Pause walkthrough", wkPlay: "Play walkthrough",
+      cnt: (i, n) => `Paper ${i} of ${n}`, limT: "Author-stated limitations", wkPause: "Pause walkthrough", wkPlay: "Play walkthrough", wkPauseS: "Pause", wkPlayS: "Play", dkOpen: (l) => `Section: ${l} · open section menu`, dkClose: "Close section menu",
       rpT: "Reproducibility checklist", rpYes: "Public", rpProm: "Promised", rpNo: "Not stated",
     },
   };
@@ -1105,6 +1135,7 @@
     const t = T(), s = pst(), n = list.length;
     st.ci = mod(st.ci, n);
     const p = list[st.ci], P = posterOf(p), step = st.ps, dis = n < 2 ? " disabled" : "", ic = DOCK_IC();
+    dkOpen = false; dkLast.act = step; // a fresh navigator starts collapsed, and its first paint is not a "change"
     return `<section class="pp-car ps-car" aria-roledescription="carousel" aria-label="${esc(t.title)}">
       <div class="ps-top">
         <div class="ps-story" id="psStory" role="group" aria-label="${esc(s.papersL)}">${storyHTML(list)}</div>
@@ -1119,7 +1150,7 @@
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
       <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
       <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
-      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" aria-label="${esc(s.stepsLabel)}">${walkBtnHTML()}<i class="ps-dsep" aria-hidden="true"></i>${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</nav>
+      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" data-open="false" aria-label="${esc(s.stepsLabel)}"><button type="button" class="ps-dtrig" id="psDTrig" data-pp="psdock" aria-haspopup="true" aria-expanded="false" aria-controls="psDMenu" aria-label="${esc(s.dkOpen(s.stepsS[step]))}" title="${esc(s.dkOpen(s.stepsS[step]))}">${ic[step]}</button><div class="ps-dmenu" id="psDMenu" role="group" aria-label="${esc(s.stepsLabel)}">${walkBtnHTML()}<i class="ps-dsep" aria-hidden="true"></i>${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</div></nav>
     </section>`;
   }
   // the poster area fills what is left of the screen; the poster itself scrolls inside it, the floating dock rides on top of it
@@ -1128,12 +1159,32 @@
     const vh = root.innerHeight, top = sec.getBoundingClientRect().top + root.scrollY;
     sec.style.setProperty("--ps-h", Math.max(300, Math.round(vh - top - 8)) + "px");
   }
+  // section navigator (bottom right): one translucent circle showing the active section's icon; a click unfolds it upward into the full list + Play/Pause.
+  // It turns opaque with a springy pop whenever something changes (section, paper, Play/Pause) and fades back to translucent a moment later.
+  let dkOpen = false, dkPopT = 0;
+  const dkLast = { act: -1 };
+  const dkEl = () => document.getElementById("psDock");
+  function psDockPop() {
+    const d = dkEl(); if (!d) return;
+    clearTimeout(dkPopT); d.classList.remove("pop"); void d.offsetWidth; d.classList.add("pop");
+    dkPopT = setTimeout(() => { const e = dkEl(); if (e) e.classList.remove("pop"); }, 1300);
+  }
+  function psDockOpen(open, focusTrig) {
+    const d = dkEl(); dkOpen = !!open && !!d; if (!d) return;
+    if (dkOpen) d.style.setProperty("--ps-dh", Math.ceil(d.scrollHeight) + "px");
+    d.dataset.open = String(dkOpen);
+    psDockPaint();
+    if (!dkOpen && focusTrig) { const t = document.getElementById("psDTrig"); if (t) t.focus({ preventScroll: true }); }
+  }
   // dock: the lit item is the spotlighted section, or - in the overview - the section currently in view (scroll-spy)
   function psDockPaint() {
-    const dock = document.getElementById("psDock"); if (!dock) return;
-    const act = st.ps || st.spy;
+    const dock = dkEl(); if (!dock) return;
+    const act = st.ps || st.spy, s = pst();
     dock.classList.toggle("spot", st.ps > 0);
     dock.querySelectorAll(".ps-dk").forEach((b) => { const k = +b.dataset.s; b.classList.toggle("on", k === act); b.setAttribute("aria-pressed", String(k === st.ps)); });
+    const t = document.getElementById("psDTrig");
+    if (t) { const l = dkOpen ? s.dkClose : s.dkOpen(s.stepsS[act]); t.innerHTML = dkOpen ? IC.x : DOCK_IC()[act]; t.setAttribute("aria-label", l); t.title = l; t.setAttribute("aria-expanded", String(dkOpen)); }
+    if (dkLast.act !== act) { if (dkLast.act >= 0 && !dkOpen) psDockPop(); dkLast.act = act; }
   }
   let spyHold = 0; // while the poster glides back to the top, the dock keeps showing Overview instead of flickering through sections
   function psSpy() {
@@ -1171,17 +1222,23 @@
   // ---------- walkthrough controller: hands-free section -> top-level block spotlight inside the current poster ----------
   const WALK_KEY = "openpick-papers-walk";
   const wk = { auto: (() => { try { return localStorage.getItem(WALK_KEY) !== "0"; } catch (e) { return true; } })(), run: false, id: "", s: -1, b: -1, t: 0, ms: 0 };
+  const walkIn = (s) => `${wk.run ? IC.pause : IC.play}<span>${esc(wk.run ? s.wkPauseS : s.wkPlayS)}</span>`;
   function walkBtnHTML() {
     const s = pst(), l = wk.run ? s.wkPause : s.wkPlay;
-    return `<button type="button" class="ps-wk${wk.run ? " on" : ""}" id="psWalk" data-pp="pswalk" aria-pressed="${wk.run}" aria-label="${esc(l)}" title="${esc(l)}">${wk.run ? IC.pause : IC.play}</button>`;
+    return `<button type="button" class="ps-wk${wk.run ? " on" : ""}" id="psWalk" data-pp="pswalk" aria-pressed="${wk.run}" aria-label="${esc(l)}" title="${esc(l)}">${walkIn(s)}</button>`;
   }
   function walkBtnPaint() {
-    const b = document.getElementById("psWalk"); if (!b) return;
+    const b = document.getElementById("psWalk"); if (!b) { wakeSync(); return; }
     const s = pst(), l = wk.run ? s.wkPause : s.wkPlay;
-    b.classList.toggle("on", wk.run); b.setAttribute("aria-pressed", String(wk.run)); b.setAttribute("aria-label", l); b.title = l; b.innerHTML = wk.run ? IC.pause : IC.play;
+    b.classList.toggle("on", wk.run); b.setAttribute("aria-pressed", String(wk.run)); b.setAttribute("aria-label", l); b.title = l; b.innerHTML = walkIn(s);
     const post = psCur(); if (post && post.dataset.walk) post.dataset.walk = wk.run ? "run" : "pause";
+    wakeSync();
   }
   const walkMap = (post) => (post ? [...post.querySelectorAll(".ps-sec[data-ps-sec]")].map((sec) => walkBlocks(sec)) : []);
+  // keep the screen awake while the hands-free walkthrough is actually moving (carousel, visible tab, no dialog holding it)
+  const wl = createWakeLock(typeof navigator !== "undefined" ? navigator : null, document);
+  const wakeWanted = () => !!wk.run && st.view === "car" && !!psCur() && document.visibilityState === "visible" && !walkBlocked();
+  function wakeSync() { try { wl.set(wakeWanted()); } catch (e) { /* ignore */ } }
   function walkBlocked() {
     if (document.hidden || ovl || sheet || shareMenu || hd.sync.open || hd.help.open) return true;
     const m = document.getElementById("brandSwMenu"); return !!(m && !m.hidden);
@@ -1190,6 +1247,7 @@
   function walkArm(ms) { walkClear(); if (!wk.run) return; wk.ms = ms; wk.t = setTimeout(walkTick, ms); }
   function walkTick() {
     wk.t = 0; if (!wk.run) return;
+    wakeSync();
     const post = psCur(); if (!post || st.view !== "car") { walkStop(); return; }
     if (walkBlocked()) { if (post.dataset.walk) post.dataset.walk = "hold"; wk.t = setTimeout(walkTick, 700); return; }
     if (post.dataset.walk === "hold") { walkSet(wk.s, wk.b, true); return; } // a dialog closed: read the block again from the start
@@ -1254,8 +1312,10 @@
   }
   function walkZone() {
     const box = document.getElementById("psScroll"); if (!box) return null;
-    const br = box.getBoundingClientRect(), dock = document.getElementById("psDock"), dr = dock && dock.getBoundingClientRect();
-    return { box, br, safeTop: br.top + 10, safeBottom: Math.min(br.bottom, dr && dr.height ? dr.top : br.bottom) - 14 };
+    const br = box.getBoundingClientRect();
+    let lim = br.bottom;
+    for (const el of [document.getElementById("psDTrig"), railOn() ? null : document.querySelector("#ppSDock:not([hidden]) .pp-sd-panel")]) { const r = el && el.getBoundingClientRect(); if (r && r.height && r.top < lim && r.top > br.top) lim = r.top; } // navigator circle, and the bottom-centre status dock when it is not the desktop rail
+    return { box, br, safeTop: br.top + 10, safeBottom: lim - 14 };
   }
   function walkScrollTo(post, s, els, withHead) {
     const z = walkZone(); if (!z || !els || !els.length) return false;
@@ -1280,8 +1340,8 @@
   }
   function walkPlay() { wk.auto = true; walkStore(); wk.run = true; walkBtnPaint(); walkResume(); }
   function walkPause(byUser) { wk.run = false; walkClear(); if (byUser) { wk.auto = false; walkStore(); } walkBtnPaint(); }
-  function walkToggle() { if (wk.run) walkPause(true); else walkPlay(); }
-  function walkStop() { wk.run = false; walkClear(); wk.id = ""; wk.s = -1; wk.b = -1; }
+  function walkToggle() { if (wk.run) walkPause(true); else walkPlay(); psDockPop(); }
+  function walkStop() { wk.run = false; walkClear(); wk.id = ""; wk.s = -1; wk.b = -1; wakeSync(); }
   // the reader took over (wheel / finger drag / scrollbar / scroll keys): stop at once and drop the dimming so nothing fights the thumb
   function walkUser() {
     const post = psCur(); if (!post) return;
@@ -1375,7 +1435,7 @@
     const tp = document.getElementById("psTipP"), tn = document.getElementById("psTipN");
     if (tp) tp.innerHTML = psTipHTML(list, st.ci, -1);
     if (tn) tn.innerHTML = psTipHTML(list, st.ci, 1);
-    psPaint(false);
+    psPaint(false); psDockPop();
     document.querySelectorAll("#psAct .pp-act").forEach((b) => paintAct(b, p.id));
     const post = psCur();
     if (!slide && post && post.animate && !reduced()) post.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
@@ -1428,6 +1488,7 @@
   let shareMenu = null;
   const IC_XL = '<svg class="pp-i ps-xl" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
   function closeShare(focus) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     if (!shareMenu) return;
     const m = shareMenu; shareMenu = null;
     clearTimeout(m.t1); clearTimeout(m.t2);
@@ -1448,6 +1509,7 @@
     shareTimer = setTimeout(() => { const b2 = document.getElementById("psShare"), p2 = document.getElementById("psCopied"); if (b2) { b2.classList.remove("ok"); b2.innerHTML = IC.up; } if (p2) p2.classList.remove("show"); }, 1600);
   }
   function openShare() {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const p = posterPaper(), b = document.getElementById("psShare"); if (!p || !b || sheet || ovl) return;
     closeShare();
     const s = pst(), lang = LANG === "en" ? "en" : "ko", one = oneLinerOf(p);
@@ -1520,6 +1582,7 @@
   // quick paper jump: a frosted sheet listing every paper of the current list; one tap jumps, Esc / backdrop closes
   let sheet = null;
   function openSheet(from) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const list = posterList(), n = list.length; if (n < 2 || sheet || ovl) return;
     const s = pst(), el = document.createElement("div");
     el.className = "ps-sheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", s.jumpT); el.lang = LANG;
@@ -1541,6 +1604,7 @@
     requestAnimationFrame(() => el.classList.add("show"));
   }
   function closeSheet(quiet) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     if (!sheet) return;
     const { el, from } = sheet; sheet = null;
     el.remove(); document.documentElement.classList.remove("ps-sheet-open");
@@ -1565,6 +1629,7 @@
   // ---------- overlays: evidence pop-out and figure lightbox (attached to <body>, outside the re-rendered view) ----------
   let ovl = null;
   function closeOverlay(instant) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     if (!ovl) return;
     const o = ovl; ovl = null;
     document.documentElement.classList.remove("pp-lock");
@@ -1574,6 +1639,7 @@
     setTimeout(done, 260);
   }
   function openOverlay(html, cls, from) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     closeOverlay(true);
     const el = document.createElement("div");
     el.className = `pp-ovl ${cls}`;
@@ -1932,7 +1998,6 @@
       document.body.appendChild(toastEl);
     }
     toastUndo = undo || null;
-    toastEl.classList.toggle("above-dock", st.view === "car" && !!document.querySelector(".ps-dock"));
     toastEl.innerHTML = `<span class="pp-tico${bad ? " bad" : ""}">${bad ? IC.x : IC.check}</span><span class="pp-tmsg">${esc(msg)}</span>${undo ? `<button type="button" data-pp="undo">${esc(t.undo)}</button>` : ""}`;
     toastEl.hidden = false; toastEl.classList.remove("in"); void toastEl.offsetWidth; toastEl.classList.add("in");
     clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 5200 : 2600);
@@ -2011,49 +2076,40 @@
 
   // ---------- floating status filter ----------
   // The same pill as the X page (app.css .dock-pill / .dk-f: sparkle / heart / bookmark / eye-off, count badges, coloured glow ring on the active ones, top-right x).
-  // Desktop (>= 1180px, mouse): the always-open vertical rail just left of the content, like the X page. Fold / phones / touch: a round trigger at the bottom-left
-  // (clear of the carousel dock) that opens the same pill as a vertical drawer above it; its x closes it.
+  // Desktop (>= 1180px, mouse): the always-open vertical rail just left of the content, like the X page. Everywhere else (Fold, tablets, phones, touch): the X page's
+  // bottom-centre horizontal dock, icons only. The x clears the filter (shown while one is on).
   const dsvg = (body) => `<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
   const SD_IC = {
     unseen: dsvg('<path d="M11 3.6l1.9 5.4 5.4 1.9-5.4 1.9L11 18.2l-1.9-5.4L3.7 10.9 9.1 9z"/><path d="M19 15.3l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>'),
     liked: dsvg('<path d="M12 20.3s-7.3-4.5-9.1-9C1.7 8.2 3.8 4.8 7.2 4.8c1.9 0 3.4 1 4.8 2.8 1.4-1.8 2.9-2.8 4.8-2.8 3.4 0 5.5 3.4 4.3 6.5-1.8 4.5-9.1 9-9.1 9z"/>'),
     saved: dsvg('<path d="M6.8 3.8h10.4a1 1 0 0 1 1 1v15.6l-6.2-4-6.2 4V4.8a1 1 0 0 1 1-1z"/>'),
     hidden: dsvg('<path d="M3.5 3.5l17 17"/><path d="M10.4 6.1A9.6 9.6 0 0 1 12 6c5 0 8.4 4 9.5 6-.5 1-1.4 2.3-2.7 3.5M6.4 7.7C4.5 9 3.1 10.8 2.5 12c1.1 2 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
-    trig: dsvg('<path d="M4 6.5h16M7 12h10M10 17.5h4"/>'),
   };
   const railQ = root.matchMedia ? root.matchMedia("(min-width: 1180px) and (not (any-pointer: coarse))") : { matches: false };
   const railOn = () => !!railQ.matches;
   const RAIL_EDGE = 12, RAIL_TOP = 24;
-  let sdEl = null, sdLang = "", sdOpen = false;
+  let sdEl = null, sdLang = "";
   const sdShow = () => !!st.rows && !st.list && st.gate === "open";
   function sdInner() {
     const t = T();
-    sdEl.innerHTML = `<button type="button" class="pp-sd-trig" id="ppSDTrig" data-sd="toggle" aria-haspopup="true" aria-expanded="false" aria-controls="ppSDPanel">${SD_IC.trig}<b class="dk-n" hidden></b></button>
-      <div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x">${IC.x}</button></div>`;
+    sdEl.innerHTML = `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden>${IC.x}</button></div>`;
   }
   function sdWire() {
     sdEl.addEventListener("click", (e) => {
       const b = e.target.closest("[data-sd]"); if (!b) return;
-      const a = b.dataset.sd;
-      if (a === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
-      else if (a === "toggle") { sdOpen = !sdOpen; dockPaint(); }
-      else if (a === "x") { if (railOn()) setFilter([]); else sdClose(true); }
+      if (b.dataset.sd === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
+      else if (b.dataset.sd === "x") setFilter([]);
     });
-    document.addEventListener("pointerdown", (e) => { if (sdOpen && sdEl && !sdEl.contains(e.target)) sdClose(); }, true);
-    const onRail = () => { sdOpen = false; dockPaint(); };
+    const onRail = () => dockPaint();
     if (railQ.addEventListener) railQ.addEventListener("change", onRail); else if (railQ.addListener) railQ.addListener(onRail);
-  }
-  function sdClose(focusTrig) {
-    sdOpen = false; dockPaint();
-    const trig = sdEl && sdEl.querySelector(".pp-sd-trig"); if (focusTrig && trig) trig.focus({ preventScroll: true });
   }
   // repaint the pill in place (so keyboard focus survives): counts follow the topic in view, like the list does
   function dockPaint() {
     if (!sdEl) { sdEl = document.createElement("div"); sdEl.className = "pp-sdock"; sdEl.id = "ppSDock"; sdEl.hidden = true; document.body.appendChild(sdEl); sdWire(); }
     const show = sdShow();
     sdEl.hidden = !show;
-    if (!show) { sdOpen = false; dockLayout(); return; }
-    const t = T(), rail = railOn();
+    if (!show) { dockLayout(); return; }
+    const t = T();
     if (sdLang !== LANG) { sdInner(); sdLang = LANG; }
     const c = fCounts(st.rows.filter((r) => matchGroup(r, st.grp)), mk);
     sdEl.querySelectorAll(".dk-f").forEach((b) => {
@@ -2061,18 +2117,14 @@
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", tip + " (" + c[k] + ")"); b.title = tip;
       b.querySelector(".dk-n").textContent = c[k];
     });
-    const trig = sdEl.querySelector(".pp-sd-trig"), tb = trig.querySelector(".dk-n"), x = sdEl.querySelector(".dk-reset");
-    trig.classList.toggle("on", st.flt.length > 0); tb.hidden = !st.flt.length; tb.textContent = st.flt.length;
-    trig.setAttribute("aria-label", t.fltOpen + (st.flt.length ? " (" + st.flt.map((k) => t.fLbl[k]).join(", ") + ")" : "")); trig.title = t.fltL;
-    trig.setAttribute("aria-expanded", String(sdOpen && !rail));
-    const xl = rail ? t.fltReset : t.fltClose; x.hidden = rail && !st.flt.length; x.setAttribute("aria-label", xl); x.title = xl;
-    sdEl.dataset.open = String(sdOpen && !rail); sdEl.classList.toggle("car", st.view === "car");
+    const x = sdEl.querySelector(".dk-reset"); x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset;
     dockLayout();
   }
   // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing
   function dockLayout() {
     const body = document.body, de = document.documentElement, on = !!sdEl && !sdEl.hidden && railOn();
     body.classList.toggle("pp-rail", on);
+    body.classList.toggle("pp-sdb", !!sdEl && !sdEl.hidden && !railOn()); // the bottom-centre dock is showing: toasts and the page end clear of it
     if (!on) { for (const k of ["--pp-rail-pad", "--pp-rail-left", "--pp-rail-top"]) de.style.removeProperty(k); return; }
     const main = document.querySelector("main"); if (!main) return;
     const railW = Math.ceil(sdEl.querySelector(".pp-sd-panel").getBoundingClientRect().width), gap = st.view === "car" ? 56 : 24, need = RAIL_EDGE + railW + gap;
@@ -2281,6 +2333,7 @@
     if (hd.sync.open) renderSync();
   }
   function hdrOpen(which) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const o = which === "sync" ? hd.sync : hd.help;
     hdrClose(which === "sync" ? "help" : "sync");
     o.open = true; o.last = document.activeElement;
@@ -2292,6 +2345,7 @@
     if (which === "sync") ensureClient().catch(() => { /* shown when the visitor tries to sign in */ }); // load the library now so the login click is instant
   }
   function hdrClose(which) {
+    setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const o = which === "sync" ? hd.sync : hd.help;
     if (!o.open) return;
     o.open = false;
@@ -2473,8 +2527,9 @@
       else if (a === "lexit") { exitList(); }
       else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; st.keep.clear(); try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
-      else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps && !wk.run ? 0 : k); }
-      else if (a === "pswalk") { walkToggle(); }
+      else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps && !wk.run ? 0 : k); psDockOpen(false); psDockPop(); }
+      else if (a === "pswalk") { walkToggle(); psDockOpen(false); }
+      else if (a === "psdock") { psDockOpen(!dkOpen); }
       else if (a === "psev") { e.stopPropagation(); openPosterEvidence(+el.dataset.s, el); }
       else if (a === "pspaper") { psPaper(+el.dataset.d); }
       else if (a === "psshare") { psShare(); }
@@ -2522,7 +2577,7 @@
         }
         return;
       }
-      if (e.key === "Escape" && sdOpen) { e.preventDefault(); sdClose(true); return; }
+      if (e.key === "Escape" && dkOpen) { e.preventDefault(); psDockOpen(false, true); return; }
       if (e.target.closest("input, textarea, select")) return;
       if (st.view === "car" && document.querySelector(".ps-poster")) {
         if (e.altKey || e.metaKey || e.ctrlKey) return;
@@ -2547,6 +2602,9 @@
     view.addEventListener("touchstart", (e) => { const t = e.touches[0]; wkT0 = e.touches.length === 1 && e.target.closest && e.target.closest("#psScroll") ? { x: t.clientX, y: t.clientY, done: false } : null; }, { passive: true, capture: true });
     view.addEventListener("touchmove", (e) => { const t = e.touches[0]; if (!wkT0 || wkT0.done || !t) return; if (walkUserGesture({ type: "touchmove", dx: t.clientX - wkT0.x, dy: t.clientY - wkT0.y })) { wkT0.done = true; walkUser(); } }, { passive: true, capture: true });
     view.addEventListener("pointerdown", (e) => { const box = e.target; if (!box || box.id !== "psScroll" || e.pointerType !== "mouse") return; const r = box.getBoundingClientRect(); if (walkUserGesture({ type: "pointerdown", onScrollbar: e.clientX > r.left + box.clientWidth })) walkUser(); }, true);
+    document.addEventListener("pointerdown", (e) => { wl.onGesture(); if (dkOpen && !(e.target.closest && e.target.closest("#psDock"))) psDockOpen(false); }, { capture: true, passive: true });
+    document.addEventListener("keydown", () => wl.onGesture(), { capture: true, passive: true });
+    document.addEventListener("visibilitychange", () => { wl.onVisibility(); wakeSync(); });
     document.addEventListener("visibilitychange", () => { if (!wk.run) return; if (document.hidden) { walkClear(); const p = psCur(); if (p && p.dataset.walk) p.dataset.walk = "hold"; } else if (psCur()) walkArm(400); });
     view.addEventListener("scrollend", (e) => { if (e.target && e.target.id === "psScroll") { spyHold = 0; psSpy(); } }, true);
     root.addEventListener("resize", () => { moveLangPill(); dockLayout(); fitCar(); });
