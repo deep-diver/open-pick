@@ -226,7 +226,7 @@ a.al-src:hover, a.al-src:focus-visible { filter: brightness(1.12); transform: tr
 /* Built: the / carousel card, drawn by app.css exactly as on / */
 .al-slide.s-built { --stage-h: var(--al-h); }
 /* Papers: the /papers/ mini-poster in its own scroll box, with the section tabs on top */
-.al-pcar { --ps-h: var(--al-h); height: 100%; max-width: none; padding: 0 !important; }
+.al-slide .al-pcar.ps-car { --ps-h: var(--al-h); height: 100% !important; max-width: none; padding: 0 !important; }
 .al-ptop { flex: none; display: flex; align-items: center; gap: 10px; margin-bottom: 10px; min-width: 0; }
 .al-ptabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(13, 13, 22, .72); border: 1px solid var(--line2); overflow-x: auto; scrollbar-width: none; }
 .al-ptabs::-webkit-scrollbar { display: none; }

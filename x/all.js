@@ -635,6 +635,7 @@
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
     car.ps = 0; bindCar(); paintDock(); dockLayout(); refit(); paintCar();
+    setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
   function carStep(d, user) {
@@ -1543,6 +1544,7 @@
   decide();
   if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { moveLangPill(); refit(); dockLayout(); });
   root.addEventListener("load", function () { refit(); });
+  if (root.visualViewport) root.visualViewport.addEventListener("resize", function () { refit(); });
   if (doc.fonts && doc.fonts.addEventListener) doc.fonts.addEventListener("loadingdone", function () { fitSlide(); });
   core._st = st; core._ui = ui; core.openDetail = openDetail; core.closeDetail = closeDetail; core.openShare = openShare; core.gdOpen = gdOpen; core._car = car; core.carStep = carStep; core.setPaused = setPaused;
   return core;
