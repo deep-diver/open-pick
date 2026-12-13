@@ -278,7 +278,8 @@
         tools: "위: 주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬 · 아래: 검색 (키보드 /)",
         dockAll: "아래 독: 안 본 것·관심·북마크·숨김, 주제·정렬, 검색",
         sync: "로그인과 프리뷰 설정은 여기. News 표시는 이 기기에 저장돼",
-        lang: "한국어 / English 전환"
+        lang: "한국어 / English 전환",
+        syncLang: "왼쪽: 로그인·프리뷰 설정 (News 표시는 이 기기에 저장) · 오른쪽: 한국어 / English 전환"
       }
     },
     en: {
@@ -307,7 +308,8 @@
         tools: "Top: topic (launches, research, takes, industry) and traction ↔ newest sort · Bottom: search (press /)",
         dockAll: "The dock: unseen, liked, saved, hidden · topic & sort · search",
         sync: "Sign-in and preview settings. News marks stay on this device",
-        lang: "Switch Korean / English"
+        lang: "Switch Korean / English",
+        syncLang: "Left: sign-in and preview settings (News marks stay on this device) · Right: Korean / English"
       }
     }
   };
@@ -1041,8 +1043,12 @@
   // the "?" guide: app.js draws it; these are the carousel's targets and notes
   function guideSpecs(o) {
     var G = T().guide, mk = o.mk, bx = o.bx, one = o.one, rail = railOn();
-    var tiles = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-tile")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 70 && r.height < innerHeight * 0.7; });
-    var pillIn = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-acts3")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 70 && r.bottom <= innerHeight - 40; })[0] || null;
+    // NB-598: a doodle only points at something that is on screen, not covered by the bottom dock and not clipped by the viewport
+    var dockTop = !rail && dk.el && dk.el.querySelector(".dock-in") ? dk.el.querySelector(".dock-in").getBoundingClientRect().top : innerHeight;
+    var inView = function (el) { if (!el) return null; var r = el.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight ? el : null; };
+    var slideTiles = document.querySelectorAll("#nwTrack .nw-slide.on .nw-tile");
+    var tiles = Array.prototype.slice.call(slideTiles).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 70 && r.height < innerHeight * 0.7; });
+    var pillIn = Array.prototype.slice.call(document.querySelectorAll("#nwTrack .nw-slide.on .nw-acts3")).filter(function (el) { var r = el.getBoundingClientRect(); return r.top >= 70 && r.bottom <= dockTop - 6; })[0] || null;
     var s = {
       wall: mk("wall", [bx(tiles[0] || null, "y", 6)], G.wall, { sides: ["inside", "right", "below"], mw: 320 }),
       nav: mk("nav", [bx(one("#nwNav"), "m", 6)], G.nav, { sides: ["below", "above"], mw: 320 }),
@@ -1051,16 +1057,21 @@
       themes: mk("themes", [bx(one("#nwDockFlt"), "p", 6)], G.themes, { sides: rail ? ["right"] : ["above"], mw: 300 }),
       controls: mk("controls", [bx(one("#nwDockMarks"), "m", 6)], G.controls, { sides: rail ? ["right"] : ["above"], mw: 300 }),
       find: mk("find", [bx(one("#nwFind"), "y", 6)], G.find, { sides: rail ? ["right", "below"] : ["above"], mw: 240 }),
-      sync: mk("sync", [bx(one("#syncBtn"), "m", 6)], G.sync, { sides: ["left", "below"], mw: 320 }),
-      lang: mk("lang", [bx(one("#langToggle"), "p", 6)], G.lang, { sides: ["below", "left"], mw: 200 })
+      sync: mk("sync", [bx(inView(one("#syncBtn")), "m", 6)], G.sync, { sides: ["left", "below"], mw: 320 }),
+      lang: mk("lang", [bx(inView(one("#langToggle")), "p", 6)], G.lang, { sides: ["below", "left"], mw: 200 })
     };
     if (!o.mobile && innerWidth < 1000) { s.wall.sides = ["inside", "below"]; s.nav.sides = ["below"]; }
     // Fold-width / phone screens get fewer notes so nothing covers a target; the bottom dock gets one note (its whole pill set)
     if (!rail) s.controls = mk("controls", [bx(one("#nwDockMarks"), "m", 6), bx(one("#nwDockTools"), "p", 6)], G.dockAll, { sides: ["above"], mw: 230 });
     // on the rail the topic / sort button and search share one note (two separate ones do not fit side by side)
     if (rail) s.themes = mk("themes", [bx(one("#nwDockTools"), "p", 6)], G.tools, { sides: ["right", "below"], mw: 300 });
-    var order = rail ? ["controls", "themes", "sync", "lang", "auto", "triage", "wall"] : o.mobile ? ["controls", "auto", "triage", "wall", "sync", "lang"] : ["controls", "auto", "wall", "triage"];
-    return order.map(function (k) { return s[k]; }).filter(function (x) { return x.boxes.length; });
+    // the slide bar and tile-pill notes go before the crowded top-right ones, so they get a free spot (and an arrow) instead of a leftover corner
+    // a one-story slide has nothing to explain about "bigger tile = hotter" (the hero is the whole slide), so no wall note there
+    if (slideTiles.length < 2) delete s.wall;
+    // the two header buttons sit side by side, so on the rail they share one note (two notes had no room next to each other)
+    if (rail) s.sync = mk("sync", [bx(inView(one("#syncBtn")), "m", 6), bx(inView(one("#langToggle")), "p", 6)], G.syncLang, { sides: ["left", "below"], mw: 360 });
+    var order = rail ? ["controls", "themes", "sync", "auto", "triage", "wall"] : o.mobile ? ["controls", "auto", "triage", "wall", "sync", "lang"] : ["controls", "auto", "wall", "triage"];
+    return order.map(function (k) { return s[k]; }).filter(function (x) { return x && x.boxes.length; });
   }
   function beforeGuide() { closePop(); if (sr.open) closeSearch(); if (st.openId) closeDetail(); window.scrollTo(0, 0); }
 

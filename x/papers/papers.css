@@ -1235,3 +1235,13 @@ body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }
 /* dock icon hints (press and hold on touch, hover with a mouse): the X page's .dock-tip look */
 .dock-tip#ppDockTip { z-index: 70; }
 #ppSDock .dk, #ppSDock .dk-reset { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ===== NB-598: carousel flank arrows move inside the main card area (they used to sit in the dark outer gutter) and rest at ~30% opacity (70% transparent) so they stay out of the way while reading; hover / focus / press brings them to full ===== */
+@media (min-width: 1120px) {
+  .ps-side.prev { left: calc(var(--ps-gut) + 10px); }
+  .ps-side.next { right: calc(var(--ps-gut) + 10px); }
+  .ps-side { opacity: .3; transition: opacity .22s ease, background .15s, transform .15s, border-color .15s; }
+  .ps-side:hover:not(:disabled), .ps-side:focus-visible, .ps-side:active:not(:disabled) { opacity: 1; }
+  .ps-side:disabled { opacity: .12; cursor: default; }
+}
+@media (min-width: 1120px) and (prefers-reduced-motion: reduce) { .ps-side { transition: none; } }

@@ -212,9 +212,9 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
   assert.strictEqual(slides.reduce((a, s) => a + s.posts.length, 0), 12);
   assert.ok(!slides.some((s) => s.posts.some((p) => p.id === FEED[0].id)));
 });
-t("news page wiring: assets are v6, news code carries the triage + auto-advance hooks", () => {
+t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=6/.test(html) && /news\.js\?v=6/.test(html));
+  assert.ok(/news\.css\?v=7/.test(html) && /news\.js\?v=7/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -239,7 +239,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=6/.test(html) && /news\.js\?v=6/.test(html));
+  assert.ok(/news\.css\?v=7/.test(html) && /news\.js\?v=7/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -278,5 +278,17 @@ t("NB-598 tile front density: time + summary + 'why it matters' on every tile si
   assert.ok(!/sz !== "s" \? '<span class="nw-ago"/.test(js) && !/gist = big \|\|/.test(js), "no size gate on time / summary any more");
   assert.ok(/\.nw-wy \{ display: flex;[^}]*border-left: 3px solid var\(--tacc\)/.test(css) && /\.nw-tile\.sz-s \.nw-g \{[^}]*-webkit-line-clamp: 3/.test(css), "takeaway callout + 3-line phone summary styles");
   assert.ok(/clamp\(wt, 2, 2\)/.test(js) && /tg0\.getBoundingClientRect\(\)\.right/.test(js), "fitTiles sheds tags / lines before it clips");
+});
+t("NB-598 doodle guide: slide-bar / tile-pill notes are placed before the crowded header notes; sync + language share one note on the rail; no wall note on a one-story slide; targets must be on screen", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
+  assert.ok(/var order = rail \? \["controls", "themes", "sync", "auto", "triage", "wall"\]/.test(js), "rail order");
+  assert.ok(/G\.syncLang, \{ sides: \["left", "below"\]/.test(js) && /one\("#langToggle"\)/.test(js), "shared header note");
+  assert.ok(/if \(slideTiles\.length < 2\) delete s\.wall;/.test(js) && /inView\(one\("#syncBtn"\)\)/.test(js) && /r\.bottom <= dockTop - 6/.test(js), "only visible targets, pill clear of the dock");
+  for (const l of ["ko", "en"]) assert.ok(N.I18N ? N.I18N[l].guide.syncLang : true, l);
+});
+t("NB-598 papers carousel flank arrows sit inside the main card area at ~30% opacity and come to full on hover / focus", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  assert.ok(/\.ps-side\.prev \{ left: calc\(var\(--ps-gut\) \+ 10px\); \}\s*\.ps-side\.next \{ right: calc\(var\(--ps-gut\) \+ 10px\); \}/.test(css), "pulled inward");
+  assert.ok(/\.ps-side \{ opacity: \.3;/.test(css) && /\.ps-side:hover:not\(:disabled\), \.ps-side:focus-visible, \.ps-side:active:not\(:disabled\) \{ opacity: 1; \}/.test(css), "70% transparent at rest, full on hover / focus / press");
 });
 console.log("news: " + n + " passed");
