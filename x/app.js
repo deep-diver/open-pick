@@ -857,7 +857,7 @@
     // make.js (따라 만들기, search, browse by tool) reads the app through this
     window.OPApp = { get posts() { return POSTS; }, get by() { return BY; }, get S() { return S; }, get lang() { return LANG; },
       fMatch: (p) => fMatch(p), fActive: () => fActive(), visual, openDetail, rerender: () => render() };
-    if (WALL) WALL.mount({ posts: () => POSTS, lang: () => LANG, S, persist, toast, visual, hf, kst,
+    if (WALL) WALL.mount({ posts: () => POSTS, lang: () => LANG, S, persist, toast, visual, hf, kst, share: (id) => openShare(id), // NB-602: News uses /'s share sheet
       blocked: () => guide.open || syncUI.open || shareUI.open || lb.open });
     render();
     requestAnimationFrame(() => { syncDockH(); requestAnimationFrame(syncDockH); }); // re-place the desktop rail against the rendered feed (not the gate card it replaced)

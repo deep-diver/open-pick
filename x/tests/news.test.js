@@ -214,7 +214,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=9/.test(html) && /news\.js\?v=9/.test(html));
+  assert.ok(/news\.css\?v=10/.test(html) && /news\.js\?v=10/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -239,7 +239,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=9/.test(html) && /news\.js\?v=9/.test(html));
+  assert.ok(/news\.css\?v=10/.test(html) && /news\.js\?v=10/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -298,5 +298,59 @@ t("NB-599 news: an empty status / topic filter shows Built's filter empty-state 
   assert.ok(src.includes(": emptyHTML());") && !src.includes("nw-empty") && !css.includes(".nw-empty"), "the old plain empty box is gone");
   assert.ok(/data-nw-reset[\s\S]*st\.theme = ""; st\.marks = \[\];/.test(src), "reset clears topic + status");
   for (const s of ['emptyH: "고른 조건에 맞는 소식이 없어"', 'emptyReset: "기본 보기로"', 'emptyH: "No stories match this filter"', 'emptyReset: "Back to default"']) assert.ok(src.includes(s), s);
+});
+// NB-602: detail modal insights (facts chips, numbered insights, caveats) with KO/EN + graceful fallback
+const INS = { id: "2131466959531442389", title_ko: "제목", title_en: "Title", gist_ko: "요약", gist_en: "Gist", why_ko: "이유", why_en: "Why",
+  facts_ko: [{ label: "Terminal-Bench 4.1", value: "67.3% · 과제당 $4.40" }, { label: "ChatGPT 사용량", value: "3배" }],
+  facts_en: [{ label: "Terminal-Bench 4.1", value: "67.3% · $4.40/task" }, { label: "ChatGPT usage", value: "3x" }],
+  insights_ko: [{ head: "1/10 비용", body: "Fable보다 싸 <b>." }, { head: "전 종목 압승은 아님", body: "AA 지수는 Fable이 앞서." }, { head: "소리·영상", body: "토큰으로 바로 처리해." }],
+  insights_en: [{ head: "1/10 the cost", body: "Cheaper than Fable." }, { head: "Not a sweep", body: "Fable leads AA." }, { head: "Native audio", body: "Sound as tokens." }],
+  caveats_ko: ["OpenAI 자체 수치야."], caveats_en: ["OpenAI's own table."] };
+t("NB-602 insightHTML renders facts chips, numbered insights and caveats in KO and EN (escaped)", () => {
+  const ko = N.insightHTML(INS, "ko"), en = N.insightHTML(INS, "en");
+  assert.ok(/<section class="nw-facts n2" aria-label="핵심 수치"><ul><li class="nw-fact"><span>Terminal-Bench 4\.1<\/span><b>67\.3% · 과제당 \$4\.40<\/b><\/li>/.test(ko), "KO fact chip: label above value");
+  assert.ok(ko.includes("<h3>핵심 인사이트</h3><ol>") && (ko.match(/<span class="nw-in" aria-hidden="true">\d<\/span>/g) || []).length === 3, "3 numbered insights");
+  assert.ok(ko.includes("<b>1/10 비용</b><p>Fable보다 싸 &lt;b&gt;.</p>"), "head + body, html escaped");
+  assert.ok(ko.includes("체크할 점</h3><ul><li>OpenAI 자체 수치야.</li></ul>"), "KO caveat callout");
+  assert.ok(en.includes('aria-label="Key facts"') && en.includes("<b>67.3% · $4.40/task</b>") && en.includes("<h3>Key insights</h3>") && en.includes("Worth noting</h3>") && en.includes("<li>OpenAI's own table.</li>".replace("'", "&#39;")), "EN labels + content");
+  assert.ok(!en.includes("과제당") && !ko.includes("Cheaper"), "each language uses its own fields");
+});
+t("NB-602 insights fall back across languages, drop malformed items, cap counts, and render nothing without the fields", () => {
+  const onlyKo = { id: "1", facts_ko: INS.facts_ko, insights_ko: INS.insights_ko };
+  assert.ok(N.insightHTML(onlyKo, "en").includes("과제당"), "EN falls back to KO data");
+  assert.ok(N.insightHTML(onlyKo, "en").includes("Key facts"), "but EN labels");
+  assert.strictEqual(N.insightHTML({ id: "2", title_ko: "x", gist_ko: "y", why_ko: "z" }, "ko"), "", "legacy row: no empty boxes");
+  assert.strictEqual(N.insightHTML({ id: "3", facts_ko: [], insights_ko: [], caveats_ko: [] }, "ko"), "", "empty arrays: nothing");
+  const bad = N.insightsOf({ facts_ko: [{ label: "a", value: "" }, { label: "b", value: "1" }, null], insights_ko: [{ head: "h" }, { head: "h2", body: "b2" }], caveats_ko: ["", "c", "d", "e"] }, "ko");
+  assert.deepStrictEqual(bad.facts, [{ label: "b", value: "1" }]); assert.deepStrictEqual(bad.insights, [{ head: "h2", body: "b2" }]); assert.deepStrictEqual(bad.caveats, ["c", "d"]);
+  const many = N.insightsOf({ facts_en: Array.from({ length: 6 }, (_, i) => ({ label: "l" + i, value: "v" })), insights_en: Array.from({ length: 7 }, (_, i) => ({ head: "h" + i, body: "b" })) }, "en");
+  assert.strictEqual(many.facts.length, 4); assert.strictEqual(many.insights.length, 5);
+  assert.ok(N.hasInsights(INS) && !N.hasInsights({ id: "9" }));
+});
+t("NB-602 detail modal: headline block, capped media, insights + why, then a collapsed original post and source pills; gist/why/text fallback", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
+  const fn = js.slice(js.indexOf("  function detailHTML(p)"), js.indexOf("  function openDetail("));
+  const order = ['class="nw-dhead"', 'id="nwTitle"', 'class="nw-dmedia"', 'class="nw-dmain">\' + ins', 'class="nw-why"', 'class="nw-dsrcs"', 'class="nw-links"', 'class="nw-orig"', 'class="nw-dstats"', 'class="nw-acts"'];
+  let at = -1; for (const k of order) { const i = fn.indexOf(k); assert.ok(i > at, "order: " + k); at = i; }
+  assert.ok(fn.includes("(ins ? \"\" : \" open\")") && fn.includes("(gist ?") && fn.includes("(why ?"), "original post collapsed when insights exist, open otherwise; no empty gist / why boxes");
+  assert.ok(fn.includes("nw-lkx") && fn.includes("t.xPost"), "an 'original X post' source pill");
+  for (const k of ["like", "save", "hide", "share", "xOpen"]) assert.ok(fn.includes("t." + k), "footer keeps " + k);
+  assert.ok(/\.nw-dm video, \.nw-dm img \{ max-height: min\(34vh, 300px\); \}/.test(css) && /\.nw-dm video, \.nw-dm img \{ max-height: min\(56vh, 480px\); \}/.test(css), "hero media capped (phone / desktop)");
+  assert.ok(/grid-template-areas: "media head" "media main" "media srcs"/.test(css) && /grid-template-areas: "head" "media" "main" "srcs"/.test(css), "desktop sticky media column, one column on Fold / phone");
+  assert.ok(/\.nw-fact \{[^}]*backdrop-filter: blur\(10px\)/.test(css) && /\.nw-cav \{[^}]*rgba\(255, 189, 74/.test(css), "glass fact chips, warm caveat callout");
+  for (const l of ["ko", "en"]) for (const k of ["srcs", "xPost", "tShare", "orig", "orig0"]) assert.ok(N.I18N ? N.I18N[l][k] : true, l + " " + k);
+});
+t("NB-602 share: modal + roomy tiles open app.js's share sheet (same as Built); permalinks /news/[?lang=en]#p=<id> open the story", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
+  assert.strictEqual(N.shareUrlOf("2131466959531442389", "ko", "https://openpick.dev"), "https://openpick.dev/news/#p=2131466959531442389");
+  assert.strictEqual(N.shareUrlOf("42", "en", "https://openpick.dev"), "https://openpick.dev/news/?lang=en#p=42");
+  assert.strictEqual(N.hashId("#p=2131466959531442389"), "2131466959531442389"); assert.strictEqual(N.hashId("#n=42"), "42"); assert.strictEqual(N.hashId("#paper=1"), ""); assert.strictEqual(N.hashId(""), "");
+  assert.ok(/share: \(id\) => openShare\(id\)/.test(app), "app.js hands its share sheet to the wall");
+  assert.ok(/shareBase\(\) \+ \(LANG === "en" \? "\?lang=en" : ""\) \+ "#p=" \+ id/.test(app) && /const shareBase = \(\) => location\.origin \+ FEED\.path/.test(app), "share sheet link = the same /news/#p=<id> permalink");
+  assert.ok(/if \(api && api\.share\) return api\.share\(p\.id\);/.test(js) && /navigator\.clipboard\.writeText\(url\)/.test(js) && /document\.execCommand\("copy"\)/.test(js) && /api\.toast\(T\(\)\.copied\)/.test(js), "sheet first, Web Share / clipboard / execCommand fallback with toast");
+  assert.ok(js.includes('data-nw-tshare="') && /var tsh = e\.target\.closest\("\[data-nw-tshare\]"\);/.test(js), "tile share button");
+  assert.ok(/\.nw-ar \.nw-a\.sh \{ display: none; \}/.test(css) && /body\.nw-page \.sm \{ z-index: 96; \}/.test(css), "share only on roomy tiles; sheet above the modal");
+  assert.ok(/var id = readHash\(\); if \(id\) st\.openId = id;/.test(js) && /if \(st\.openId && \(!md \|\| md\.getAttribute\("data-lang"\) !== LANG\(\)\)\) openDetail\(st\.openId, true\);/.test(js), "deep link opens the modal on load; language switch re-renders it");
+  assert.strictEqual(N.I18N ? N.I18N.ko.copied : "링크를 복사했어", "링크를 복사했어"); assert.strictEqual(N.I18N ? N.I18N.en.copied : "Link copied", "Link copied");
 });
 console.log("news: " + n + " passed");

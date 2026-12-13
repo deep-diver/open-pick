@@ -508,3 +508,80 @@ html[lang="ko"] .nw-wyl { letter-spacing: .02em; text-transform: none; }
 .nw-tile.nw-solo.sz-l .nw-mt:first-child b, .nw-tile.nw-solo.sz-xl .nw-mt:first-child b { font-size: 20px; color: #ffe2c9; }
 .nw-tile.nw-solo.sz-l .nw-src b, .nw-tile.nw-solo.sz-xl .nw-src b { font-size: 16px; }
 .nw-tile.nw-solo.sz-l .nw-ago, .nw-tile.nw-solo.sz-xl .nw-ago { font-size: 13px; }
+
+/* ======================================================================
+   NB-602: the detail modal is built for 20-second absorption. Headline first, capped media, verified fact chips,
+   numbered insights, a warm "worth noting" callout, why it matters, then the original X post and sources (optional).
+   Desktop: media sits sticky on the left while the story scrolls on the right; Fold / phone: one column.
+   ====================================================================== */
+.nw-panel { width: min(1180px, 100%); max-height: min(900px, calc(100dvh - 48px)); }
+.nw-panel.no-media { width: min(860px, 100%); }
+.nw-db { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); grid-template-areas: "media head" "media main" "media srcs"; grid-template-rows: auto auto 1fr; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.nw-panel.no-media .nw-db { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "main" "srcs"; }
+.nw-dhead { grid-area: head; min-width: 0; padding: 22px 28px 2px; }
+.nw-dmain { grid-area: main; min-width: 0; padding: 4px 28px 2px; }
+.nw-dsrcs { grid-area: srcs; min-width: 0; padding: 14px 28px 22px; margin: 0 28px 0 28px; padding-left: 0; padding-right: 0; border-top: 1px solid var(--line); }
+.nw-dmedia { grid-area: media; align-self: start; position: sticky; top: 0; min-height: auto; overflow: visible; padding: 18px; background: transparent; }
+.nw-dm video, .nw-dm img { max-height: min(56vh, 480px); }
+.nw-dhead h2 { margin: 0 0 10px; font-family: var(--f-disp), var(--f-sans); font-size: clamp(24px, 2.3vw, 31px); line-height: 1.2; letter-spacing: -.025em; word-break: keep-all; overflow-wrap: anywhere; }
+.nw-panel.has-ins .nw-dgist { margin: 0 0 16px; font-size: 16.5px; line-height: 1.6; }
+/* key facts: glassy stat chips, label small and muted on top, value bold below */
+.nw-facts { margin: 2px 0 20px; }
+.nw-facts ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.nw-fact { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 11px 13px 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .12); background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .025)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+.nw-fact span { color: var(--ink3); font: 700 11.5px/1.3 var(--f-sans); letter-spacing: .02em; word-break: keep-all; overflow-wrap: anywhere; }
+.nw-fact b { color: #fff; font: 800 16.5px/1.3 var(--f-sans); letter-spacing: -.01em; word-break: keep-all; overflow-wrap: anywhere; }
+/* section labels */
+.nw-ins h3, .nw-cav h3, .nw-srch { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; color: var(--ink3); font: 800 12px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; }
+/* core insights: numbered, bold lead + one or two sentences */
+.nw-ins { margin: 0 0 20px; }
+.nw-ins ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 15px; }
+.nw-ins li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start; }
+.nw-in { width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; background: var(--tacc); color: #0b0b15; font: 800 13px/1 var(--f-mono); }
+.nw-ins b { display: block; margin: 0 0 3px; color: #fff; font: 800 16.5px/1.4 var(--f-sans); letter-spacing: -.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.nw-ins p { margin: 0; color: var(--ink2); font-size: 15.5px; line-height: 1.62; word-break: keep-all; overflow-wrap: anywhere; }
+/* caveats: warm, quiet callout */
+.nw-cav { margin: 0 0 18px; padding: 13px 16px 14px; border-radius: 14px; border: 1px solid rgba(255, 189, 74, .28); background: rgba(255, 189, 74, .07); }
+.nw-cav h3 { margin-bottom: 9px; color: #ffcf7a; }
+.nw-cav h3 .nw-ic { width: 15px; height: 15px; fill: none; }
+.nw-cav ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
+.nw-cav li { color: var(--ink2); font-size: 14.5px; line-height: 1.58; word-break: keep-all; overflow-wrap: anywhere; }
+.nw-cav li::marker { color: #ffcf7a; }
+.nw-panel.has-ins .nw-why { margin: 0 0 20px; }
+/* original post + sources: optional deep-dive at the bottom */
+.nw-dsrcs .nw-links { margin: 0 0 12px; }
+.nw-lkx { border-color: rgba(255, 255, 255, .24); }
+.nw-orig { margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .025); }
+.nw-orig p { margin: 10px 0 2px; }
+.nw-dsrcs .nw-dstats { margin: 0; }
+/* tile pill: a fourth button (share) on roomy tiles */
+.nw-a.sh .nw-ic { fill: none; }
+.nw-tile.nw-ac { --pillw: 154px; }
+.nw-ar .nw-a.sh { display: none; }
+/* app.js's share sheet opens over the News detail modal */
+body.nw-page .sm { z-index: 96; }
+@media (pointer: coarse), (max-width: 900px) { .nw-tile.nw-ac { --pillw: 174px; } }
+@media (max-width: 900px) {
+  .nw-db { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "media" "main" "srcs"; grid-template-rows: none; }
+  .nw-panel.no-media .nw-db { grid-template-areas: "head" "main" "srcs"; }
+  .nw-dmedia { position: static; padding: 2px 18px 14px; }
+  .nw-dm video, .nw-dm img { max-height: min(34vh, 300px); }
+  .nw-dhead { padding: 16px 18px 2px; }
+  .nw-dmain { padding: 2px 18px 2px; }
+  .nw-dsrcs { margin: 0 18px; padding: 14px 0 16px; }
+  .nw-dhead h2 { font-size: 23px; }
+  .nw-facts ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nw-facts.n3 li:last-child { grid-column: 1 / -1; }
+  .nw-thumbs button { width: 52px; height: 52px; }
+}
+@media (max-width: 600px) { .nw-dm video, .nw-dm img { max-height: min(26vh, 220px); } }
+@media (max-width: 480px) {
+  .nw-ins b { font-size: 16px; }
+  .nw-ins p { font-size: 15px; }
+  .nw-fact { padding: 10px 11px 11px; }
+  .nw-fact b { font-size: 15px; }
+  .nw-dstats em { display: none; }
+  .nw-act span { white-space: nowrap; }
+  .nw-act[data-nw-share] span { display: none; }
+  .nw-act.x { flex: 1.7; }
+}

@@ -132,7 +132,7 @@ t("papers footer: the same site-foot (coffee / privacy / terms) as Built and New
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 59, "app.js": 65, "make.css": 5, "sync-ui.js": 2, "papers.css": 43, "papers.js": 43, "news.css": 9, "news.js": 9 };
+  const want = { "app.css": 59, "app.js": 66, "make.css": 5, "sync-ui.js": 2, "papers.css": 43, "papers.js": 43, "news.css": 10, "news.js": 10 };
   const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js"] };
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }
 });

@@ -245,7 +245,38 @@
     var kept = [lead].concat(imgs.slice(1).filter(function (m) { return !isSkinnySlice(m); }));
     return kept;
   }
-  var core = { agoText: agoText, densityPlan: densityPlan, tagsOf: tagsOf, dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
+  // NB-602: the detail modal carries the substance itself (verified fact chips, numbered insights, caveats), so a reader
+  // absorbs a story in ~20 seconds without opening X or the blog. Bilingual with a KO <-> EN fallback; rows without the
+  // fields render nothing here and the modal falls back to gist / why / original text.
+  function escH(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function pickLang(p, base, lang) {
+    var a = p && p[base + "_" + lang], b = p && p[base + "_" + (lang === "en" ? "ko" : "en")];
+    return Array.isArray(a) && a.length ? a : Array.isArray(b) && b.length ? b : [];
+  }
+  function okStr(v) { return typeof v === "string" && v.trim() !== ""; }
+  function insightsOf(p, lang) {
+    lang = lang === "en" ? "en" : "ko";
+    return {
+      facts: pickLang(p, "facts", lang).filter(function (x) { return x && okStr(x.label) && okStr(x.value); }).slice(0, 4),
+      insights: pickLang(p, "insights", lang).filter(function (x) { return x && okStr(x.head) && okStr(x.body); }).slice(0, 5),
+      caveats: pickLang(p, "caveats", lang).filter(okStr).slice(0, 2)
+    };
+  }
+  function hasInsights(p) { var d = insightsOf(p, "ko"); return !!(d.facts.length || d.insights.length || d.caveats.length); }
+  var INS_L = { ko: { facts: "핵심 수치", insights: "핵심 인사이트", caveats: "체크할 점" }, en: { facts: "Key facts", insights: "Key insights", caveats: "Worth noting" } };
+  var CAV_IC = '<svg class="nw-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 22 20.5H2L12 3.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.4v.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  function insightHTML(p, lang) {
+    lang = lang === "en" ? "en" : "ko";
+    var L = INS_L[lang], d = insightsOf(p, lang), h = "";
+    if (d.facts.length) h += '<section class="nw-facts n' + d.facts.length + '" aria-label="' + escH(L.facts) + '"><ul>' + d.facts.map(function (f) { return '<li class="nw-fact"><span>' + escH(f.label) + "</span><b>" + escH(f.value) + "</b></li>"; }).join("") + "</ul></section>";
+    if (d.insights.length) h += '<section class="nw-ins"><h3>' + escH(L.insights) + "</h3><ol>" + d.insights.map(function (x, i) { return '<li><span class="nw-in" aria-hidden="true">' + (i + 1) + '</span><div><b>' + escH(x.head) + "</b><p>" + escH(x.body) + "</p></div></li>"; }).join("") + "</ol></section>";
+    if (d.caveats.length) h += '<section class="nw-cav"><h3>' + CAV_IC + escH(L.caveats) + "</h3><ul>" + d.caveats.map(function (c) { return "<li>" + escH(c) + "</li>"; }).join("") + "</ul></section>";
+    return h;
+  }
+  // permalink of one story: the same shape app.js's share sheet uses for News (/news/[?lang=en]#p=<id>)
+  function shareUrlOf(id, lang, origin) { return (origin || "") + "/news/" + (lang === "en" ? "?lang=en" : "") + "#p=" + encodeURIComponent(String(id)); }
+  function hashId(h) { var m = String(h || "").match(/^#[np]=(\d+)/); return m ? m[1] : ""; }
+  var core = { insightsOf: insightsOf, insightHTML: insightHTML, hasInsights: hasInsights, shareUrlOf: shareUrlOf, hashId: hashId, INS_L: INS_L, agoText: agoText, densityPlan: densityPlan, tagsOf: tagsOf, dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
     traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
     filterPosts: filterPosts, parseMarks: parseMarks, toggleMarkSel: toggleMarkSel, MARKS: MARKS, themeCounts: themeCounts, sortPosts: sortPosts, searchTokens: searchTokens, searchNews: searchNews };
   if (typeof document === "undefined" || !root || !root.document) return core;
@@ -263,7 +294,7 @@
       secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
       emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
-      why: "왜 중요해", orig: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
+      why: "왜 중요해", orig: "원문 X 포스트 펼치기", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 보기", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
       dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "기본 보기로",
       markTip: { unseen: "안 본 것: 아직 표시 안 한 소식만 보기", liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식만 보기" }, findS: "검색",
@@ -274,7 +305,7 @@
         nav: "한 슬라이드에 같은 주제 1~4건. 점·화살표·스와이프·←/→ 로 넘겨",
         auto: "1~4건씩 슬라이드. 자동으로 넘어가고 마우스를 올리면 멈춰. ⏸/▶ 또는 Space, 점·화살표·스와이프로 직접도",
         autoM: "1~4건씩 슬라이드. 자동으로 넘어가. ⏸/▶ 버튼으로 멈추거나, 점·스와이프로 직접 넘겨",
-        triage: "타일에서 바로 관심 · 북마크 · 숨김. 원문을 안 열어도 돼",
+        triage: "타일에서 바로 관심 · 북마크 · 숨김 · 공유. 원문을 안 열어도 돼",
         themes: "주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬은 이 버튼에서",
         controls: "안 본 것 · 관심 · 북마크 · 숨김을 골라 봐 (여러 개 가능). 숫자는 개수",
         find: "검색은 여기 (키보드 /)",
@@ -294,7 +325,7 @@
       secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
       emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
-      why: "Why it matters", orig: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
+      why: "Why it matters", orig: "Show the original X post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
       dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Back to default",
       markTip: { unseen: "Unseen: only stories you haven't marked yet", liked: "Liked: only stories you liked", saved: "Saved: only stories you saved", hidden: "Hidden: only stories you hid" }, findS: "Search",
@@ -305,7 +336,7 @@
         nav: "1-4 stories of one topic per slide. Flip with dots, arrows, swipe or ←/→",
         auto: "1-4 stories per slide. They advance on their own and pause on hover. ⏸/▶ or Space; dots, arrows, swipe work too",
         autoM: "1-4 stories per slide. They advance on their own. Pause with ⏸/▶, or flip with the dots and swipes",
-        triage: "Like, save or hide right on a tile, no need to open it",
+        triage: "Like, save, hide or share right on a tile, no need to open it",
         themes: "Topic (launches, research, takes, industry) and traction ↔ newest sort live here",
         controls: "Pick Unseen, Liked, Saved or Hidden (pick several). Numbers are counts",
         find: "Search lives here (press /)",
@@ -630,7 +661,8 @@
   function actsHTML(p) {
     var t = T(), mk = markOf(S(), p);
     var b = function (kind, cls, icon, label, on) { return '<button type="button" class="nw-a ' + cls + (on ? " on" : "") + '" data-nw-act="' + kind + '" data-nw-pid="' + p.id + '" aria-pressed="' + on + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon + "</button>"; };
-    return '<span class="nw-acts3" role="group" aria-label="' + esc(t.triage) + '">' + b("liked", "l", IC.heart, t.tLike, mk.liked) + b("saved", "s", IC.bm, t.tSave, mk.saved) + b("hidden", "h", IC.x, mk.hidden ? t.unhide : t.tHide, mk.hidden) + "</span>";
+    var sh = '<button type="button" class="nw-a sh" data-nw-tshare="' + p.id + '" title="' + esc(t.tShare) + '" aria-label="' + esc(t.tShare) + '">' + IC.share + "</button>";
+    return '<span class="nw-acts3" role="group" aria-label="' + esc(t.triage) + '">' + b("liked", "l", IC.heart, t.tLike, mk.liked) + b("saved", "s", IC.bm, t.tSave, mk.saved) + b("hidden", "h", IC.x, mk.hidden ? t.unhide : t.tHide, mk.hidden) + sh + "</span>";
   }
   function slideAcc(sl) { return sl.mixed || !sl.theme ? "#a0a6ba" : THEME_ACC[sl.theme] || "#a0a6ba"; }
   function slideName(sl) { return sl.mixed ? T().mixed : themeLabel(sl.theme); }
@@ -669,7 +701,8 @@
       : emptyHTML());
     paintDock();
     layout();
-    if (st.openId && !$("#nwModal")) openDetail(st.openId, true);
+    var md = $("#nwModal");
+    if (st.openId && (!md || md.getAttribute("data-lang") !== LANG())) openDetail(st.openId, true);
   }
   // the slide fills the room between the slim slide bar and the bottom dock (or the screen edge beside the desktop rail)
   function stageHeight(W, wide, stage) {
@@ -806,29 +839,35 @@
     return main + thumbs;
   }
   function detailHTML(p) {
-    var t = T(), m = metricsOf(p), mk = markOf(S(), p), i = st.list.indexOf(p), n = st.list.length;
+    var t = T(), m = metricsOf(p), mk = markOf(S(), p), i = st.list.indexOf(p), n = st.list.length, lang = LANG();
     var info = st.tiers[p.id] || { tier: "quiet", rank: 0 };
-    var text = (LANG() === "ko" ? p.text_ko : p.text_en) || p.text || "";
-    var links = (p.links || []).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(l.domain || "") + "</b>" + (l.title ? "<span>" + esc(l.title.length > 46 ? l.title.slice(0, 45) + "…" : l.title) + "</span>" : "") + "</a>"; }).join("");
-    var media = mediaHTML(p);
+    var text = (lang === "ko" ? p.text_ko : p.text_en) || p.text || "";
+    var xPill = p.url ? '<a class="nw-lk nw-lkx" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(t.xPost) + "</b></a>" : "";
+    var links = xPill + (p.links || []).filter(function (l) { return l && l.url; }).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(l.domain || "") + "</b>" + (l.title ? "<span>" + esc(l.title.length > 46 ? l.title.slice(0, 45) + "…" : l.title) + "</span>" : "") + "</a>"; }).join("");
+    var media = mediaHTML(p), ins = insightHTML(p, lang), gist = cf(p, "gist"), why = cf(p, "why");
     return '<div class="nw-scrim" data-nw-close></div>' +
-      '<article class="nw-panel t-' + info.tier + (media ? "" : " no-media") + '" role="document" style="--tacc:' + acc(p) + '">' +
+      '<article class="nw-panel t-' + info.tier + (media ? "" : " no-media") + (ins ? " has-ins" : " no-ins") + '" role="document" style="--tacc:' + acc(p) + '">' +
         '<header class="nw-dh"><span class="nw-dsrc"><b>@' + esc(p.author_handle || "") + "</b><span>" + esc(p.author_name || "") + "</span></span>" +
           '<span class="nw-dnav"><button type="button" class="nw-ib" data-nw-step="-1" aria-label="' + esc(t.prev) + '"' + (n < 2 ? " disabled" : "") + ">" + IC.prev + '</button><span class="nw-cnt">' + (i + 1) + " / " + n + '</span><button type="button" class="nw-ib" data-nw-step="1" aria-label="' + esc(t.next) + '"' + (n < 2 ? " disabled" : "") + ">" + IC.next + '</button><button type="button" class="nw-ib nw-x" data-nw-close aria-label="' + esc(t.close) + '">' + IC.x + "</button></span></header>" +
         '<div class="nw-db">' +
-          (media ? '<div class="nw-dmedia">' + media + "</div>" : "") +
-          '<div class="nw-dtext">' +
+          '<div class="nw-dhead">' +
             '<p class="nw-dmeta"><span class="nw-pill" style="--tacc:' + acc(p) + '">' + esc(themeLabel(p.theme)) + "</span>" + (info.tier === "hot" ? '<span class="nw-rank">' + IC.flame + esc(t.rank(info.rank)) + "</span>" : "") + '<time datetime="' + esc(p.posted_at || "") + '">' + esc(timeOf(p)) + "</time></p>" +
             '<h2 id="nwTitle">' + esc(cf(p, "title")) + "</h2>" +
-            '<p class="nw-dgist">' + esc(cf(p, "gist")) + "</p>" +
-            (cf(p, "why") ? '<div class="nw-why"><h3>' + esc(t.why) + "</h3><p>" + esc(cf(p, "why")) + "</p></div>" : "") +
+            (gist ? '<p class="nw-dgist">' + esc(gist) + "</p>" : "") +
+          "</div>" +
+          (media ? '<div class="nw-dmedia">' + media + "</div>" : "") +
+          '<div class="nw-dmain">' + ins +
+            (why ? '<div class="nw-why"><h3>' + esc(t.why) + "</h3><p>" + esc(why) + "</p></div>" : "") +
+          "</div>" +
+          '<div class="nw-dsrcs">' +
+            '<h3 class="nw-srch">' + esc(t.srcs) + "</h3>" +
+            (links ? '<div class="nw-links">' + links + "</div>" : "") +
+            (text ? '<details class="nw-orig"' + (ins ? "" : " open") + '><summary>' + esc(ins ? t.orig : t.orig0) + "</summary><p>" + esc(text) + "</p></details>" : "") +
             '<div class="nw-dstats">' +
               '<span' + exactTitle(m.likes) + ">" + IC.heart + "<b>" + fmtCompact(m.likes) + "</b><em>" + esc(t.likes) + "</em></span>" +
               '<span' + exactTitle(m.bookmarks) + ">" + IC.bm + "<b>" + fmtCompact(m.bookmarks) + "</b><em>" + esc(t.bookmarks) + "</em></span>" +
               '<span' + exactTitle(m.reposts) + ">" + IC.rp + "<b>" + fmtCompact(m.reposts) + "</b><em>" + esc(t.reposts) + "</em></span>" +
             "</div>" +
-            (links ? '<div class="nw-links">' + links + "</div>" : "") +
-            (text ? '<details class="nw-orig"><summary>' + esc(t.orig) + "</summary><p>" + esc(text) + "</p></details>" : "") +
           "</div>" +
         "</div>" +
         '<footer class="nw-acts">' +
@@ -857,7 +896,10 @@
       el.addEventListener("click", onModalClick);
       requestAnimationFrame(function () { el.classList.add("on"); });
     }
+    var db0 = el.querySelector(".nw-db"), keep = db0 && el.getAttribute("data-id") === id ? db0.scrollTop : 0;
     el.innerHTML = detailHTML(p);
+    el.setAttribute("data-id", id); el.setAttribute("data-lang", LANG());
+    if (keep) { var db1 = el.querySelector(".nw-db"); if (db1) db1.scrollTop = keep; }
     document.documentElement.classList.add("nw-lock");
     if (!fromHash && location.hash !== "#n=" + id) { history.pushState({ nw: id }, "", location.pathname + location.search + "#n=" + id); st.pushed = true; }
     var f = el.querySelector(".nw-x"); if (f) f.focus({ preventScroll: true });
@@ -894,9 +936,13 @@
     openDetail(p.id, true);
     var y = window.scrollY; render(); window.scrollTo(0, y);
   }
-  async function share() {
-    var p = byId(st.openId); if (!p) return;
-    var url = location.origin + "/news/#n=" + p.id, title = cf(p, "title");
+  function share(id) {
+    var p = byId(id || st.openId); if (!p) return;
+    if (api && api.share) return api.share(p.id); // app.js share sheet (same as Built)
+    return copyLink(p);
+  }
+  async function copyLink(p) {
+    var url = shareUrlOf(p.id, LANG(), location.origin), title = cf(p, "title");
     try { if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: title, url: url }); return; } } catch (e) { return; }
     try { await navigator.clipboard.writeText(url); } catch (e) {
       var ta = document.createElement("textarea"); ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
@@ -910,7 +956,7 @@
     if (b.hasAttribute("data-nw-close")) return closeDetail();
     if (b.hasAttribute("data-nw-step")) return step(+b.getAttribute("data-nw-step"));
     if (b.hasAttribute("data-nw-mark")) return setMark(b.getAttribute("data-nw-mark"));
-    if (b.hasAttribute("data-nw-share")) return share();
+    if (b.hasAttribute("data-nw-share")) return share(st.openId);
     if (b.hasAttribute("data-nw-img")) {
       var img = $("#nwModal .nw-dm img"); if (img) img.src = b.getAttribute("data-nw-img");
       document.querySelectorAll("#nwModal .nw-thumbs button").forEach(function (x) { x.classList.toggle("on", x === b); });
@@ -995,6 +1041,8 @@
   // ---------- events ----------
   function onViewClick(e) {
     if (sw.swiped) { sw.swiped = false; return; }
+    var tsh = e.target.closest("[data-nw-tshare]");
+    if (tsh) { e.stopPropagation(); e.preventDefault(); return share(tsh.getAttribute("data-nw-tshare")); }
     var act = e.target.closest("[data-nw-act]");
     if (act) { e.stopPropagation(); e.preventDefault(); return onAct(act); }
     var pl = e.target.closest("[data-nw-play]");
@@ -1041,8 +1089,8 @@
     if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openSearch(); }
   }
   function readHash() {
-    var m = location.hash.match(/^#[np]=(\d+)/);
-    return m && byId(m[1]) ? m[1] : "";
+    var id = hashId(location.hash);
+    return id && byId(id) ? id : "";
   }
   function onHash() {
     var id = readHash();
