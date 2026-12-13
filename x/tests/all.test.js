@@ -196,12 +196,73 @@ t("page wiring: /all/ HTML loads its assets with versions, the gate, the switche
   const h = rd("all", "index.html");
   assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">All</span>'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/all/"'));
-  for (const a of ["/app.css?v=59", "/make.css?v=5", "/news.css?v=10", "/papers/papers.css?v=43", "/all.css?v=4", "/sync-core.js?v=22", "/card.js?v=18", "/news.js?v=10", "/sync-ui.js?v=2", "/flags.js?v=9", "/nav-switch.js?v=6", "/make.js?v=1", "/all-native.js?v=1", "/all.js?v=4"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6[\s\S]*all-native\.js\?v=1[\s\S]*all\.js\?v=4/.test(h), "flags before the switcher before all.js");
+  for (const a of ["/app.css?v=59", "/make.css?v=5", "/news.css?v=10", "/papers/papers.css?v=43", "/all.css?v=4", "/sync-core.js?v=22", "/card.js?v=18", "/news.js?v=10", "/sync-ui.js?v=2", "/flags.js?v=9", "/nav-switch.js?v=6", "/make.js?v=1", "/all-native.js?v=1", "/all.js?v=5"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6[\s\S]*all-native\.js\?v=1[\s\S]*all\.js\?v=5/.test(h), "flags before the switcher before all.js");
   assert.ok(h.includes('<footer class="site-foot" id="siteFoot">') && h.includes('id="toast"') && h.includes('id="view"') && h.includes('id="guideBtn"'));
   assert.ok(!h.includes("app.js"), "the Built/News app shell is not loaded here");
   const js = rd("all.js"), css = rd("all.css");
   for (const id of ["allDock", "allDockMarks", "allDockTools", "allSort", "allFind", "alCar", "alStage", "alSlot", "alAuto", "alCount", "shareModal"]) assert.ok(js.includes('"' + id + '"') || js.includes("#" + id) || js.includes('id="' + id), id);
   assert.ok(js.includes("dock-tip") && js.includes("openpick-all-guide") && css.includes("(min-width: 1180px) and (not (any-pointer: coarse))"));
 });
-console.log("all: " + n + " passed");
+// ---------- screen wake lock for the All carousel auto-advance (same helper as /papers/) ----------
+const wlTick = () => new Promise((r) => setImmediate(r));
+function fakeWL(opts) {
+  opts = opts || {};
+  const doc = { visibilityState: "visible" }, log = { req: 0, held: 0, rel: 0, locks: [] };
+  const nav = { wakeLock: { request: async (type) => {
+    log.req++; assert.strictEqual(type, "screen");
+    if (opts.reject && log.req <= opts.reject) throw new Error("NotAllowedError");
+    if (opts.delay) await new Promise((r) => setTimeout(r, opts.delay));
+    let done = false, onRel = null;
+    const l = { release: async () => { if (!done) { done = true; log.held--; log.rel++; } }, addEventListener: (e, f) => { if (e === "release") onRel = f; }, sysRelease: () => { if (!done) { done = true; log.held--; if (onRel) onRel(); } } };
+    log.held++; log.locks.push(l); return l;
+  } } };
+  return { doc, nav, log };
+}
+t("wake lock: createWakeLock is exported from all.js, and an unsupported browser is a silent no-op", async () => {
+  assert.strictEqual(typeof A.createWakeLock, "function");
+  for (const nav of [null, {}, { wakeLock: {} }, { wakeLock: { request: 1 } }]) {
+    const w = A.createWakeLock(nav, { visibilityState: "visible" });
+    assert.strictEqual(w.supported, false);
+    w.set(true); w.onVisibility(); w.onGesture(); w.set(false);
+    assert.deepStrictEqual(w.state(), { want: false, held: false, rejected: false });
+  }
+});
+const wlDone = (async () => {
+  // acquired while auto-playing, released on pause, released when hidden and re-acquired on visibilitychange back to visible
+  const f = fakeWL(), w = A.createWakeLock(f.nav, f.doc);
+  assert.strictEqual(w.supported, true);
+  w.set(true); await wlTick(); await wlTick();
+  assert.strictEqual(f.log.req, 1); assert.strictEqual(f.log.held, 1, "acquired while the All carousel auto-plays"); assert.strictEqual(w.state().held, true);
+  w.set(true); await wlTick(); assert.strictEqual(f.log.req, 1, "no second request while held");
+  w.set(false); await wlTick(); assert.strictEqual(f.log.held, 0, "released when auto-play is paused"); assert.strictEqual(w.state().held, false);
+  w.set(true); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1, "re-acquired on resume");
+  f.doc.visibilityState = "hidden"; w.onVisibility(); await wlTick(); assert.strictEqual(f.log.held, 0, "released when the tab is hidden");
+  f.doc.visibilityState = "visible"; w.onVisibility(); await wlTick(); await wlTick(); assert.strictEqual(f.log.held, 1, "re-acquired when visible again and still playing");
+  f.log.locks[f.log.locks.length - 1].sysRelease(); assert.strictEqual(w.state().held, false, "a system release clears our handle");
+  f.doc.visibilityState = "hidden"; w.set(false); f.doc.visibilityState = "visible"; w.onVisibility(); await wlTick(); await wlTick();
+  assert.strictEqual(f.log.held, 0, "visible again while paused does not re-acquire");
+  // rejection (needs a gesture): swallowed, retried on the next gesture only
+  const g = fakeWL({ reject: 1 }), gw = A.createWakeLock(g.nav, g.doc);
+  gw.set(true); await wlTick(); await wlTick(); assert.deepStrictEqual(gw.state(), { want: true, held: false, rejected: true }); assert.strictEqual(g.log.req, 1, "no retry loop");
+  gw.onGesture(); await wlTick(); await wlTick(); assert.strictEqual(g.log.held, 1, "a gesture retries after a rejection");
+  // want flips off while the request is pending -> the late lock is dropped
+  const d = fakeWL({ delay: 15 }), dw = A.createWakeLock(d.nav, d.doc);
+  dw.set(true); await wlTick(); dw.set(false); await new Promise((r) => setTimeout(r, 40));
+  assert.strictEqual(d.log.held, 0, "late lock released");
+  // a throwing release never escapes
+  const bad = A.createWakeLock({ wakeLock: { request: async () => ({ release: () => { throw new Error("x"); } }) } }, { visibilityState: "visible" });
+  bad.set(true); await wlTick(); await wlTick(); bad.set(false); await wlTick();
+  n++;
+})().catch((e) => { console.error("FAIL wake lock lifecycle"); console.error(e); process.exit(1); });
+t("wake lock: wired to the All auto-advance (playing, carousel shown, no modal / sheet / finder / guide / sync dialog, visible)", () => {
+  const src = rd("all.js");
+  const ww = src.slice(src.indexOf("function wakeWanted()"), src.indexOf("function wakeWanted()") + 400);
+  assert.ok(/var wl = createWakeLock\(/.test(src), "helper instantiated on the page");
+  for (const c of ["!car.paused", "st.slides.length >= 2", '!!$("#alCar")', "!st.openKey", "!sh.open", "!fd.open", "!gd.open", "!hd.open", 'doc.visibilityState === "visible"']) assert.ok(ww.includes(c), "wakeWanted checks " + c);
+  assert.ok(/function paintCar\(\) \{\s*wakeSync\(\);/.test(src), "every carousel paint re-syncs the lock (before the early return)");
+  assert.ok(/visibilitychange[\s\S]{0,120}wl\.onVisibility\(\)/.test(src), "visibility changes release / re-acquire");
+  assert.ok(src.includes("wl.onGesture()"), "a gesture retries a rejected request");
+  assert.ok(rd("all", "index.html").includes('"/all.js?v=5"'), "cache bump");
+});
+wlDone.then(() => console.log("all: " + n + " passed"));

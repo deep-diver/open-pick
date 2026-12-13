@@ -385,12 +385,42 @@
     }
   };
 
+  // ---- screen wake lock for hands-free auto-advance (same helper as /papers/; injectable navigator / document, so it is node-tested; every failure is swallowed) ----
+  // set(true) asks for the lock while the page is visible; set(false) releases it. A request the browser rejects (e.g. before any gesture) is retried by onGesture();
+  // a lock the browser drops when the tab is hidden is requested again by onVisibility() once the page is visible, as long as it is still wanted.
+  function createWakeLock(nav, doc) {
+    const api = nav && nav.wakeLock && typeof nav.wakeLock.request === "function" ? nav.wakeLock : null;
+    const s = { want: false, lock: null, busy: false, rejected: false };
+    const visible = () => !doc || doc.visibilityState === "visible";
+    const drop = (l) => { try { const p = l && l.release && l.release(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } };
+    function release() { const l = s.lock; s.lock = null; if (l) drop(l); }
+    async function acquire() {
+      if (!api || !s.want || s.lock || s.busy || !visible()) return;
+      s.busy = true;
+      try {
+        const l = await api.request("screen");
+        if (!s.want || !visible()) drop(l);
+        else {
+          s.lock = l; s.rejected = false;
+          if (l && l.addEventListener) l.addEventListener("release", () => { if (s.lock === l) s.lock = null; });
+        }
+      } catch (e) { s.rejected = true; } finally { s.busy = false; }
+      if (s.want && !s.lock && !s.rejected && visible()) acquire();
+    }
+    return {
+      supported: !!api,
+      set(want) { s.want = !!want; if (s.want) acquire(); else { s.rejected = false; release(); } },
+      onVisibility() { if (!visible()) release(); else if (s.want) acquire(); },
+      onGesture() { if (s.want && !s.lock && s.rejected) acquire(); },
+      state() { return { want: s.want, held: !!s.lock, rejected: s.rejected }; },
+    };
+  }
   var core = { rotate: rotate, maxRun: maxRun, AUTO_MS: AUTO_MS, REPO: REPO, SOURCES: SOURCES, FLAG: FLAG, DATA: DATA, HOME: HOME, SRC_ACC: SRC_ACC, SRC_LABEL: SRC_LABEL, AXES: AXES, MARK_FIELDS: MARK_FIELDS, FKEYS: FKEYS, UNDO_MS: UNDO_MS, TOAST_MS: TOAST_MS, I18N: I18N,
     esc: esc, exact: exact, fmtCompact: fmtCompact, agoText: agoText, hf: hf, pick: pick, parseJSONL: parseJSONL, thumbOf: thumbOf, tagsOf: tagsOf,
     normBuilt: normBuilt, normNews: normNews, normPaper: normPaper, normalizeAll: normalizeAll, percentiles: percentiles, trendScore: trendScore, sortItems: sortItems,
     readState: readState, marksOf: marksOf, readAllMarks: readAllMarks, markOf: markOf, writeMarks: writeMarks, applyMark: applyMark,
     parseFlt: parseFlt, toggleFlt: toggleFlt, fMatch: fMatch, markCounts: markCounts, tokens: tokens, matchQuery: matchQuery, baseFilter: baseFilter, srcCounts: srcCounts, filterItems: filterItems,
-    parseHash: parseHash, shareUrl: shareUrl, allowed: allowed, GD_COL: GD_COL, gdPlace: gdPlace, gdOverlap: gdOverlap, gdUnion: gdUnion, gdPad: gdPad, gdRoughBox: gdRoughBox, gdRoughArrow: gdRoughArrow };
+    parseHash: parseHash, shareUrl: shareUrl, allowed: allowed, GD_COL: GD_COL, gdPlace: gdPlace, gdOverlap: gdOverlap, gdUnion: gdUnion, gdPad: gdPad, gdRoughBox: gdRoughBox, gdRoughArrow: gdRoughArrow, createWakeLock: createWakeLock };
   if (!root || !root.document || !root.document.body || root.document.body.getAttribute("data-page") !== "all") return core;
 
   // ======================================================================
@@ -651,6 +681,7 @@
   function carBlocked() { return car.paused || car.hover || car.focus || !!st.openKey || sh.open || fd.open || gd.open || hd.open || doc.hidden || st.gate !== "open" || st.slides.length < 2; }
   var PAUSE_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
   function paintCar() {
+    wakeSync();
     var t = T(), n = st.slides.length, b = $("#alAuto"), c = $("#alCount"), p = $("#alProg"), w = $("#alWhere"), sl = st.slides[car.idx];
     if (c) c.textContent = n ? t.pos(car.idx + 1, n) : "";
     if (p) p.style.width = n ? ((car.idx + 1) / n * 100).toFixed(2) + "%" : "0";
@@ -669,6 +700,12 @@
     if (pb) pb.classList.toggle("paused", car.paused);
     if (pi && pi.dataset.p !== String(car.paused)) { pi.dataset.p = String(car.paused); var N = NV(); pi.innerHTML = car.paused ? IC.play : PAUSE_SVG; if (N && pb) pb.setAttribute("aria-label", car.paused ? t.autoOff : t.autoOn); }
   }
+  // keep the screen awake while the All carousel is auto-advancing (incl. the Papers slide's 5-section walk): auto-play on, carousel shown,
+  // no detail modal / share sheet / finder / guide / sync dialog holding it, visible tab. Hover and keyboard focus only hold the clock briefly,
+  // so they keep the lock. Every paint re-syncs, and the 200ms tick repaints, so dialogs opening / closing are picked up right away.
+  var wl = createWakeLock(typeof navigator !== "undefined" ? navigator : null, doc);
+  function wakeWanted() { try { return !car.paused && st.gate === "open" && st.slides.length >= 2 && !!$("#alCar") && !st.openKey && !sh.open && !fd.open && !gd.open && !hd.open && doc.visibilityState === "visible"; } catch (e) { return false; } }
+  function wakeSync() { try { wl.set(wakeWanted()); } catch (e) { /* ignore */ } }
   function carTick() {
     var now = performance.now(), dt = car.last ? now - car.last : 0; car.last = now;
     if (!$("#alCar")) return;
@@ -729,7 +766,9 @@
     var main = tg.closest("[data-nw-id]");
     if (main) { stop(); openDetail("news:" + main.dataset.nwId); }
   }
-  doc.addEventListener("visibilitychange", function () { car.last = 0; paintCar(); });
+  doc.addEventListener("visibilitychange", function () { car.last = 0; try { wl.onVisibility(); } catch (e) { /* ignore */ } paintCar(); });
+  doc.addEventListener("pointerdown", function () { try { wl.onGesture(); } catch (e) { /* ignore */ } }, { capture: true, passive: true });
+  doc.addEventListener("keydown", function () { try { wl.onGesture(); } catch (e) { /* ignore */ } }, { capture: true, passive: true });
   // repaint one item's marks wherever its slide shows them (the /all/ act buttons, Built's card buttons, News' tile pill)
   function paintActs(key) {
     var it = st.by[key]; if (!it) return;
