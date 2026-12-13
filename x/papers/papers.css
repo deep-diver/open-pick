@@ -951,13 +951,7 @@ html.ps-sheet-open, html.ps-sheet-open body { overflow: hidden; }
 .pp-acts.in-card .pp-act { flex: 1 1 0; min-width: 0; padding: 0 8px; height: 42px; }
 
 /* chips: Saved / Dismissed boxes, pinned to the right end of the chip row */
-.pp-boxes { flex: none; display: inline-flex; gap: 8px; margin-left: 2px; padding-left: 12px; border-left: 1px solid var(--line2); position: sticky; right: 0; }
-.pp-chip.pp-box .pp-i { width: 16px; height: 16px; }
-.pp-chip.pp-box.saved .pp-i { color: var(--save); } .pp-chip.pp-box.hidden .pp-i { color: var(--hide); }
-.pp-chip.pp-box.saved.on { background: rgba(52, 245, 197, .16); border-color: rgba(52, 245, 197, .6); }
-.pp-chip.pp-box.hidden.on { background: rgba(160, 166, 186, .24); border-color: #a0a6ba; }
-@media (max-width: 899px) { .pp-chips .pp-bl { display: none; } .pp-chips .pp-box { padding: 0 11px; gap: 6px; } }
-@media (max-width: 720px) { .pp-chips .pp-cl { display: none; } .pp-chips .pp-cs { display: inline; } .pp-chips .pp-chip { padding: 0 12px; gap: 6px; } .pp-chips .pp-box { padding: 0 11px; } }
+@media (max-width: 720px) { .pp-chips .pp-cl { display: none; } .pp-chips .pp-cs { display: inline; } .pp-chips .pp-chip { padding: 0 12px; gap: 6px; } }
 .pp-boxnote { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 15px; color: var(--ink2); }
 .pp-boxnote b { color: var(--ink); font-weight: 700; }
 .pp-bn-ic .pp-i { width: 18px; height: 18px; display: block; }
@@ -987,12 +981,9 @@ html.ps-sheet-open, html.ps-sheet-open body { overflow: hidden; }
 /* fit: carousel keeps the short axis names so the two boxes always fit; phones tighten the chip row and turn the story bar into a hairline */
 .pp-car-mode .pp-chips .pp-cl { display: none; } .pp-car-mode .pp-chips .pp-cs { display: inline; }
 .pp-car-mode .pp-chips .pp-chip { padding: 0 13px; gap: 6px; }
-.pp-boxes { background: linear-gradient(90deg, rgba(6, 6, 11, 0), rgba(6, 6, 11, .94) 12px); }
 @media (max-width: 480px) {
   .pp-chips { gap: 6px; }
   .pp-chips .pp-chip { padding: 0 10px; gap: 5px; font-size: 14px; }
-  .pp-boxes { gap: 6px; padding-left: 8px; }
-  .pp-chips .pp-box { padding: 0 9px; }
   .ps-top { position: relative; justify-content: space-between; }
   .ps-story { position: absolute; left: 2px; right: 2px; bottom: 0; height: 4px; flex: none; align-self: auto; pointer-events: none; }
   .ps-seg i { height: 2px; } .ps-seg.on i { height: 4px; }
@@ -1001,13 +992,10 @@ html.ps-sheet-open, html.ps-sheet-open body { overflow: hidden; }
 @media (max-width: 480px) {
   .pp-chips .pp-chip { padding: 0 8px; gap: 4px; font-size: 13.5px; }
   .pp-chips .pp-chip b { font-size: 12px; }
-  .pp-boxes { gap: 4px; padding-left: 6px; margin-left: 0; }
-  .pp-chips .pp-box { padding: 0 8px; }
 }
 
 @media (max-width: 480px) {
   .pp-car-mode .pp-chips .pp-chip, .pp-chips .pp-chip:not(#x) { padding: 0 8px; gap: 4px; }
-  .pp-car-mode .pp-chips .pp-box, .pp-chips .pp-box:not(#x) { padding: 0 8px; }
 }
 
 /* poster header: direct reading links (arXiv · PDF · Hugging Face · Project) in front of the reproducibility pills */
@@ -1057,7 +1045,6 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
   .pp-view.pp-car-mode .pp-chips, .pp-view.pp-car-mode .pp-chips:not(#x) { grid-column: 2; }
   .pp-car-mode .pp-chips .pp-cl { display: none; } .pp-car-mode .pp-chips .pp-cs { display: inline; }
   .pp-car-mode .pp-chips .pp-chip, .pp-car-mode .pp-chips .pp-chip:not(#x) { height: 34px; padding: 0 12px; gap: 6px; }
-  .pp-car-mode .pp-chips .pp-chip.pp-box .pp-bl { display: none; }
   .pp-view.pp-car-mode .pp-ctl .pp-sort button, .pp-view.pp-car-mode .pp-ctl .pp-sort button:not(#x) { padding: 6px 11px; font-size: 14px; }
   .pp-view.pp-car-mode .pp-vw .pp-i { display: none; }
   .ps-head { padding-bottom: 10px; margin-bottom: 10px; }
@@ -1136,3 +1123,40 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
   .ps-wk { transition: none; }
 }
 
+/* ----- floating status filter (papers.js dockPaint): the X page's pill (app.css .dock-pill / .dk / .dk-f / .dk-n / .dk-reset) ----- */
+.pp-sdock { position: fixed; z-index: 40; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
+.pp-sdock[hidden] { display: none; }
+.pp-sdock > * { pointer-events: auto; }
+.pp-sd-trig { position: relative; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--ink2);
+  background: linear-gradient(180deg, rgba(34, 34, 54, .72), rgba(16, 16, 28, .82)); border: 1px solid rgba(255, 255, 255, .13);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .1);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: color .25s, box-shadow .25s, background .25s, transform .25s var(--spring); }
+.pp-sd-trig:hover { color: var(--ink); }
+.pp-sd-trig:active { transform: scale(.93); }
+.pp-sd-trig:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pp-sd-trig .dk-svg { width: 22px; height: 22px; }
+.pp-sd-trig.on, .pp-sdock[data-open="true"] .pp-sd-trig { color: #fff; background: color-mix(in srgb, #8f98ff 26%, rgba(14, 14, 24, .88)); box-shadow: 0 0 0 1.5px #8f98ff inset, 0 8px 22px -8px #8f98ff; }
+.pp-sdock .pp-sd-trig .dk-n { position: absolute; top: -4px; right: -4px; margin: 0; background: #8f98ff; color: #0b0b12; border-color: transparent; }
+.pp-sdock .pp-sd-trig .dk-n[hidden] { display: none; }
+/* the drawer: the same vertical pill as the desktop rail, opening upward from the trigger */
+.pp-sd-panel.dock-pill { position: absolute; left: 0; bottom: calc(100% + 10px); width: 176px; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; border-radius: 26px;
+  opacity: 0; visibility: hidden; transform: translateY(8px) scale(.96); transform-origin: left bottom; transition: opacity .2s ease, transform .3s var(--spring), visibility 0s linear .3s; }
+.pp-sdock[data-open="true"] .pp-sd-panel { opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease, transform .3s var(--spring), visibility 0s; }
+.pp-sdock .dk { justify-content: flex-start; height: 44px; padding: 0 10px 0 13px; gap: 11px; border-radius: 18px; }
+.pp-sdock .dk-l { display: inline; }
+.pp-sdock .dk-f .dk-n { position: static; margin-left: auto; min-width: 22px; height: 22px; border-radius: 11px; font-size: 12px; line-height: 20px; }
+.pp-sdock .dk-reset { top: -9px; right: -6px; }
+.pp-sdock .dk-reset[hidden] { display: none; }
+.pp-sdock .dk-reset .pp-i { width: 12px; height: 12px; }
+/* Fold (unfolded ~700px) and tablets: the trigger shares the carousel dock's row; phones: it sits just above that dock */
+@media (max-width: 959px), (max-height: 760px) { .pp-sdock { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } .pp-sd-trig { width: 40px; height: 40px; } .pp-sd-trig .dk-svg { width: 20px; height: 20px; } }
+@media (max-width: 639px) { .pp-sdock.car { bottom: calc(58px + env(safe-area-inset-bottom, 0px)); } }
+/* desktop (>= 1180px, mouse): the always-open rail just left of the content, like the X page; papers.js shifts the page right by what the rail needs */
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }
+  .pp-sdock { left: var(--pp-rail-left, 12px); top: var(--pp-rail-top, 96px); bottom: auto; }
+  .pp-sd-trig { display: none; }
+  .pp-sd-panel.dock-pill { position: static; opacity: 1; visibility: visible; transform: none; transition: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pp-sd-trig, .pp-sd-panel.dock-pill, .pp-sdock[data-open="true"] .pp-sd-panel { transition: none; } }

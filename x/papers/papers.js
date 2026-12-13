@@ -90,9 +90,21 @@
     if (on && kind === "hide") delete m.saved[id];
     return on;
   }
-  // which box a paper is in: the default view hides dismissed papers; "saved" / "hidden" show only those
-  const inBox = (id, m, box) => (box === "saved" ? !!m.saved[id] : box === "hidden" ? !!m.hidden[id] : !m.hidden[id]);
-  function boxCounts(rows, m) { let saved = 0, hidden = 0, liked = 0; for (const r of rows) { if (m.saved[r.id]) saved++; if (m.hidden[r.id]) hidden++; if (m.liked[r.id]) liked++; } return { saved, hidden, liked }; }
+  // ---- status filter: the same model as the X page's floating filter. Any of Unseen / Liked / Saved / Hidden, OR-ed; an empty list is the default view.
+  // A hidden (dismissed) paper only shows under "hidden"; Unseen = not liked, not saved and not hidden yet.
+  const FKEYS = ["unseen", "liked", "saved", "hidden"];
+  const parseFlt = (v) => { const a = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []; return FKEYS.filter((k) => a.includes(k)); };
+  const toggleFlt = (sel, k) => parseFlt(sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
+  function fMatch(id, m, sel) {
+    if (m.hidden[id]) return sel.includes("hidden");
+    if (!sel.length) return true;
+    return (sel.includes("unseen") && !m.liked[id] && !m.saved[id]) || (sel.includes("liked") && !!m.liked[id]) || (sel.includes("saved") && !!m.saved[id]);
+  }
+  function fCounts(rows, m) {
+    const c = { unseen: 0, liked: 0, saved: 0, hidden: 0 };
+    for (const r of rows) { if (m.hidden[r.id]) { c.hidden++; continue; } if (!m.liked[r.id] && !m.saved[r.id]) c.unseen++; if (m.liked[r.id]) c.liked++; if (m.saved[r.id]) c.saved++; }
+    return c;
+  }
   // ---- reading list: share link, BibTeX, Markdown (pure; node-tested) ----
   const LIST_BASE = "https://openpick.dev/papers/";
   const LIST_ID = /^\d{4}\.\d{4,6}$/, LIST_MAX = 100;
@@ -406,9 +418,9 @@
       hpRows: [
         ["axes", "딱 세 가지 주제만", "리서치 에이전트 · 평가·벤치마크 방법론 · 자가개선(RSI). 서베이 논문은 빼."],
         ["daily", "매일 새로 채워", "하루에 많아야 5편이고, 맞는 논문이 없으면 억지로 채우지 않아."],
-        ["marks", "공감 · 담기 · 버리기", "담은 논문은 '담은 논문'에 모이고, 버린 논문은 목록에서 빠져. 버린 논문도 언제든 되돌릴 수 있어."],
+        ["marks", "공감 · 담기 · 버리기", "왼쪽 필터(좁은 화면에선 왼쪽 아래 버튼)로 안 본 것 · 관심 · 저장 · 숨김만 골라 볼 수 있어. 버린 논문은 목록에서 빠지고 '숨김'에서 언제든 되돌릴 수 있어."],
         ["sync", "기기끼리 이어 보기", "위쪽 동기화에서 GitHub나 Google로 로그인하면 폰과 노트북이 같은 표시를 써. 로그인 안 해도 이 브라우저에 저장돼."],
-        ["share", "공유하고 내보내기", "담은 논문 탭에서 리딩 리스트 링크를 공유하거나 BibTeX·Markdown으로 복사해. 포스터는 공유 버튼에서 링크나 PNG로 가져가."],
+        ["share", "공유하고 내보내기", "'저장' 필터에서 리딩 리스트 링크를 공유하거나 BibTeX·Markdown으로 복사해. 포스터는 공유 버튼에서 링크나 PNG로 가져가."],
         ["keys", "단축키", "가만히 두면 섹션 속 블록을 차례로 짚으며 읽어 줘 · ← → 논문 넘기기 · 1–4 섹션 · 0 처음으로 · P 자동 읽기 재생/정지"],
       ],
     },
@@ -431,9 +443,9 @@
       hpRows: [
         ["axes", "Just three topics", "Research Agents · Evaluation and benchmark methodology · Recursive self-improvement (RSI). No survey papers."],
         ["daily", "Refreshed every day", "At most 5 papers a day, and never padded: if nothing fits, nothing is added."],
-        ["marks", "Like · Save · Dismiss", "Saved papers collect under Saved, dismissed ones leave the list. You can restore a dismissed paper any time."],
+        ["marks", "Like · Save · Dismiss", "Use the status filter on the left (the bottom-left button on narrow screens) to see only Unseen, Liked, Saved or Hidden papers. Dismissed papers leave the list and can be restored from Hidden any time."],
         ["sync", "Pick up on any device", "Sign in with GitHub or Google under Sync and your phone and laptop share the same marks. Without signing in they stay in this browser."],
-        ["share", "Share and export", "On the Saved tab, share a reading-list link or copy it as BibTeX or Markdown. From a poster's share button, grab the link or the PNG."],
+        ["share", "Share and export", "In the Saved filter, share a reading-list link or copy it as BibTeX or Markdown. From a poster's share button, grab the link or the PNG."],
         ["keys", "Shortcuts", "Leave it be and it walks you through each section block by block · ← → switch paper · 1–4 sections · 0 back to the top · P play/pause the walkthrough"],
       ],
     },
@@ -491,7 +503,7 @@
     if (e.type === "keydown") return WALK_KEYS.indexOf(e.key) >= 0 && !e.inControl;
     return false;
   }
-  const core = { WALK, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, inBox, boxCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  const core = { WALK, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -529,14 +541,17 @@
       pageN: (n) => `${n}쪽`, spPage: (n, g) => `${n}쪽: ${g}`, spNone: "근거 없음", evBtn: (l) => `근거 보기, ${l}`, etal: (a) => `${a} 외`,
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
       actsL: "논문 반응", like: "공감", save: "담기", saveOn: "담음", hide: "버리기", hideOn: "되돌리기",
-      boxSaved: "담은 논문", boxHidden: "버린 논문", boxAll: "전체 논문 보기", boxNav: "보기 범위",
+      fLbl: { unseen: "안 본 것", liked: "관심", saved: "저장", hidden: "숨김" },
+      fTip: { unseen: "안 본 것: 공감·담기·버리기를 아직 안 한 논문만 보기", liked: "관심: 공감(하트)한 논문만 보기", saved: "저장: 담은 논문만 보기", hidden: "숨김: 버린 논문만 보기" },
+      fltL: "상태 필터", fltOpen: "상태 필터 열기", fltClose: "상태 필터 닫기", fltReset: "필터 해제", fltAll: "필터 풀기",
+      fltNote: (n, l) => `${l} 논문 ${n}편`,
       ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "담은 논문 내보내기",
       lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "내 장바구니에 담기", lbSaved: (n) => `담았어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
       toastSaved: "담은 논문에 넣었어", toastUnsaved: "담기를 풀었어", toastHidden: "버렸어", toastRestored: "되돌렸어", undo: "되돌리기",
+      emUnseenT: "다 봤어! 새로 안 본 논문이 없어", emUnseenP: "새 논문이 올라오면 여기에 먼저 떠. 관심·저장·숨김으로 정리한 논문은 각 필터에서 볼 수 있어.", emLikedT: "아직 관심 표시한 논문이 없어", emLikedP: "공감(하트)을 누르면 여기에 모여.", emFltT: "이 조합에 맞는 논문이 없어", emFltP: "필터를 바꾸거나 풀어 봐.",
       emSavedT: "아직 담은 논문이 없어", emSavedP: "논문에서 담기를 누르면 여기에 모여.", emHiddenT: "버린 논문이 없어", emHiddenP: "버리기를 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
       emAllHiddenT: "이 주제의 논문을 모두 버렸어", emAllHiddenP: "버린 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `버린 논문 보기 (${n})`, allTopics: "전체 주제 보기",
       syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
-      boxNote: (n, k) => `${k === "hidden" ? "버린" : "담은"} 논문 ${n}편`,
     },
     en: {
       doc: "Papers · open-pick", home: "Home",
@@ -565,14 +580,17 @@
       pageN: (n) => `p. ${n}`, spPage: (n, g) => `p. ${n}: ${g}`, spNone: "no evidence", evBtn: (l) => `Show evidence, ${l}`, etal: (a) => `${a} et al.`,
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
       actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Dismiss", hideOn: "Restore",
-      boxSaved: "Saved", boxHidden: "Dismissed", boxAll: "Show all papers", boxNav: "View",
+      fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
+      fTip: { unseen: "Unseen: papers you haven't liked, saved or dismissed yet", liked: "Liked: only papers you hearted", saved: "Saved: only saved papers", hidden: "Hidden: only dismissed papers" },
+      fltL: "Status filter", fltOpen: "Open status filter", fltClose: "Close status filter", fltReset: "Clear filters", fltAll: "Clear filters",
+      fltNote: (n, l) => `${n} paper${n === 1 ? "" : "s"} · ${l}`,
       ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
       lbT: (n) => `Shared reading list · ${n} paper${n === 1 ? "" : "s"}`, lbSave: "Save all to my list", lbSaved: (n) => `Saved (${n})`, lbAll: "Show all papers", lbL: "Shared reading list",
       toastSaved: "Saved for later", toastUnsaved: "Removed from saved", toastHidden: "Dismissed", toastRestored: "Restored", undo: "Undo",
+      emUnseenT: "All caught up", emUnseenP: "New papers land here first. The ones you liked, saved or hid live under their own filters.", emLikedT: "No liked papers yet", emLikedP: "Tap Like on a paper and it shows up here.", emFltT: "No papers match this mix", emFltP: "Change or clear the filters.",
       emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No dismissed papers", emHiddenP: "Papers you dismiss pile up here. You can restore them any time.",
       emAllHiddenT: "You dismissed every paper in this topic", emAllHiddenP: "View the dismissed papers again, or switch to another topic.", viewHidden: (n) => `View dismissed (${n})`, allTopics: "Show all topics",
       syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
-      boxNote: (n, k) => `${n} ${k === "hidden" ? "dismissed" : "saved"} paper${n === 1 ? "" : "s"}`,
     },
   };
   function detectLang() {
@@ -620,11 +638,12 @@
   IC.bm = svg('<path d="M7 3.8h10a1 1 0 0 1 1 1V20.2l-6-4-6 4V4.8a1 1 0 0 1 1-1z"/>');
   IC.undo = svg('<path d="M9.5 6.5L4.5 11.5l5 5"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>');
   // gate: always "open" (/papers is public)
-  const VIEW_KEY = "openpick-papers-view";
+  const VIEW_KEY = "openpick-papers-view", FLT_KEY = "openpick-papers-filter-v1";
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  let savedFlt = []; try { savedFlt = parseFlt(localStorage.getItem(FLT_KEY)); } catch (e) { /* ignore */ }
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
   const st = { spy: 0, gate: "open", rows: null, err: "", loading: false, sort: "trend", grp: "", meta: null,
-    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", box: "", sig: "", list: null, listRaw: "" };
+    view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", flt: savedFlt, keep: new Set(), sig: "", list: null, listRaw: "" };
   const $view = () => document.getElementById("view");
 
   function load() {
@@ -644,7 +663,7 @@
   const cur = () => {
     if (!st.rows) return [];
     if (st.list) { const m = new Map(st.rows.map((r) => [r.id, r])); return st.list.map((id) => m.get(id)).filter(Boolean); }
-    return sortPapers(st.rows.filter((p) => matchGroup(p, st.grp) && inBox(p.id, mk, st.box)), st.sort === "new" ? "new" : "trend");
+    return sortPapers(st.rows.filter((p) => matchGroup(p, st.grp) && (fMatch(p.id, mk, st.flt) || st.keep.has(p.id))), st.sort === "new" ? "new" : "trend");
   };
   const savedPapers = () => (st.rows ? sortPapers(st.rows.filter((p) => mk.saved[p.id]), st.sort === "new" ? "new" : "trend") : []);
   // #list=<id,id,...>: open a shared reading list; any other hash (a #car= link, none) leaves list mode again. Unknown ids are ignored, a link with no valid id is cleared.
@@ -654,7 +673,7 @@
       if (!st.rows || (st.list && h === st.listRaw)) return;
       const ids = parseListHash(h, st.rows.map((r) => r.id)); st.listRaw = h;
       if (!ids.length) { st.list = null; history.replaceState(history.state, "", location.pathname + location.search); return; }
-      st.list = ids; st.grp = ""; st.box = ""; st.ci = 0; st.ps = 0; st.spy = 0; st.carHash = "";
+      st.list = ids; st.grp = ""; st.keep.clear(); st.ci = 0; st.ps = 0; st.spy = 0; st.carHash = "";
     } else if (st.list) { st.list = null; st.listRaw = ""; st.ci = 0; st.ps = 0; }
   }
   function exitList() {
@@ -669,7 +688,7 @@
     if (!st.rows) return;
     st.carHash = cid;
     let list = cur(), i = list.findIndex((p) => p.id === cid);
-    if (i < 0 && st.rows.some((p) => p.id === cid)) { st.grp = ""; st.box = mk.hidden[cid] ? "hidden" : ""; list = cur(); i = list.findIndex((p) => p.id === cid); } // a shared link never hides its poster behind a filter
+    if (i < 0 && st.rows.some((p) => p.id === cid)) { st.grp = ""; st.flt = mk.hidden[cid] ? ["hidden"] : []; list = cur(); i = list.findIndex((p) => p.id === cid); } // a shared link never hides its poster behind a filter
     if (i >= 0) { st.ci = i; st.ps = 0; st.spy = 0; }
   }
   function syncHash() {
@@ -690,13 +709,10 @@
   }
   // curation-axis chips (counts follow the box in view) + the Saved / Dismissed boxes, pinned to the right end
   function chipsInner() {
-    const t = T(), all = st.rows || [], c = groupCounts(all.filter((p) => inBox(p.id, mk, st.box))), bc = boxCounts(all, mk), on = st.grp || "all";
-    const chips = GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`).join("");
-    const box = (k, label, n, ic) => `<button type="button" class="pp-chip pp-box ${k}${st.box === k ? " on" : ""}" data-pp="box" data-v="${k}" aria-pressed="${st.box === k}" aria-label="${esc(label + " " + n)}" title="${esc(label + " " + n)}">${ic}<span class="pp-bl">${esc(label)}</span><b>${n}</b></button>`;
-    const boxes = box("saved", t.boxSaved, bc.saved, IC.bm) + (bc.hidden || st.box === "hidden" ? box("hidden", t.boxHidden, bc.hidden, IC.x) : "");
-    return `${chips}<span class="pp-boxes" role="group" aria-label="${esc(t.boxNav)}">${boxes}</span>`;
+    const all = st.rows || [], c = groupCounts(all.filter((p) => fMatch(p.id, mk, st.flt))), on = st.grp || "all";
+    return GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`).join("");
   }
-  function refreshChips() { const el = document.querySelector(".pp-chips"); if (el && st.rows) el.innerHTML = chipsInner(); }
+  function refreshChips() { const el = document.querySelector(".pp-chips"); if (el && st.rows) el.innerHTML = chipsInner(); dockPaint(); }
   function controlsHTML(all) {
     const t = T();
     const sort = `<div class="seg pp-sort" role="group" aria-label="${esc(t.sortLabel)}">${[["trend", t.trending], ["new", t.newest]].map(([k, l]) => `<button type="button" data-pp="sort" data-v="${k}" class="${st.sort === k ? "on" : ""}" aria-pressed="${st.sort === k}">${esc(l)}</button>`).join("")}</div>`;
@@ -740,20 +756,23 @@
     </article>`;
   }
   function emptyHTML() {
-    const t = T(), bc = boxCounts(st.rows || [], mk);
+    const t = T(), rows = st.rows || [], f = st.flt, c = fCounts(rows.filter((r) => matchGroup(r, st.grp)), mk);
     let ic = IC.doc, h = t.none, p = "", btns = "";
     const btn = (a, v, l, cls) => `<button type="button" class="pp-btn${cls ? " " + cls : ""}" data-pp="${a}"${v ? ` data-v="${v}"` : ""}>${esc(l)}</button>`;
-    const gHidden = st.rows.filter((r) => mk.hidden[r.id] && matchGroup(r, st.grp)).length;
-    if (st.box === "saved") { ic = IC.bm; h = t.emSavedT; p = t.emSavedP; btns = btn("box", "", t.boxAll); }
-    else if (st.box === "hidden") { ic = IC.x; h = t.emHiddenT; p = t.emHiddenP; btns = btn("box", "", t.boxAll); }
-    else if (bc.hidden && gHidden) { ic = IC.x; h = t.emAllHiddenT; p = t.emAllHiddenP; btns = btn("box", "hidden", t.viewHidden(gHidden)) + (st.grp ? btn("grp", "all", t.allTopics, "ghost") : ""); }
+    if (f.length) {
+      // a status filter with nothing in it: say what the bucket is, and offer the way out (other topics that do have papers, or all papers)
+      const E = { unseen: [IC.check, t.emUnseenT, t.emUnseenP], liked: [IC.heart, t.emLikedT, t.emLikedP], saved: [IC.bm, t.emSavedT, t.emSavedP], hidden: [IC.x, t.emHiddenT, t.emHiddenP] };
+      [ic, h, p] = f.length === 1 ? E[f[0]] : [IC.doc, t.emFltT, t.emFltP];
+      const elsewhere = st.grp && rows.some((r) => fMatch(r.id, mk, f));
+      btns = (elsewhere ? btn("grp", "all", t.allTopics) : "") + btn("flt", "", t.fltAll, elsewhere ? "ghost" : "");
+    } else if (c.hidden) { ic = IC.x; h = t.emAllHiddenT; p = t.emAllHiddenP; btns = btn("flt", "hidden", t.viewHidden(c.hidden)) + (st.grp ? btn("grp", "all", t.allTopics, "ghost") : ""); }
     else btns = st.grp ? btn("grp", "all", t.allTopics) : "";
     return `<div class="pp-empty pp-empty-box glass"><span class="pp-em-ic" aria-hidden="true">${ic}</span><h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ""}${btns ? `<div class="pp-em-btns">${btns}</div>` : ""}</div>`;
   }
   const ubBtn = (v, ic, label, cls) => `<button type="button" class="pp-ubtn${cls ? " " + cls : ""}" data-pp="${v === "save" ? "lsave" : v === "exit" ? "lexit" : "ucopy"}" data-v="${v}" data-l="${esc(label)}">${ic}<span>${esc(label)}</span></button>`;
   // Saved view: share the reading list as a link, or copy it as BibTeX / Markdown
   function ubarHTML() {
-    if (st.list || st.box !== "saved" || !st.rows || !savedPapers().length) return "";
+    if (st.list || !(st.flt.length === 1 && st.flt[0] === "saved") || !st.rows || !savedPapers().length) return "";
     const t = T();
     return `<div class="pp-ubar" role="group" aria-label="${esc(t.ubL)}">${ubBtn("list", IC.share, t.ubShare)}${ubBtn("bib", IC.doc, t.ubBib)}${ubBtn("md", IC.list, t.ubMd)}</div>`;
   }
@@ -781,8 +800,9 @@
     flashBtn(btn, T().lbSaved(ids.length), true);
   }
   function boxNoteHTML(n) {
-    if (!st.box || st.view === "car") return "";
-    return `<p class="pp-boxnote" role="status"><span class="pp-bn-ic" aria-hidden="true">${st.box === "hidden" ? IC.x : IC.bm}</span><b>${esc(T().boxNote(n, st.box))}</b><span class="pp-bn-sy sy-${sy.status}">${esc(syLabel())}</span></p>`;
+    if (!st.flt.length || st.view === "car") return "";
+    const t = T(), ic = st.flt.length === 1 ? { unseen: IC.spark, liked: IC.heart, saved: IC.bm, hidden: IC.x }[st.flt[0]] : IC.list;
+    return `<p class="pp-boxnote" role="status"><span class="pp-bn-ic" aria-hidden="true">${ic}</span><b>${esc(t.fltNote(n, st.flt.map((k) => t.fLbl[k]).join(" · ")))}</b><span class="pp-bn-sy sy-${sy.status}">${esc(syLabel())}</span></p>`;
   }
   function listHTML() {
     const t = T();
@@ -1535,6 +1555,7 @@
     legacyPaperHash();
     applyListHash();
     applyCarHash();
+    dockPaint();
     view.innerHTML = `<div class="pp-view${st.rows && st.view === "car" ? " pp-car-mode" : ""}">${listHTML()}</div>`;
     document.title = T().doc;
     mountCar();
@@ -1937,10 +1958,15 @@
     const prev = { liked: !!mk.liked[id], saved: !!mk.saved[id], hidden: !!mk.hidden[id] };
     const on = toggleMark(mk, kind, id);
     marksStore();
+    // a paper you are reading never vanishes because of a like or a save: it stays in the deck until the filter changes.
+    // Dismiss, and un-saving inside Saved, still slide on to the next paper (with Undo).
+    if (st.list) { /* a shared list shows exactly its papers */ }
+    else if (kind === "like" || (kind === "save" && on)) { if (!fMatch(id, mk, st.flt)) st.keep.add(id); }
+    else st.keep.delete(id);
     paintActsFor(id); refreshChips();
     if (kind === "like") { if (on) popAct(from, true); return; }
     popAct(from, false);
-    const stays = st.list ? true : inBox(id, mk, st.box);
+    const stays = st.list ? true : fMatch(id, mk, st.flt) || st.keep.has(id);
     const msg = kind === "save" ? (on ? t.toastSaved : t.toastUnsaved) : on ? t.toastHidden : t.toastRestored;
     toast(msg, !stays || (kind === "hide" && on) ? () => undoMarks(id, prev) : null, kind === "hide" && on);
     if (stays) return;
@@ -1964,7 +1990,12 @@
     else { st.ci = i; render(); }
     paintActsFor(id);
   }
-  function setBox(v) { st.box = v && st.box !== v ? v : ""; st.ci = 0; st.ps = 0; hideToast(); render(); }
+  // pick the status filter (any mix of unseen / liked / saved / hidden): remembered in this browser, the carousel starts again at the first match and the walkthrough restarts with it
+  function setFilter(sel) {
+    st.flt = parseFlt(sel); st.keep.clear(); st.ci = 0; st.ps = 0; st.spy = 0; hideToast();
+    try { if (st.flt.length) localStorage.setItem(FLT_KEY, st.flt.join(",")); else localStorage.removeItem(FLT_KEY); } catch (e) { /* ignore */ }
+    render();
+  }
   // marks changed from outside (another tab, another device): refresh chips and buttons, rebuild only when the visible list changed
   function marksChanged() {
     if (st.gate !== "open" || !st.rows) return;
@@ -1977,6 +2008,87 @@
     } else document.querySelectorAll(".pp-act").forEach((b) => paintAct(b, b.dataset.id));
   }
   if (typeof root.addEventListener === "function") root.addEventListener("storage", (e) => { if (e.key !== MK_KEY) return; try { mk = normMarks(JSON.parse(e.newValue || "null")); } catch (err) { return; } marksChanged(); });
+
+  // ---------- floating status filter ----------
+  // The same pill as the X page (app.css .dock-pill / .dk-f: sparkle / heart / bookmark / eye-off, count badges, coloured glow ring on the active ones, top-right x).
+  // Desktop (>= 1180px, mouse): the always-open vertical rail just left of the content, like the X page. Fold / phones / touch: a round trigger at the bottom-left
+  // (clear of the carousel dock) that opens the same pill as a vertical drawer above it; its x closes it.
+  const dsvg = (body) => `<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const SD_IC = {
+    unseen: dsvg('<path d="M11 3.6l1.9 5.4 5.4 1.9-5.4 1.9L11 18.2l-1.9-5.4L3.7 10.9 9.1 9z"/><path d="M19 15.3l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>'),
+    liked: dsvg('<path d="M12 20.3s-7.3-4.5-9.1-9C1.7 8.2 3.8 4.8 7.2 4.8c1.9 0 3.4 1 4.8 2.8 1.4-1.8 2.9-2.8 4.8-2.8 3.4 0 5.5 3.4 4.3 6.5-1.8 4.5-9.1 9-9.1 9z"/>'),
+    saved: dsvg('<path d="M6.8 3.8h10.4a1 1 0 0 1 1 1v15.6l-6.2-4-6.2 4V4.8a1 1 0 0 1 1-1z"/>'),
+    hidden: dsvg('<path d="M3.5 3.5l17 17"/><path d="M10.4 6.1A9.6 9.6 0 0 1 12 6c5 0 8.4 4 9.5 6-.5 1-1.4 2.3-2.7 3.5M6.4 7.7C4.5 9 3.1 10.8 2.5 12c1.1 2 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+    trig: dsvg('<path d="M4 6.5h16M7 12h10M10 17.5h4"/>'),
+  };
+  const railQ = root.matchMedia ? root.matchMedia("(min-width: 1180px) and (not (any-pointer: coarse))") : { matches: false };
+  const railOn = () => !!railQ.matches;
+  const RAIL_EDGE = 12, RAIL_TOP = 24;
+  let sdEl = null, sdLang = "", sdOpen = false;
+  const sdShow = () => !!st.rows && !st.list && st.gate === "open";
+  function sdInner() {
+    const t = T();
+    sdEl.innerHTML = `<button type="button" class="pp-sd-trig" id="ppSDTrig" data-sd="toggle" aria-haspopup="true" aria-expanded="false" aria-controls="ppSDPanel">${SD_IC.trig}<b class="dk-n" hidden></b></button>
+      <div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x">${IC.x}</button></div>`;
+  }
+  function sdWire() {
+    sdEl.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sd]"); if (!b) return;
+      const a = b.dataset.sd;
+      if (a === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
+      else if (a === "toggle") { sdOpen = !sdOpen; dockPaint(); }
+      else if (a === "x") { if (railOn()) setFilter([]); else sdClose(true); }
+    });
+    document.addEventListener("pointerdown", (e) => { if (sdOpen && sdEl && !sdEl.contains(e.target)) sdClose(); }, true);
+    const onRail = () => { sdOpen = false; dockPaint(); };
+    if (railQ.addEventListener) railQ.addEventListener("change", onRail); else if (railQ.addListener) railQ.addListener(onRail);
+  }
+  function sdClose(focusTrig) {
+    sdOpen = false; dockPaint();
+    const trig = sdEl && sdEl.querySelector(".pp-sd-trig"); if (focusTrig && trig) trig.focus({ preventScroll: true });
+  }
+  // repaint the pill in place (so keyboard focus survives): counts follow the topic in view, like the list does
+  function dockPaint() {
+    if (!sdEl) { sdEl = document.createElement("div"); sdEl.className = "pp-sdock"; sdEl.id = "ppSDock"; sdEl.hidden = true; document.body.appendChild(sdEl); sdWire(); }
+    const show = sdShow();
+    sdEl.hidden = !show;
+    if (!show) { sdOpen = false; dockLayout(); return; }
+    const t = T(), rail = railOn();
+    if (sdLang !== LANG) { sdInner(); sdLang = LANG; }
+    const c = fCounts(st.rows.filter((r) => matchGroup(r, st.grp)), mk);
+    sdEl.querySelectorAll(".dk-f").forEach((b) => {
+      const k = b.dataset.k, on = st.flt.includes(k), tip = t.fTip[k];
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", tip + " (" + c[k] + ")"); b.title = tip;
+      b.querySelector(".dk-n").textContent = c[k];
+    });
+    const trig = sdEl.querySelector(".pp-sd-trig"), tb = trig.querySelector(".dk-n"), x = sdEl.querySelector(".dk-reset");
+    trig.classList.toggle("on", st.flt.length > 0); tb.hidden = !st.flt.length; tb.textContent = st.flt.length;
+    trig.setAttribute("aria-label", t.fltOpen + (st.flt.length ? " (" + st.flt.map((k) => t.fLbl[k]).join(", ") + ")" : "")); trig.title = t.fltL;
+    trig.setAttribute("aria-expanded", String(sdOpen && !rail));
+    const xl = rail ? t.fltReset : t.fltClose; x.hidden = rail && !st.flt.length; x.setAttribute("aria-label", xl); x.title = xl;
+    sdEl.dataset.open = String(sdOpen && !rail); sdEl.classList.toggle("car", st.view === "car");
+    dockLayout();
+  }
+  // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing
+  function dockLayout() {
+    const body = document.body, de = document.documentElement, on = !!sdEl && !sdEl.hidden && railOn();
+    body.classList.toggle("pp-rail", on);
+    if (!on) { for (const k of ["--pp-rail-pad", "--pp-rail-left", "--pp-rail-top"]) de.style.removeProperty(k); return; }
+    const main = document.querySelector("main"); if (!main) return;
+    const railW = Math.ceil(sdEl.querySelector(".pp-sd-panel").getBoundingClientRect().width), gap = st.view === "car" ? 56 : 24, need = RAIL_EDGE + railW + gap;
+    const left = () => main.getBoundingClientRect().left + (parseFloat(getComputedStyle(main).paddingLeft) || 0);
+    let pad = 0; de.style.setProperty("--pp-rail-pad", "0px");
+    for (let i = 0; i < 8; i++) { const l = left(); if (l >= need - 0.5) break; pad += Math.ceil(need - l); de.style.setProperty("--pp-rail-pad", pad + "px"); }
+    de.style.setProperty("--pp-rail-left", Math.max(RAIL_EDGE, Math.round(left() - gap - railW)) + "px");
+    dockTop();
+  }
+  function dockTop() {
+    if (!sdEl || !document.body.classList.contains("pp-rail")) return;
+    const v = $view(), h = sdEl.getBoundingClientRect().height;
+    let top = Math.max(RAIL_TOP, (v ? v.getBoundingClientRect().top : 0) + 6);
+    top = Math.min(top, Math.max(RAIL_TOP, root.innerHeight - h - 16));
+    document.documentElement.style.setProperty("--pp-rail-top", Math.round(top) + "px");
+  }
 
   // ---------- cross-device sync ----------
   // Same pure merge as the X explore view (sync-core.js: last write wins per mark, an un-save / un-dismiss is a real write that beats an older
@@ -2351,15 +2463,15 @@
       if (hit) { e.preventDefault(); const id = decodeURIComponent((hit.getAttribute("href") || "").replace(/^#car=/, "")), i = cur().findIndex((q) => q.id === id); if (i >= 0) { st.view = "car"; st.ci = i; st.ps = 0; render(); } return; }
       const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
       const a = el.dataset.pp;
-      if (a === "sort") { st.sort = el.dataset.v; st.ci = 0; st.ps = 0; render(); }
-      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.ci = 0; st.ps = 0; if (el.classList.contains("pp-btn")) st.box = ""; render(); }
+      if (a === "sort") { st.sort = el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
+      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
-      else if (a === "box") { setBox(el.dataset.v || ""); }
+      else if (a === "flt") { setFilter(el.dataset.v ? [el.dataset.v] : []); }
       else if (a === "ucopy") { copyList(el.dataset.v, el); }
       else if (a === "lsave") { saveAllShared(el); }
       else if (a === "lexit") { exitList(); }
-      else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
+      else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; st.keep.clear(); try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
       else if (a === "cstep") { step(+el.dataset.d); }
       else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps && !wk.run ? 0 : k); }
       else if (a === "pswalk") { walkToggle(); }
@@ -2410,6 +2522,7 @@
         }
         return;
       }
+      if (e.key === "Escape" && sdOpen) { e.preventDefault(); sdClose(true); return; }
       if (e.target.closest("input, textarea, select")) return;
       if (st.view === "car" && document.querySelector(".ps-poster")) {
         if (e.altKey || e.metaKey || e.ctrlKey) return;
@@ -2436,7 +2549,8 @@
     view.addEventListener("pointerdown", (e) => { const box = e.target; if (!box || box.id !== "psScroll" || e.pointerType !== "mouse") return; const r = box.getBoundingClientRect(); if (walkUserGesture({ type: "pointerdown", onScrollbar: e.clientX > r.left + box.clientWidth })) walkUser(); }, true);
     document.addEventListener("visibilitychange", () => { if (!wk.run) return; if (document.hidden) { walkClear(); const p = psCur(); if (p && p.dataset.walk) p.dataset.walk = "hold"; } else if (psCur()) walkArm(400); });
     view.addEventListener("scrollend", (e) => { if (e.target && e.target.id === "psScroll") { spyHold = 0; psSpy(); } }, true);
-    root.addEventListener("resize", () => { moveLangPill(); fitCar(); });
+    root.addEventListener("resize", () => { moveLangPill(); dockLayout(); fitCar(); });
+    root.addEventListener("scroll", dockTop, { passive: true });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }

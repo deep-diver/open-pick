@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=33/.test(html) && /papers.js\?v=32/.test(html));
+  assert.ok(/papers\.css\?v=34/.test(html) && /papers.js\?v=33/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -373,12 +373,60 @@ t("marks: normMarks keeps only true flags on well-formed ids and never both save
   assert.deepStrictEqual(Object.keys(m.saved), []); assert.deepStrictEqual(Object.keys(m.hidden), ["2612.00003"]);
   assert.deepStrictEqual(P.normMarks(null), P.emptyMarks()); assert.deepStrictEqual(P.normMarks("x"), P.emptyMarks());
 });
-t("marks: boxes - default hides dismissed, saved / hidden show only those; counts follow the rows", () => {
+t("status filter: parseFlt keeps only known keys in canonical order, toggleFlt adds / removes", () => {
+  assert.deepStrictEqual(P.FKEYS, ["unseen", "liked", "saved", "hidden"]);
+  assert.deepStrictEqual(P.parseFlt("hidden,bogus,unseen"), ["unseen", "hidden"]);
+  assert.deepStrictEqual(P.parseFlt(["saved", "saved", "x"]), ["saved"]); assert.deepStrictEqual(P.parseFlt(null), []); assert.deepStrictEqual(P.parseFlt(7), []);
+  assert.deepStrictEqual(P.toggleFlt([], "liked"), ["liked"]); assert.deepStrictEqual(P.toggleFlt(["liked", "saved"], "liked"), ["saved"]);
+  assert.deepStrictEqual(P.toggleFlt(["saved"], "unseen"), ["unseen", "saved"]);
+});
+t("status filter: fMatch - default hides dismissed; Unseen = no like / save / hide; the other buckets OR together; hidden only under Hidden", () => {
+  const m = P.normMarks({ liked: { a: true, b: true }, saved: { b: true, c: true }, hidden: { d: true, e: true } });
+  m.liked.e = true; // a dismissed paper that was also liked is still only a Hidden paper
+  const ids = ["a", "b", "c", "d", "e", "f"], pick = (sel) => ids.filter((id) => P.fMatch(id, m, sel));
+  assert.deepStrictEqual(pick([]), ["a", "b", "c", "f"]);
+  assert.deepStrictEqual(pick(["unseen"]), ["f"]);
+  assert.deepStrictEqual(pick(["liked"]), ["a", "b"]);
+  assert.deepStrictEqual(pick(["saved"]), ["b", "c"]);
+  assert.deepStrictEqual(pick(["hidden"]), ["d", "e"]);
+  assert.deepStrictEqual(pick(["liked", "saved"]), ["a", "b", "c"]);
+  assert.deepStrictEqual(pick(["unseen", "hidden"]), ["d", "e", "f"]);
+  assert.deepStrictEqual(pick(["unseen", "liked", "saved", "hidden"]), ids);
+});
+t("status filter: fCounts - hidden papers count only as hidden; unseen excludes liked and saved; counts follow the rows given", () => {
   const m = P.normMarks({ liked: { a: true }, saved: { b: true, c: true }, hidden: { d: true } });
-  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "")), ["a", "b", "c", "e"]);
-  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "saved")), ["b", "c"]);
-  assert.deepStrictEqual(["a", "b", "c", "d", "e"].filter((id) => P.inBox(id, m, "hidden")), ["d"]);
-  assert.deepStrictEqual(P.boxCounts([{ id: "a" }, { id: "b" }, { id: "d" }, { id: "zz" }], m), { saved: 1, hidden: 1, liked: 1 });
+  const rows = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id }));
+  assert.deepStrictEqual(P.fCounts(rows, m), { unseen: 2, liked: 1, saved: 2, hidden: 1 });
+  assert.deepStrictEqual(P.fCounts(rows.slice(0, 2), m), { unseen: 0, liked: 1, saved: 1, hidden: 0 });
+  assert.deepStrictEqual(P.fCounts([], m), { unseen: 0, liked: 0, saved: 0, hidden: 0 });
+});
+t("status filter: papers.js wires it - own storage key, no preview flag, pin-on-like, filter change restarts the carousel and drops pins", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8");
+  assert.ok(src.includes('"openpick-papers-filter-v1"') && !src.includes('"openpick-x-sync-v1"'), "own localStorage key");
+  assert.ok(!/Flags?\.on\(|flagOn\(/.test(src.slice(src.indexOf("// ---------- floating status filter"), src.indexOf("// ---------- cross-device sync"))), "ships globally: no flag gate");
+  assert.ok(src.includes("matchGroup(p, st.grp) && (fMatch(p.id, mk, st.flt) || st.keep.has(p.id))"), "cur(): filter OR pinned");
+  const mp = src.slice(src.indexOf("function markPaper"), src.indexOf("// list view: the card shrinks away"));
+  assert.ok(mp.includes('kind === "like" || (kind === "save" && on)') && mp.includes("st.keep.add(id)") && mp.includes("st.keep.delete(id)"), "like / save pin the paper, dismiss and un-save release it");
+  const sf = src.slice(src.indexOf("function setFilter"), src.indexOf("// marks changed from outside"));
+  assert.ok(sf.includes("st.keep.clear()") && sf.includes("st.ci = 0") && sf.includes("st.ps = 0") && sf.includes("render()") && sf.includes("FLT_KEY"), "a new bucket starts at paper 1, top of the poster, and is remembered");
+  const dk = src.slice(src.indexOf("// ---------- floating status filter"), src.indexOf("// ---------- cross-device sync"));
+  for (const s of ["(min-width: 1180px) and (not (any-pointer: coarse))", 'class="dock-pill dock-filters pp-sd-panel"', "class=\"dk dk-f f-", "dk-reset", 'data-sd="toggle"', 'aria-expanded="false"']) assert.ok(dk.includes(s), s);
+  assert.ok(src.includes('if (e.key === "Escape" && sdOpen)'), "Esc closes the drawer without touching the poster");
+  assert.ok(src.includes('(e.key === "p" || e.key === "P") && !e.target.closest("a, button")'), "P keeps toggling the walkthrough");
+  assert.ok(/applyCarHash\(\);\s+dockPaint\(\);/.test(src), "the dock is painted before the view is rebuilt");
+});
+t("status filter: KO and EN copy has the same keys for labels, tips, notes and every empty state", () => {
+  const fs = require("fs"), src = fs.readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
+  for (const s of ['fLbl: { unseen: "안 본 것", liked: "관심", saved: "저장", hidden: "숨김" }', 'fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" }'])  assert.ok(src.includes(s), s);
+  for (const k of ["fTip", "fltL", "fltOpen", "fltClose", "fltReset", "fltAll", "fltNote", "emUnseenT", "emUnseenP", "emLikedT", "emLikedP", "emFltT", "emFltP"]) assert.strictEqual(src.split(" " + k + ":").length - 1, 2, k + " in both languages");
+});
+t("status filter: the dock reuses the X page's pill classes and ships the rail + drawer CSS (cache-busted)", () => {
+  const fs = require("fs"), path = require("path"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8"), app = fs.readFileSync(path.join(__dirname, "..", "app.css"), "utf8"), html = fs.readFileSync(path.join(__dirname, "..", "papers", "index.html"), "utf8");
+  for (const s of [".dock-pill {", ".dk-f.on {", ".dk-n {", ".dk-reset {", ".dk-f.f-unseen"]) assert.ok(app.includes(s), "app.css keeps " + s);
+  for (const s of [".pp-sdock {", ".pp-sd-trig", ".pp-sd-panel.dock-pill", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))", "bottom: calc(100% + 10px)"]) assert.ok(css.includes(s), s);
+  assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
+  assert.ok(/papers\.css\?v=34/.test(html) && /papers\.js\?v=33/.test(html) && /app\.css\?v=56/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -410,7 +458,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=32/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=33/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -510,13 +558,13 @@ t("saved toolbar + shared list banner: wired to the pure helpers, in both views,
   for (const s of ['ubShare: "리딩 리스트 공유"', 'ubBib: "BibTeX 복사"', 'ubMd: "Markdown 복사"', 'copied: "복사됨"', 'lbSave: "내 장바구니에 담기"', 'lbAll: "전체 논문 보기"', "공유된 리딩 리스트 · §{n}편", "담았어 (§{n}편)",
     'ubShare: "Share list"', 'ubBib: "Copy BibTeX"', 'ubMd: "Copy Markdown"', 'copied: "Copied"', 'lbSave: "Save all to my list"', 'lbAll: "Show all papers"', "Shared reading list · §{n} paper", "Saved (§{n})"]) assert.ok(src.includes(s.replace("§{", "$" + "{")), s);
   const ub = src.slice(src.indexOf("function ubarHTML"), src.indexOf("function flashBtn"));
-  assert.ok(ub.includes('st.box !== "saved"') && ub.includes("savedPapers().length"), "only in the Saved box with at least one paper");
+  assert.ok(ub.includes('st.flt.length === 1 && st.flt[0] === "saved"') && ub.includes("savedPapers().length"), "only in the Saved box with at least one paper");
   const lr = src.slice(src.indexOf("function listHTML"), src.indexOf("// ---------- carousel"));
   assert.ok(lr.includes("st.list ? listBarHTML(list.length) : ubarHTML()"), "banner / toolbar sit above both the grid and the carousel");
   assert.ok(src.includes("buildListUrl(papers.map((p) => p.id))") && src.includes("buildBibtex(papers)") && src.includes("buildMarkdown(papers, LANG)"));
   assert.ok(src.includes("setTimeout(() => { if (btn.isConnected)") && src.includes("}, 1800)"), "flips back after ~1.8s");
   const ap = src.slice(src.indexOf("function applyListHash"), src.indexOf("function exitList"));
-  assert.ok(ap.includes("parseListHash(h, st.rows.map((r) => r.id))") && ap.includes('st.grp = ""; st.box = ""') && ap.includes("else if (st.list)"), ap);
+  assert.ok(ap.includes("parseListHash(h, st.rows.map((r) => r.id))") && ap.includes('st.grp = ""; st.keep.clear()') && ap.includes("else if (st.list)"), ap);
   assert.ok(src.includes("if (st.list) { const m = new Map(st.rows.map((r) => [r.id, r])); return st.list.map((id) => m.get(id)).filter(Boolean); }"), "list order, ignores dismissed marks");
   assert.ok(src.includes("if (!st.rows || st.list) return;"), "the poster never rewrites #list= into #car=");
   const sv = src.slice(src.indexOf("function saveAllShared"), src.indexOf("function boxNoteHTML"));
@@ -547,7 +595,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=33/.test(html) && /papers.js\?v=32/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=34/.test(html) && /papers.js\?v=33/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
