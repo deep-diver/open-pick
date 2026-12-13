@@ -745,10 +745,8 @@
   function refreshChips() { const el = document.querySelector(".pp-chips"); if (el && st.rows) el.innerHTML = chipsInner(); dockPaint(); }
   function controlsHTML(all) {
     const t = T();
-    const sort = `<div class="seg pp-sort" role="group" aria-label="${esc(t.sortLabel)}">${[["trend", t.trending], ["new", t.newest]].map(([k, l]) => `<button type="button" data-pp="sort" data-v="${k}" class="${st.sort === k ? "on" : ""}" aria-pressed="${st.sort === k}">${esc(l)}</button>`).join("")}</div>`;
-    const vw = `<div class="seg pp-sort pp-vw" role="group" aria-label="${esc(t.viewLabel)}">${[["list", t.viewList, IC.list], ["car", t.viewCar, IC.car]].map(([k, l, ic]) => `<button type="button" data-pp="view" data-v="${k}" class="${st.view === k ? "on" : ""}" aria-pressed="${st.view === k}">${ic}<span>${esc(l)}</span></button>`).join("")}</div>`;
-    if (st.list) return `<div class="pp-ctl"><div class="pp-segs">${vw}</div></div>`;
-    return `<div class="pp-ctl"><div class="pp-segs">${vw}${sort}</div><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chipsInner()}</div></div>`;
+    if (st.list) return ""; // the view / sort toggles live in the floating dock now (like the X page)
+    return `<div class="pp-ctl"><div class="pp-chips" role="group" aria-label="${esc(t.fltLabel)}">${chipsInner()}</div></div>`;
   }
   function statsHTML(p, big) {
     const t = T();
@@ -1180,7 +1178,7 @@
   function psDockPaint() {
     const dock = dkEl(); if (!dock) return;
     const act = st.ps || st.spy, s = pst();
-    dock.classList.toggle("spot", st.ps > 0);
+    dock.classList.toggle("spot", st.ps > 0); dock.dataset.sec = String(act);
     dock.querySelectorAll(".ps-dk").forEach((b) => { const k = +b.dataset.s; b.classList.toggle("on", k === act); b.setAttribute("aria-pressed", String(k === st.ps)); });
     const t = document.getElementById("psDTrig");
     if (t) { const l = dkOpen ? s.dkClose : s.dkOpen(s.stepsS[act]); t.innerHTML = dkOpen ? IC.x : DOCK_IC()[act]; t.setAttribute("aria-label", l); t.title = l; t.setAttribute("aria-expanded", String(dkOpen)); }
@@ -1314,7 +1312,7 @@
     const box = document.getElementById("psScroll"); if (!box) return null;
     const br = box.getBoundingClientRect();
     let lim = br.bottom;
-    for (const el of [document.getElementById("psDTrig"), railOn() ? null : document.querySelector("#ppSDock:not([hidden]) .pp-sd-panel")]) { const r = el && el.getBoundingClientRect(); if (r && r.height && r.top < lim && r.top > br.top) lim = r.top; } // navigator circle, and the bottom-centre status dock when it is not the desktop rail
+    for (const el of [document.getElementById("psDTrig"), railOn() ? null : document.querySelector("#ppSDock:not([hidden]) .dock-pill")]) { const r = el && el.getBoundingClientRect(); if (r && r.height && r.top < lim && r.top > br.top) lim = r.top; } // navigator circle, and the bottom-centre status dock when it is not the desktop rail
     return { box, br, safeTop: br.top + 10, safeBottom: lim - 14 };
   }
   function walkScrollTo(post, s, els, withHead) {
@@ -2089,18 +2087,46 @@
   const railOn = () => !!railQ.matches;
   const RAIL_EDGE = 12, RAIL_TOP = 24;
   let sdEl = null, sdLang = "";
-  const sdShow = () => !!st.rows && !st.list && st.gate === "open";
+  const sdShow = () => !!st.rows && st.gate === "open";
+  // view + sort toggles (they used to sit in the top bar): the X page's tabs pill, above the status pill on the rail, left of it in the bottom dock
+  function setView(v) { v = v === "car" ? "car" : "list"; if (st.view === v) return; st.view = v; st.keep.clear(); try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
+  function setSort(v) { v = v === "new" ? "new" : "trend"; if ((st.sort === "new" ? "new" : "trend") === v) return; st.sort = v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
+  const TAB_IC = {
+    list: dsvg('<path d="M9 6.5h11.5M9 12h11.5M9 17.5h11.5"/><circle cx="4.2" cy="6.5" r="1.1"/><circle cx="4.2" cy="12" r="1.1"/><circle cx="4.2" cy="17.5" r="1.1"/>'),
+    car: dsvg('<rect x="6.5" y="4.5" width="11" height="15" rx="2.6"/><path d="M2.5 8.5v7M21.5 8.5v7"/>'),
+    trend: dsvg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
+    new: dsvg('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>'),
+  };
+  function tabGroup(cls, label, items, kind) {
+    return `<div class="pp-tg ${cls}" role="tablist" aria-label="${esc(label)}"><span class="tab-ind" aria-hidden="true"></span>${items.map(([k, l]) => `<button type="button" role="tab" class="dk dk-tab" data-sd="${kind}" data-v="${k}" aria-selected="false" aria-label="${esc(l)}" title="${esc(l)}">${TAB_IC[k]}<span class="dk-l">${esc(l)}</span></button>`).join("")}</div>`;
+  }
+  // the white thumb slides under the active tab of each group (position handed to CSS as variables, so the rail can slide vertically)
+  function tabInd() {
+    if (!sdEl || sdEl.hidden) return;
+    sdEl.querySelectorAll(".pp-tg").forEach((g) => {
+      const on = g.querySelector(".dk-tab.on"), ind = g.querySelector(".tab-ind"); if (!on || !ind) return;
+      ind.style.setProperty("--ix", on.offsetLeft + "px"); ind.style.setProperty("--iw", on.offsetWidth + "px");
+      ind.style.setProperty("--iy", on.offsetTop + "px"); ind.style.setProperty("--ih", on.offsetHeight + "px");
+    });
+    if (!sdEl.classList.contains("ind-ready")) requestAnimationFrame(() => sdEl && sdEl.classList.add("ind-ready"));
+  }
   function sdInner() {
     const t = T();
-    sdEl.innerHTML = `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden>${IC.x}</button></div>`;
+    const tabs = tabGroup("pp-tg-view", t.viewLabel, [["list", t.viewList], ["car", t.viewCar]], "view") + (st.list ? "" : `<i class="pp-dsep2" aria-hidden="true"></i>` + tabGroup("pp-tg-sort", t.sortLabel, [["trend", t.trending], ["new", t.newest]], "sort"));
+    const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden>${IC.x}</button></div>`;
+    sdEl.innerHTML = `<div class="dock-in"><nav class="dock-pill dock-tabs pp-sd-tabs">${tabs}</nav>${flt}</div>`;
+    sdEl.classList.remove("ind-ready");
   }
   function sdWire() {
     sdEl.addEventListener("click", (e) => {
       const b = e.target.closest("[data-sd]"); if (!b) return;
-      if (b.dataset.sd === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
+      if (b.dataset.sd === "view" || b.dataset.sd === "sort") { if (e.detail > 0) b.blur(); if (b.dataset.sd === "view") setView(b.dataset.v); else setSort(b.dataset.v); }
+      else if (b.dataset.sd === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
       else if (b.dataset.sd === "x") setFilter([]);
     });
     const onRail = () => dockPaint();
+    root.addEventListener("resize", () => { tabInd(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tabInd());
     if (railQ.addEventListener) railQ.addEventListener("change", onRail); else if (railQ.addListener) railQ.addListener(onRail);
   }
   // repaint the pill in place (so keyboard focus survives): counts follow the topic in view, like the list does
@@ -2110,15 +2136,17 @@
     sdEl.hidden = !show;
     if (!show) { dockLayout(); return; }
     const t = T();
-    if (sdLang !== LANG) { sdInner(); sdLang = LANG; }
+    const sig = LANG + (st.list ? "|list" : ""); if (sdLang !== sig) { sdInner(); sdLang = sig; }
+    sdEl.querySelectorAll('[data-sd="view"]').forEach((b) => { const on = b.dataset.v === st.view; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+    sdEl.querySelectorAll('[data-sd="sort"]').forEach((b) => { const on = b.dataset.v === (st.sort === "new" ? "new" : "trend"); b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
     const c = fCounts(st.rows.filter((r) => matchGroup(r, st.grp)), mk);
     sdEl.querySelectorAll(".dk-f").forEach((b) => {
       const k = b.dataset.k, on = st.flt.includes(k), tip = t.fTip[k];
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", tip + " (" + c[k] + ")"); b.title = tip;
       b.querySelector(".dk-n").textContent = c[k];
     });
-    const x = sdEl.querySelector(".dk-reset"); x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset;
-    dockLayout();
+    const x = sdEl.querySelector(".dk-reset"); if (x) { x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset; }
+    dockLayout(); tabInd();
   }
   // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing
   function dockLayout() {
@@ -2127,7 +2155,7 @@
     body.classList.toggle("pp-sdb", !!sdEl && !sdEl.hidden && !railOn()); // the bottom-centre dock is showing: toasts and the page end clear of it
     if (!on) { for (const k of ["--pp-rail-pad", "--pp-rail-left", "--pp-rail-top"]) de.style.removeProperty(k); return; }
     const main = document.querySelector("main"); if (!main) return;
-    const railW = Math.ceil(sdEl.querySelector(".pp-sd-panel").getBoundingClientRect().width), gap = st.view === "car" ? 56 : 24, need = RAIL_EDGE + railW + gap;
+    const railW = Math.ceil(sdEl.querySelector(".dock-in").getBoundingClientRect().width), gap = st.view === "car" ? 56 : 24, need = RAIL_EDGE + railW + gap;
     const left = () => main.getBoundingClientRect().left + (parseFloat(getComputedStyle(main).paddingLeft) || 0);
     let pad = 0; de.style.setProperty("--pp-rail-pad", "0px");
     for (let i = 0; i < 8; i++) { const l = left(); if (l >= need - 0.5) break; pad += Math.ceil(need - l); de.style.setProperty("--pp-rail-pad", pad + "px"); }
@@ -2517,7 +2545,7 @@
       if (hit) { e.preventDefault(); const id = decodeURIComponent((hit.getAttribute("href") || "").replace(/^#car=/, "")), i = cur().findIndex((q) => q.id === id); if (i >= 0) { st.view = "car"; st.ci = i; st.ps = 0; render(); } return; }
       const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
       const a = el.dataset.pp;
-      if (a === "sort") { st.sort = el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
+      if (a === "sort") setSort(el.dataset.v);
       else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
@@ -2525,7 +2553,7 @@
       else if (a === "ucopy") { copyList(el.dataset.v, el); }
       else if (a === "lsave") { saveAllShared(el); }
       else if (a === "lexit") { exitList(); }
-      else if (a === "view") { st.view = el.dataset.v === "car" ? "car" : "list"; st.keep.clear(); try { localStorage.setItem(VIEW_KEY, st.view); } catch (err) { /* ignore */ } render(); }
+      else if (a === "view") setView(el.dataset.v);
       else if (a === "cstep") { step(+el.dataset.d); }
       else if (a === "psstep") { const k = +el.dataset.s; psGo(k && k === st.ps && !wk.run ? 0 : k); psDockOpen(false); psDockPop(); }
       else if (a === "pswalk") { walkToggle(); psDockOpen(false); }

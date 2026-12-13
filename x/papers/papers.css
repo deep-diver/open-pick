@@ -1122,7 +1122,7 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
 /* ----- section navigator (carousel): one translucent circle at the bottom right showing the active section's icon; a click unfolds it upward into the list ----- */
 .ps-car { --ps-cs: 44px; }
 .ps-dock { position: absolute; right: 12px; bottom: 9px; z-index: 5; display: flex; flex-direction: column-reverse; align-items: stretch; width: var(--ps-cs); height: var(--ps-cs); padding: 0; overflow: hidden; border-radius: calc(var(--ps-cs) / 2);
-  opacity: .45; background: rgba(16, 16, 28, .78); border: 1px solid var(--line2); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  opacity: .66; background: rgba(16, 16, 28, .78); border: 1px solid var(--line2); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
   box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .06);
   transition: width .36s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), height .36s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), opacity .6s ease, border-radius .3s ease, bottom .36s var(--spring, cubic-bezier(.3, 1.4, .5, 1)); }
 .ps-dock[data-open="true"] { width: 156px; height: var(--ps-dh, 300px); opacity: 1; border-radius: 24px; transition-duration: .36s, .36s, .15s, .3s, .36s; }
@@ -1163,10 +1163,57 @@ body.pp-page.pp-sdb main:not(:has(.pp-car-mode)) { padding-bottom: 120px; }
   body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }
   .pp-sdock { left: var(--pp-rail-left, 12px); right: auto; top: var(--pp-rail-top, 96px); bottom: auto; padding: 0; justify-content: flex-start; }
   .pp-sdock .dock-pill { flex-direction: column; align-items: stretch; gap: 3px; padding: 6px; border-radius: 26px; }
-  .pp-sdock .dock-filters { margin-top: 0; }
-  .pp-sdock .dock-filters::before { display: none; }
   .pp-sdock .dk { justify-content: flex-start; height: 44px; padding: 0 10px 0 13px; gap: 11px; border-radius: 18px; }
   .pp-sdock .dk-l { display: inline; }
   .pp-sdock .dk-f .dk-n { position: static; margin-left: auto; min-width: 22px; height: 22px; border-radius: 11px; font-size: 12px; line-height: 20px; }
   .pp-sdock .dk-reset { top: -9px; right: -6px; }
 }
+
+/* ----- view + sort toggles live in the dock (v36): the X page's tabs pill, left of the status pill in the bottom dock, above it on the desktop rail ----- */
+.pp-sdock .dock-in { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 8px; max-width: 100%; }
+.pp-tg { position: relative; display: flex; align-items: center; gap: 2px; }
+.pp-sdock .pp-tg .tab-ind { left: 0; right: auto; top: 0; bottom: 0; width: var(--iw, 0px); height: auto; transform: translateX(var(--ix, 0px)); transition: none; }
+.pp-sdock.ind-ready .pp-tg .tab-ind { transition: transform .5s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), width .5s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), height .5s var(--spring, cubic-bezier(.3, 1.4, .5, 1)); }
+.pp-sdock .pp-dsep2 { flex: none; align-self: center; width: 1px; height: 22px; margin: 0 4px; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .26), transparent); }
+@media (max-width: 380px) { .pp-sdock .dk { min-width: 34px; padding: 0 5px; } .pp-sdock .dock-in { gap: 6px; } .pp-sdock .pp-dsep2 { margin: 0 2px; } }
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  .pp-sdock .dock-in { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; width: 100%; }
+  .pp-tg { flex-direction: column; align-items: stretch; gap: 3px; }
+  .pp-sdock .pp-tg .tab-ind { left: 0; right: 0; top: 0; bottom: auto; width: auto !important; height: var(--ih, 44px); transform: translateY(var(--iy, 0px)); }
+  .pp-sdock .pp-dsep2 { width: auto; height: 1px; margin: 3px 14px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .22), transparent); }
+  .pp-sdock .dk-tab { padding: 0 12px 0 13px; }
+}
+/* the top bar lost its toggles: chips only */
+@media (min-width: 600px) {
+  .pp-view.pp-car-mode, .pp-view.pp-car-mode:not(#x) { grid-template-columns: auto minmax(0, 1fr); }
+  .pp-view.pp-car-mode .pp-chips, .pp-view.pp-car-mode .pp-chips:not(#x) { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px), (min-width: 900px) and (max-height: 700px) {
+  .pp-view.pp-car-mode .pp-chips, .pp-view.pp-car-mode .pp-chips:not(#x) { grid-column: 2; }
+}
+/* the bottom dock is wider now: the collapsed circle sits above it on phone widths, the open list on anything under ~720px */
+@media (max-width: 520px) { body.pp-sdb .ps-dock { bottom: 66px; } }
+@media (max-width: 720px) { body.pp-sdb .ps-dock[data-open="true"] { bottom: 66px; } }
+
+/* ----- section navigator polish (v36): tinted glass + per-section hue, luminous bloom on every state change ----- */
+@property --dkc { syntax: "<color>"; inherits: true; initial-value: #8f98ff; }
+.ps-dock { --dkc: #8f98ff;
+  --dk-rest: 0 0 0 0 color-mix(in srgb, var(--dkc) 0%, transparent), 0 0 17px -3px color-mix(in srgb, var(--dkc) 40%, transparent), 0 0 0 0 color-mix(in srgb, var(--dkc) 0%, transparent), 0 12px 28px -10px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 14px -6px color-mix(in srgb, var(--dkc) 60%, transparent);
+  --dk-peak: 0 0 0 3px color-mix(in srgb, var(--dkc) 52%, transparent), 0 0 24px 4px color-mix(in srgb, var(--dkc) 85%, transparent), 0 0 62px 14px color-mix(in srgb, var(--dkc) 40%, transparent), 0 12px 28px -10px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 18px -4px color-mix(in srgb, var(--dkc) 85%, transparent);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--dkc) 32%, rgba(18, 18, 34, .84)), rgba(14, 14, 26, .86) 74%);
+  border-color: color-mix(in srgb, var(--dkc) 62%, rgba(255, 255, 255, .1)); box-shadow: var(--dk-rest);
+  transition: width .36s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), height .36s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), opacity .6s ease, border-radius .3s ease, bottom .36s var(--spring, cubic-bezier(.3, 1.4, .5, 1)), --dkc .5s ease; }
+.ps-dock[data-sec="1"] { --dkc: #7ab8ff; } .ps-dock[data-sec="2"] { --dkc: #b58eff; } .ps-dock[data-sec="3"] { --dkc: #5eead4; } .ps-dock[data-sec="4"] { --dkc: #fbbf24; }
+.ps-dock[data-open="true"] { border-color: color-mix(in srgb, var(--dkc) 78%, rgba(255, 255, 255, .1)); box-shadow: 0 0 0 0 transparent, 0 0 26px -2px color-mix(in srgb, var(--dkc) 55%, transparent), 0 0 0 0 transparent, 0 16px 36px -10px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 18px -6px color-mix(in srgb, var(--dkc) 70%, transparent); }
+.ps-dock.pop { animation: psDockPop .72s cubic-bezier(.3, 1.3, .5, 1) both, psDockGlow 1.3s ease-out both; }
+@keyframes psDockGlow { 0% { box-shadow: var(--dk-rest); } 26% { box-shadow: var(--dk-peak); border-color: color-mix(in srgb, var(--dkc) 92%, #fff); } 100% { box-shadow: var(--dk-rest); } }
+.ps-dtrig { color: color-mix(in srgb, var(--dkc) 28%, #fff); }
+.ps-dock:not([data-open="true"]):not(.spot) .ps-dtrig { background: color-mix(in srgb, var(--dkc) 20%, transparent); }
+.ps-dock.spot:not([data-open="true"]) .ps-dtrig { color: #0b0b12; background: var(--dkc); box-shadow: 0 0 16px -2px color-mix(in srgb, var(--dkc) 85%, transparent); }
+.ps-dock.pop .ps-dtrig .pp-i { animation: psDockIco 1.3s ease-out both; }
+@keyframes psDockIco { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 26% { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dkc) 100%, transparent)) drop-shadow(0 0 2px #fff); } }
+.ps-dock .ps-dmenu .ps-dk.on { color: #fff; background: color-mix(in srgb, var(--dkc) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dkc) 70%, transparent), 0 0 16px -4px color-mix(in srgb, var(--dkc) 65%, transparent); }
+.ps-dock .ps-dmenu .ps-dk.on .pp-i { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--dkc) 85%, transparent)); }
+.ps-dock .ps-dmenu .ps-dk:hover { background: color-mix(in srgb, var(--dkc) 14%, transparent); }
+.ps-dock .ps-dmenu .ps-dsep { background: color-mix(in srgb, var(--dkc) 35%, rgba(255, 255, 255, .1)); }
+@media (prefers-reduced-motion: reduce) { .ps-dock { transition: none; } .ps-dock.pop { animation: none; box-shadow: var(--dk-peak); border-color: color-mix(in srgb, var(--dkc) 92%, #fff); } .ps-dock.pop .ps-dtrig .pp-i { animation: none; filter: drop-shadow(0 0 6px var(--dkc)); } }

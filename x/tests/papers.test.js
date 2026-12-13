@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=35/.test(html) && /papers.js\?v=34/.test(html));
+  assert.ok(/papers\.css\?v=36/.test(html) && /papers.js\?v=35/.test(html));
 });
 t("poster deep link + share source: #car=<id> synced with replaceState, share button outside the pure HTML/CSS poster", () => {
   const fs = require("fs"), path = require("path");
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=35/.test(html) && /papers\.js\?v=34/.test(html) && /app\.css\?v=56/.test(html));
+  assert.ok(/papers\.css\?v=36/.test(html) && /papers\.js\?v=35/.test(html) && /app\.css\?v=56/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -461,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=34/.test(html));
+  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=35/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {
@@ -598,7 +598,7 @@ t("header: the three utility buttons sit in .top-right between Home and KO/EN, w
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=35/.test(html) && /papers.js\?v=34/.test(html));
+  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=36/.test(html) && /papers.js\?v=35/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && css.includes(".ppsm-stats") && /@media \(max-width: 639px\)[\s\S]*@media \(max-width: 440px\) \{ \.pp-hero \.pp-home \{ display: none; \}/.test(css), "narrow phones keep the header on one line");
@@ -745,7 +745,7 @@ t("walkthrough controller wiring: Play/Pause in the dock (KO/EN labels, aria-pre
   assert.ok(/psPaint\(st\.ps > 0\); walkMount\(\); return; \}\n    walkStop\(\);/.test(src), "leaving the poster carousel stops it");
   assert.ok(/behavior: reduced\(\) \? "auto" : "smooth"/.test(src.slice(src.indexOf("function walkScrollTo"))), "reduced motion: no smooth scroll");
   const wz = src.slice(src.indexOf("function walkZone()"), src.indexOf("function walkScrollTo"));
-  assert.ok(wz.includes('getElementById("psDTrig")') && wz.includes('#ppSDock:not([hidden]) .pp-sd-panel') && wz.includes("railOn() ? null") && /safeBottom: lim - 14/.test(wz), "the safe zone ends above the navigator circle and the bottom-centre status dock (not the rail)");
+  assert.ok(wz.includes('getElementById("psDTrig")') && wz.includes('#ppSDock:not([hidden]) .dock-pill') && wz.includes("railOn() ? null") && /safeBottom: lim - 14/.test(wz), "the safe zone ends above the navigator circle and the bottom-centre status dock (not the rail)");
   assert.ok(/psGo\(0\); else psGo\(k, bi\);/.test(src), "tapping a block jumps the spotlight to it");
   assert.ok(/e\.key === "p" \|\| e\.key === "P"/.test(src));
   for (const k of [".ps-wk", ".ps-dsep", ".ps-wb-on", '.ps-poster[data-walk][data-focus="1"] .ps-s1 .ps-wb:not(.ps-wb-on)', "@keyframes psWkBar", '.ps-poster[data-walk="hold"] .ps-wb-on::after { animation-play-state: paused; }']) assert.ok(css.includes(k), k);
@@ -850,8 +850,38 @@ t("section navigator: one circle with the active icon, click unfolds the list, p
   assert.ok(/pointerdown[\s\S]{0,400}dkOpen[\s\S]{0,200}psDockOpen\(false\)/.test(src), "an outside tap collapses it");
   assert.ok(/function psShow\([^)]*\) \{[\s\S]{0,2500}psPaint\(false\); psDockPop\(\);/.test(src), "a paper switch pops it");
   for (const s of ["wkPauseS", "wkPlayS", "dkOpen:", "dkClose:"]) assert.strictEqual(src.split(s).length - 1 >= 2, true, s + " in both languages");
-  for (const s of [".ps-dock { position: absolute; right: 12px; bottom: 9px;", "opacity: .45", '.ps-dock[data-open="true"]', ".ps-dock.pop", "@keyframes psDockPop", "scale(1.22)", ".ps-dtrig {", ".ps-dmenu {", ".ps-dock:has(:focus-visible) { opacity: 1; }", "@media (hover: hover) { .ps-dock:hover { opacity: 1;", "body.pp-sdb .ps-dock[data-open=\"true\"] { bottom: 66px; }", ".ps-dock.pop { animation: none; }"]) assert.ok(css.includes(s), s);
+  for (const s of [".ps-dock { position: absolute; right: 12px; bottom: 9px;", "opacity: .66", '.ps-dock[data-open="true"]', ".ps-dock.pop", "@keyframes psDockPop", "scale(1.22)", ".ps-dtrig {", ".ps-dmenu {", ".ps-dock:has(:focus-visible) { opacity: 1; }", "@media (hover: hover) { .ps-dock:hover { opacity: 1;", "body.pp-sdb .ps-dock[data-open=\"true\"] { bottom: 66px; }", ".ps-dock.pop { animation: none; }"]) assert.ok(css.includes(s), s);
   assert.ok(!/\.ps-dock \{[^}]*left: 50%/.test(css), "no longer centred");
+});
+
+
+// ---------- v36: view + sort toggles live in the dock (X page layout), section-navigator tint + glow ----------
+t("dock tabs: the view / sort toggles left the top bar and sit in #ppSDock as the X page's tabs pill (KO / EN, aria, tooltips, sliding thumb)", () => {
+  const fs = require("fs"), path = require("path"), src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  const ch = src.slice(src.indexOf("function controlsHTML"), src.indexOf("function statsHTML"));
+  assert.ok(!/pp-segs|pp-sort|data-pp="(view|sort)"/.test(ch) && ch.includes("pp-chips") && ch.includes('if (st.list) return ""'), "the top bar keeps only the curation chips");
+  assert.ok(!/data-pp="view"|data-pp="sort"/.test(src), "no leftover top-bar handlers");
+  const di = src.slice(src.indexOf("function sdInner()"), src.indexOf("function sdWire()"));
+  assert.ok(di.includes('class="dock-in"') && di.includes("dock-pill dock-tabs pp-sd-tabs") && di.includes('tabGroup("pp-tg-view"') && di.includes('tabGroup("pp-tg-sort"') && di.includes("pp-dsep2"), "tabs pill with a view group, a divider and a sort group");
+  assert.ok(di.includes("st.list ?"), "shared reading list: view tabs only, no sort / status pill");
+  assert.ok(src.includes('role="tablist"') && src.includes('role="tab"') && src.includes('data-sd="\${kind}"') && src.includes("aria-selected"), "tab semantics");
+  assert.ok(/const sdShow = \(\) => !!st\.rows && st\.gate === "open";/.test(src), "the dock also shows in shared-list mode (so the view can still be switched)");
+  assert.ok(/function setView\(v\)[\s\S]{0,260}VIEW_KEY[\s\S]{0,80}render\(\)/.test(src) && /function setSort\(v\)[\s\S]{0,200}st\.ci = 0; st\.ps = 0; render\(\)/.test(src), "view is remembered, sort restarts at paper 1");
+  assert.ok(src.includes('b.dataset.sd === "view" || b.dataset.sd === "sort"') && src.includes("e.detail > 0") , "a mouse / touch pick hands the keyboard back to the poster (P, arrows)");
+  assert.ok(/function tabInd\(\)[\s\S]{0,700}--ix[\s\S]{0,200}--iy/.test(src) && src.includes('sdEl.classList.add("ind-ready")'), "thumb position handed to CSS, no slide on first paint");
+  assert.ok(src.includes("railQ.addEventListener") && src.includes("tabInd();") , "re-measured on resize / layout change");
+  assert.ok(/dockLayout\(\); tabInd\(\);/.test(src) && src.includes('querySelector(".dock-in").getBoundingClientRect().width'), "rail width follows the whole stack");
+  for (const k of ["viewLabel", "sortLabel", "viewList", "viewCar", "newest"]) assert.strictEqual(src.split(" " + k + ":").length - 1, 2, k + " in both languages");
+  for (const s of [".pp-tg {", ".pp-sdock .pp-tg .tab-ind", ".pp-sdock.ind-ready .pp-tg .tab-ind", ".pp-sdock .pp-dsep2", "transform: translateY(var(--iy, 0px))", "@media (max-width: 380px)", "@media (max-width: 520px) { body.pp-sdb .ps-dock { bottom: 66px; } }", "@media (max-width: 720px) { body.pp-sdb .ps-dock[data-open=\"true\"] { bottom: 66px; } }"]) assert.ok(css.includes(s), s);
+});
+t("section navigator polish: per-section hue, tinted glass at a readable rest opacity, layered bloom on every pop, reduced-motion safe", () => {
+  const fs = require("fs"), path = require("path"), src = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "papers", "papers.css"), "utf8");
+  assert.ok(src.includes("dock.dataset.sec = String(act)"), "the active section index drives the hue");
+  const v36 = css.slice(css.indexOf("section navigator polish (v36)"));
+  for (const s of ['@property --dkc { syntax: "<color>"', '.ps-dock[data-sec="1"] { --dkc: #7ab8ff; }', '--dkc: #b58eff', '--dkc: #5eead4', '--dkc: #fbbf24', "--dk-rest:", "--dk-peak:", "psDockGlow 1.3s", "@keyframes psDockGlow", "@keyframes psDockIco", "drop-shadow(", ".ps-dock .ps-dmenu .ps-dk.on", '.ps-dock[data-open="true"] { border-color']) assert.ok(v36.includes(s), s);
+  assert.ok(/\.ps-dock \{ position: absolute; right: 12px; bottom: 9px;[^}]*opacity: \.66/.test(css), "rest opacity .66");
+  assert.ok(/@media \(prefers-reduced-motion: reduce\) \{[^\n]*\.ps-dock\.pop \{ animation: none; box-shadow: var\(--dk-peak\)/.test(v36), "reduced motion keeps a static glow instead of the animation");
+  assert.ok(!/overflow: visible/.test(v36.slice(0, 200)), "the glow is the element's own box-shadow, so overflow: hidden does not clip it");
 });
 
 wlDone.then(() => console.log(`papers: ${n} tests passed`));
