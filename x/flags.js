@@ -7,6 +7,7 @@
  *   3. this flag's own toggle is not switched off (all preview flags default to on).
  * "public" features are always on. Nobody else ever sees preview code paths or the preview panel.
  * ?preview=0 in the URL forces the master switch off (and keeps it off until you switch it on again in the panel).
+ * ?preview=1 switches the master switch on (it still only takes effect for a signed-in admin).
  *
  * Note: this is a UI gate, not a security boundary. A preview feature that reads or writes data must also be guarded
  * on the server (e.g. a Supabase RLS policy using public.is_admin()).
@@ -45,6 +46,14 @@
       ko: "논문 페이지", en: "Papers page",
       desc_ko: "/papers 에서 에이전틱 AI 연구 논문을 모아 봐. 홈 위쪽에 바로가기가 있어.",
       desc_en: "Agentic AI research papers at /papers, with a shortcut at the top of the home page."
+    },
+    // News feed (/news): high-traction AI news, launches, research, takes and tool lists from X (dataset subset news/).
+    // Preview only: the section switcher lists News and /news/ shows the feed only while this flag is on.
+    "newsFeed": {
+      stage: "preview",
+      ko: "News 피드", en: "News feed",
+      desc_ko: "/news 에서 반응 터진 AI 소식(발표·연구·의견·툴 모음)을 모아 봐. 섹션 전환 메뉴에 News가 생겨.",
+      desc_en: "High-traction AI news (launches, research, takes, tool lists) at /news, listed in the section switcher."
     },
   };
 
@@ -110,6 +119,7 @@
       try {
         var q = new URLSearchParams(search != null ? search : (root && root.location ? root.location.search : ""));
         if (q.get("preview") === "0") { state.master = false; write(); }
+        else if (q.get("preview") === "1") { state.master = true; write(); }
       } catch (e) { /* ignore */ }
     },
     _reset: function () { try { store.removeItem(STORE_KEY); store.removeItem(ADMIN_KEY); } catch (e) { /* ignore */ } state = { admin: false, uid: "", master: false, off: {} }; listeners = []; }

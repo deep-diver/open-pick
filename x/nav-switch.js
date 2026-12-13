@@ -1,9 +1,9 @@
-/* open-pick: brand section switcher (X / Papers), shared by / and /papers/.
+/* open-pick: brand section switcher (Built / Papers / News), shared by /, /built/, /papers/ and /news/.
  *
- * Markup lives in each page's header:  <div class="brand brand-sw" id="brandSw" data-section="x|papers"> ... <button id="brandSwBtn"> ...
+ * Markup lives in each page's header:  <div class="brand brand-sw" id="brandSw" data-section="x|built|papers|news"> ... <button id="brandSwBtn"> ...
  * This script turns the section pill into a dropdown (role="menu") with the sections the visitor may see:
- *   X and Papers are public. A future preview section can be added with `flag: "<name>", preview: true`; it is then listed
- *   only while Flags.on("<name>") (admin + master switch + flag) and carries a Preview tag.
+ *   Built (the X builds feed, also data-section="x" on /) and Papers are public. News is a preview section (flag "newsFeed"):
+ *   it is listed only while Flags.on("newsFeed") (admin + master switch + flag) and carries a Preview tag.
  * The language comes from <html lang> (every page already keeps it in sync with the KO/EN toggle), so the menu follows it live.
  * Pure helpers (SECTIONS, items) work in node for the unit tests; the DOM part runs only in a browser. */
 (function (root, factory) {
@@ -12,9 +12,12 @@
 })(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
   var SECTIONS = [
-    { id: "x", href: "/", label: "X", ko: "AI 실사용 사례", en: "AI use cases on X" },
+    { id: "built", href: "/", label: "Built", ko: "AI로 진짜 만든 것", en: "What people built with AI" },
     { id: "papers", href: "/papers/", label: "Papers", ko: "에이전틱 AI 논문", en: "Agentic AI papers" },
+    { id: "news", href: "/news/", label: "News", ko: "AI 소식·발표·의견", en: "AI news, launches & takes", flag: "newsFeed", preview: true },
   ];
+  // "x" is the old id of the Builds section (data-section="x" on /)
+  function normId(id) { return id === "x" ? "built" : id; }
   var UI = {
     ko: { aria: "섹션 전환", menu: "open-pick 섹션", preview: "프리뷰", home: "open-pick 홈" },
     en: { aria: "Switch section", menu: "open-pick sections", preview: "Preview", home: "open-pick home" }
@@ -23,18 +26,19 @@
   // the entries the menu shows for a page: flagOn(name) says whether a preview flag is on
   function items(active, lang, flagOn) {
     var L = langOf(lang), on = typeof flagOn === "function" ? flagOn : function () { return false; };
+    active = normId(active);
     return SECTIONS.filter(function (s) { return !s.flag || on(s.flag) === true; }).map(function (s) {
       return { id: s.id, href: s.href, label: s.label, sub: s[L], active: s.id === active, preview: !!s.preview, previewLabel: s.preview ? UI[L].preview : "" };
     });
   }
-  var api = { SECTIONS: SECTIONS, UI: UI, items: items };
+  var api = { SECTIONS: SECTIONS, UI: UI, items: items, normId: normId };
   if (!root || !root.document) return api;
 
-  var doc = root.document, box, btn, menu, active = "x", isOpen = false;
+  var doc = root.document, box, btn, menu, active = "built", isOpen = false;
   function lang() { return langOf(doc.documentElement.lang); }
   function flagOn(n) { try { return !!(root.Flags && root.Flags.on(n)); } catch (e) { return false; } }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function secOf(id) { for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return SECTIONS[i]; return SECTIONS[0]; }
+  function secOf(id) { id = normId(id); for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return SECTIONS[i]; return SECTIONS[0]; }
 
   function labels() {
     var L = lang(), s = secOf(active), t = btn.querySelector(".bx-t");
@@ -83,7 +87,7 @@
     box = doc.getElementById("brandSw"); btn = doc.getElementById("brandSwBtn");
     if (!box || !btn || btn.dataset.nsBound) return;
     btn.dataset.nsBound = "1";
-    active = box.getAttribute("data-section") || "x";
+    active = normId(box.getAttribute("data-section") || "built");
     menu = doc.createElement("div");
     menu.id = "brandSwMenu"; menu.className = "bs-menu"; menu.setAttribute("role", "menu"); menu.hidden = true;
     btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", "brandSwMenu");

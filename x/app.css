@@ -1416,3 +1416,20 @@ body.flag-preview-badge-demo .hero { padding-top: 24px; }
 .bs-pv { display: inline-flex; align-items: center; gap: 5px; font-family: var(--f-sans); font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: 0; padding: 2px 8px 2px 6px; border-radius: 99px; color: var(--warn); background: rgba(255, 181, 71, .14); border: 1px solid rgba(255, 181, 71, .42); }
 .bs-pv i { width: 6px; height: 6px; border-radius: 50%; background: #ffd34d; box-shadow: 0 0 6px rgba(255, 211, 77, .9); }
 @media (prefers-reduced-motion: reduce) { .bs-menu { animation: none; } .bx-btn, .bx-chev { transition: none; } }
+
+/* ===== News feed (/news/, preview): section pill accent + the preview-only gate card ===== */
+.brand-sw[data-section="news"] .bx-btn { background: linear-gradient(120deg, #ffd9a8, #ffbd4a); color: #1d1206; padding: 1px 6px 1px 9px; }
+.brand-sw[data-section="news"] .bx-btn:hover { box-shadow: 0 6px 18px -6px rgba(255, 189, 74, .8); }
+body.feed-gated .dock, body.feed-gated .stats, body.feed-gated #nextUpdRow, body.feed-gated .site-foot { display: none; }
+body.feed-gated #view { min-height: auto; padding-bottom: 48px; }
+.feed-gate { max-width: 620px; margin: 28px auto 0; padding: 34px 32px 30px; border-radius: var(--r-xl, 28px); text-align: left; }
+.feed-gate .fg-eye { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; font: 700 12px/1 var(--f-mono, "JetBrains Mono", monospace); letter-spacing: .14em; color: #ffbd4a; }
+.feed-gate .fg-eye i { width: 8px; height: 8px; border-radius: 50%; background: #ffbd4a; box-shadow: 0 0 0 4px rgba(255, 189, 74, .18); }
+.feed-gate h2 { font-family: var(--f-disp); font-size: clamp(28px, 5vw, 40px); line-height: 1.12; letter-spacing: -.03em; margin: 0 0 14px; }
+.feed-gate p { color: var(--ink2); font-size: 17px; line-height: 1.65; margin: 0 0 10px; max-width: 54ch; overflow-wrap: anywhere; }
+.feed-gate .fg-how { color: var(--ink3); font-size: 15px; }
+.feed-gate .fg-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.feed-gate .fg-on, .feed-gate .fg-back { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: 14px; font: 700 15px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+.feed-gate .fg-on { border: 0; background: linear-gradient(120deg, #ffd9a8, #ffbd4a); color: #1d1206; }
+.feed-gate .fg-back { border: 1px solid var(--line2); color: var(--ink); background: rgba(255, 255, 255, .04); }
+@media (max-width: 600px) { .feed-gate { margin-top: 12px; padding: 26px 20px 22px; } .feed-gate .fg-acts > * { flex: 1 1 100%; } }

@@ -58,11 +58,11 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   const src = rd("papers/papers.js"), html = rd("papers/index.html"), app = rd("app.js"), home = rd("index.html");
   assert.ok(!/soonHTML|setGate|gate: "(wait|soon)"|Flags\.on\(|data-gate/.test(src), "papers.js has no gate and never branches on a preview flag");
   assert.ok(/Flags\.isAdmin|FL\.setAdmin/.test(src) && !/Flags\.on|FL\.on\(/.test(src), "papers.js only keeps the admin hint fresh for the brand switcher");
-  assert.ok(/flags.js\?v=6/.test(html) && /nav-switch.js\?v=3/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
+  assert.ok(/flags.js\?v=7/.test(html) && /nav-switch.js\?v=4/.test(html), "papers/index.html loads flags.js (read-only, for the switcher) and nav-switch.js");
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app.css\?v=56/.test(home) && /flags.js\?v=6/.test(home) && /app.js\?v=60/.test(home) && /app.css\?v=56/.test(html));
+  assert.ok(/app.css\?v=57/.test(home) && /flags.js\?v=7/.test(home) && /app.js\?v=61/.test(home) && /app.css\?v=57/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=38/.test(html) && /papers\.js\?v=38/.test(html) && /app\.css\?v=56/.test(html));
+  assert.ok(/papers\.css\?v=38/.test(html) && /papers\.js\?v=38/.test(html) && /app\.css\?v=57/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -600,7 +600,7 @@ t("header: the utility buttons sit in .top-right (coffee, sync, ?, KO/EN) with t
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=56/.test(html) && /papers\.css\?v=38/.test(html) && /papers.js\?v=38/.test(html));
+  assert.ok(/\/app.css\?v=57/.test(html) && /papers\.css\?v=38/.test(html) && /papers.js\?v=38/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && !css.includes(".ppsm-stats"), "narrow phones keep the header on one line; the old papers-only Sync stats block is gone (the dialog is the shared one)");
@@ -1018,7 +1018,7 @@ t("sync: / and /papers render the SAME button and dialog (sync-ui.js), copy iden
   const S = require("../sync-ui.js"), app = readX("app.js"), src = readX("papers", "papers.js"), html = readX("papers", "index.html"), home = readX("index.html");
   assert.strictEqual(P.SyncUI, S, "papers.js uses the shared module");
   for (const l of ["ko", "en"]) for (const [k, v] of Object.entries(S.STR[l])) assert.strictEqual(typeof v === "function" ? String(P.CHROME_I18N[l][k]) : P.CHROME_I18N[l][k], typeof v === "function" ? String(v) : v, l + " " + k);
-  assert.ok(/sync-ui\.js\?v=1[\s\S]*app\.js\?v=60/.test(home) && /sync-ui\.js\?v=1[\s\S]*papers\.js\?v=38/.test(html), "both pages load it before their app script");
+  assert.ok(/sync-ui\.js\?v=1[\s\S]*app\.js\?v=61/.test(home) && /sync-ui\.js\?v=1[\s\S]*papers\.js\?v=38/.test(html), "both pages load it before their app script");
   assert.ok(/SyncUI\.paintButton\(\$\("#syncBtn"\), syncCtx\(\), Flags, morphInto\)/.test(app) && /SyncUI\.paintButton\(document\.getElementById\("syncBtn"\), syCtx\(\), FL, SyncUI\.morphInto\)/.test(src), "same button renderer");
   assert.ok(/SyncUI\.modalHTML\(syncCtx\(\)/.test(app) && /SyncUI\.modalHTML\(syCtx\(\)/.test(src), "same dialog renderer");
   assert.ok(!/syTitle:|syLead:|syRow1:/.test(app) && !/syTitle:|syLead:/.test(src), "the copy lives only in sync-ui.js");

@@ -1,6 +1,12 @@
-/* open-pick X: AI use-case browser. Plain JS, no build step. Data: Hugging Face dataset. */
+/* open-pick X: AI use-case browser. Plain JS, no build step. Data: Hugging Face dataset.
+   One shell, two feeds (feed.js): Builds on /, /en/ and /built/; the preview News feed on /news/ (<body data-feed="news">). */
 (() => {
   "use strict";
+  // which feed this page shows (feed.js); without feed.js the page is the Builds feed exactly as before
+  const FEED = (window.OpenPickFeed && window.OpenPickFeed.get(document.body && document.body.dataset.feed)) || {
+    id: "built", path: "/", dataPath: "posts.jsonl", flag: "", stateKey: "openpick-x-v1", syncKey: "openpick-x-sync-v1", guideKey: "openpick-x-guide",
+    remoteSync: true, community: true, shareManifest: true, stat4: "tools", themeOrder: null, themeAcc: null, i18n: null };
+  document.body.classList.add("feed-" + FEED.id);
   // ---------- language (ko / en) ----------
   // Priority: ?lang= in the URL (also remembered) > choice saved in localStorage > auto-detect
   // (Korean when the time zone is Asia/Seoul or a browser language starts with "ko").
@@ -229,6 +235,8 @@
   // the Sync button + dialog copy (sy*, ml*, pv*) lives in sync-ui.js, shared with /papers so the two pages never drift
   const SyncUI = window.OpenPickSyncUI;
   for (const k of ["ko", "en"]) Object.assign(I18N[k], SyncUI.STR[k], { close: I18N[k].close });
+  // the feed's own copy (News: titles, hero, themes, empty states, guide notes, preview gate) on top
+  if (FEED.i18n && window.OpenPickFeed) for (const k of ["ko", "en"]) I18N[k] = window.OpenPickFeed.mergeI18n(I18N[k], FEED.i18n[k]);
   function detectLang() {
     try {
       const q = new URLSearchParams(location.search).get("lang");
@@ -286,8 +294,8 @@
     set(".sf-lead", esc(L.bmcLead));
     set(".bmc-foot span", esc(L.bmc));
     const nav = $(".sf-links"); if (nav) nav.setAttribute("aria-label", L.footNav);
-    set('.sf-links a[href="privacy/"]', esc(L.privacy));
-    set('.sf-links a[href="terms/"]', esc(L.terms));
+    set('.sf-links a[href$="privacy/"]', esc(L.privacy)); // privacy/ on /, /privacy/ on /built/ and /news/
+    set('.sf-links a[href$="terms/"]', esc(L.terms));
     renderNextUpd();
     updateChips();
     moveTabInd(); syncDockH();
@@ -372,9 +380,9 @@
     const live = el.closest(".live"); if (live) live.title = full;
   }
   const REPO = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/";
-  const DATA_URL = REPO + "posts.jsonl";
-  const KEY = "openpick-x-v1";
-  const THEME_ORDER = ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
+  const DATA_URL = REPO + FEED.dataPath;
+  const KEY = FEED.stateKey; // per feed, so News marks / filters never mix with Builds
+  const THEME_ORDER = FEED.themeOrder || ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
   const SPEEDS = ["5", "10", "15"];
   // "5" saved before this date was the old default, not a choice; those settle on the new 10s default
   const SPEED_CUTOFF = Date.parse("2026-12-09T23:40:00Z");
@@ -516,7 +524,7 @@
   const aiBadge = () => `<span class="ai-badge" title="${esc(L.aiTitle)}">${esc(L.aiBadge)}</span>`;
 
   // ---------- look & feel helpers ----------
-  const THEME_ACC = { "로컬·오픈소스 추론": "#34f5c5", "게임·3D·영상 창작": "#ff5fa2", "개발 도구·에이전트": "#8f98ff", "생활·개인 도구": "#ffbd4a", "트레이딩/홍보성": "#a0a6ba" };
+  const THEME_ACC = FEED.themeAcc || { "로컬·오픈소스 추론": "#34f5c5", "게임·3D·영상 창작": "#ff5fa2", "개발 도구·에이전트": "#8f98ff", "생활·개인 도구": "#ffbd4a", "트레이딩/홍보성": "#a0a6ba" };
   const acc = (p) => THEME_ACC[p.theme] || "#8f98ff";
   const svg = (d, extra) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" ${extra || ""}>${d}</svg>`;
   const ICON = {
@@ -672,7 +680,8 @@
     const bms = POSTS.reduce((s, p) => s + ((p.metrics || {}).bookmarks || 0), 0);
     // distinct tools from the curated `tools` field (shared with the By-tool finder); the old free-text stack only
     // counts for a post that has no tools yet
-    const tools = new Set(POSTS.flatMap((p) => (Array.isArray(p.tools) && p.tools.length
+    const tools = FEED.stat4 === "authors" ? new Set(POSTS.map((p) => (p.author_handle || "").toLowerCase()).filter(Boolean)).size // News: distinct source accounts
+      : new Set(POSTS.flatMap((p) => (Array.isArray(p.tools) && p.tools.length
       ? p.tools.filter((t) => t && t.key).map((t) => "k:" + t.key)
       : (p.stack || []).map((x) => "s:" + x)))).size;
     $("#stats").innerHTML = L.stats.map((l, i) => [l, [POSTS.length, likes, bms, tools][i]])
@@ -764,6 +773,47 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); syncDockH(); fitCarouselText(); });
     try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
+    // a preview feed (News) is shown only while its flag is on; otherwise a gate card, and the feed opens as soon as the flag turns on
+    if (!feedAllowed()) { showGate(); return; }
+    gateWatch();
+    await loadFeed();
+  }
+  const feedAllowed = () => !FEED.flag || (window.OpenPickFeed ? window.OpenPickFeed.allowed(FEED.id, (n) => Flags.on(n)) : Flags.on(FEED.flag));
+  let gated = false, gateWatching = false;
+  function gateWatch() {
+    if (!FEED.flag || gateWatching) return;
+    gateWatching = true;
+    Flags.subscribe(() => {
+      if (gated && feedAllowed()) { gated = false; document.body.classList.remove("feed-gated"); loadFeed(); }
+      else if (gated) { const b = $(".feed-gate .fg-on"), G = L.gate || {}, admin = Flags.isAdmin(); if (b && b.dataset.fg !== (admin ? "enable" : "sync")) { b.dataset.fg = admin ? "enable" : "sync"; b.textContent = admin ? G.enable : G.openSync; } }
+      else if (!gated && !feedAllowed()) location.reload(); // preview switched off while the feed is open: start over at the gate
+    });
+  }
+  function gateHTML() {
+    const G = L.gate || {}, admin = Flags.isAdmin();
+    return `<section class="feed-gate glass" role="region" aria-labelledby="fgTitle">
+      <p class="fg-eye"><i aria-hidden="true"></i>${esc(G.eyebrow || "PREVIEW")}</p>
+      <h2 id="fgTitle">${esc(G.title || "")}</h2>
+      <p class="fg-body">${esc(G.body || "")}</p>
+      <p class="fg-how">${esc(G.how || "")}</p>
+      <div class="fg-acts"><button type="button" class="fg-on" data-fg="${admin ? "enable" : "sync"}">${esc(admin ? G.enable : G.openSync)}</button><a class="fg-back" href="/">${esc(G.back || "")}</a></div>
+    </section>`;
+  }
+  function showGate() {
+    gated = true;
+    document.body.classList.add("feed-gated");
+    $("#view").innerHTML = gateHTML();
+    const dn = $("#dataNote"); if (dn) dn.textContent = "Preview";
+    $("#stats").innerHTML = "";
+    gateWatch();
+  }
+  // gate buttons: an admin switches preview + the feed flag on right here; everyone else gets the Sync dialog (sign in, preview panel)
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-fg]"); if (!b) return;
+    if (b.dataset.fg === "enable" && Flags.isAdmin()) { Flags.setMaster(true); Flags.setFlag(FEED.flag, true); }
+    else openSyncModal();
+  });
+  async function loadFeed() {
     try {
       const r = await fetch(DATA_URL, { cache: "no-cache" });
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -786,6 +836,7 @@
     window.OPApp = { get posts() { return POSTS; }, get by() { return BY; }, get S() { return S; }, get lang() { return LANG; },
       fMatch: (p) => fMatch(p), fActive: () => fActive(), visual, openDetail, rerender: () => render() };
     render();
+    requestAnimationFrame(() => { syncDockH(); requestAnimationFrame(syncDockH); }); // re-place the desktop rail against the rendered feed (not the gate card it replaced)
     if (window.OPMake) window.OPMake.init();
     requestAnimationFrame(tick);
     if (!guideSeen() && !ui.openId) setTimeout(() => { if (!guideSeen()) openGuide(true); }, 1100);
@@ -862,6 +913,7 @@
     if (fadingOut.size) { render(); setTimeout(dropFaded, 340); }
   }
   function render() {
+    if (gated) { $("#view").innerHTML = gateHTML(); return; } // News preview gate: language changes re-draw the card, nothing else
     document.body.classList.remove("mode-carousel", "mode-catchup", "mode-board", "mode-community", "is-detail");
     document.body.classList.add("mode-" + ui.mode);
     if (ui.openId) document.body.classList.add("is-detail");
@@ -1058,6 +1110,7 @@
     if (now) el.hidden = true; else dockTip.hideTimer = setTimeout(() => { el.hidden = true; }, 160);
   }
   function gotoMode(m) {
+    if (m === "community" && !FEED.community) m = "carousel";
     ui.mode = m;
     if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; }
     render();
@@ -1636,6 +1689,7 @@
     if (changed && ui.mode === "community" && !ui.openId && !syncUI.open && document.visibilityState !== "hidden") render();
   }
   function cpInvalidate() {
+    if (!FEED.community) return;
     cp.at = 0;
     if (ui.mode === "community") cpLoad(true);
   }
@@ -1970,6 +2024,7 @@
   }
   function onTouchCancel() { tswAbort(); }
   function onKey(e) {
+    if (gated) return;
     if (guide.open || (window.OPMake && window.OPMake.isOpen())) return;
     if (syncUI.open || shareUI.open || lb.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
@@ -2177,10 +2232,11 @@
   const DL_ICON = svg('<path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>');
   const X_LOGO = svg('<path d="M17.8 3h3.1l-6.7 7.7L22 21h-6.2l-4.8-6.3L5.4 21H2.3l7.2-8.2L2 3h6.3l4.3 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/>');
   const shareUI = { open: false, id: "", url: "", landscape: null, busy: false, msg: "", copied: false, lastFocus: null, token: 0 };
-  const shareBase = () => location.origin + location.pathname.replace(/[^/]*$/, "");
+  const shareBase = () => location.origin + FEED.path; // / for Builds (also from /built/), /news/ for News
   let shareManifest = null;
   async function resolveShareUrl(id) {
     // x/p/manifest.json lists the posts that already have a preview page
+    if (shareManifest === null && !FEED.shareManifest) shareManifest = {}; // News has no static preview pages yet: plain hash links
     if (shareManifest === null) {
       try { const r = await fetch(shareBase() + "p/manifest.json", { cache: "no-cache" }); shareManifest = r.ok ? (await r.json()).posts || {} : {}; } catch (e) { shareManifest = {}; }
     }
@@ -2331,7 +2387,7 @@
   const SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js";
   const SB_SRI = "sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV";
   const SB_AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
-  const SYNC_KEY = "openpick-x-sync-v1";
+  const SYNC_KEY = FEED.syncKey;
   const RET_KEY = "openpick-x-return";
   const PUSH_DELAY = 3000;
   const Core = self.OpenPickSync;
@@ -2473,7 +2529,7 @@
       if (r.error) { mail.row = undefined; return; }
       mail.row = r.data || null;
       if (syncUI.open) renderSyncModal();
-      if (mail.row === null) askMailSoon(0);
+      if (mail.row === null && FEED.remoteSync) askMailSoon(0); // the update mail is about Builds; preview feeds never auto-ask
     } catch (e) { /* offline: ask on a later visit */ }
   }
   // the one-time question waits for the guide, the viewer and the share sheet to close
@@ -2557,6 +2613,7 @@
   }
   function startRealtime() {
     stopRealtime();
+    if (!FEED.remoteSync) return; // News (preview): marks stay in this browser, nothing to listen to
     try {
       const uid = sync.user.id;
       let t = 0;
@@ -2583,6 +2640,11 @@
   async function syncCycle(show) {
     show = show === true;
     if (!sync.client || !sync.user) return;
+    if (!FEED.remoteSync) { // News (preview): signed in for the account, admin check and preview panel; marks are kept on this device
+      clearTimeout(sync.pushTimer); clearTimeout(sync.retryTimer);
+      sync.fails = 0; sync.lastSync = Date.now(); saveSyncMeta(); setStatus("synced");
+      return;
+    }
     if (sync.busy) { sync.again = true; return; }
     if (!navigator.onLine) { setStatus("offline"); return; }
     sync.busy = true;
@@ -2775,7 +2837,7 @@
   }
 
   // ===== first-visit guide: hand-drawn boxes and notes laid over the live UI =====
-  const GUIDE_KEY = "openpick-x-guide";
+  const GUIDE_KEY = FEED.guideKey;
   const GCOL = { y: "#ffe14d", p: "#ff7ab8", m: "#5ff5cc" };
   const guide = { open: false, mobile: false, step: 0, steps: [], root: null, prevFocus: null, raf: 0, fresh: false, fonts: {}, listening: false };
   const guideSeen = () => { try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch (e) { return true; } };

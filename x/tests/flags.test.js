@@ -42,4 +42,19 @@ t("list() only holds preview flags", () => { Flags.init(""); assert(Flags.list()
 t("papers is a public flag: always on, never in the preview panel", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.papers.stage, "public"); assert.strictEqual(Flags.on("papers"), true); assert.ok(!Flags.list().some((f) => f.name === "papers")); });
 t("the removed recipes preview is gone: no \"recipes\" flag, unknown flags stay off", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.recipes, undefined); Flags.setAdmin(true, "u1"); Flags.setMaster(true); assert.strictEqual(Flags.on("recipes"), false); assert.ok(!Flags.list().some((f) => f.name === "recipes")); });
 t("the preview panel still lists badge-demo for an admin", () => { Flags.init(""); Flags.setAdmin(true, "u1"); Flags.setMaster(true); assert.ok(Flags.list().some((f) => f.name === "preview-badge-demo" && f.active)); });
+t("newsFeed is a preview flag: off for everyone by default and listed in the preview panel with KO/EN copy", () => {
+  Flags.init("");
+  const f = Flags.REGISTRY.newsFeed; assert.ok(f && f.stage === "preview" && f.ko && f.en && f.desc_ko && f.desc_en);
+  assert.strictEqual(Flags.on("newsFeed"), false);
+  Flags.setMaster(true); assert.strictEqual(Flags.on("newsFeed"), false, "master on is not enough without admin");
+  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("newsFeed"), true, "admin + master: on (flags default to on)");
+  assert.ok(Flags.list().some((x) => x.name === "newsFeed" && x.active && x.enabled));
+  Flags.setFlag("newsFeed", false); assert.strictEqual(Flags.on("newsFeed"), false);
+  assert.ok(Flags.list().some((x) => x.name === "newsFeed" && !x.active && !x.enabled));
+});
+t("?preview=1 switches the master switch on (admins only); ?preview=0 still forces it off", () => {
+  Flags.init("?preview=1"); assert.strictEqual(Flags.master(), true); assert.strictEqual(Flags.on("newsFeed"), false, "not admin: still off");
+  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("newsFeed"), true);
+  Flags.init("?preview=0"); assert.strictEqual(Flags.master(), false); assert.strictEqual(Flags.on("newsFeed"), false);
+});
 console.log("flags tests ok (" + n + ")");
