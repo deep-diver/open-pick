@@ -19,8 +19,8 @@ const DATA = {
 };
 const items = A.normalizeAll(DATA);
 
-t("preview gate: /all/ only for an admin with the master switch and the unifiedFeed flag; KO 통합 / EN All", () => {
-  const f = Flags.REGISTRY.unifiedFeed; assert.ok(f && f.stage === "preview" && f.ko === "통합" && f.en === "All" && f.desc_ko && f.desc_en);
+t("preview gate: /all/ only for an admin with the master switch and the unifiedFeed flag; All in KO and EN", () => {
+  const f = Flags.REGISTRY.unifiedFeed; assert.ok(f && f.stage === "preview" && f.ko === "All" && f.en === "All" && f.desc_ko && f.desc_en);
   assert.strictEqual(A.FLAG, "unifiedFeed");
   Flags._reset(); Flags.init(""); assert.strictEqual(A.allowed(Flags), false, "visitor");
   Flags.setMaster(true); assert.strictEqual(A.allowed(Flags), false, "master only");
@@ -28,10 +28,10 @@ t("preview gate: /all/ only for an admin with the master switch and the unifiedF
   Flags.setFlag("unifiedFeed", false); assert.strictEqual(A.allowed(Flags), false, "flag off");
   Flags._reset(); assert.strictEqual(A.allowed(null), false); assert.strictEqual(A.allowed({ on() { throw new Error("x"); } }), false);
 });
-t("switcher: 통합/All appears on every section only with the flag, links /all/, carries the Preview tag", () => {
+t("switcher: All appears on every section only with the flag, links /all/, carries the Preview tag", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) {
     const l = N.items(sec, "ko", () => true), a = l.find((i) => i.id === "all");
-    assert.ok(a && a.href === "/all/" && a.label === "통합" && a.preview && a.previewLabel === "프리뷰");
+    assert.ok(a && a.href === "/all/" && a.label === "All" && a.preview && a.previewLabel === "프리뷰");
     assert.strictEqual(N.items(sec, "en", () => true).find((i) => i.id === "all").label, "All");
     assert.ok(!N.items(sec, "ko", (n) => n !== "unifiedFeed").some((i) => i.id === "all"));
   }
@@ -65,17 +65,37 @@ t("trending: engagement is ranked inside each source, so 90K-like X posts can't 
   const latest = A.sortItems(items, "new", NOW); for (let i = 1; i < latest.length; i++) assert.ok(latest[i - 1].ts >= latest[i].ts);
   assert.strictEqual(latest[latest.length - 1].key, "built:b3");
 });
-t("lean-back mix: trending interleaves News, Built and Papers by share, keeping each source's own order; Latest stays chronological", () => {
+t("All carousel takes turns: Built -> Paper -> News wall, each source keeps its own order, an exhausted source drops out", () => {
   const mk = (src, n) => Array.from({ length: n }, (_, i) => ({ key: src + ":" + i, src, rank: i }));
-  const list = [].concat(mk("built", 67), mk("papers", 21), mk("news", 13));
-  const out = A.interleave(list);
-  assert.strictEqual(out.length, 101); assert.deepStrictEqual(new Set(out.map((x) => x.key)).size, 101);
+  const list = [].concat(mk("news", 5), mk("built", 9), mk("papers", 3));
+  const out = A.rotate(list);
+  assert.strictEqual(out.length, 17); assert.strictEqual(new Set(out.map((x) => x.key)).size, 17);
+  assert.deepStrictEqual(out.slice(0, 6).map((x) => x.src), ["built", "papers", "news", "built", "papers", "news"]);
   for (const s of ["built", "papers", "news"]) { const r = out.filter((x) => x.src === s).map((x) => x.rank); assert.deepStrictEqual(r, r.slice().sort((a, b) => a - b), s + " keeps its order"); }
-  assert.ok(A.maxRun(out) <= 4, "no long single-source runs: " + A.maxRun(out)); assert.ok(A.maxRun(list) === 67);
-  const first12 = new Set(out.slice(0, 12).map((x) => x.src)); assert.strictEqual(first12.size, 3, "all three show up early");
-  assert.deepStrictEqual(A.interleave([]), []);
-  const tr = A.interleave(A.sortItems(items, "trend", NOW)); assert.strictEqual(tr.length, items.length); assert.ok(A.maxRun(tr) <= 2);
+  assert.ok(out.slice(9).every((x) => x.src !== "papers"), "papers ran out and dropped from the turn");
+  assert.deepStrictEqual(A.rotate([]), []);
   assert.strictEqual(A.AUTO_MS, 10000);
+});
+t("native slide renderers: all-native.js draws the real Built card, Papers mini-poster and News tile markup", () => {
+  const vm = require("vm"), src = rd("all-native.js");
+  assert.ok(/GENERATED: do not edit by hand/.test(src), "generated header");
+  const win = { matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }) };
+  const ctx = { window: win, document: { body: { dataset: {} } }, navigator: {}, localStorage: mem(), console };
+  vm.createContext(ctx); vm.runInContext(src, ctx);
+  const NV = win.OpenPickAllNative; assert.ok(NV && NV.built && NV.news && NV.poster);
+  for (const lang of ["ko", "en"]) {
+    NV.built.set(lang, { liked: { b1: 1 }, saved: {}, hidden: {}, seen: {}, flt: [] });
+    const card = NV.built.cardHTML(DATA.built[0], "");
+    for (const c of ["car-card", "car-media", "car-title", "car-gist", "car-stats", "car-actions", 'data-a="like"', 'data-a="save"', 'data-a="hide"', 'data-a="share"', 'data-a="open"']) assert.ok(card.includes(c), lang + " built " + c);
+    assert.ok(/class="act like on"/.test(card), "the shared like mark shows on the native card");
+    const pp = NV.poster.render(DATA.papers[0], lang);
+    assert.ok(pp.includes("ps-poster") && pp.includes("ps-sec"), lang + " poster");
+    assert.strictEqual(NV.poster.steps(lang).length, 5);
+    NV.news.set({ lang: () => lang, S: { liked: {}, saved: { n1: 1 }, hidden: {} }, visual: () => null });
+    const tile = NV.news.tileInner(DATA.news[0], { rank: 1, tier: "hot", heat: 0.5, share: 1 }, "l", false, false) + NV.news.actsHTML(DATA.news[0]);
+    for (const c of ["nw-h", "nw-ft", "nw-acts3", 'data-nw-act="liked"', 'data-nw-tshare="n1"']) assert.ok(tile.includes(c), lang + " news " + c);
+    assert.ok(/nw-a s on/.test(tile), "the shared save mark shows on the native tile");
+  }
 });
 t("carousel page: no source-filter bar, carousel controls, source badges link to the dedicated views", () => {
   const js = rd("all.js"), css = rd("all.css");
@@ -174,10 +194,10 @@ t("guide geometry: the papers no-overlap placer — notes stay on screen and nev
 });
 t("page wiring: /all/ HTML loads its assets with versions, the gate, the switcher, footer and toast", () => {
   const h = rd("all", "index.html");
-  assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">통합</span>'));
+  assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">All</span>'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/all/"'));
-  for (const a of ["/app.css?v=59", "/make.css?v=5", "/all.css?v=2", "/sync-core.js?v=22", "/card.js?v=18", "/news.js?v=10", "/sync-ui.js?v=2", "/flags.js?v=8", "/nav-switch.js?v=5", "/all.js?v=2"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/flags\.js\?v=8[\s\S]*nav-switch\.js\?v=5[\s\S]*all\.js\?v=2/.test(h), "flags before the switcher before all.js");
+  for (const a of ["/app.css?v=59", "/make.css?v=5", "/news.css?v=10", "/papers/papers.css?v=43", "/all.css?v=3", "/sync-core.js?v=22", "/card.js?v=18", "/news.js?v=10", "/sync-ui.js?v=2", "/flags.js?v=9", "/nav-switch.js?v=6", "/make.js?v=1", "/all-native.js?v=1", "/all.js?v=3"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6[\s\S]*all-native\.js\?v=1[\s\S]*all\.js\?v=3/.test(h), "flags before the switcher before all.js");
   assert.ok(h.includes('<footer class="site-foot" id="siteFoot">') && h.includes('id="toast"') && h.includes('id="view"') && h.includes('id="guideBtn"'));
   assert.ok(!h.includes("app.js"), "the Built/News app shell is not loaded here");
   const js = rd("all.js"), css = rd("all.css");

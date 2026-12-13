@@ -1,4 +1,4 @@
-/* open-pick 통합 / All (/all/, NB-603): News + Built + Papers in ONE stream, behind the "unifiedFeed" preview flag.
+/* open-pick All (/all/, NB-603): News + Built + Papers in ONE stream, behind the "unifiedFeed" preview flag.
  *
  * - Data: the exact dataset files the three sections read (posts.jsonl, papers/papers.jsonl, news/posts.jsonl), fetched in parallel and
  *   normalized into one card model { key: "<source>:<id>", src, id, ts, eng, title, summary, why, thumb, media, tags, hay, raw }.
@@ -175,18 +175,13 @@
 
   // ---- marks (shared with the home sections) ----
   var emptyM = function () { return { liked: {}, saved: {}, hidden: {} }; };
-  // lean-back mix for the trending carousel: keep each source's own trend order, but spread the sources by their share
-  // (stride scheduling), so News, Built and Papers keep alternating instead of long single-source runs
-  function interleave(list) {
-    var q = {}, n = {}, used = {}, order = [];
-    list.forEach(function (it) { if (!q[it.src]) { q[it.src] = []; order.push(it.src); } q[it.src].push(it); });
-    order.forEach(function (s) { n[s] = q[s].length; used[s] = 0; });
-    var out = [];
-    while (out.length < list.length) {
-      var best = null, bv = Infinity;
-      order.forEach(function (s) { if (used[s] >= n[s]) return; var v = (used[s] + 0.5) / n[s]; if (v < bv - 1e-9) { bv = v; best = s; } });
-      out.push(q[best][used[best]++]);
-    }
+  // the All carousel takes turns: Built -> Paper -> News wall -> Built ..., each source in its own order; a source that runs out drops out of the turn
+  var TURN = ["built", "papers", "news"];
+  function rotate(list) {
+    var q = {}, out = [];
+    list.forEach(function (it) { (q[it.src] = q[it.src] || []).push(it); });
+    var order = TURN.filter(function (s) { return q[s]; }).concat(Object.keys(q).filter(function (s) { return TURN.indexOf(s) < 0; })), used = {};
+    while (out.length < list.length) order.forEach(function (s) { var a = q[s], i = used[s] || 0; if (i < a.length) { out.push(a[i]); used[s] = i + 1; } });
     return out;
   }
   function maxRun(list) { var m = 0, r = 0; list.forEach(function (it, i) { r = i && list[i - 1].src === it.src ? r + 1 : 1; if (r > m) m = r; }); return m; }
@@ -341,8 +336,8 @@
   // ---- copy ----
   var I18N = {
     ko: {
-      docTitle: "open-pick 통합 · News·Built·Papers 한 번에", h1: "News·Built·Papers를 한 흐름으로",
-      all: "전체", srcL: "소스로 골라 보기", dockL: "통합 보기 도구", markDock: "상태로 골라 보기 (여러 개 가능)",
+      docTitle: "open-pick All · News·Built·Papers 한 번에", h1: "News·Built·Papers를 한 흐름으로",
+      all: "전체", srcL: "소스로 골라 보기", dockL: "All 보기 도구", markDock: "상태로 골라 보기 (여러 개 가능)",
       marks: { unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
       markTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글만 보기" },
       reset: "기본 보기로", sortTrend: "트렌딩", sortNew: "최신", sortTip: { trend: "트렌딩: 소스마다 반응 순위 + 최신도로 섞어서 보기 (눌러서 최신순)", "new": "최신: 올라온 시간순으로 보기 (눌러서 트렌딩)" },
@@ -355,13 +350,13 @@
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", repliesN: "댓글", upvotes: "HF 추천", xlikes: "X 좋아요", stars: "GitHub 스타",
       takeaways: "핵심 주장", evidence: "원문 근거", evalChk: "평가 현실 체크", limits: "한계", authors: "저자", links: "링크", kp: "핵심 포인트", page: function (p) { return "p." + p; },
       prev: "이전", next: "다음", pos: function (i, n) { return i + " / " + n; },
-      more: "자세히", carL: "News·Built·Papers 섞어 보기", autoOn: "자동 넘김 멈추기 (스페이스)", autoOff: "자동 넘김 다시 켜기 (스페이스)", secs: function (n) { return n + "초"; }, paused: "멈춤", goSrc: function (s) { return s + " 전용 보기로 가기"; }, claimsN: "핵심 주장", upv: "HF 추천", starsS: "GitHub 별",
+      more: "자세히", secL: "포스터 섹션", carL: "News·Built·Papers 섞어 보기", autoOn: "자동 넘김 멈추기 (스페이스)", autoOff: "자동 넘김 다시 켜기 (스페이스)", secs: function (n) { return n + "초"; }, paused: "멈춤", goSrc: function (s) { return s + " 전용 보기로 가기"; }, claimsN: "핵심 주장", upv: "HF 추천", starsS: "GitHub 별",
       shTitle: "이 글 공유하기", shMaking: "카드 만드는 중…", shNative: "공유하기", shCopy: "링크 복사", shCopied: "복사했어", shX: "X에 공유", shSave: "카드 이미지 저장", shSaved: "이미지를 저장했어.",
       shFail: "카드를 만들지 못했어. 잠시 뒤 다시 해봐.", shCopyFail: "복사가 안 됐어. 주소창의 링크를 직접 복사해줘.",
       bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", bmcLead: "open-pick이 유용했다면", helpBtn: "사용법 보기", privacy: "개인정보처리방침", terms: "이용약관", footNav: "사이트 정보",
-      gate: { eyebrow: "PREVIEW", title: "통합 보기는 아직 프리뷰야", body: "News·Built·Papers를 한 흐름으로 모아 보는 새 보기야. 지금은 프리뷰를 켠 관리자 계정에서만 보여.",
-        how: "동기화 창에서 관리자 계정으로 로그인하고 '프리뷰 기능'과 통합을 켜면 바로 열려.", enable: "프리뷰 켜기", openSync: "동기화 창 열기", back: "Built로 돌아가기" },
-      gd: { title: "통합 보기 사용법", next: "다음", done: "알겠어", sw: "섹션 전환: Built·Papers·News로 바로 가", src: "소스 고르기: 전체 또는 News·Built·Papers만", car: "가만히 두면 10초마다 넘어가. 멈춤·◀ ▶·스와이프로 직접 넘겨도 돼", acts: "관심·북마크·숨김은 각 섹션과 그대로 이어져",
+      gate: { eyebrow: "PREVIEW", title: "All 보기는 아직 프리뷰야", body: "News·Built·Papers를 한 흐름으로 모아 보는 새 보기야. 지금은 프리뷰를 켠 관리자 계정에서만 보여.",
+        how: "동기화 창에서 관리자 계정으로 로그인하고 '프리뷰 기능'과 All을 켜면 바로 열려.", enable: "프리뷰 켜기", openSync: "동기화 창 열기", back: "Built로 돌아가기" },
+      gd: { title: "All 보기 사용법", next: "다음", done: "알겠어", sw: "섹션 전환: Built·Papers·News로 바로 가", src: "소스 고르기: 전체 또는 News·Built·Papers만", car: "가만히 두면 10초마다 넘어가. 멈춤·◀ ▶·스와이프로 직접 넘겨도 돼", acts: "관심·북마크·숨김은 각 섹션과 그대로 이어져",
         marks: "상태 필터: 여러 개 같이 켜져", tools: "트렌딩/최신 정렬과 검색 (/)", dock: "아래 독: 상태 필터, 정렬, 검색", sync: "로그인하면 기기끼리 이어져" }
     },
     en: {
@@ -379,7 +374,7 @@
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", repliesN: "Replies", upvotes: "HF upvotes", xlikes: "X likes", stars: "GitHub stars",
       takeaways: "Key claims", evidence: "From the paper", evalChk: "Eval reality check", limits: "Limitations", authors: "Authors", links: "Links", kp: "Key points", page: function (p) { return "p." + p; },
       prev: "Previous", next: "Next", pos: function (i, n) { return i + " / " + n; },
-      more: "Details", carL: "News, Built and Papers, mixed", autoOn: "Pause auto-advance (Space)", autoOff: "Resume auto-advance (Space)", secs: function (n) { return n + "s"; }, paused: "Paused", goSrc: function (s) { return "Open the " + s + " view"; }, claimsN: "Key claims", upv: "HF upvotes", starsS: "GitHub stars",
+      more: "Details", secL: "Poster sections", carL: "News, Built and Papers, mixed", autoOn: "Pause auto-advance (Space)", autoOff: "Resume auto-advance (Space)", secs: function (n) { return n + "s"; }, paused: "Paused", goSrc: function (s) { return "Open the " + s + " view"; }, claimsN: "Key claims", upv: "HF upvotes", starsS: "GitHub stars",
       shTitle: "Share this post", shMaking: "Making the card…", shNative: "Share…", shCopy: "Copy link", shCopied: "Copied", shX: "Share on X", shSave: "Save card image", shSaved: "Image saved.",
       shFail: "Couldn't make the card. Please try again in a moment.", shCopyFail: "Couldn't copy. Please copy the link from the address bar.",
       bmc: "Buy me a coffee", bmcShort: "Coffee", bmcLead: "If open-pick helps you", helpBtn: "How to use", privacy: "Privacy", terms: "Terms", footNav: "Site info",
@@ -390,7 +385,7 @@
     }
   };
 
-  var core = { interleave: interleave, maxRun: maxRun, AUTO_MS: AUTO_MS, REPO: REPO, SOURCES: SOURCES, FLAG: FLAG, DATA: DATA, HOME: HOME, SRC_ACC: SRC_ACC, SRC_LABEL: SRC_LABEL, AXES: AXES, MARK_FIELDS: MARK_FIELDS, FKEYS: FKEYS, UNDO_MS: UNDO_MS, TOAST_MS: TOAST_MS, I18N: I18N,
+  var core = { rotate: rotate, maxRun: maxRun, AUTO_MS: AUTO_MS, REPO: REPO, SOURCES: SOURCES, FLAG: FLAG, DATA: DATA, HOME: HOME, SRC_ACC: SRC_ACC, SRC_LABEL: SRC_LABEL, AXES: AXES, MARK_FIELDS: MARK_FIELDS, FKEYS: FKEYS, UNDO_MS: UNDO_MS, TOAST_MS: TOAST_MS, I18N: I18N,
     esc: esc, exact: exact, fmtCompact: fmtCompact, agoText: agoText, hf: hf, pick: pick, parseJSONL: parseJSONL, thumbOf: thumbOf, tagsOf: tagsOf,
     normBuilt: normBuilt, normNews: normNews, normPaper: normPaper, normalizeAll: normalizeAll, percentiles: percentiles, trendScore: trendScore, sortItems: sortItems,
     readState: readState, marksOf: marksOf, readAllMarks: readAllMarks, markOf: markOf, writeMarks: writeMarks, applyMark: applyMark,
@@ -418,7 +413,7 @@
   })();
   var T = function () { return I18N[LANG]; };
   var ui = (function () { var u = readJSON(store, UI_KEY) || {}; return { src: "all", marks: parseFlt(u.marks), sort: u.sort === "new" ? "new" : "trend" }; })();
-  var st = { items: [], by: {}, pcts: {}, M: readAllMarks(store), q: "", keep: {}, list: [], gate: "wait", loaded: false, fails: [], openKey: "", now: Date.now() };
+  var st = { items: [], by: {}, pcts: {}, M: readAllMarks(store), q: "", keep: {}, list: [], slides: [], tiers: {}, maxT: 1, gate: "wait", loaded: false, fails: [], openKey: "", now: Date.now() };
   function saveUi() { try { store.setItem(UI_KEY, JSON.stringify({ src: ui.src, marks: ui.marks, sort: ui.sort })); } catch (e) { /* ignore */ } }
   var reduced = function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
   var railQ = null;
@@ -460,8 +455,13 @@
   function recompute() {
     var f = { src: ui.src, marks: ui.marks, q: st.q };
     st.base = baseFilter(curItems(), f, st.M, st.keep);
-    var sorted = sortItems(st.base, ui.sort, st.now, st.pcts);
-    st.list = ui.sort === "new" ? sorted : interleave(sorted);
+    var sorted = sortItems(st.base, ui.sort, st.now, st.pcts), W = NW();
+    st.slides = buildSlides(sorted);
+    st.list = [].concat.apply([], st.slides.map(function (sl) { return sl.items; }));
+    var nraw = st.list.filter(function (it) { return it.src === "news"; }).map(function (it) { return it.raw; });
+    var npool = st.items.filter(function (it) { return it.src === "news" && !((st.M.news || emptyM()).hidden[it.id]); }).map(function (it) { return it.raw; });
+    st.tiers = W && W.heatTiers ? W.heatTiers(npool) : {};
+    st.maxT = W && W.traction && nraw.length ? Math.max.apply(null, nraw.map(W.traction)) : 1;
     carSync();
   }
   var title = function (it) { return pick(it.title, LANG) || pick(it.summary, LANG) || it.id; };
@@ -491,53 +491,106 @@
   function srcLink(it) { return '<a class="al-src s-' + it.src + '" href="' + esc(srcHref(it.src)) + '" title="' + esc(T().goSrc(SRC_LABEL[it.src])) + '">' + esc(SRC_LABEL[it.src]) + "</a>"; }
   function axisLabel(a) { return (AXES[a] || [a, a])[LANG === "en" ? 1 : 0]; }
   // left / top panel: the hero media for News and Built, an editorial panel for Papers (so all three share one frame)
-  function panelHTML(it) {
-    var t = T(), r = it.raw || {};
-    if (it.src === "papers") {
-      var claims = (r.claims || []).filter(function (c) { return c && (c.en || c.ko); }).length;
-      var venue = [r.hf_daily_date ? "HF Daily " + r.hf_daily_date : "", (r.categories || [])[0] || ""].filter(Boolean).join(" · ");
-      var stat = function (v, lab) { return '<span class="al-pp-st"><b>' + esc(fmtCompact(v)) + "</b><small>" + esc(lab) + "</small></span>"; };
-      return '<div class="al-sm al-pp" data-al="open" data-key="' + esc(it.key) + '">' +
-        '<div class="al-pp-top">' + (it.axes || []).slice(0, 3).map(function (a) { return '<span class="al-axis">' + esc(axisLabel(a)) + "</span>"; }).join("") + "</div>" +
-        (it.thumb ? '<figure class="al-pp-fig"><img alt="" decoding="async" src="' + esc(it.thumb) + '"></figure>' : '<p class="al-pp-q">' + esc(pick(it.why, LANG) || title(it)) + "</p>") +
-        '<div class="al-pp-stats">' + stat(it.metrics.upvotes, t.upv) + (claims ? stat(claims, t.claimsN) : "") + (it.metrics.stars ? stat(it.metrics.stars, t.starsS) : it.metrics.likes ? stat(it.metrics.likes, t.xlikes) : "") + "</div>" +
-        (venue ? '<p class="al-pp-date">' + esc(venue) + "</p>" : "") + "</div>";
-    }
-    return '<div class="al-sm" data-al="open" data-key="' + esc(it.key) + '">' +
-      (it.thumb ? '<img class="al-sm-bg" alt="" aria-hidden="true" decoding="async" src="' + esc(it.thumb) + '" referrerpolicy="no-referrer"><img class="al-sm-img" alt="" decoding="async" src="' + esc(it.thumb) + '" referrerpolicy="no-referrer">' : '<p class="al-pp-q">' + esc(title(it)) + "</p>") +
-      (it.video ? '<span class="al-play" aria-hidden="true">' + IC.play + "</span>" : "") + "</div>";
+  // ---------- native slides (NB-603): every source keeps its home view's own slide ----------
+  // Built: the / carousel card · Papers: the /papers/ mini-poster with its section tabs · News: a /news/ 1-4 tile wall.
+  // The renderers are verbatim copies in all-native.js; this file only feeds them data, marks and room.
+  var NV = function () { return root.OpenPickAllNative || null; };
+  var NW = function () { return root.OpenPickNewsWall || null; };
+  var PAPER_STEP = 6000, PAPER_PHASES = 5;
+  // make.js (Built's tool chips) reads the page through window.OPApp; /all/ lends it the Built posts and marks
+  if (!root.OPApp) root.OPApp = {
+    get lang() { return LANG; },
+    get posts() { return st.items.filter(function (it) { return it.src === "built"; }).map(function (it) { return it.raw; }); },
+    get S() { var m = st.M.built || emptyM(); return { liked: m.liked, saved: m.saved, hidden: m.hidden, flt: [] }; }
+  };
+  function nativeCtx() {
+    var N = NV(); if (!N) return null;
+    var bS = st.M.built || emptyM();
+    N.built.set(LANG, { liked: bS.liked, saved: bS.saved, hidden: bS.hidden, seen: {}, flt: [] });
+    N.news.set({ lang: function () { return LANG; }, S: st.M.news || emptyM(), visual: N.built.visual, hf: N.built.hf, kst: N.built.kst });
+    return N;
   }
-  function chipsHTML(it) {
-    var r = it.raw || {};
-    if (it.src === "news") {
-      var f = (LANG === "en" ? r.facts_en || r.facts_ko : r.facts_ko || r.facts_en) || [];
-      f = f.filter(function (x) { return x && x.label && x.value; }).slice(0, 2);
-      return f.length ? '<div class="al-facts" data-opt="3">' + f.map(function (x) { return '<span class="al-fact"><small>' + esc(x.label) + "</small><b>" + esc(x.value) + "</b></span>"; }).join("") + "</div>" : "";
-    }
-    if (it.src === "papers") {
-      var cl = (r.claims || []).filter(function (c) { return c && (c.en || c.ko); }).slice(0, 3);
-      return cl.length ? '<ol class="al-cl" data-opt="3">' + cl.map(function (c) { return "<li>" + esc(LANG === "en" ? c.en || c.ko : c.ko || c.en) + "</li>"; }).join("") + "</ol>" : "";
-    }
-    var tg = (it.tags || []).filter(function (x) { return typeof x === "string" ? x : x && (x.name || x.label); }).slice(0, 4);
-    return tg.length ? '<div class="al-chips" data-opt="4">' + tg.map(function (x) { return '<span class="al-chip">' + esc(typeof x === "string" ? x : (x && (x.name || x.label)) || "") + "</span>"; }).join("") + "</div>" : "";
+  function packNews(list) {
+    var W = NW(), byId = {}, raws = list.map(function (it) { byId[it.id] = it; return it.raw; });
+    var pool = st.items.filter(function (it) { return it.src === "news" && !((st.M.news || emptyM()).hidden[it.id]); }).map(function (it) { return it.raw; });
+    var packs = W && W.packSlides ? W.packSlides(raws, { sort: ui.sort === "new" ? "new" : "heat", ref: pool }) : raws.map(function (p) { return { posts: [p] }; });
+    return packs.map(function (sl) {
+      var its = sl.posts.map(function (p) { return byId[p.id]; }).filter(Boolean);
+      return its.length ? { kind: "news", src: "news", key: "news~" + its.map(function (x) { return x.id; }).join("."), items: its, ts: Math.max.apply(null, its.map(function (x) { return x.ts || 0; })), mega: !!sl.mega } : null;
+    }).filter(Boolean);
   }
-  function slideHTML(it) {
-    var t = T(), m = markOf(st.M, it), sum = pick(it.summary, LANG), why = pick(it.why, LANG), ttl = title(it), r = it.raw || {};
-    if (sum === ttl) sum = "";
-    var authors = it.src === "papers" && Array.isArray(r.authors) && r.authors.length ? r.authors.slice(0, 3).join(", ") + (r.authors.length > 3 ? " +" + (r.authors.length - 3) : "") : "";
-    return '<article class="al-slide s-' + it.src + (m.hidden ? " is-hidden" : "") + '" data-key="' + esc(it.key) + '" style="--sacc:' + accOf(it) + '" aria-roledescription="slide">' +
-      panelHTML(it) +
-      '<div class="al-sc">' +
-      '<div class="al-top">' + srcLink(it) + (it.src !== "papers" && it.author ? '<span class="al-by">' + esc(it.author) + "</span>" : "") + '<span class="al-dot" aria-hidden="true">·</span><time datetime="' + (it.ts ? new Date(it.ts).toISOString() : "") + '">' + esc(agoText(it.ts, st.now, LANG)) + "</time></div>" +
-      '<h2 class="al-h"><a href="' + esc(shareUrl(it, LANG, "")) + '" data-al="open" data-key="' + esc(it.key) + '">' + esc(ttl) + "</a></h2>" +
-      (sum && it.src !== "papers" ? '<p class="al-sum" data-opt="2">' + esc(sum) + "</p>" : "") +
-      (why ? '<p class="al-why" data-opt="5"><b>' + esc(it.src === "papers" ? t.take : t.why) + "</b><span>" + esc(why) + "</span></p>" : "") +
-      chipsHTML(it) +
-      (sum && it.src === "papers" ? '<p class="al-sum" data-opt="1">' + esc(sum) + "</p>" : "") +
-      '<div class="al-meta" data-opt="6">' + engHTML(it, false) + (authors ? '<span class="al-au">' + esc(authors) + "</span>" : "") + "</div>" +
-      '<div class="al-foot">' + actsHTML(it, '<button type="button" class="al-act al-more" data-al="open" data-key="' + esc(it.key) + '"><span>' + esc(t.more) + "</span>" + IC.next + "</button>") + "</div>" +
-      "</div></article>";
+  // sorted items -> slides: one Built card / one paper per slide, News packed into its 1-4 tile walls
+  function buildSlides(sorted) {
+    var out = [], news = [];
+    sorted.forEach(function (it) { if (it.src === "news") news.push(it); else out.push({ kind: it.src, src: it.src, key: it.key, items: [it], ts: it.ts }); });
+    if (news.length) out = out.concat(packNews(news));
+    if (ui.sort === "new") return out.map(function (s, i) { return [s, i]; }).sort(function (a, b) { return (b[0].ts - a[0].ts) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+    return rotate(out);
   }
+  function slideDur(sl) {
+    if (!sl) return AUTO_MS;
+    if (sl.kind === "papers") return PAPER_STEP * PAPER_PHASES;
+    if (sl.kind === "news") { var W = NW(); return W && W.slideDuration ? W.slideDuration(sl.items.length) : AUTO_MS; }
+    return AUTO_MS;
+  }
+  function paperSlideHTML(sl, N) {
+    var it = sl.items[0], t = T(), steps = N.poster.steps(LANG);
+    return '<div class="al-slide s-papers" data-key="' + esc(sl.key) + '" aria-roledescription="slide"><section class="ps-car al-pcar">' +
+      '<div class="al-ptop"><div class="al-ptabs" role="group" aria-label="' + esc(t.secL) + '">' +
+      steps.map(function (s, i) { return '<button type="button" class="al-ptab' + (i ? "" : " on") + '" data-al="psec" data-s="' + i + '" aria-pressed="' + !i + '">' + esc(s) + "</button>"; }).join("") + "</div>" +
+      actsHTML(it, '<button type="button" class="al-act al-more" data-al="open" data-key="' + esc(it.key) + '"><span>' + esc(t.more) + "</span>" + IC.next + "</button>") + "</div>" +
+      '<div class="ps-scroll al-pscroll">' + N.poster.render(it.raw, LANG) + "</div></section></div>";
+  }
+  function slideHTML(sl) {
+    var N = nativeCtx();
+    if (!sl || !N) return "";
+    if (sl.kind === "built") return '<div class="al-slide s-built car-stage" data-key="' + esc(sl.key) + '" aria-roledescription="slide">' + N.built.cardHTML(sl.items[0].raw, "") + "</div>";
+    if (sl.kind === "papers") return paperSlideHTML(sl, N);
+    return '<div class="al-slide s-news" data-key="' + esc(sl.key) + '" aria-roledescription="slide"><div class="nw-stage al-nwstage"><div class="nw-slide on" data-nw-slide="0"></div></div></div>';
+  }
+  // the /news/ wall layout for one slide: the tiles' rectangles come from news.js, the tiles from its own markup
+  function layoutNews() {
+    var sl = st.slides[car.idx], host = $("#alSlot .al-nwstage"), W_ = NW(), N = nativeCtx();
+    if (!sl || sl.kind !== "news" || !host || !W_ || !N) return;
+    var W = Math.floor(host.clientWidth), H = Math.floor(host.clientHeight); if (!W || !H) return;
+    var wide = W >= 600, G = W >= 1000 ? 12 : 10, posts = sl.items.map(function (x) { return x.raw; });
+    var rects = W_.slideRects(posts.map(W_.traction), wide), html = "", acc = W_.THEME_ACC || {};
+    posts.forEach(function (p, i) {
+      var q = rects[i], x = Math.round(q.x * (W + G)), y = Math.round(q.y * (H + G)), w = Math.round((q.x + q.w) * (W + G)) - x - G, h = Math.round((q.y + q.h) * (H + G)) - y - G;
+      var ti = st.tiers[p.id] || { rank: 0, tier: "quiet", heat: 0 }, inf = { rank: ti.rank, tier: ti.tier, heat: ti.heat, share: W_.traction(p) / (st.maxT || 1) };
+      var sz = sl.mega && posts.length === 1 && w >= 600 && h >= 420 ? "hero" : W_.sizeClass(w, h), narrow = w < 300, short = !narrow && h < 300;
+      html += '<div class="nw-tile t-' + inf.tier + " sz-" + sz + (narrow ? " nw-ar" : " nw-ac") + (short ? " nw-sh" : "") + (posts.length === 1 ? " nw-solo" : "") + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;--heat:" + (+inf.heat || 0).toFixed(3) + ";--tacc:" + (acc[p.theme] || "#8f98ff") + '">' +
+        '<button type="button" class="nw-main" data-nw-id="' + esc(p.id) + '" aria-label="' + esc("@" + (p.author_handle || "") + " · " + title(sl.items[i])) + '">' + N.news.tileInner(p, inf, sz, narrow, short) + "</button>" + N.news.actsHTML(p) + "</div>";
+    });
+    host.firstChild.innerHTML = html;
+    N.news.fitTiles(host);
+  }
+  // Papers: the section tabs spotlight one poster section (data-focus, as on /papers/) and glide it into view
+  function psFocus(k, glide) {
+    var art = $("#alSlot .ps-poster"), box = $("#alSlot .ps-scroll"); if (!art || !box) return;
+    k = Math.max(0, Math.min(PAPER_PHASES - 1, k | 0)); car.ps = k; art.dataset.focus = String(k);
+    $$("#alSlot .al-ptab").forEach(function (b) { var on = +b.dataset.s === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    if (glide === false) return;
+    var beh = reduced() ? "auto" : "smooth";
+    if (!k) { box.scrollTo({ top: 0, behavior: beh }); return; }
+    var el = art.querySelector('.ps-sec[data-ps-sec="' + k + '"]'); if (!el) return;
+    box.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 10), behavior: beh });
+  }
+  // after a slide lands: let each native renderer fit itself to the stage
+  function fitSlide() {
+    var sl = st.slides[car.idx]; if (!sl) return;
+    if (sl.kind === "built") { var N = nativeCtx(); if (N) N.built.fitText(); }
+    else if (sl.kind === "news") layoutNews();
+  }
+  function fitStage() {
+    var stage = $("#alStage"); if (!stage) return;
+    var vh = root.visualViewport ? root.visualViewport.height : innerHeight, top = stage.getBoundingClientRect().top + (root.scrollY || 0), rail = railOn();
+    var dockH = rail ? 0 : parseFloat(getComputedStyle(doc.documentElement).getPropertyValue("--al-dock-h")) || 76;
+    var phone = innerWidth < 760, room = vh - top - (phone ? 52 : 58) - (rail ? 14 : dockH + 6);
+    var h = Math.max(phone ? 470 : 460, Math.min(phone ? 780 : 740, Math.round(room)));
+    if (car.h !== h) { car.h = h; stage.style.setProperty("--al-h", h + "px"); }
+  }
+  function refit() { fitStage(); fitSlide(); }
   function emptyHTML() {
     var t = T();
     return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + "</div><h3>" + esc(t.fltEmptyH) + "</h3><p>" + esc(railOn() ? t.fltEmptyPRail : t.fltEmptyP) + '</p><button type="button" class="ghost-btn" data-al="reset">' + esc(t.reset) + "</button></div>";
@@ -546,25 +599,31 @@
     var t = T();
     return st.q ? '<button type="button" class="al-qchip" data-al="qclear" aria-label="' + esc(t.findClear) + '">' + DK_IC.find + "<span>" + esc(st.q) + "</span>" + IC.x + "</button>" : "";
   }
-  // ---------- the carousel: one steady stage, auto-advance every 10 s ----------
-  var car = { idx: 0, key: "", paused: false, hover: false, focus: false, left: AUTO_MS, last: 0, timer: 0, sx: 0, sy: 0, swiped: 0, pid: null };
+  // ---------- the outer carousel: one steady stage; each slide stays as long as its own view would keep it ----------
+  var car = { idx: 0, key: "", anchor: "", paused: false, hover: false, focus: false, left: AUTO_MS, dur: AUTO_MS, ps: 0, h: 0, last: 0, timer: 0, sx: 0, sy: 0, swiped: 0, pid: null };
   function carSync() {
-    var n = st.list.length; if (!n) { car.idx = 0; return; }
-    var i = car.key ? st.list.findIndex(function (x) { return x.key === car.key; }) : -1;
-    if (i >= 0) car.idx = i; else car.idx = Math.min(car.idx, n - 1);
-    car.key = st.list[car.idx].key;
+    var n = st.slides.length; if (!n) { car.idx = 0; car.key = ""; return; }
+    var i = car.key ? st.slides.findIndex(function (s) { return s.key === car.key; }) : -1;
+    var k = car.anchor || car.key;
+    if (i < 0 && k) i = st.slides.findIndex(function (s) { return s.items.some(function (x) { return x.key === k; }); });
+    car.idx = i >= 0 ? i : Math.min(car.idx, n - 1);
+    var sl = st.slides[car.idx]; car.key = sl.key; car.anchor = sl.items[0].key; car.dur = slideDur(sl);
+    if (car.left > car.dur) car.left = car.dur;
   }
   function carHTML() {
-    var t = T(), it = st.list[car.idx];
+    var t = T(), sl = st.slides[car.idx];
     return '<section class="al-car" id="alCar" aria-roledescription="carousel" aria-label="' + esc(t.carL) + '">' +
-      '<div class="al-stage" id="alStage">' +
+      '<div class="al-stage" id="alStage"' + (car.h ? ' style="--al-h:' + car.h + 'px"' : "") + ">" +
       '<button type="button" class="al-nav al-prev" data-al="cprev" aria-label="' + esc(t.prev) + '" title="' + esc(t.prev) + ' (←)">' + IC.prev + "</button>" +
-      '<div class="al-slot" id="alSlot">' + slideHTML(it) + "</div>" +
+      '<div class="al-slot" id="alSlot">' + slideHTML(sl) + "</div>" +
       '<button type="button" class="al-nav al-next" data-al="cnext" aria-label="' + esc(t.next) + '" title="' + esc(t.next) + ' (→)">' + IC.next + "</button></div>" +
       '<div class="al-cbar">' +
+      '<button type="button" class="al-cnav" data-al="cprev" aria-label="' + esc(t.prev) + '">' + IC.prev + "</button>" +
+      '<span class="al-where" id="alWhere"></span>' +
       '<button type="button" class="al-auto" id="alAuto" data-al="auto"><svg class="al-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5" pathLength="100"/></svg><span class="al-auto-ic"></span><span class="al-auto-t"></span></button>' +
       '<span class="al-count" id="alCount" aria-live="polite"></span>' +
-      '<span class="al-prog" aria-hidden="true"><i id="alProg"></i></span></div></section>';
+      '<span class="al-prog" aria-hidden="true"><i id="alProg"></i></span>' +
+      '<button type="button" class="al-cnav" data-al="cnext" aria-label="' + esc(t.next) + '">' + IC.next + "</button></div></section>";
   }
   function render() {
     var view = $("#view"); if (!view || st.gate !== "open") return;
@@ -574,49 +633,49 @@
     view.innerHTML = '<div class="al-wrap"><h1 class="sr-only">' + esc(t.h1) + '</h1>' +
       (st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
-      (st.list.length ? carHTML() : emptyHTML()) + "</div>";
-    bindCar(); fitSlide(); paintCar(); paintDock();
+      (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
+    car.ps = 0; bindCar(); paintDock(); dockLayout(); refit(); paintCar();
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
-  // drop optional blocks (lowest data-opt first) until the slide's text column fits its fixed frame
-  function fitSlide() {
-    var sc = $("#alSlot .al-sc"); if (!sc) return;
-    var opts = $$("[data-opt]", sc).sort(function (a, b) { return +a.dataset.opt - +b.dataset.opt; });
-    var over = function () { return sc.scrollHeight > sc.clientHeight + 1; };
-    var clampEl = function (o) { return o.classList.contains("al-why") ? o.querySelector("span") : o.classList.contains("al-sum") ? o : null; };
-    opts.forEach(function (o) { o.hidden = false; var c = clampEl(o); if (c) c.style.removeProperty("-webkit-line-clamp"); });
-    for (var i = 0; i < opts.length && over(); i++) {
-      var c = clampEl(opts[i]);
-      if (c) for (var n = 2; n >= 1 && over(); n--) c.style.setProperty("-webkit-line-clamp", String(n));
-      if (over()) opts[i].hidden = true;
-    }
-  }
   function carStep(d, user) {
-    var n = st.list.length; if (n < 1) return;
-    car.idx = ((car.idx + d) % n + n) % n; car.key = st.list[car.idx].key; car.left = AUTO_MS;
+    var n = st.slides.length; if (n < 1) return;
+    car.idx = ((car.idx + d) % n + n) % n;
+    var sl = st.slides[car.idx]; car.key = sl.key; car.anchor = sl.items[0].key; car.dur = slideDur(sl); car.left = car.dur; car.ps = 0;
     var slot = $("#alSlot"); if (!slot) return render();
-    slot.innerHTML = slideHTML(st.list[car.idx]); fitSlide(); paintCar();
-    var sl = $(".al-slide", slot);
-    if (sl && !reduced() && sl.animate) sl.animate([{ opacity: 0, transform: "translateX(" + (d > 0 ? 18 : -18) + "px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    slot.innerHTML = slideHTML(sl); fitSlide(); paintCar();
+    var el = $(".al-slide", slot);
+    if (el && !reduced() && el.animate) el.animate([{ opacity: 0, transform: "translateX(" + (d > 0 ? 18 : -18) + "px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
     if (user && car.focus) { var nb = $(d > 0 ? ".al-next" : ".al-prev"); if (nb && doc.activeElement !== nb) nb.focus({ preventScroll: true }); }
   }
-  function carBlocked() { return car.paused || car.hover || car.focus || !!st.openKey || sh.open || fd.open || gd.open || hd.open || doc.hidden || st.gate !== "open" || st.list.length < 2; }
+  function carBlocked() { return car.paused || car.hover || car.focus || !!st.openKey || sh.open || fd.open || gd.open || hd.open || doc.hidden || st.gate !== "open" || st.slides.length < 2; }
+  var PAUSE_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
   function paintCar() {
-    var t = T(), n = st.list.length, b = $("#alAuto"), c = $("#alCount"), p = $("#alProg");
+    var t = T(), n = st.slides.length, b = $("#alAuto"), c = $("#alCount"), p = $("#alProg"), w = $("#alWhere"), sl = st.slides[car.idx];
     if (c) c.textContent = n ? t.pos(car.idx + 1, n) : "";
     if (p) p.style.width = n ? ((car.idx + 1) / n * 100).toFixed(2) + "%" : "0";
+    if (w && sl && w.dataset.src !== sl.src) { w.dataset.src = sl.src; w.innerHTML = srcLink(sl.items[0]); }
     if (!b) return;
-    var blocked = carBlocked(), frac = Math.max(0, Math.min(1, car.left / AUTO_MS));
+    var blocked = carBlocked(), frac = Math.max(0, Math.min(1, car.left / (car.dur || AUTO_MS)));
     b.classList.toggle("off", car.paused); b.classList.toggle("hold", blocked && !car.paused);
     b.setAttribute("aria-pressed", String(!car.paused)); b.setAttribute("aria-label", car.paused ? t.autoOff : t.autoOn); b.title = car.paused ? t.autoOff : t.autoOn;
     var fg = $(".fg", b); if (fg) fg.style.strokeDashoffset = String(100 - frac * 100);
-    $(".al-auto-ic", b).innerHTML = car.paused ? IC.play : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
+    $(".al-auto-ic", b).innerHTML = car.paused ? IC.play : PAUSE_SVG;
     $(".al-auto-t", b).textContent = car.paused ? t.paused : t.secs(Math.max(1, Math.ceil(car.left / 1000)));
+    // the Built card's own ring and progress bar follow the same clock
+    var ring = $("#alSlot #ring"), pb = $("#alSlot #pauseBtn"), pi = $("#alSlot #pauseIco"), prog = $("#alSlot #prog");
+    if (ring) ring.style.strokeDashoffset = String(119.38 * frac);
+    if (prog) prog.style.width = ((1 - frac) * 100).toFixed(1) + "%";
+    if (pb) pb.classList.toggle("paused", car.paused);
+    if (pi && pi.dataset.p !== String(car.paused)) { pi.dataset.p = String(car.paused); var N = NV(); pi.innerHTML = car.paused ? IC.play : PAUSE_SVG; if (N && pb) pb.setAttribute("aria-label", car.paused ? t.autoOff : t.autoOn); }
   }
   function carTick() {
     var now = performance.now(), dt = car.last ? now - car.last : 0; car.last = now;
     if (!$("#alCar")) return;
-    if (!carBlocked()) { car.left -= Math.min(dt, 1000); if (car.left <= 0) carStep(1, false); }
+    if (!carBlocked()) {
+      car.left -= Math.min(dt, 1000);
+      if (car.left <= 0) carStep(1, false);
+      else { var sl = st.slides[car.idx]; if (sl && sl.kind === "papers") { var ph = Math.min(PAPER_PHASES - 1, Math.floor((car.dur - car.left) / PAPER_STEP)); if (ph !== car.ps) psFocus(ph); } }
+    }
     paintCar();
   }
   function setPaused(v) { car.paused = !!v; if (!v && car.left < 1500) car.left = 1500; paintCar(); }
@@ -634,19 +693,64 @@
       if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) { car.swiped = Date.now(); carStep(dx < 0 ? 1 : -1, true); }
     });
     stage.addEventListener("pointercancel", function () { car.pid = null; });
-    stage.addEventListener("click", function (e) { if (Date.now() - car.swiped < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
+    stage.addEventListener("click", function (e) { if (Date.now() - car.swiped < 400) { e.preventDefault(); e.stopPropagation(); return; } nativeClick(e); }, true);
+    // a broken HF link falls back to the mirrored copy (data-fb), as on the home views
+    stage.addEventListener("error", function (e) { var el = e.target; if (el && el.dataset && el.dataset.fb && el.getAttribute("src") !== el.dataset.fb) el.setAttribute("src", el.dataset.fb); }, true);
+  }
+  // clicks on the copied native markup: Built's data-a buttons, News' data-nw-* tile buttons
+  function nativeClick(e) {
+    var tg = e.target, sl = st.slides[car.idx]; if (!sl || !tg.closest) return;
+    var stop = function () { e.preventDefault(); e.stopPropagation(); };
+    var mk = tg.closest("[data-mk-tool]");
+    if (mk) { stop(); var nm = mk.querySelector(".mk-cn"); st.q = nm ? nm.textContent : ""; render(); return; }
+    if (tg.closest("[data-mk-detail]")) { stop(); openDetail(sl.items[0].key); return; }
+    var a = tg.closest("[data-a]");
+    if (a && sl.kind === "built") {
+      var k = a.dataset.a, key = sl.items[0].key;
+      if (k === "like" || k === "save" || k === "hide") { stop(); mark(key, k, a); }
+      else if (k === "share") { stop(); openShare(key); }
+      else if (k === "open" || k === "zoom") { stop(); openDetail(key); }
+      else if (k === "prev" || k === "tap-prev") { stop(); carStep(-1, true); }
+      else if (k === "next" || k === "tap-next") { stop(); carStep(1, true); }
+      else if (k === "pause") { stop(); setPaused(!car.paused); }
+      return;
+    }
+    if (sl.kind === "papers") {
+      var sec = tg.closest(".ps-sec[data-ps-sec]");
+      if (sec && !tg.closest("a, button, [data-pp]")) { var n = +sec.dataset.psSec || 0; if (n !== car.ps) { psFocus(n); car.left = (PAPER_PHASES - n) * PAPER_STEP; paintCar(); } }
+      return;
+    }
+    if (sl.kind !== "news") return;
+    var act = tg.closest("[data-nw-act]");
+    if (act) { stop(); mark("news:" + act.dataset.nwPid, act.dataset.nwAct === "liked" ? "like" : act.dataset.nwAct === "saved" ? "save" : "hide", act); return; }
+    var shb = tg.closest("[data-nw-tshare]");
+    if (shb) { stop(); openShare("news:" + shb.dataset.nwTshare); return; }
+    var main = tg.closest("[data-nw-id]");
+    if (main) { stop(); openDetail("news:" + main.dataset.nwId); }
   }
   doc.addEventListener("visibilitychange", function () { car.last = 0; paintCar(); });
+  // repaint one item's marks wherever its slide shows them (the /all/ act buttons, Built's card buttons, News' tile pill)
   function paintActs(key) {
     var it = st.by[key]; if (!it) return;
-    var m = markOf(st.M, it);
+    var m = markOf(st.M, it), t = T();
     $$('.al-act[data-key="' + cssq(key) + '"][data-k]').forEach(function (b) {
-      var k = b.dataset.k, on = k === "like" ? m.liked : k === "save" ? m.saved : m.hidden, t = T();
+      var k = b.dataset.k, on = k === "like" ? m.liked : k === "save" ? m.saved : m.hidden;
       var lab = k === "like" ? t.like : k === "save" ? (on ? t.saveOn : t.save) : (on ? t.hideOn : t.hide);
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", lab); b.title = lab;
       var s = b.querySelector("span"); if (s) s.textContent = lab;
     });
-    var card = $('.al-slide[data-key="' + cssq(key) + '"]'); if (card) card.classList.toggle("is-hidden", m.hidden);
+    if (it.src === "built") {
+      var card = $('#alSlot .car-card[data-id="' + cssq(it.id) + '"]');
+      if (card) {
+        [["like", m.liked], ["save", m.saved], ["hide", m.hidden]].forEach(function (x) { var b = $(".act." + x[0], card); if (b) b.classList.toggle("on", x[1]); });
+        var N = nativeCtx(), lb = $("#likeBadge", card);
+        if (N && lb) { var tmp = doc.createElement("div"); tmp.innerHTML = N.built.cardHTML(it.raw, ""); var nb = $("#likeBadge", tmp); if (nb) lb.innerHTML = nb.innerHTML; }
+      }
+    }
+    if (it.src === "news") $$('#alSlot .nw-a[data-nw-pid="' + cssq(it.id) + '"][data-nw-act]').forEach(function (b) {
+      var on = b.dataset.nwAct === "liked" ? m.liked : b.dataset.nwAct === "saved" ? m.saved : m.hidden;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    });
   }
   var cssq = function (s) { return String(s).replace(/["\\]/g, "\\$&"); };
 
@@ -924,7 +1028,7 @@
   }
   function closeDetail() {
     if (!st.openKey || !md.el) return;
-    var key = st.openKey; st.openKey = ""; car.key = key; car.left = AUTO_MS;
+    var key = st.openKey; st.openKey = ""; car.key = ""; car.anchor = key;
     md.el.classList.remove("on"); body.classList.remove("al-md-open", "sm-open");
     setTimeout(function () { if (!st.openKey) { md.el.hidden = true; md.el.innerHTML = ""; } }, 220);
     if (/^#p=/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
@@ -1040,6 +1144,7 @@
     else if (k === "cprev") carStep(-1, true);
     else if (k === "cnext") carStep(1, true);
     else if (k === "auto") setPaused(!car.paused);
+    else if (k === "psec") { var ps = +b.dataset.s || 0; psFocus(ps); car.left = (PAPER_PHASES - ps) * PAPER_STEP; paintCar(); }
   });
   var typing = function (el) { return !!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)); };
   doc.addEventListener("keydown", function (e) {
@@ -1073,7 +1178,7 @@
   }
   root.addEventListener("hashchange", function () { var h = parseHash(location.hash); if (h && st.by[h.key]) openDetail(h.key); else if (!h && st.openKey) closeDetail(); });
   var lastW = innerWidth;
-  root.addEventListener("resize", function () { if (Math.abs(innerWidth - lastW) > 2) { lastW = innerWidth; } fitSlide(); dockLayout(); });
+  root.addEventListener("resize", function () { if (Math.abs(innerWidth - lastW) > 2) { lastW = innerWidth; } refit(); dockLayout(); });
   try { matchMedia("(min-width: 1180px) and (not (any-pointer: coarse))").addEventListener("change", function () { if (st.gate === "open" && st.loaded) render(); }); } catch (e) { /* ignore */ }
 
   // ---------- sign-in + cross-device sync (Built -> user_state, Papers -> paper_state; same Supabase session as every page) ----------
@@ -1265,7 +1370,7 @@
     var bx = function (el, col, pad) { return { rect: el ? gdRect(el) : null, col: col, pad: pad == null ? 7 : pad }; };
     var mk = function (key, boxes, note, o) { return Object.assign({ key: key, boxes: boxes.filter(function (b) { return b.rect; }), note: note }, o); };
     var H = innerHeight;
-    var firstActs = $$("#alSlot .al-acts").find(function (el) { var r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < H - (rail ? 0 : 90); }) || null;
+    var firstActs = $$("#alSlot .al-acts, #alSlot .car-actions, #alSlot .nw-acts3").find(function (el) { var r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < H - (rail ? 0 : 90); }) || null;
     var s = {
       sw: mk("sw", [bx($("#brandSw"), "y", 8)], G.sw, { sides: ["below", "right"], mw: 320 }),
       car: mk("car", [bx($("#alAuto"), "p", 6), bx($("#alStage .al-next"), "y", 6)], G.car, { sides: mobile ? ["above", "below"] : ["below", "left", "above"], mw: 340 }),
@@ -1436,8 +1541,8 @@
     }).catch(function () { setStatus(navigator.onLine === false ? "offline" : "error"); });
   })();
   decide();
-  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { moveLangPill(); fitSlide(); dockLayout(); });
-  root.addEventListener("load", function () { fitSlide(); });
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { moveLangPill(); refit(); dockLayout(); });
+  root.addEventListener("load", function () { refit(); });
   if (doc.fonts && doc.fonts.addEventListener) doc.fonts.addEventListener("loadingdone", function () { fitSlide(); });
   core._st = st; core._ui = ui; core.openDetail = openDetail; core.closeDetail = closeDetail; core.openShare = openShare; core.gdOpen = gdOpen; core._car = car; core.carStep = carStep; core.setPaused = setPaused;
   return core;

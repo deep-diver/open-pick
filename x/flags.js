@@ -56,11 +56,11 @@
       desc_en: "High-traction AI news (launches, research, takes, tool lists) at /news, listed in the section switcher."
     },
     // Unified view (/all): News + Built + Papers in one stream with the same dock, filters, search, share and marks (NB-603).
-    // Preview only: the section switcher lists 통합 / All and /all/ shows the stream only while this flag is on.
+    // Preview only: the section switcher lists All and /all/ shows the stream only while this flag is on.
     "unifiedFeed": {
       stage: "preview",
-      ko: "통합", en: "All",
-      desc_ko: "/all 에서 News·Built·Papers를 한 흐름으로 모아 봐. 관심·북마크·숨김 표시는 각 섹션과 그대로 이어져. 섹션 전환 메뉴에 통합이 생겨.",
+      ko: "All", en: "All",
+      desc_ko: "/all 에서 News·Built·Papers를 한 흐름으로 모아 봐. 관심·북마크·숨김 표시는 각 섹션과 그대로 이어져. 섹션 전환 메뉴에 All이 생겨.",
       desc_en: "News, Built and Papers in one stream at /all. Likes, saves and hidden marks stay shared with each section. Listed in the section switcher."
     },
   };

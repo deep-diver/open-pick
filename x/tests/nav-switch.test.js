@@ -7,7 +7,7 @@ const N = require("../nav-switch.js");
 const Flags = require("../flags.js");
 let n = 0; const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error("FAIL", name); throw e; } };
 
-const PAGES = [["x", "index.html", "Built"], ["papers", "papers/index.html", "Papers"], ["built", "built/index.html", "Built"], ["news", "news/index.html", "News"], ["all", "all/index.html", "통합"]];
+const PAGES = [["x", "index.html", "Built"], ["papers", "papers/index.html", "Papers"], ["built", "built/index.html", "Built"], ["news", "news/index.html", "News"], ["all", "all/index.html", "All"]];
 const ids = (l) => l.map((i) => i.id);
 const off = () => false, allOn = () => true;
 
@@ -24,11 +24,11 @@ t("every page carries the brand section switcher with the right active section",
   }
 });
 t("every page loads the shared script and the bumped assets", () => {
-  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=5/.test(h) && /app\.css\?v=59/.test(h), file); assert.ok(/flags\.js\?v=8[\s\S]*nav-switch\.js\?v=5/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=5[\s\S]*app\.js\?v=66/.test(rd("index.html")), "home: before app.js");
+  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=6/.test(h) && /app\.css\?v=59/.test(h), file); assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6/.test(h), file + " flags.js first"); }
+  assert.ok(/nav-switch\.js\?v=6[\s\S]*app\.js\?v=66/.test(rd("index.html")), "home: before app.js");
   assert.ok(/papers\.css\?v=43/.test(rd("papers/index.html")) && /papers\.js\?v=43/.test(rd("papers/index.html")));
 });
-t("preview OFF: the switcher lists exactly Built and Papers on every page, in both languages — never News or 통합", () => {
+t("preview OFF: the switcher lists exactly Built and Papers on every page, in both languages — never News or All", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) for (const lang of ["ko", "en"]) for (const f of [off, undefined, (n) => n !== "newsFeed" && n !== "unifiedFeed"]) {
     const l = N.items(sec, lang, f); assert.deepStrictEqual(ids(l), ["built", "papers"], sec + lang);
     assert.ok(l.every((i) => !i.preview && i.previewLabel === ""), "no preview tag on public sections");
@@ -38,24 +38,24 @@ t("preview OFF: the switcher lists exactly Built and Papers on every page, in bo
   assert.deepStrictEqual(N.SECTIONS.map((s) => s.id), ["built", "papers", "news", "all"]);
   assert.strictEqual(N.normId("x"), "built", "data-section=x on / is the Built section");
 });
-t("preview ON (newsFeed + unifiedFeed): Built, Papers, News and 통합/All with a Preview tag on News and 통합 only", () => {
+t("preview ON (newsFeed + unifiedFeed): Built, Papers, News and All with a Preview tag on News and All only", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) for (const lang of ["ko", "en"]) {
     const l = N.items(sec, lang, allOn); assert.deepStrictEqual(ids(l), ["built", "papers", "news", "all"], sec + lang);
     assert.deepStrictEqual(l.map((i) => i.preview), [false, false, true, true]);
     assert.strictEqual(l[2].previewLabel, lang === "en" ? "Preview" : "프리뷰");
     assert.strictEqual(l[3].previewLabel, lang === "en" ? "Preview" : "프리뷰");
-    assert.strictEqual(l[3].label, lang === "en" ? "All" : "통합");
+    assert.strictEqual(l[3].label, "All");
     assert.strictEqual(l.find((i) => i.active).id, sec === "x" ? "built" : sec);
   }
   assert.deepStrictEqual(N.items("news", "en", allOn).map((i) => i.href), ["/", "/papers/", "/news/", "/all/"]);
-  assert.deepStrictEqual(ids(N.items("built", "ko", (n) => n === "unifiedFeed")), ["built", "papers", "all"], "unifiedFeed alone adds only 통합");
+  assert.deepStrictEqual(ids(N.items("built", "ko", (n) => n === "unifiedFeed")), ["built", "papers", "all"], "unifiedFeed alone adds only All");
   assert.deepStrictEqual(ids(N.items("built", "ko", (n) => n === "newsFeed")), ["built", "papers", "news"], "only the newsFeed flag matters");
 });
-t("KO and EN labels exist for every item; labels are Built / Papers / News / 통합 (All in EN)", () => {
+t("KO and EN labels exist for every item; labels are Built / Papers / News / All", () => {
   const ko = N.items("x", "ko", allOn), en = N.items("x", "en", allOn);
   assert.deepStrictEqual(ko.map((i) => i.sub), ["AI로 진짜 만든 것", "에이전틱 AI 논문", "AI 소식·발표·의견", "News·Built·Papers 한 번에"]);
   assert.deepStrictEqual(en.map((i) => i.sub), ["What people built with AI", "Agentic AI papers", "AI news, launches & takes", "News, Built & Papers together"]);
-  assert.deepStrictEqual(ko.map((i) => i.label), ["Built", "Papers", "News", "통합"]);
+  assert.deepStrictEqual(ko.map((i) => i.label), ["Built", "Papers", "News", "All"]);
   assert.deepStrictEqual(en.map((i) => i.label), ["Built", "Papers", "News", "All"]);
   assert.deepStrictEqual(Object.keys(N.UI.ko).sort(), Object.keys(N.UI.en).sort());
   for (const l of ["ko", "en"]) for (const k of Object.keys(N.UI[l])) assert.ok(N.UI[l][k]);
