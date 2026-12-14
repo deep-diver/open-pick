@@ -12,6 +12,7 @@
  *   OpenPickBack.seed(re)         a deep link (#p=, #n=, #car=) gets one base entry behind it, so Back returns to the view itself;
  *                                 true when the detail entry is now "ours" (closing it should call history.back())
  *   OpenPickBack.depth()          number of open overlays
+ *   OpenPickBack.top()            id of the topmost live overlay ("" when none): lets the pull-down tell a detail from a sheet on top of it
  */
 (function (root, factory) {
   var api = factory(root);
@@ -107,5 +108,5 @@
     // a reload on an overlay entry: the overlay is gone, drop the marker so Back / Forward do not bounce
     try { var s0 = root.history.state; if (s0 && typeof s0 === "object" && s0[KEY]) { var c = {}; for (var k in s0) if (k !== KEY) c[k] = s0[k]; root.history.replaceState(c, "", root.location.href); } } catch (e) { /* ignore */ }
   }
-  return { open: open, drop: drop, busy: busy, adopt: adopt, closed: closed, back: back, after: after, seed: seed, depth: function () { return stack.length; }, _reset: function () { stack = []; pending = 0; waiters = []; queued = {}; } };
+  return { open: open, drop: drop, busy: busy, adopt: adopt, closed: closed, back: back, after: after, seed: seed, depth: function () { return stack.length; }, top: function () { for (var i = stack.length - 1; i >= 0; i--) if (!stack[i].dead) return stack[i].id; return ""; }, _reset: function () { stack = []; pending = 0; waiters = []; queued = {}; } };
 });

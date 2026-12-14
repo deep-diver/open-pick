@@ -62,6 +62,11 @@ t("drop forgets an overlay without touching history", () => {
   const w = world("/p/"); const B = load(w); B.open("ovl", () => {}); const len = w.entries.length; B.drop("ovl"); w.settle();
   assert.strictEqual(w.entries.length, len); assert.strictEqual(B.depth(), 0);
 });
+t("top() names the topmost live overlay (NB-615: the pull-down tells a detail from a sheet on it)", () => {
+  const w = world("/p/"); const B = load(w); assert.strictEqual(B.top(), "");
+  B.open("detail", () => {}); assert.strictEqual(B.top(), "detail"); B.open("share", () => {}); assert.strictEqual(B.top(), "share");
+  B.closed("detail"); assert.strictEqual(B.top(), "share"); // the detail was closed from underneath: dead, skipped
+});
 t("every page loads backstack.js before advance.js and the views register their overlays", () => {
   for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) {
     const h = rd(f); const a = h.search(/backstack\.js\?v=\d+/), b = h.search(/advance\.js\?v=\d+/); assert.ok(a > 0 && a < b, f);

@@ -196,8 +196,8 @@ t("page wiring: /all/ HTML loads its assets with versions, the gate, the switche
   const h = rd("all", "index.html");
   assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">All</span>'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/all/"'));
-  for (const a of ["/app.css?v=64", "/make.css?v=5", "/news.css?v=12", "/papers/papers.css?v=44", "/all.css?v=5", "/sync-core.js?v=23", "/card.js?v=18", "/news.js?v=13", "/sync-ui.js?v=2", "/flags.js?v=10", "/nav-switch.js?v=7", "/make.js?v=2", "/all-native.js?v=2", "/all.js?v=10"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/flags\.js\?v=10[\s\S]*nav-switch\.js\?v=7[\s\S]*all-native\.js\?v=2[\s\S]*all\.js\?v=10/.test(h), "flags before the switcher before all.js");
+  for (const a of ["/app.css?v=64", "/make.css?v=5", "/news.css?v=12", "/papers/papers.css?v=44", "/all.css?v=5", "/sync-core.js?v=23", "/card.js?v=18", "/news.js?v=13", "/sync-ui.js?v=2", "/flags.js?v=10", "/nav-switch.js?v=8", "/make.js?v=2", "/all-native.js?v=2", "/all.js?v=10"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/flags\.js\?v=10[\s\S]*nav-switch\.js\?v=8[\s\S]*all-native\.js\?v=2[\s\S]*all\.js\?v=10/.test(h), "flags before the switcher before all.js");
   assert.ok(h.includes('<footer class="site-foot" id="siteFoot">') && h.includes('id="toast"') && h.includes('id="view"') && h.includes('id="guideBtn"'));
   assert.ok(!h.includes("app.js"), "the Built/News app shell is not loaded here");
   const js = rd("all.js"), css = rd("all.css");

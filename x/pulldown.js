@@ -9,7 +9,13 @@
  *   Below the shallow stage, or after pulling back up past a threshold, releasing does nothing.
  * It never starts when the page (or a scroller under the finger) is not at its very top, when any overlay is open (back-button stack,
  * a locked body, a dialog, the switcher menu), when the first movement is horizontal or upward (carousel swipes keep working),
- * or with a second finger. Mouse and keyboard are not affected: only touch events are used. The browser's own pull-to-refresh is
+ * or with a second finger.
+ * Detail views (NB-615): it also works inside the detail layer of each view (Built's #p= detail page, News' #n= modal, All's #p=src:id
+ * modal, Papers' evidence / figure sheet) as long as that detail is the only thing open, the scroller under the finger is at its top
+ * and the finger starts moving down (scrolling the detail up first, then reversing, is left alone for the rest of that touch).
+ * Shallow stage from a detail: a chip opens that section (the detail closes with the page change); the chip of the section you are
+ * in returns to its list; release with no sideways move opens the switcher menu (it floats above the detail). Deep stage reloads the
+ * same URL, so a detail with its own hash (#p=, #n=) comes back on the same item. Mouse and keyboard are not affected: only touch events are used. The browser's own pull-to-refresh is
  * switched off in app.css (overscroll-behavior-y: contain on coarse pointers) so this is the only one.
  * Pure helpers (thresholds, stage, offset, lock, chip pick, release action) are exported for the node tests; the DOM part runs only in a browser. */
 (function (root, factory) {
@@ -24,6 +30,7 @@
   var SIDE = 22;     // sideways travel in stage 1 before a chip is highlighted under the finger
   var RES = 0.35;    // the panel moves at this fraction of the finger once it is fully out
   var CAP = 56;      // ... and never more than this far beyond fully out
+  var UP = 6;        // upward finger travel that ends the gesture for good (a scroll that was started and then reversed is not a pull)
 
   // "pull" = downward and mostly vertical; "none" = anything else (the gesture is left alone for good); "" = not decided yet
   function lockOf(dx, dy) {
@@ -57,19 +64,20 @@
   }
   function sideArmed(x0, x) { return Math.abs(x - x0) >= SIDE; }
   // what a release does. hlId: the highlighted section id or "", activeId: the section of this page
-  function releaseAction(stage, hlId, activeId) {
+  // inDetail: the pull started inside a detail view, where the chip of the current section leads back to that section's list
+  function releaseAction(stage, hlId, activeId, inDetail) {
     if (stage >= 2) return { type: "refresh" };
     if (stage === 1) {
-      if (hlId) return hlId === activeId ? { type: "none" } : { type: "go", id: hlId };
+      if (hlId) return hlId === activeId && !inDetail ? { type: "none" } : { type: "go", id: hlId };
       return { type: "picker" };
     }
     return { type: "none" };
   }
   var T = {
-    ko: { s0: "더 당기면 뷰 전환", s1: "놓으면 뷰 전환", side: "좌우로 밀어 고르기", open: "놓으면 {x} 열기", here: "지금 보는 뷰야", s2: "놓으면 새로고침" },
-    en: { s0: "Keep pulling to switch view", s1: "Release to switch view", side: "slide to pick", open: "Release to open {x}", here: "You're already here", s2: "Release to refresh" }
+    ko: { s0: "더 당기면 뷰 전환", s1: "놓으면 뷰 전환", side: "좌우로 밀어 고르기", open: "놓으면 {x} 열기", here: "지금 보는 뷰야", list: "놓으면 {x} 목록으로", s2: "놓으면 새로고침" },
+    en: { s0: "Keep pulling to switch view", s1: "Release to switch view", side: "slide to pick", open: "Release to open {x}", here: "You're already here", list: "Release for the {x} list", s2: "Release to refresh" }
   };
-  var api = { LOCK: LOCK, S1: S1, S2: S2, HYST: HYST, SIDE: SIDE, RES: RES, CAP: CAP, T: T, lockOf: lockOf, pulled: pulled, stageOf: stageOf, offset: offset, depth: depth, chipAt: chipAt, sideArmed: sideArmed, releaseAction: releaseAction };
+  var api = { UP: UP, LOCK: LOCK, S1: S1, S2: S2, HYST: HYST, SIDE: SIDE, RES: RES, CAP: CAP, T: T, lockOf: lockOf, pulled: pulled, stageOf: stageOf, offset: offset, depth: depth, chipAt: chipAt, sideArmed: sideArmed, releaseAction: releaseAction };
   if (!root || !root.document) return api;
 
   var doc = root.document, g = null, menuWasOpen = false, panel = null, hintEl, progEl, chipsEl, spinEl, boxEl;
@@ -100,33 +108,57 @@
     return root.NavSwitch ? root.NavSwitch.normId(id) : id;
   }
 
-  // an overlay of any kind is open: nothing underneath may react to a pull
-  function overlayOpen() {
-    var B = root.OpenPickBack; if (B && B.depth && B.depth() > 0) return true;
+  // the detail layer on top, if the page shows one: { kind, el (null = the page itself scrolls), own (its id on the back stack, "" = none) }
+  function detailLayer() {
+    var b = doc.body, el = doc.getElementById("nwModal");
+    if (el && el.classList.contains("on")) return { kind: "news", el: el, own: "" };
+    el = doc.getElementById("alMd");
+    if (el && !el.hidden && el.classList.contains("on") && b.classList.contains("al-md-open")) return { kind: "all", el: el, own: "detail" };
+    el = doc.querySelector(".pp-ovl.in");
+    if (el && !el.classList.contains("zoomed")) return { kind: "papers", el: el, own: "ovl" }; // a zoomed figure pans sideways and up / down itself
+    if (b.classList.contains("is-detail")) return { kind: "built", el: null, own: "" };
+    return null;
+  }
+  // an overlay of any kind is open: nothing underneath may react to a pull. L: the detail layer, which is allowed to be open (alone)
+  function overlayOpen(L) {
+    var B = root.OpenPickBack, depth = B && B.depth ? B.depth() : 0, allowed = L && L.own ? 1 : 0;
+    if (depth > allowed) return true;
+    if (depth > 0 && allowed && B.top && B.top() !== L.own) return true; // something else (a sheet) sits on the detail's entry
     var N = root.NavSwitch; if (N && N.isOpen && N.isOpen()) return true;
     if (menuWasOpen) return true; // the switcher closes itself on the pointerdown that precedes this touchstart: that touch only dismissed it
     var b = doc.body, h = doc.documentElement;
-    if (b.classList.contains("is-detail") || b.classList.contains("al-md-open") || b.classList.contains("sm-open") || b.classList.contains("lb-open")) return true;
-    var sb = cs(b), sh = cs(h);
-    if ((sb && sb.overflowY === "hidden") || (sh && sh.overflowY === "hidden")) return true;
-    if (doc.querySelector("dialog[open], [aria-modal='true']:not([hidden])")) return true;
+    if (b.classList.contains("lb-open") || (root.OPMake && root.OPMake.isOpen && root.OPMake.isOpen())) return true;
+    if (!L && (b.classList.contains("is-detail") || b.classList.contains("al-md-open") || b.classList.contains("sm-open"))) return true;
+    if (L && L.kind === "built" && b.classList.contains("sm-open")) return true; // share / sync sheet over the detail page
+    if (!L) { var sb = cs(b), sh = cs(h); if ((sb && sb.overflowY === "hidden") || (sh && sh.overflowY === "hidden")) return true; } // a detail locks the page itself
+    var ds = doc.querySelectorAll("dialog[open], [aria-modal='true']:not([hidden])");
+    for (var i = 0; i < ds.length; i++) if (!(L && L.el && L.el.contains(ds[i]))) return true;
     return false;
   }
-  // the page, and every scroller between the finger and the page, is at its very top
-  function atTop(target) {
-    var se = doc.scrollingElement || doc.documentElement;
-    if ((se.scrollTop || 0) > 0 || (root.pageYOffset || 0) > 0) return false;
-    for (var el = target; el && el.nodeType === 1 && el !== doc.body && el !== doc.documentElement; el = el.parentElement) if (el.scrollTop > 0) return false;
-    return true;
+  // the page, and every scroller between the finger and the page, is at its very top. Inside a fixed detail layer only the scrollers
+  // inside that layer count (the page behind it may be scrolled anywhere)
+  function atTop(target, L) {
+    var stop = L && L.el ? L.el : null;
+    if (!stop) {
+      var se = doc.scrollingElement || doc.documentElement;
+      if ((se.scrollTop || 0) > 0 || (root.pageYOffset || 0) > 0) return false;
+    }
+    for (var el = target; el && el.nodeType === 1 && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
+      if (el.scrollTop > 0) return false;
+      if (el === stop) return true;
+    }
+    return !stop; // the finger is not inside the detail layer
   }
+  // false, or the detail layer the pull starts in ({} on a list view)
   function eligible(e) {
     if (!root.NavSwitch || !doc.getElementById("brandSw")) return false;
     if (e.touches.length !== 1) return false;
     var t = e.target;
     if (!t || t.nodeType !== 1) return false;
     if (t.closest && t.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], #brandSwMenu, .pd-panel")) return false;
-    if (overlayOpen()) return false;
-    return atTop(t);
+    var L = detailLayer();
+    if (overlayOpen(L)) return false;
+    return atTop(t, L) ? (L || {}) : false;
   }
 
   function build() {
@@ -144,7 +176,7 @@
     var s = T[g.L], h;
     if (stage >= 2) h = "<b>" + esc(s.s2) + "</b>";
     else if (stage === 1) {
-      if (hlIdx >= 0) { var it = g.its[hlIdx]; h = it.active ? "<b>" + esc(s.here) + "</b>" : "<b>" + esc(s.open.replace("{x}", it.label)) + "</b>"; }
+      if (hlIdx >= 0) { var it = g.its[hlIdx]; h = it.active ? "<b>" + esc(g.det && g.det.kind ? s.list.replace("{x}", it.label) : s.here) + "</b>" : "<b>" + esc(s.open.replace("{x}", it.label)) + "</b>"; }
       else h = "<b>" + esc(s.s1) + "</b> <i>· " + esc(s.side) + "</i>";
     } else h = esc(s.s0);
     if (hintEl.getAttribute("data-h") !== h) { hintEl.setAttribute("data-h", h); hintEl.innerHTML = h; }
@@ -193,9 +225,9 @@
 
   function onStart(e) {
     if (g) { end(true); return; }
-    if (!eligible(e)) return;
+    var det = eligible(e); if (!det) return;
     var p = e.touches[0];
-    g = { id: p.identifier, x0: p.clientX, y0: p.clientY, lock: "", stage: 0, hl: -1, armed: false, x1: 0, d: 0, last: 0 };
+    g = { det: det, id: p.identifier, x0: p.clientX, y0: p.clientY, lock: "", stage: 0, hl: -1, armed: false, x1: 0, d: 0, last: 0 };
     doc.addEventListener("touchmove", onMove, { passive: false, capture: true });
     doc.addEventListener("touchend", onEnd, true);
     doc.addEventListener("touchcancel", onCancel, true);
@@ -206,6 +238,8 @@
     if (e.touches.length !== 1) { end(true); return; }
     var p = find(e); if (!p) return;
     var dx = p.clientX - g.x0, dy = p.clientY - g.y0;
+    // the finger went up first (a scroll that may already have moved the content): whatever it does next, this touch is not a pull
+    if (dy < -UP) { if (g.lock === "pull") { end(true); } else { detach(); g = null; } return; }
     if (!g.lock) {
       g.lock = lockOf(dx, dy);
       if (!g.lock) return;
@@ -213,7 +247,8 @@
       try { build(); } catch (er) { detach(); g = null; return; }
     }
     // something scrolled the page under the finger: not a pull any more
-    if (!atTop(e.target) || overlayOpen()) { end(true); return; }
+    var L = detailLayer();
+    if (!!(L && L.kind) !== !!g.det.kind || (L && L.el !== g.det.el) || !atTop(e.target, L) || overlayOpen(L)) { end(true); return; }
     if (e.cancelable) e.preventDefault();
     g.d = pulled(dy); g.last = p.clientX;
     update(g.d, p.clientX);
@@ -228,7 +263,7 @@
     if (!s) return;
     if (!panel) return;
     if (cancel) { dismiss(false); return; }
-    var hlId = s.hl >= 0 && s.its[s.hl] ? s.its[s.hl].id : "", act = releaseAction(s.stage, hlId, activeId());
+    var hlId = s.hl >= 0 && s.its[s.hl] ? s.its[s.hl].id : "", act = releaseAction(s.stage, hlId, activeId(), !!(s.det && s.det.kind));
     if (act.type === "refresh") {
       panel.setAttribute("data-stage", "2");
       var pn = panel; panel = null;

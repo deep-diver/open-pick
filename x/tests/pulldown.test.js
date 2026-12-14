@@ -70,8 +70,53 @@ t("DOM part: touch only, one finger, top-of-page and overlay guards, reduced mot
 t("app.css switches the native pull-to-refresh off on touch screens; pulldown.js is loaded by all five pages after nav-switch.js, with a version", () => {
   assert.ok(/@media \(pointer: coarse\) \{ html, body \{ overscroll-behavior-y: contain; \} \}/.test(rd("app.css")));
   for (const [f, pre] of [["index.html", ""], ["built/index.html", "/"], ["papers/index.html", "/"], ["news/index.html", "/"], ["all/index.html", "/"]]) {
-    const h = rd(f), a = h.indexOf(pre + "nav-switch.js?v="), b = h.indexOf(pre + "pulldown.js?v=1");
+    const h = rd(f), a = h.indexOf(pre + "nav-switch.js?v="), b = h.indexOf(pre + "pulldown.js?v=2");
     assert.ok(a > 0 && b > a, f + ": pulldown.js after nav-switch.js"); assert.ok(h.indexOf('id="brandSw"') > 0, f + ": has the switcher");
   }
+});
+// ---- NB-615: the pull-down inside detail views ----
+t("releaseAction in a detail: the chip of the current section leads back to its list, other chips navigate, no pick opens the picker", () => {
+  assert.deepStrictEqual(P.releaseAction(1, "built", "built", true), { type: "go", id: "built" });
+  assert.deepStrictEqual(P.releaseAction(1, "built", "built", false), { type: "none" });
+  assert.deepStrictEqual(P.releaseAction(1, "news", "papers", true), { type: "go", id: "news" });
+  assert.deepStrictEqual(P.releaseAction(1, "", "news", true), { type: "picker" });
+  assert.deepStrictEqual(P.releaseAction(0, "news", "papers", true), { type: "none" });
+  assert.deepStrictEqual(P.releaseAction(2, "", "all", true), { type: "refresh" });
+});
+t("labels: the list-return hint exists in KO and EN with the section slot; UP is below the lock distance", () => {
+  for (const l of ["ko", "en"]) assert.ok(P.T[l].list && P.T[l].list.includes("{x}"), l);
+  assert.ok(P.UP > 0 && P.UP < P.LOCK);
+});
+t("detail layers: Built page, News modal, All modal, Papers sheet are recognised; the detail alone may be open, other overlays still block", () => {
+  const s = rd("pulldown.js");
+  for (const k of ['"nwModal"', '"alMd"', '".pp-ovl.in"', '"is-detail"', 'kind: "news"', 'kind: "all"', 'kind: "papers"', 'kind: "built"']) assert.ok(s.includes(k), k);
+  assert.ok(/own: "detail"/.test(s) && /own: "ovl"/.test(s), "back-stack ids of the details that own an entry (All, Papers)");
+  assert.ok(/B\.top\(\) !== L\.own/.test(s) && /depth > allowed/.test(s), "a sheet on top of the detail's own back entry blocks");
+  assert.ok(/L\.el\.contains\(ds\[i\]\)/.test(s), "only the detail's own aria-modal dialog is ignored");
+  assert.ok(/classList\.contains\("zoomed"\)/.test(s), "a zoomed Papers figure pans itself");
+  assert.ok(/"lb-open"/.test(s) && /OPMake/.test(s), "viewer / Make still block");
+});
+t("detail scrolling: the layer's own scrollers must be at top (the page behind a fixed layer is ignored); Built's page scroll counts; reversal after an upward move ends the touch", () => {
+  const s = rd("pulldown.js");
+  assert.ok(/var stop = L && L\.el \? L\.el : null/.test(s) && /if \(el === stop\) return true/.test(s) && /return !stop/.test(s), "atTop stops at the layer");
+  assert.ok(/if \(!stop\) \{[\s\S]*scrollTop[\s\S]*pageYOffset/.test(s), "page scroll checked when the page itself is the detail");
+  assert.ok(/dy < -UP/.test(s), "upward-first / reversed touch is dropped for good");
+  assert.ok(/g\.det/.test(s) && /L\.el !== g\.det\.el/.test(s), "the layer under the pull must stay the same");
+});
+t("detail pull: stage 2 reloads the current URL (no URL rewrite, so #p= / #n= stays); stage 1 navigates by a link click; nothing registers on the back stack", () => {
+  const s = rd("pulldown.js");
+  assert.ok(/root\.location\.reload\(\)/.test(s) && !/location\.(href|assign|replace)\s*=|pushState|replaceState/.test(s.replace(/\/\*[\s\S]*?\*\//, "")), "no URL / history writes");
+  assert.ok(!/OpenPickBack\.(open|adopt|closed)/.test(s), "the pull never touches the back stack");
+});
+t("the detail layers sit under the pull panel (z-index) and the switcher menu floats above them", () => {
+  const z = (f, re) => Number((rd(f).match(re) || [])[1]);
+  const panel = Number((rd("pulldown.js").match(/\.pd-panel\{[^}]*z-index:(\d+)/) || [])[1]);
+  assert.ok(panel >= 9000);
+  assert.ok(z("news.css", /\.nw-modal, \.nw-search \{[^}]*z-index: (\d+)/) < panel && z("all.css", /\.al-md \{[^}]*z-index: (\d+)/) < panel && z("papers/papers.css", /\.pp-ovl \{[^}]*z-index: (\d+)/) < panel);
+  const menu = z("app.css", /\.bs-menu \{[^}]*z-index: (\d+)/);
+  for (const d of [z("news.css", /\.nw-modal, \.nw-search \{[^}]*z-index: (\d+)/), z("all.css", /\.al-md \{[^}]*z-index: (\d+)/), z("papers/papers.css", /\.pp-ovl \{[^}]*z-index: (\d+)/)]) assert.ok(menu > d);
+});
+t("backstack.top() and the switcher's fallback placement exist", () => {
+  assert.ok(/top: function \(\)/.test(rd("backstack.js")) && /var gone = /.test(rd("nav-switch.js")));
 });
 console.log("pulldown: " + n + " passed");

@@ -62,10 +62,12 @@
   }
   function place() {
     if (!isOpen) return;
-    var r = btn.getBoundingClientRect(), vw = doc.documentElement.clientWidth, w = menu.offsetWidth || 300;
+    var r = btn.getBoundingClientRect(), vw = doc.documentElement.clientWidth, vh = doc.documentElement.clientHeight, w = menu.offsetWidth || 300;
     var left = Math.max(8, Math.min(r.left, vw - w - 8));
-    menu.style.left = Math.round(left) + "px";
-    menu.style.top = Math.round(r.bottom + 8) + "px";
+    // the pill is not on screen (hidden header, scrolled away, e.g. the menu was opened from a detail view by the pull-down): drop the menu at the top instead
+    var gone = !r.width || !r.height || r.bottom < 0 || r.top > vh - 40;
+    menu.style.left = Math.round(gone ? Math.max(8, (vw - w) / 2) : left) + "px";
+    menu.style.top = Math.round(gone ? 72 : r.bottom + 8) + "px";
   }
   function open(focusLast) {
     if (isOpen) return;
