@@ -385,6 +385,7 @@
   const KEY = FEED.stateKey; // per feed, so News marks / filters never mix with Builds
   const THEME_ORDER = FEED.themeOrder || ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
   const SPEEDS = ["5", "10", "15", "20"]; // the shared presets (advance.js); 10 is the default
+  const Back = (typeof window !== "undefined" && window.OpenPickBack) || { open() {}, closed() {}, back() { history.back(); }, after(f) { f(); }, seed() { return false; }, depth() { return 0; } }; // back-button stack (backstack.js): every overlay owns one history entry
   const Adv = window.OpenPickAdvance || null; // this view's own auto-advance pace (advance.js, one stored value per view)
   // "5" saved before this date was the old default, not a choice; those settle on the new 10s default
   const SPEED_CUTOFF = Date.parse("2026-12-09T23:40:00Z");
@@ -867,7 +868,7 @@
     renderStats();
     document.body.classList.add("ready");
     car.curId = pick(pool(), "");
-    if (!WALL) readHash();
+    if (!WALL) { if (Back.seed(/^#p=\d+/)) ui.pushed = true; readHash(); } // a deep link to a detail gets the bare view behind it, so Back returns to the view
     // make.js (따라 만들기, search, browse by tool) reads the app through this
     window.OPApp = { get posts() { return POSTS; }, get by() { return BY; }, get S() { return S; }, get lang() { return LANG; },
       fMatch: (p) => fMatch(p), fActive: () => fActive(), visual, openDetail, rerender: () => render() };
@@ -882,7 +883,7 @@
 
   function bindStatic() {
     bindDock();
-    document.addEventListener("click", (e) => { if (ui.settingsOpen && !e.composedPath().some((n) => n.id === "settings")) { ui.settingsOpen = false; renderSettings(); } });
+    document.addEventListener("click", (e) => { if (ui.settingsOpen && !e.composedPath().some((n) => n.id === "settings")) { ui.settingsOpen = false; Back.closed("settings"); renderSettings(); } });
     window.addEventListener("hashchange", () => { if (WALL) { if (!gated && POSTS.length) WALL.onHash(); return; } readHash(); if (!ui.openId) ui.pushed = false; render(); fadeDetailOut(); });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
@@ -919,7 +920,7 @@
     if (location.hash !== "#p=" + id) { ui.pushed = true; location.hash = "p=" + id; } else { ui.openId = id; render(); }
   }
   function closeDetail() {
-    if (ui.pushed) { ui.pushed = false; history.back(); return; }
+    if (ui.pushed) { ui.pushed = false; Back.back(); return; }
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     ui.openId = "";
     render();
@@ -1880,7 +1881,7 @@
     switch (a) {
       case "zoom": e.stopPropagation(); { const z = el; openLightbox(z.dataset.id, Number(z.dataset.i) || 0); } break;
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
-      case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
+      case "settings": ui.settingsOpen = !ui.settingsOpen; if (ui.settingsOpen) Back.open("settings", () => { ui.settingsOpen = false; renderSettings(); updateChips(); }); else Back.closed("settings"); renderSettings(); updateChips(); break;
       case "reco-toggle": e.stopPropagation(); toggleReco(); break;
       case "speed": if (Adv) Adv.set(el.dataset.v); else { S.speed = el.dataset.v; S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); } break;
       case "prev": case "tap-prev": goPrev(); break;
@@ -2209,7 +2210,7 @@
   }
   function closeLightbox(fromPop) {
     if (!lb.open) return;
-    if (lb.pushed && !fromPop) { lb.pushed = false; history.back(); return; } // let popstate do the closing
+    if (lb.pushed && !fromPop) { lb.pushed = false; Back.back(); return; } // let popstate do the closing
     lb.open = false; lb.pushed = false;
     const el = $("#lb");
     if (el) { el.classList.remove("on"); el.querySelectorAll("video").forEach((v) => v.pause()); }
@@ -2316,6 +2317,7 @@
     const m = ensureShareModal();
     m.hidden = false;
     document.body.classList.add("sm-open");
+    Back.open("share", closeShare);
     requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".sh-btn:not([disabled])"); if (f) f.focus({ preventScroll: true }); });
     resolveShareUrl(id).then((u) => { if (shareUI.token === token) shareUI.url = u; });
     try {
@@ -2330,7 +2332,7 @@
   }
   function closeShare() {
     const m = $("#shareModal"); if (!m || !shareUI.open) return;
-    shareUI.open = false; shareUI.token++;
+    shareUI.open = false; shareUI.token++; Back.closed("share");
     m.classList.remove("on");
     document.body.classList.remove("sm-open");
     setTimeout(() => { if (!shareUI.open) { m.hidden = true; if (shareUI.landscapeUrl) { try { URL.revokeObjectURL(shareUI.landscapeUrl); } catch (e) { /* ignore */ } shareUI.landscapeUrl = ""; } } }, 280);
@@ -2786,6 +2788,7 @@
     m.hidden = false;
     const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0; // a fresh open starts at the top (the card itself is kept between opens)
     document.body.classList.add("sm-open");
+    Back.open("sync", () => closeSyncModal());
     requestAnimationFrame(() => { m.classList.add("on"); const f = m.querySelector(".ml-check, .sm-gh, [data-sy=now], .sm-x"); if (f) f.focus({ preventScroll: true }); });
     // start loading the library right away so the login click is instant
     ensureClient().catch(() => { /* shown when the user tries to sign in */ });
@@ -2793,7 +2796,7 @@
   function closeSyncModal(mailAnswer) {
     const m = $("#syncModal"); if (!m) return;
     if (syncUI.mode === "mail") answerMail(mailAnswer === true);
-    syncUI.open = false; syncUI.msg = ""; syncUI.busy = false;
+    syncUI.open = false; syncUI.msg = ""; syncUI.busy = false; Back.closed("sync");
     m.classList.remove("on");
     document.body.classList.remove("sm-open");
     setTimeout(() => { if (!syncUI.open) m.hidden = true; }, 260);
@@ -2958,7 +2961,7 @@
     if (shareUI.open) closeShare();
     let rerendered = false;
     if (WALL) WALL.beforeGuide();
-    else if (ui.openId) { history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.mode = "carousel"; render(); rerendered = true; }
+    else if (ui.openId) { if (ui.pushed) { ui.pushed = false; Back.back(); } else history.replaceState(null, "", location.pathname + location.search); ui.openId = ""; ui.mode = "carousel"; render(); rerendered = true; }
     else if (ui.mode !== "carousel") { ui.mode = "carousel"; render(); rerendered = true; }
     window.scrollTo(0, 0);
     await Promise.all([guideFonts(), rerendered ? new Promise((r) => setTimeout(r, 700)) : null]);
@@ -2975,6 +2978,7 @@
     document.body.appendChild(gd);
     document.documentElement.classList.add("gd-lock");
     guide.root = gd; guide.step = 0; guide.fresh = true;
+    Back.open("guide", closeGuide);
     gd.addEventListener("click", (e) => {
       if (e.target.closest(".gd-skip")) return closeGuide();
       if (guide.mobile) guideStep(1); else closeGuide();
@@ -2993,7 +2997,7 @@
   }
   function closeGuide() {
     if (!guide.open) return;
-    guide.open = false;
+    guide.open = false; Back.closed("guide");
     const gd = guide.root; guide.root = null;
     document.documentElement.classList.remove("gd-lock");
     if (gd) { gd.classList.remove("on"); setTimeout(() => gd.remove(), 220); }

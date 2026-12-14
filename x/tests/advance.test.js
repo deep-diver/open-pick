@@ -74,7 +74,7 @@ t("control markup: chip + 4 presets (aria-pressed on the current), and the inlin
 });
 t("every auto-advancing page loads advance.js before its view scripts, at v=2", () => {
   for (const [f, before] of [["index.html", "app.js"], ["built/index.html", "app.js"], ["news/index.html", "news.js"], ["papers/index.html", "papers.js"], ["all/index.html", "all.js"]]) {
-    const h = rd(f); assert.ok(/advance\.js\?v=2"/.test(h), f); assert.ok(h.indexOf("advance.js") < h.indexOf(before), f + ": advance.js before " + before);
+    const h = rd(f); assert.ok(/advance\.js\?v=3"/.test(h), f); assert.ok(h.indexOf("advance.js") < h.indexOf(before), f + ": advance.js before " + before);
   }
 });
 t("Home / Built: limit() follows this view's pace; presets include 20; a click sets it; only Home is tied to the cloud-synced speed", () => {

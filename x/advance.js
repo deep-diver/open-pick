@@ -74,7 +74,7 @@
   // ---- the pop-up (chip variant): fixed so no clipped ancestor hides it; opens toward the side with room ----
   function isOpen() { if (open && !(open.pop.isConnected && !open.pop.hidden)) open = null; return !!open; }
   function close() {
-    if (!open) return; var o = open; open = null;
+    if (!open) return; var o = open; open = null; if (root.OpenPickBack) root.OpenPickBack.closed("pace");
     try { o.pop.hidden = true; o.btn.setAttribute("aria-expanded", "false"); o.btn.classList.remove("on"); ["left", "top", "bottom", "right"].forEach(function (k) { o.pop.style.removeProperty(k); }); } catch (e) { /* ignore */ }
   }
   function openFor(btn) {
@@ -86,6 +86,7 @@
     pop.style.left = Math.round(left) + "px";
     if (up) { pop.style.bottom = Math.round(vh - r.top + 8) + "px"; pop.style.top = "auto"; pop.classList.add("up"); }
     else { pop.style.top = Math.round(r.bottom + 8) + "px"; pop.style.bottom = "auto"; pop.classList.remove("up"); }
+    if (root.OpenPickBack) root.OpenPickBack.open("pace", close);
     open = { pop: pop, btn: btn }; // the views poll isOpen() and hold their timers while it is up
   }
   function wire() {

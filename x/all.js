@@ -427,6 +427,7 @@
   // the page
   // ======================================================================
   var doc = root.document, body = doc.body;
+  var Back = root.OpenPickBack || { open: function () {}, adopt: function () {}, closed: function () {}, back: function () { root.history.back(); }, after: function (f) { f(); }, seed: function () { return false; }, depth: function () { return 0; } };
   var Core = root.OpenPickSync || null, SyncUI = root.OpenPickSyncUI || null, Flags = root.Flags || null, Card = root.OpenPickCard || null;
   var NewsCore = root.OpenPickNewsWall || null;
   var LANG_KEY = "openpick-x-lang", UI_KEY = "openpick-all-ui-v1", GUIDE_KEY = "openpick-all-guide", RET_KEY = "openpick-all-return";
@@ -961,7 +962,7 @@
   var fd = { open: false, el: null, t: 0, last: null };
   function openFind() {
     if (fd.open) return;
-    fd.open = true; fd.last = doc.activeElement;
+    fd.open = true; fd.last = doc.activeElement; Back.open("find", function () { closeFind(false); });
     var t = T();
     if (!fd.el) {
       fd.el = doc.createElement("div"); fd.el.className = "al-find"; fd.el.id = "alFind"; fd.el.setAttribute("role", "dialog"); fd.el.setAttribute("aria-modal", "false");
@@ -980,7 +981,7 @@
   function paintFindN() { var n = $("#alFindN"); if (n) n.textContent = st.q ? T().findN(st.list.length) : ""; }
   function closeFind(refocus) {
     if (!fd.open) return;
-    fd.open = false; if (fd.el) { fd.el.classList.remove("on"); fd.el.hidden = true; }
+    fd.open = false; Back.closed("find"); if (fd.el) { fd.el.classList.remove("on"); fd.el.hidden = true; }
     paintDock();
     if (refocus) { var b = $("#allFind"); if (b) b.focus({ preventScroll: true }); }
   }
@@ -1071,7 +1072,7 @@
     if (!md.el) { md.el = doc.createElement("div"); md.el.className = "al-md"; md.el.id = "alMd"; md.el.hidden = true; body.appendChild(md.el); }
     var was = !!st.openKey;
     st.openKey = key;
-    if (!was) md.last = doc.activeElement;
+    if (!was) { md.last = doc.activeElement; if (md.seeded) { md.seeded = false; Back.adopt("detail", function () { closeDetail(); }); } else if (!fromHash) Back.open("detail", function () { closeDetail(); }); } // a click pushes one entry (Back closes just the modal); a hash / seeded open reuses the one it is on
     renderDetail(false);
     md.el.hidden = false; body.classList.add("al-md-open", "sm-open");
     requestAnimationFrame(function () { md.el.classList.add("on"); if (!was) { var f = $(".al-md-top [data-al=close]", md.el); if (f) f.focus({ preventScroll: true }); } });
@@ -1080,7 +1081,7 @@
   }
   function closeDetail() {
     if (!st.openKey || !md.el) return;
-    var key = st.openKey; st.openKey = ""; car.key = ""; car.anchor = key;
+    var key = st.openKey; st.openKey = ""; car.key = ""; car.anchor = key; Back.closed("detail");
     md.el.classList.remove("on"); body.classList.remove("al-md-open", "sm-open");
     setTimeout(function () { if (!st.openKey) { md.el.hidden = true; md.el.innerHTML = ""; } }, 220);
     if (/^#p=/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
@@ -1143,14 +1144,14 @@
     var token = ++sh.token;
     if (sh.url) { try { URL.revokeObjectURL(sh.url); } catch (e) { /* ignore */ } }
     sh.open = true; sh.key = key; sh.blob = null; sh.url = ""; sh.busy = false; sh.msg = ""; sh.kind = ""; sh.copied = false; sh.last = doc.activeElement;
-    paintShare(); sh.el.hidden = false; body.classList.add("sm-open");
+    paintShare(); sh.el.hidden = false; body.classList.add("sm-open"); Back.open("share", closeShare);
     requestAnimationFrame(function () { sh.el.classList.add("on"); var f = $(".sh-btn:not([disabled])", sh.el); if (f) f.focus({ preventScroll: true }); });
     cardBlob(it).then(function (b) { if (sh.token !== token || !sh.open) return; sh.blob = b; sh.url = URL.createObjectURL(b); paintShare(); })
       .catch(function () { if (sh.token === token && it.src !== "papers") { sh.msg = T().shFail; sh.kind = "warn"; paintShare(); } });
   }
   function closeShare() {
     if (!sh.open || !sh.el) return;
-    sh.open = false; sh.token++; sh.el.classList.remove("on");
+    sh.open = false; sh.token++; Back.closed("share"); sh.el.classList.remove("on");
     if (!st.openKey) body.classList.remove("sm-open");
     var el = sh.el; setTimeout(function () { if (!sh.open) el.hidden = true; }, 260);
     if (sh.last && sh.last.focus && doc.contains(sh.last)) { try { sh.last.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -1347,13 +1348,13 @@
     if (hd.open) return;
     hd.open = true; hd.last = doc.activeElement;
     var m = renderSyncModal(); if (!m) return;
-    m.hidden = false; body.classList.add("sm-open");
+    m.hidden = false; body.classList.add("sm-open"); Back.open("sync", closeSync);
     requestAnimationFrame(function () { m.classList.add("on"); var f = $(".sm-gh, [data-sy=now], .sm-x", m); if (f) f.focus({ preventScroll: true }); });
     ensureClient().catch(function () { /* shown on sign-in */ });
   }
   function closeSync() {
     if (!hd.open) return;
-    hd.open = false; hd.msg = ""; hd.busy = false;
+    hd.open = false; hd.msg = ""; hd.busy = false; Back.closed("sync");
     if (hd.el) { hd.el.classList.remove("on"); var el = hd.el; setTimeout(function () { if (!hd.open) el.hidden = true; }, 260); }
     if (!st.openKey) body.classList.remove("sm-open");
     if (hd.last && hd.last.focus && doc.contains(hd.last)) { try { hd.last.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -1458,7 +1459,7 @@
     el.className = "gd"; el.id = "gd"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", G.title); el.lang = LANG;
     el.innerHTML = '<svg class="gd-svg" aria-hidden="true"></svg><div class="gd-layer"></div><div class="gd-bar"><button type="button" class="gd-skip">' + esc(G.done) + '</button><span class="gd-dots" aria-hidden="true"></span><button type="button" class="gd-next gd-done"></button></div>';
     body.appendChild(el); doc.documentElement.classList.add("gd-lock");
-    gd.root = el; gd.step = 0; gd.fresh = true; gd.steps = [];
+    gd.root = el; gd.step = 0; gd.fresh = true; gd.steps = []; Back.open("guide", gdClose);
     el.addEventListener("click", function (e) { if (e.target.closest(".gd-skip")) return gdClose(); if (gd.mobile) gdStep(1); else gdClose(); });
     if (!gd.listening) {
       gd.listening = true;
@@ -1473,7 +1474,7 @@
   }
   function gdClose() {
     if (!gd.open) return;
-    gd.open = false; var el = gd.root; gd.root = null;
+    gd.open = false; Back.closed("guide"); var el = gd.root; gd.root = null;
     doc.documentElement.classList.remove("gd-lock");
     if (el) { el.classList.remove("on"); setTimeout(function () { el.remove(); }, 220); }
     var back = gd.prevFocus && doc.contains(gd.prevFocus) && gd.prevFocus !== body ? gd.prevFocus : $("#guideBtn"); if (back && back.focus) back.focus({ preventScroll: true });
@@ -1566,7 +1567,7 @@
     st.items = normalizeAll(d); st.by = {}; st.items.forEach(function (it) { st.by[it.key] = it; });
     st.pcts = percentiles(st.items); st.now = Date.now(); st.loaded = true; st.M = readAllMarks(store);
     paintHeader(); render();
-    var h = parseHash(location.hash); if (h && st.by[h.key]) openDetail(h.key, true);
+    var h = parseHash(location.hash); if (h && st.by[h.key]) { md.seeded = Back.seed(/^#p=/); openDetail(h.key, true); } // a deep link: the bare view goes behind it, so Back returns to the carousel
     var seen = false; try { seen = store.getItem(GUIDE_KEY) === "1"; } catch (e) { seen = true; }
     if (!seen && !h) setTimeout(function () { if (!st.openKey && !hd.open && !sh.open && !fd.open) gdOpen(); }, 1100);
   }

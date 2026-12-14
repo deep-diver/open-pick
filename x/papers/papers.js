@@ -9,6 +9,7 @@
   else root.OPPapers = api;
 })(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
+  const Back = (typeof window !== "undefined" && window.OpenPickBack) || { open() {}, drop() {}, busy() { return false; }, closed() {}, back() { history.back(); }, after(f) { f(); }, seed() { return false; }, depth() { return 0; } }; // back-button stack (backstack.js)
   const DATA_URL = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/papers.jsonl";
   const DAY = 86400000;
   // the same pure sync core the X explore view uses (browser: /sync-core.js sets root.OpenPickSync; node tests: require)
@@ -912,6 +913,7 @@
   }
   function syncHash() {
     if (!st.rows || st.list) return;
+    if (Back.busy()) { Back.after(syncHash); return; } // an overlay's entry is still being popped: rewrite the URL once it is gone
     const cid = carId();
     if (st.view === "car") {
       const l = cur(); if (!l.length) return;
@@ -1356,6 +1358,7 @@
     const d = dkEl(); dkOpen = !!open && !!d; if (!d) return;
     if (dkOpen) d.style.setProperty("--ps-dh", Math.ceil(d.scrollHeight) + "px");
     d.dataset.open = String(dkOpen);
+    if (dkOpen) Back.open("dock", () => psDockOpen(false)); else Back.closed("dock");
     psDockPaint();
     if (!dkOpen && focusTrig) { const t = document.getElementById("psDTrig"); if (t) t.focus({ preventScroll: true }); }
   }
@@ -1677,7 +1680,7 @@
   function closeShare(focus) {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     if (!shareMenu) return;
-    const m = shareMenu; shareMenu = null;
+    const m = shareMenu; shareMenu = null; Back.closed("share");
     clearTimeout(m.t1); clearTimeout(m.t2);
     m.el.remove();
     document.documentElement.classList.remove("ps-sheet-open");
@@ -1710,7 +1713,7 @@
       '<div class="ps-shacts">' + act("link", "button", "primary", IC.share, s.linkT, s.linkS) + act("x", "a", "", IC_XL, s.xT, s.xS) + act("poster", "button", "wide", IC.img, s.posterT, s.posterS) + "</div></div></div>";
     document.body.appendChild(el);
     const m = { el, id: p.id, lang, t1: 0, t2: 0 };
-    shareMenu = m;
+    shareMenu = m; Back.open("share", () => closeShare(false));
     b.setAttribute("aria-expanded", "true");
     document.documentElement.classList.add("ps-sheet-open");
     const img = el.querySelector(".ps-xcimg img"), frame = el.querySelector(".ps-xcimg");
@@ -1778,7 +1781,7 @@
       return `<li><button type="button" class="ps-sit${i === st.ci ? " on" : ""}" data-i="${i}"${i === st.ci ? ' aria-current="true"' : ""}><span class="ps-sn">${i + 1}</span><span class="ps-stx"><b>${esc(shortTitle(q.title))}</b>${one ? `<em>${esc(one)}</em>` : ""}</span></button></li>`;
     }).join("");
     el.innerHTML = `<div class="ps-sbd"></div><div class="ps-spanel"><div class="ps-sgrab" aria-hidden="true"></div><div class="ps-shd"><b>${esc(s.jumpT)}</b><span>${n}</span><button type="button" class="ps-sx" aria-label="${esc(s.jumpClose)}">${IC.x}</button></div><ol class="ps-slist">${items}</ol></div>`;
-    sheet = { el, from: from || null };
+    sheet = { el, from: from || null }; Back.open("sheet", () => closeSheet());
     el.addEventListener("click", (e) => {
       if (e.target.closest(".ps-sbd, .ps-sx")) { closeSheet(); return; }
       const it = e.target.closest(".ps-sit"); if (!it) return;
@@ -1793,7 +1796,7 @@
   function closeSheet(quiet) {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     if (!sheet) return;
-    const { el, from } = sheet; sheet = null;
+    const { el, from } = sheet; sheet = null; Back.closed("sheet");
     el.remove(); document.documentElement.classList.remove("ps-sheet-open");
     if (!quiet) { const b = from && document.contains(from) ? from : document.getElementById("psCnt"); if (b) b.focus({ preventScroll: true }); }
   }
@@ -1817,10 +1820,10 @@
   }
   // ---------- overlays: evidence pop-out and figure lightbox (attached to <body>, outside the re-rendered view) ----------
   let ovl = null;
-  function closeOverlay(instant) {
+  function closeOverlay(instant, gone) {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     if (!ovl) return;
-    const o = ovl; ovl = null;
+    const o = ovl; ovl = null; if (gone) Back.drop("ovl"); else Back.closed("ovl"); // gone: the hash changed under it, its history entry is already behind us
     document.documentElement.classList.remove("pp-lock");
     const done = () => { o.el.remove(); if (o.back && document.contains(o.back)) o.back.focus({ preventScroll: true }); };
     if (instant || reduced()) return done();
@@ -1840,7 +1843,7 @@
       const r = from.getBoundingClientRect(), pr = panel.getBoundingClientRect();
       panel.style.transformOrigin = `${Math.round(r.left + r.width / 2 - pr.left)}px ${Math.round(r.top + r.height / 2 - pr.top)}px`;
     }
-    ovl = { el, back: from || null };
+    ovl = { el, back: from || null }; Back.open("ovl", () => closeOverlay());
     document.documentElement.classList.add("pp-lock");
     el.addEventListener("click", (e) => {
       if (e.target.closest("[data-close]")) { e.preventDefault(); closeOverlay(); return; }
@@ -2541,7 +2544,7 @@
   function fdOpen(focus) {
     const r = fdEnsure();
     if (fd.open) return;
-    fd.open = true; fd.last = document.activeElement; fd.scroll = 0;
+    fd.open = true; fd.last = document.activeElement; fd.scroll = 0; Back.open("find", () => fdClose());
     r.hidden = false; document.body.classList.add("mk-on");
     fdRender(); fdEntries(); fdWalkHold();
     requestAnimationFrame(() => r.classList.add("in"));
@@ -2549,7 +2552,7 @@
   }
   function fdClose(back) {
     if (!fd.open) return;
-    fd.open = false; clearTimeout(fd.typing);
+    fd.open = false; Back.closed("find"); clearTimeout(fd.typing);
     const r = fd.root; r.classList.remove("in"); r.hidden = true;
     document.body.classList.remove("mk-on");
     fdEntries(); fdWalkHold();
@@ -2613,7 +2616,7 @@
     const id = el.getAttribute("data-fd-go"); if (!id) return;
     fdClose(false);
     // open that paper's poster (the same #car= link a list card uses); a dismissed paper or one outside the topic / filter is shown anyway
-    if (location.hash === "#car=" + encodeURIComponent(id)) { st.carHash = ""; render(); } else location.hash = "car=" + encodeURIComponent(id);
+    Back.after(() => { if (location.hash === "#car=" + encodeURIComponent(id)) { st.carHash = ""; render(); } else location.hash = "car=" + encodeURIComponent(id); }); // after the finder's own history entry is gone
   }
   function fdKeys(e) {
     if (fd.open) {
@@ -2797,7 +2800,7 @@
   function hdrOpen() {
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const o = hd.sync;
-    o.open = true; o.last = document.activeElement;
+    o.open = true; o.last = document.activeElement; Back.open("sync", hdrClose);
     const m = renderSync();
     m.hidden = false;
     const c0 = m.querySelector(".sm-card"); if (c0) c0.scrollTop = 0; // a fresh open starts at the top
@@ -2809,7 +2812,7 @@
     setTimeout(wakeSync, 0); // a dialog opening / closing holds / resumes the walkthrough, and so the wake lock
     const o = hd.sync;
     if (!o.open) return;
-    o.open = false;
+    o.open = false; Back.closed("sync");
     o.msg = ""; o.busy = false;
     const m = document.getElementById("syncModal");
     if (m) { m.classList.remove("on"); setTimeout(() => { if (!o.open) m.hidden = true; }, 260); }
@@ -3009,7 +3012,7 @@
     el.innerHTML = '<svg class="gd-svg" aria-hidden="true"></svg><div class="gd-layer"></div><div class="gd-bar"><button type="button" class="gd-skip">' + esc(G.done) + '</button><span class="gd-dots" aria-hidden="true"></span><button type="button" class="gd-next gd-done"></button></div>';
     document.body.appendChild(el);
     document.documentElement.classList.add("gd-lock");
-    gd.root = el; gd.step = 0; gd.fresh = true;
+    gd.root = el; gd.step = 0; gd.fresh = true; Back.open("guide", gdClose);
     el.addEventListener("click", (e) => {
       if (e.target.closest(".gd-skip")) return gdClose();
       if (gd.mobile) gdStep(1); else gdClose();
@@ -3027,7 +3030,7 @@
   }
   function gdClose() {
     if (!gd.open) return;
-    gd.open = false;
+    gd.open = false; Back.closed("guide");
     const el = gd.root; gd.root = null;
     document.documentElement.classList.remove("gd-lock");
     if (el) { el.classList.remove("on"); setTimeout(() => el.remove(), 220); }
@@ -3199,7 +3202,7 @@
       if (e.target.closest("#dkStage") && performance.now() - car.swipedAt < 400) { e.preventDefault(); e.stopPropagation(); }
     }, true);
     // Back from a poster opened out of the list (list card -> #car=<id>) returns to the list entry, whose URL has no hash: show the list again
-    root.addEventListener("hashchange", () => { closeOverlay(true); legacyPaperHash(); if (!(location.hash || "").slice(1) && st.view === "car" && document.querySelector(".ps-poster")) st.view = "list"; render(); });
+    root.addEventListener("hashchange", () => { closeOverlay(true, true); legacyPaperHash(); if (!(location.hash || "").slice(1) && st.view === "car" && document.querySelector(".ps-poster")) st.view = "list"; render(); });
     document.getElementById("langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", (e) => {
       if (fd.open) return; // the finder owns the keyboard (Esc / Tab in fdKeys); the poster behind never moves
@@ -3267,6 +3270,7 @@
     hdrWire();
     initNextUpd();
     const codeBack = authReturn(); // before the first render: it puts the #hash back
+    Back.seed(/^#(car|paper)=/); // a shared poster link gets the bare list behind it, so Back returns to the list
     render();
     verify(codeBack);
   }

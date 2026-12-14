@@ -198,6 +198,7 @@
   // ---- auto-advance + one-tap triage (NB-598) ----
   var DUR_SOLO = 8000, DUR_MULTI = 12000;
   // the shared pace (advance.js) scales both: 8 s / 12 s at its 10 s default
+  var Back = (typeof window !== "undefined" && window.OpenPickBack) || { open: function () {}, closed: function () {}, back: function () { history.back(); }, after: function (f) { f(); }, seed: function () { return false; }, depth: function () { return 0; } };
   function advOf() { return typeof window !== "undefined" && window.OpenPickAdvance ? window.OpenPickAdvance : null; }
   function slideDuration(n) { var A = advOf(); return Math.round((n <= 1 ? DUR_SOLO : DUR_MULTI) * (A ? A.scale() : 1)); }
   // why the auto-advance timer is not running ("" = running); one slide never auto-advances
@@ -601,7 +602,7 @@
   }
   function openPop() {
     if (dk.pop) return;
-    dk.pop = true;
+    dk.pop = true; Back.open("pop", function () { closePop(); });
     var el = document.createElement("div");
     el.id = "nwPop"; el.className = "nw-pop"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", T().fltTitle);
     document.body.appendChild(el);
@@ -613,7 +614,7 @@
   }
   function closePop(refocus) {
     if (!dk.pop) return;
-    dk.pop = false;
+    dk.pop = false; Back.closed("pop");
     var el = $("#nwPop"); if (el) el.remove();
     var fb = $("#nwDockFlt"); if (fb) { fb.setAttribute("aria-expanded", "false"); if (refocus) fb.focus({ preventScroll: true }); }
   }
@@ -913,7 +914,7 @@
     if (el) { el.classList.remove("on"); el.querySelectorAll("video").forEach(function (v) { try { v.pause(); } catch (e) { /* ignore */ } }); setTimeout(function () { el.remove(); }, 200); }
     document.documentElement.classList.remove("nw-lock");
     if (!fromHash && /^#[np]=/.test(location.hash)) {
-      if (st.pushed) { st.pushed = false; history.back(); }
+      if (st.pushed) { st.pushed = false; Back.back(); }
       else history.replaceState(null, "", location.pathname + location.search);
     }
     var back = st.lastFocus; st.lastFocus = null;
@@ -971,7 +972,7 @@
     if (sr.open || (api.blocked && api.blocked())) return;
     if (st.openId) closeDetail();
     closePop();
-    sr.open = true; sr.sel = 0;
+    sr.open = true; sr.sel = 0; Back.open("search", function () { closeSearch(true); });
     var ffb = $("#nwFind"); if (ffb) ffb.setAttribute("aria-expanded", "true");
     var el = document.createElement("div");
     el.id = "nwSearch"; el.className = "nw-search"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", T().find);
@@ -983,12 +984,12 @@
     inp.addEventListener("input", function () { sr.q = inp.value; sr.sel = 0; paintRes(); });
     el.addEventListener("click", function (e) {
       if (e.target.closest("[data-nw-sclose]")) return closeSearch();
-      var r = e.target.closest("[data-nw-hit]"); if (r) { var id = r.getAttribute("data-nw-hit"); closeSearch(); openDetail(id); }
+      var r = e.target.closest("[data-nw-hit]"); if (r) { var id = r.getAttribute("data-nw-hit"); closeSearch(); Back.after(function () { openDetail(id); }); }
     });
     paintRes();
   }
   function closeSearch() {
-    var el = $("#nwSearch"); sr.open = false;
+    var el = $("#nwSearch"); sr.open = false; Back.closed("search");
     if (el) { el.classList.remove("on"); setTimeout(function () { el.remove(); }, 180); }
     if (!st.openId) document.documentElement.classList.remove("nw-lock");
     var fb = $("#nwFind"); if (fb) { fb.setAttribute("aria-expanded", "false"); fb.focus({ preventScroll: true }); }
@@ -1143,6 +1144,7 @@
     loadUi();
     if (advOf()) advOf().on(function () { au.elapsed = 0; paintPlay(); paintProg(); }); // a new pace restarts the running slide's timer
     var id = readHash(); if (id) st.openId = id;
+    if (id && Back.seed(/^#n=/)) st.pushed = true; // a deep link: the bare view goes behind it, so Back returns to the wall
     var view = $("#view");
     view.addEventListener("click", onViewClick);
     var canHover = true; try { canHover = !matchMedia("(pointer: coarse)").matches; } catch (e) { /* ignore */ }
