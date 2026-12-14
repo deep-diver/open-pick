@@ -62,7 +62,7 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app.css\?v=63/.test(home) && /flags.js\?v=10/.test(home) && /app.js\?v=72/.test(home) && /app.css\?v=63/.test(html));
+  assert.ok(/app.css\?v=64/.test(home) && /flags.js\?v=10/.test(home) && /app.js\?v=72/.test(home) && /app.css\?v=64/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -429,7 +429,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=44/.test(html) && /papers\.js\?v=47/.test(html) && /app\.css\?v=63/.test(html));
+  assert.ok(/papers\.css\?v=44/.test(html) && /papers\.js\?v=47/.test(html) && /app\.css\?v=64/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -600,7 +600,7 @@ t("header: the utility buttons sit in .top-right (coffee, sync, ?, KO/EN) with t
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=63/.test(html) && /papers\.css\?v=44/.test(html) && /papers.js\?v=47/.test(html));
+  assert.ok(/\/app.css\?v=64/.test(html) && /papers\.css\?v=44/.test(html) && /papers.js\?v=47/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && !css.includes(".ppsm-stats"), "narrow phones keep the header on one line; the old papers-only Sync stats block is gone (the dialog is the shared one)");

@@ -28,6 +28,8 @@
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); color-scheme: dark; -webkit-text-size-adjust: 100%; }
+/* NB-614: the two-stage pull-down (pulldown.js) is the only pull gesture on touch screens: no native pull-to-refresh or overscroll glow */
+@media (pointer: coarse) { html, body { overscroll-behavior-y: contain; } }
 body {
   margin: 0; min-height: 100svh; background: var(--bg); color: var(--ink);
   font-family: var(--f-sans); font-size: 18px; line-height: 1.6; letter-spacing: -0.01em;
