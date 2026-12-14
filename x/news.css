@@ -354,7 +354,6 @@ html.nw-lock, html.nw-lock body { overflow: hidden; }
    NB-597: nothing stacked on top. The header is one row; filters, topic / sort and search live in a floating dock
    (#nwDock: left rail beside the slides on desktop >= 1180px with a mouse, bottom-centre pill dock on Fold / phones / touch).
    ====================================================================== */
-body.nw-page .hero-main { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 body.nw-page .hero > .nu-row { display: none; }
 body.nw-page main { padding-top: 12px; }
 body.nw-page.nw-rail { padding-left: var(--nw-rail-pad, 0px); }

@@ -664,7 +664,7 @@
     recompute();
     var t = T();
     if (!st.loaded) { view.innerHTML = '<div class="al-wrap"><p class="al-load">' + esc(t.loading) + "</p></div>"; return; }
-    view.innerHTML = '<div class="al-wrap"><h1 class="sr-only">' + esc(t.h1) + '</h1>' +
+    view.innerHTML = '<div class="al-wrap">' +
       (st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
@@ -1396,7 +1396,7 @@
     pill.style.width = orr.width + "px"; pill.style.transform = "translateX(" + (orr.left - br.left - bar.clientLeft) + "px)";
   }
   function applyLang() {
-    var vt = doc.getElementById("viewTag"); if (vt) vt.textContent = LANG === "en" ? "Built, Papers and News, mixed in one carousel" : "Built·Papers·News를 한 캐러셀에 모아 넘겨 봐";
+    var hh = doc.getElementById("heroH1"); if (hh) hh.innerHTML = LANG === "en" ? 'Built, Papers and News, <span class="grad">in one carousel</span>' : 'Built·Papers·News를 <span class="grad">한 캐러셀에</span>';
     doc.documentElement.lang = LANG; body.dataset.lang = LANG; doc.title = T().docTitle;
     $$("#langToggle button[data-lang]").forEach(function (b) { var on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     requestAnimationFrame(moveLangPill);

@@ -214,7 +214,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=11/.test(html) && /news\.js\?v=11/.test(html));
+  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=11/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -226,7 +226,7 @@ t("NB-597: every tile with media shows its picture (no size / tier gate), no top
   assert.ok(!/function controlsHTML|id="nwBar"|nwCtl|function paintFind|nw-findpill/.test(js), "no control strip / search row above the tiles");
   for (const k of ['id = "nwDock"', 'id="nwDockMarks"', 'id="nwDockFlt"', 'id="nwFind"', 'id = "nwPop"', "data-nw-dmark", "data-nw-ptheme", "data-nw-psort", "data-nw-pclose"]) assert.ok(js.includes(k), k);
   assert.ok(js.includes('"(min-width: 1180px) and (not (any-pointer: coarse))"') && fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").includes('"(min-width: 1180px) and (not (any-pointer: coarse))"'), "same rail breakpoint as / (app.js)");
-  assert.ok(/body\.nw-page \.hero-main \{ position: absolute !important;[^}]*clip-path: inset\(50%\)/.test(css), "hero title + stats kept for screen readers only");
+  assert.ok(!/body\.nw-page \.hero-main \{ position: absolute/.test(css), "NB-608: the gradient hero is visible on News like on Built (no more screen-reader-only hero)");
   assert.ok(/body\.nw-page \.hero > \.nu-row \{ display: none; \}/.test(css), "no countdown / search row under the header");
   assert.ok(/@media \(max-width: 899px\) \{[^}]*\}\s*\.nw-dots \{ display: none !important; \}/.test(css) || /\.nw-dots \{ display: none !important; \}/.test(css), "one slim slide bar: no second row of slide pills on narrow screens");
   assert.ok(/@media \(min-width: 1180px\) and \(not \(any-pointer: coarse\)\) \{\s*\.nw-dock \{ left: var\(--nw-rail-left/.test(css), "desktop rail");
@@ -239,7 +239,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=11/.test(html) && /news\.js\?v=11/.test(html));
+  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=11/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {

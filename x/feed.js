@@ -31,7 +31,7 @@
         ko: {
           docTitle: "open-pick News · 반응 터진 AI 소식",
           docDesc: "AI 연구소·기업의 공식 발표와 AI 연구자·공인의 의견 중 X에서 반응이 큰 글을 반응 비례 히트맵으로 6시간마다 모아 보는 프리뷰 페이지.",
-          heroH1: '공식 발표와 AI 공인의 말, <span class="grad">반응 크기대로</span> 한 벽에',
+          heroH1: '공식 발표와 <span class="grad">AI 연구자들의 의견만</span>',
           about1: "AI 연구소·기업의 공식 발표(모델·제품, 연구·벤치마크, 업계 동향)와 잘 알려진 AI 연구자·공인의 의견·논쟁만 모았어. 개인이 만든 툴·스킬·데모는 Built로 가. 타일 크기는 반응(좋아요 + 북마크×2)에 비례하고, 6시간마다 채워져. 한 줄 요약은 AI가 썼어.",
           about2: "'안 본 것'은 관심·저장·숨김을 아직 하나도 안 누른 글이야. News 표시는 Built 표시와 따로 이 브라우저(localStorage)에 저장되고, 프리뷰 동안은 기기 간 동기화 없이 이 기기에만 남아. 데이터는 <a href=\"https://huggingface.co/datasets/chansung/open-pick-media/tree/main/news\" target=\"_blank\" rel=\"noopener\">Hugging Face 데이터셋 news</a>에서 바로 불러와.",
           stats: ["소식", "좋아요 합계", "북마크 합계", "출처 계정"],
@@ -60,7 +60,7 @@
         en: {
           docTitle: "open-pick News · AI news people are talking about",
           docDesc: "A preview page with official AI lab and company announcements and takes from well-known AI people on X, laid out as a traction heatmap and refreshed every 6 hours.",
-          heroH1: 'Official AI news and takes, <span class="grad">sized by traction</span>',
+          heroH1: 'Official AI announcements <span class="grad">and researchers\' takes</span>',
           about1: "Only official announcements from AI labs and companies (launches, research and benchmarks, industry news) and takes and debates from well-known AI researchers and public figures. Things people built themselves live in Built. Each tile's size follows its traction (likes + 2× bookmarks); refreshed every 6 hours. Short summaries are written by AI.",
           about2: "\"Unseen\" means posts you haven't liked, saved or hidden yet. News marks are kept in this browser (localStorage), separately from Built, and stay on this device while News is a preview. The data comes straight from the <a href=\"https://huggingface.co/datasets/chansung/open-pick-media/tree/main/news\" target=\"_blank\" rel=\"noopener\">Hugging Face dataset (news)</a>.",
           stats: ["Stories", "Total likes", "Total bookmarks", "Source accounts"],

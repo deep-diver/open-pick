@@ -107,7 +107,8 @@ body.mode-carousel .hstat span { font-size: 12.5px; }
 body.mode-carousel .eyebrow, body.mode-carousel .desc { display: none; }
 body.is-detail .hero-main { display: none; }
 body.is-detail .hero { padding-bottom: 6px; }
-@media (max-height: 860px) and (min-width: 601px) { body.mode-carousel .hero-main { display: none; } body.mode-carousel .hero-top { margin-bottom: 14px; } }
+/* NB-608: the gradient hero stays on short screens too, as a compact one-or-two-line version without the stat tiles */
+@media (max-height: 860px) and (min-width: 601px) { body.mode-carousel .hero-main { padding: 2px 0 14px; } body.mode-carousel .hero h1 { font-size: clamp(26px, 2.7vw, 36px); line-height: 1.06; } body.mode-carousel .stats { display: none; } body.mode-carousel .hero-top { margin-bottom: 8px; } }
 
 /* ---------- layout ---------- */
 main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; position: relative; z-index: 1; }
@@ -493,8 +494,10 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 16px var(--pad) 80px; po
   .hstat b { font-size: 20px; }
   .hstat span { font-size: 11.5px; line-height: 1.3; display: block; }
   .desc { margin-top: 12px; }
-  body.mode-carousel .hero-main { display: none; }
-  body.mode-carousel .hero-top { margin-bottom: 10px; }
+  body.mode-carousel .hero-main { padding: 0 0 12px; gap: 0; }
+  body.mode-carousel .hero h1 { font-size: 26px; line-height: 1.08; letter-spacing: -0.04em; }
+  body.mode-carousel .stats { display: none; }
+  body.mode-carousel .hero-top { margin-bottom: 8px; }
   main { padding: 10px 12px 60px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; gap: 6px; scrollbar-width: none; margin-right: -12px; padding-right: 12px; }
   .chips::-webkit-scrollbar { display: none; }
@@ -1437,6 +1440,17 @@ body.feed-gated #view { min-height: auto; padding-bottom: 48px; }
 @media (prefers-reduced-motion: reduce) { .adv-pop { animation: none; } .adv-chip { transition: none; } }
 
 /* NB-608: one-line view tagline under the header on Papers, News and All, in the spirit of Built's hero line (Built and Home keep their hero) */
-.view-tag { margin: 14px 0 2px; font-family: var(--f-disp); font-weight: 800; font-size: clamp(19px, 2vw, 27px); line-height: 1.3; letter-spacing: -0.03em; word-break: keep-all; text-wrap: balance; color: var(--ink); }
-body.is-detail .view-tag { display: none; }
-@media (max-width: 600px) { .view-tag { margin: 10px 0 0; font-size: 16.5px; line-height: 1.35; } }
+
+/* NB-608b: every view opens with the same gradient hero as Built. Papers and All use the slim, single-column version;
+   Built, Home and News use theirs in carousel mode, compacted on phones and short screens (rules above).
+   hero-2l: the grad span is its own second line */
+.hero-slim { display: block; padding: 6px 0 16px; }
+.hero-slim h1 { font-size: clamp(30px, 3.1vw, 46px); line-height: 1.06; }
+.hero-2l .grad { display: block; width: fit-content; max-width: 100%; }
+body.is-detail .hero-slim { display: none; }
+@media (max-height: 860px) and (min-width: 601px) { .hero-slim { padding: 2px 0 12px; } .hero-slim h1 { font-size: clamp(26px, 2.7vw, 36px); } }
+@media (max-width: 600px) { .hero-slim { padding: 2px 0 12px; } .hero-slim h1 { font-size: 26px; line-height: 1.08; letter-spacing: -0.04em; } }
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
+  body.mode-carousel .hero-main, .hero-slim { padding: 0 0 6px; }
+  body.mode-carousel .hero h1, .hero-slim h1 { font-size: clamp(18px, 3vw, 22px); }
+}

@@ -24,9 +24,9 @@ t("every page carries the brand section switcher with the right active section",
   }
 });
 t("every page loads the shared script and the bumped assets", () => {
-  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=6/.test(h) && /app\.css\?v=61/.test(h), file); assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=6[\s\S]*app\.js\?v=69/.test(rd("index.html")), "home: before app.js");
-  assert.ok(/papers\.css\?v=44/.test(rd("papers/index.html")) && /papers\.js\?v=45/.test(rd("papers/index.html")));
+  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=6/.test(h) && /app\.css\?v=62/.test(h), file); assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6/.test(h), file + " flags.js first"); }
+  assert.ok(/nav-switch\.js\?v=6[\s\S]*app\.js\?v=70/.test(rd("index.html")), "home: before app.js");
+  assert.ok(/papers\.css\?v=44/.test(rd("papers/index.html")) && /papers\.js\?v=46/.test(rd("papers/index.html")));
 });
 t("preview OFF: the switcher lists exactly Built and Papers on every page, in both languages — never News or All", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) for (const lang of ["ko", "en"]) for (const f of [off, undefined, (n) => n !== "newsFeed" && n !== "unifiedFeed"]) {
