@@ -558,11 +558,15 @@
     return rotate(out);
   }
   function slideDur(sl) {
-    if (!sl) return AUTO_MS;
-    if (sl.kind === "papers") return PAPER_STEP * PAPER_PHASES;
-    if (sl.kind === "news") { var W = NW(); return W && W.slideDuration ? W.slideDuration(sl.items.length) : AUTO_MS; }
-    return AUTO_MS;
+    if (!sl) return advMs();
+    if (sl.kind === "papers") return paperStep() * PAPER_PHASES;
+    if (sl.kind === "news") { var W = NW(); return W && W.slideDuration ? W.slideDuration(sl.items.length) : advMs(); }
+    return advMs();
   }
+  // the shared pace (advance.js): a slide lasts that long; a news wall and the paper's five-section walk scale from their 10 s defaults
+  function ADV() { return typeof window !== "undefined" && window.OpenPickAdvance ? window.OpenPickAdvance : null; }
+  function advMs() { var A = ADV(); return A ? A.ms() : AUTO_MS; }
+  function paperStep() { var A = ADV(); return Math.round(PAPER_STEP * (A ? A.scale() : 1)); }
   function paperSlideHTML(sl, N) {
     var it = sl.items[0], t = T(), steps = N.poster.steps(LANG);
     return '<div class="al-slide s-papers" data-key="' + esc(sl.key) + '" aria-roledescription="slide"><section class="ps-car al-pcar">' +
@@ -650,7 +654,7 @@
       '<div class="al-cbar">' +
       '<button type="button" class="al-cnav" data-al="cprev" aria-label="' + esc(t.prev) + '">' + IC.prev + "</button>" +
       '<span class="al-where" id="alWhere"></span>' +
-      '<button type="button" class="al-auto" id="alAuto" data-al="auto"><svg class="al-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5" pathLength="100"/></svg><span class="al-auto-ic"></span><span class="al-auto-t"></span></button>' +
+      '<button type="button" class="al-auto" id="alAuto" data-al="auto"><svg class="al-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5" pathLength="100"/></svg><span class="al-auto-ic"></span><span class="al-auto-t"></span></button>' + (ADV() ? ADV().html({ lang: LANG, cls: "al-adv" }) : "") +
       '<span class="al-count" id="alCount" aria-live="polite"></span>' +
       '<span class="al-prog" aria-hidden="true"><i id="alProg"></i></span>' +
       '<button type="button" class="al-cnav" data-al="cnext" aria-label="' + esc(t.next) + '">' + IC.next + "</button></div></section>";
@@ -678,7 +682,7 @@
     if (el && !reduced() && el.animate) el.animate([{ opacity: 0, transform: "translateX(" + (d > 0 ? 18 : -18) + "px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
     if (user && car.focus) { var nb = $(d > 0 ? ".al-next" : ".al-prev"); if (nb && doc.activeElement !== nb) nb.focus({ preventScroll: true }); }
   }
-  function carBlocked() { return car.paused || car.hover || car.focus || !!st.openKey || sh.open || fd.open || gd.open || hd.open || doc.hidden || st.gate !== "open" || st.slides.length < 2; }
+  function carBlocked() { return car.paused || !!(ADV() && ADV().isOpen()) || car.hover || car.focus || !!st.openKey || sh.open || fd.open || gd.open || hd.open || doc.hidden || st.gate !== "open" || st.slides.length < 2; }
   var PAUSE_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
   function paintCar() {
     wakeSync();
@@ -712,14 +716,22 @@
     if (!carBlocked()) {
       car.left -= Math.min(dt, 1000);
       if (car.left <= 0) carStep(1, false);
-      else { var sl = st.slides[car.idx]; if (sl && sl.kind === "papers") { var ph = Math.min(PAPER_PHASES - 1, Math.floor((car.dur - car.left) / PAPER_STEP)); if (ph !== car.ps) psFocus(ph); } }
+      else { var sl = st.slides[car.idx]; if (sl && sl.kind === "papers") { var ph = Math.min(PAPER_PHASES - 1, Math.floor((car.dur - car.left) / paperStep())); if (ph !== car.ps) psFocus(ph); } }
     }
+    paintCar();
+  }
+  // a new pace restarts the current slide's timer (a paper goes back to its first section)
+  function advChanged() {
+    var sl = st.slides[car.idx]; if (!sl) return;
+    car.dur = slideDur(sl); car.left = car.dur;
+    if (sl.kind === "papers" && car.ps) psFocus(0);
     paintCar();
   }
   function setPaused(v) { car.paused = !!v; if (!v && car.left < 1500) car.left = 1500; paintCar(); }
   function bindCar() {
     var stage = $("#alStage"), wrap = $("#alCar"); if (!stage || !wrap) return;
     if (!car.timer) car.timer = setInterval(carTick, 200);
+    if (!bindCar.adv && ADV()) { bindCar.adv = true; ADV().on(advChanged); }
     stage.addEventListener("mouseenter", function () { car.hover = true; paintCar(); });
     stage.addEventListener("mouseleave", function () { car.hover = false; paintCar(); });
     wrap.addEventListener("focusin", function (e) { var fv = false; try { fv = e.target.matches(":focus-visible"); } catch (x) { fv = false; } car.focus = fv && e.target.id !== "alAuto"; paintCar(); });
@@ -755,7 +767,7 @@
     }
     if (sl.kind === "papers") {
       var sec = tg.closest(".ps-sec[data-ps-sec]");
-      if (sec && !tg.closest("a, button, [data-pp]")) { var n = +sec.dataset.psSec || 0; if (n !== car.ps) { psFocus(n); car.left = (PAPER_PHASES - n) * PAPER_STEP; paintCar(); } }
+      if (sec && !tg.closest("a, button, [data-pp]")) { var n = +sec.dataset.psSec || 0; if (n !== car.ps) { psFocus(n); car.left = (PAPER_PHASES - n) * paperStep(); paintCar(); } }
       return;
     }
     if (sl.kind !== "news") return;
@@ -1184,7 +1196,7 @@
     else if (k === "cprev") carStep(-1, true);
     else if (k === "cnext") carStep(1, true);
     else if (k === "auto") setPaused(!car.paused);
-    else if (k === "psec") { var ps = +b.dataset.s || 0; psFocus(ps); car.left = (PAPER_PHASES - ps) * PAPER_STEP; paintCar(); }
+    else if (k === "psec") { var ps = +b.dataset.s || 0; psFocus(ps); car.left = (PAPER_PHASES - ps) * paperStep(); paintCar(); }
   });
   var typing = function (el) { return !!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)); };
   doc.addEventListener("keydown", function (e) {

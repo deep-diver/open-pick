@@ -1414,3 +1414,24 @@ body.feed-gated #view { min-height: auto; padding-bottom: 48px; }
 .feed-gate .fg-on { border: 0; background: linear-gradient(120deg, #ffd9a8, #ffbd4a); color: #1d1206; }
 .feed-gate .fg-back { border: 1px solid var(--line2); color: var(--ink); background: rgba(255, 255, 255, .04); }
 @media (max-width: 600px) { .feed-gate { margin-top: 12px; padding: 26px 20px 22px; } .feed-gate .fg-acts > * { flex: 1 1 100%; } }
+
+/* shared auto-advance pace control (advance.js): a pill that opens a few presets, or the presets inline (row) inside a menu */
+.adv { position: relative; display: inline-flex; flex: none; }
+.adv[hidden] { display: none; }
+.adv-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 12px 0 10px; border-radius: 999px; cursor: pointer; font: 700 13.5px/1 var(--f-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; color: var(--ink); background: rgba(255, 255, 255, .05); border: 1px solid var(--line2); -webkit-tap-highlight-color: transparent; transition: background .2s, transform .25s var(--spring, ease); }
+.adv-chip:hover, .adv-chip.on { background: rgba(255, 255, 255, .13); }
+.adv-chip:active { transform: scale(.95); }
+.adv-chip:focus-visible, .adv-p:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.adv-ic { width: 15px; height: 15px; flex: none; }
+.adv-pop { position: fixed; z-index: 90; width: min(268px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: rgba(18, 18, 30, .97); border: 1px solid var(--line2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .75); animation: rise .22s var(--out, ease) both; }
+.adv-pop[hidden] { display: none; }
+.adv-l { font-size: 13px; font-weight: 700; color: var(--ink2); }
+.adv-h { font-size: 12px; line-height: 1.35; color: var(--ink3); }
+.adv-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; border-radius: 13px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); }
+.adv-p { height: 40px; min-width: 0; padding: 0 2px; border: 0; border-radius: 10px; cursor: pointer; background: transparent; color: var(--ink2); font: 700 14px/1 var(--f-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; transition: background .2s, color .2s; }
+.adv-p:hover { color: var(--ink); background: rgba(255, 255, 255, .08); }
+.adv-p.on { background: #fff; color: #0b0b12; }
+.adv-row { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 2px 4px 4px; }
+.adv-row .adv-l { padding-left: 6px; }
+.adv-row .adv-p { height: 32px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .adv-pop { animation: none; } .adv-chip { transition: none; } }

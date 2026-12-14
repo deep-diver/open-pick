@@ -197,7 +197,9 @@
 
   // ---- auto-advance + one-tap triage (NB-598) ----
   var DUR_SOLO = 8000, DUR_MULTI = 12000;
-  function slideDuration(n) { return n <= 1 ? DUR_SOLO : DUR_MULTI; }
+  // the shared pace (advance.js) scales both: 8 s / 12 s at its 10 s default
+  function advOf() { return typeof window !== "undefined" && window.OpenPickAdvance ? window.OpenPickAdvance : null; }
+  function slideDuration(n) { var A = advOf(); return Math.round((n <= 1 ? DUR_SOLO : DUR_MULTI) * (A ? A.scale() : 1)); }
   // why the auto-advance timer is not running ("" = running); one slide never auto-advances
   function autoPauseReason(f) {
     f = f || {};
@@ -676,7 +678,7 @@
     return '<section class="nw-car" id="nwCar" aria-roledescription="carousel" aria-label="News">' +
       '<div class="nw-nav" id="nwNav"><div class="nw-nh"><span class="nw-badge" id="nwBadge"></span><span class="nw-cnt2" id="nwCnt2" aria-live="polite"></span></div>' +
       '<div class="nw-dots" id="nwDots" role="group" aria-label="' + esc(t.slides) + '">' + dots + "</div>" +
-      '<div class="nw-arrows"><button type="button" class="nw-play" id="nwPlay" data-nw-play></button><button type="button" class="nw-ib" data-nw-arrow="-1" aria-label="' + esc(t.prevSlide) + '">' + IC.prev + '</button><button type="button" class="nw-ib" data-nw-arrow="1" aria-label="' + esc(t.nextSlide) + '">' + IC.next + "</button></div></div>" +
+      '<div class="nw-arrows">' + (advOf() ? advOf().html({ lang: LANG() }) : "") + '<button type="button" class="nw-play" id="nwPlay" data-nw-play></button><button type="button" class="nw-ib" data-nw-arrow="-1" aria-label="' + esc(t.prevSlide) + '">' + IC.prev + '</button><button type="button" class="nw-ib" data-nw-arrow="1" aria-label="' + esc(t.nextSlide) + '">' + IC.next + "</button></div></div>" +
       '<div class="nw-stage" id="nwStage"><div class="nw-prog" id="nwProg" aria-hidden="true"><i></i></div><div class="nw-track" id="nwTrack">' + slides + "</div></div></section>";
   }
   // NB-599: an empty bucket / topic shows Built's filter empty-state card (same markup + classes as .flt-empty on /: .es-ico check circle, heading, hint, "back to default" pill)
@@ -780,18 +782,19 @@
     var b = $("#nwPlay"); if (!b) return;
     var t = T(), one = st.slides.length <= 1;
     b.hidden = one;
+    var ad = $("#nwNav .adv"); if (ad) ad.hidden = one;
     b.classList.toggle("paused", au.user);
     b.setAttribute("aria-pressed", String(!au.user));
     var tip = au.user ? t.autoPlay : t.autoPause;
     b.title = tip; b.setAttribute("aria-label", tip);
-    b.innerHTML = (au.user ? IC.play : IC.pause) + "<span>" + esc(au.user ? t.paused : t.secs(curDur() / 1000)) + "</span>";
+    b.innerHTML = (au.user ? IC.play : IC.pause) + (au.user ? "<span>" + esc(t.paused) + "</span>" : "");
   }
   function toggleAuto() {
     if (st.slides.length <= 1) return;
     au.user = !au.user; au.pref = au.user; saveUi();
     paintPlay(); paintProg();
   }
-  function autoFlags() { return { slides: st.slides.length, user: au.user, hover: au.hover, modal: !!st.openId, search: sr.open, blocked: !!(api && api.blocked && api.blocked()), hidden: document.hidden }; }
+  function autoFlags() { return { slides: st.slides.length, user: au.user, hover: au.hover, modal: !!st.openId, search: sr.open, blocked: !!(api && api.blocked && api.blocked()) || !!(advOf() && advOf().isOpen()), hidden: document.hidden }; }
   function autoLoop(ts) {
     au.raf = requestAnimationFrame(autoLoop);
     var dt = au.last ? ts - au.last : 0; au.last = ts;
@@ -1138,6 +1141,7 @@
     if (mounted) return;
     mounted = true;
     loadUi();
+    if (advOf()) advOf().on(function () { au.elapsed = 0; paintPlay(); paintProg(); }); // a new pace restarts the running slide's timer
     var id = readHash(); if (id) st.openId = id;
     var view = $("#view");
     view.addEventListener("click", onViewClick);

@@ -42,7 +42,7 @@
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "크게 보기", tapNext: "다음",
         tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 크게 보기. 꾹 누르면 멈춰!",
         like: "관심: 더 자주 나와", save: "북마크: 나중에 다시 봐", hide: "숨김: 안 볼래", actions: "관심은 더 자주, 북마크는 나중에 다시, 숨김은 목록에서 치워!",
-        chips: "안 본 것·관심·북마크·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15초", chipsRow: "안 본 것(아직 아무 반응 안 한 글)·관심·북마크·숨김을 눌러 골라 봐 (여러 개 가능). 꾹 누르면 설명이 떠. 캐러셀·따라잡기·보드에 똑같이 적용돼",
+        chips: "안 본 것·관심·북마크·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15·20초", chipsRow: "안 본 것(아직 아무 반응 안 한 글)·관심·북마크·숨김을 눌러 골라 봐 (여러 개 가능). 꾹 누르면 설명이 떠. 캐러셀·따라잡기·보드에 똑같이 적용돼",
         sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
       settings: "설정", sec: (s) => `${s}초`,
       speedLabel: "넘김 속도",
@@ -149,7 +149,7 @@
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "enlarge", tapNext: "next",
         tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle to enlarge. Hold to pause!",
         like: "Like: see it more", save: "Save: keep it for later", hide: "Hide: clear it away", actions: "Like shows it more, Save keeps it for later, Hide clears it away!",
-        chips: "Pick Unseen, Liked, Saved or Hidden (pick several)", speed: "Auto-advance speed (5, 10 or 15s)", chipsRow: "Tap to pick Unseen (no reaction yet), Liked, Saved, Hidden (several at once). Press and hold for a hint. Applies to Carousel, Catch up and Board",
+        chips: "Pick Unseen, Liked, Saved or Hidden (pick several)", speed: "Auto-advance speed (5, 10, 15 or 20s)", chipsRow: "Tap to pick Unseen (no reaction yet), Liked, Saved, Hidden (several at once). Press and hold for a hint. Applies to Carousel, Catch up and Board",
         sync: "Sign in to sync across devices", lang: "Switch language" },
       settings: "Settings", sec: (s) => `${s}s`,
       speedLabel: "Auto-advance",
@@ -384,7 +384,8 @@
   const DATA_URL = REPO + FEED.dataPath;
   const KEY = FEED.stateKey; // per feed, so News marks / filters never mix with Builds
   const THEME_ORDER = FEED.themeOrder || ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
-  const SPEEDS = ["5", "10", "15"];
+  const SPEEDS = ["5", "10", "15", "20"]; // the shared presets (advance.js); 10 is the default
+  const Adv = window.OpenPickAdvance || null; // one auto-advance pace for every view (advance.js)
   // "5" saved before this date was the old default, not a choice; those settle on the new 10s default
   const SPEED_CUTOFF = Date.parse("2026-12-09T23:40:00Z");
   const mobileQ = window.matchMedia("(max-width: 600px)");
@@ -397,6 +398,12 @@
   let POSTS = [];
   let BY = {};
   const S = loadState();
+  // the pace is one setting for all views (advance.js). A speed this browser already had here carries over once; after that the shared value rules.
+  if (Adv) {
+    if (!Adv.isSet() && S.spdAt) Adv.set(S.speed, { quiet: true });
+    else if (Adv.isSet() && String(Adv.get()) !== S.speed) { S.speed = String(Adv.get()); S.spdAt = Date.now(); }
+    Adv.on((n) => { S.speed = String(n); S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); }); // from the chip here, another view's control, or another tab
+  }
   const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false,
     board: { cls: "all", cat: "*", sort: "bookmarks" },
     cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
@@ -1021,7 +1028,7 @@
     if (fActive()) return fMatch(p) || car.keep === p.id ? p : null;
     return !S.saved[p.id] && !S.hidden[p.id] ? p : null;
   };
-  const limit = () => Number(S.speed) * 1000;
+  const limit = () => (Adv ? Adv.ms() : Number(S.speed) * 1000);
   const running = () => !(window.OPMake && window.OPMake.isOpen()) && !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !ui.settingsOpen && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   // ---------- floating dock: view tabs + status filters ----------
@@ -1868,7 +1875,7 @@
       case "share": e.stopPropagation(); openShare(id || ui.openId || car.curId); break;
       case "settings": ui.settingsOpen = !ui.settingsOpen; renderSettings(); updateChips(); break;
       case "reco-toggle": e.stopPropagation(); toggleReco(); break;
-      case "speed": S.speed = el.dataset.v; S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); break;
+      case "speed": if (Adv) Adv.set(el.dataset.v); else { S.speed = el.dataset.v; S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); } break;
       case "prev": case "tap-prev": goPrev(); break;
       case "next": case "tap-next": goNext(); break;
       case "pause": car.paused = !car.paused; $("#pauseIco").innerHTML = car.paused ? ICON.play : ICON.pause; el.classList.toggle("paused", car.paused); break;
@@ -2442,7 +2449,7 @@
     }
     if (keys(S.seen) !== keys(v.seen)) S.seen = v.seen;
     const spdTs = ((merged.prefs || {}).fts || {}).speed || 0;
-    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); visible = true; hard = true; }
+    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); if (Adv) Adv.set(v.speed, { quiet: true }); visible = true; hard = true; }
     if (typeof v.filter === "string") {
       const sel = parseFlt(v.filter);
       if (sel.join(",") !== S.flt.join(",")) { S.flt = sel; S.fltAt = ((merged.prefs || {}).fts || {}).filter || Date.now(); car.stick = ""; visible = true; hard = true; }

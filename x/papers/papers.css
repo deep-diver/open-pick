@@ -1244,3 +1244,9 @@ body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }
   .ps-side:disabled { opacity: .12; cursor: default; }
 }
 @media (min-width: 1120px) and (prefers-reduced-motion: reduce) { .ps-side { transition: none; } }
+
+/* NB-607: the shared auto-advance pace presets inside the section dock's menu (under Play / Pause and the sections) */
+.ps-dmenu .ps-adv { padding: 2px 2px 4px; }
+.ps-dmenu .ps-adv .adv-l { font-size: 12px; }
+.ps-dmenu .ps-adv .adv-seg { gap: 2px; padding: 2px; }
+.ps-dmenu .ps-adv .adv-p { height: 30px; font-size: 12.5px; }

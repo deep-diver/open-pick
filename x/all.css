@@ -285,3 +285,7 @@ a.al-src:hover, a.al-src:focus-visible { filter: brightness(1.12); transform: tr
   .al-ptop .al-act.al-more { flex: 1.6 1 0; }
 }
 @media (max-width: 420px) { .al-prog { display: none; } .al-cbar { gap: 8px; } }
+
+/* NB-607: the shared auto-advance pace chip sits in the carousel bar beside the play ring; on phones the ring alone shows the countdown */
+.al-adv .adv-chip { height: 40px; }
+@media (max-width: 440px) { .al-auto-t { display: none; } .al-auto { padding: 0 6px; } .al-adv .adv-chip { padding: 0 10px 0 9px; } .al-count { min-width: 0; } }

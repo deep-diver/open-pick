@@ -585,3 +585,10 @@ body.nw-page .sm { z-index: 96; }
   .nw-act[data-nw-share] span { display: none; }
   .nw-act.x { flex: 1.7; }
 }
+
+/* NB-607: the shared auto-advance pace chip beside play / prev / next */
+.nw-arrows { align-items: center; }
+.nw-arrows .adv-chip { height: 38px; border-radius: 10px; }
+@media (max-width: 600px) { .nw-arrows .adv-chip { height: 36px; padding: 0 10px 0 9px; } }
+@media (max-width: 420px) { .nw-play { margin-right: 0; } }
+@media (max-width: 420px) { .nw-arrows .adv-ic { display: none; } .nw-arrows .adv-chip { padding: 0 9px; } .nw-arrows { gap: 5px; } }

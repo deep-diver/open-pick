@@ -572,7 +572,9 @@
   // reading length of one block (its visible words, whitespace collapsed)
   const walkTextLen = (els) => (els || []).reduce((n, el) => n + String((el && el.textContent) || "").replace(/\s+/g, " ").trim().length, 0);
   // reading-paced dwell per block: base + per character, clamped to 2.6-5.2 s
-  function walkDwell(len) { const n = Math.max(0, Number(len) || 0); return Math.round(Math.min(WALK.max, Math.max(WALK.min, WALK.base + n * WALK.perChar))); }
+// k = the shared pace (advance.js) over its 10 s default (1 = as before): 5 s walks twice as fast, 20 s half as fast; never under 1.2 s
+  function walkDwell(len, k) { const n = Math.max(0, Number(len) || 0), f = k > 0 ? k : 1; return Math.round(Math.max(f === 1 ? 0 : 1200, Math.min(WALK.max, Math.max(WALK.min, WALK.base + n * WALK.perChar)) * f)); }
+  const walkTopMs = (k) => Math.round(Math.max(k > 0 && k !== 1 ? 1200 : 0, WALK.top * (k > 0 ? k : 1)));
   // next stop after (s, b): next block of the section, else block 0 of the next non-empty section, else { done } (back to the poster top).
   // s < 0 means "at the poster top".
   function walkNext(counts, s, b) {
@@ -1331,7 +1333,7 @@
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
       <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
       <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
-      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" data-open="false" aria-label="${esc(s.stepsLabel)}"><button type="button" class="ps-dtrig" id="psDTrig" data-pp="psdock" aria-haspopup="true" aria-expanded="false" aria-controls="psDMenu" aria-label="${esc(s.dkOpen(s.stepsS[step]))}" title="${esc(s.dkOpen(s.stepsS[step]))}">${ic[step]}</button><div class="ps-dmenu" id="psDMenu" role="group" aria-label="${esc(s.stepsLabel)}">${walkBtnHTML()}<i class="ps-dsep" aria-hidden="true"></i>${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}</div></nav>
+      <nav class="ps-dock${step ? " spot" : ""}" id="psDock" data-open="false" aria-label="${esc(s.stepsLabel)}"><button type="button" class="ps-dtrig" id="psDTrig" data-pp="psdock" aria-haspopup="true" aria-expanded="false" aria-controls="psDMenu" aria-label="${esc(s.dkOpen(s.stepsS[step]))}" title="${esc(s.dkOpen(s.stepsS[step]))}">${ic[step]}</button><div class="ps-dmenu" id="psDMenu" role="group" aria-label="${esc(s.stepsLabel)}">${walkBtnHTML()}<i class="ps-dsep" aria-hidden="true"></i>${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}${Adv ? '<i class="ps-dsep" aria-hidden="true"></i>' + Adv.html({ variant: "row", lang: LANG, cls: "ps-adv" }) : ""}</div></nav>
     </section>`;
   }
   // the poster area fills what is left of the screen; the poster itself scrolls inside it, the floating dock rides on top of it
@@ -1402,6 +1404,8 @@
   function psOverview(scroll) { st.ps = 0; st.spy = 0; spyHold = performance.now() + 1100; psPaint(scroll); setTimeout(psSpy, 1150); }
   // ---------- walkthrough controller: hands-free section -> top-level block spotlight inside the current poster ----------
   const WALK_KEY = "openpick-papers-walk";
+  const Adv = window.OpenPickAdvance || null; // one auto-advance pace for every view (advance.js)
+  const advK = () => (Adv ? Adv.scale() : 1);
   const wk = { auto: (() => { try { return localStorage.getItem(WALK_KEY) !== "0"; } catch (e) { return true; } })(), run: false, id: "", s: -1, b: -1, t: 0, ms: 0 };
   const walkIn = (s) => `${wk.run ? IC.pause : IC.play}<span>${esc(wk.run ? s.wkPauseS : s.wkPlayS)}</span>`;
   function walkBtnHTML() {
@@ -1478,7 +1482,7 @@
     // no full unpaint here: blocks that stay in the lit section keep their .ps-wb (and their dimming) across the step
     post.dataset.walk = wk.run ? "run" : "pause";
     psPaint(false);
-    const ms = walkDwell(walkTextLen(map[s][b]));
+    const ms = walkDwell(walkTextLen(map[s][b]), advK());
     walkPaintBlocks(post, map, s, b, ms, entering);
     const moved = scroll ? walkScrollTo(post, s, map[s][b], b === 0) : false;
     walkArm(ms + (moved && !reduced() ? WALK.scrollPad : 0));
@@ -1489,7 +1493,7 @@
     wk.s = -1; wk.b = -1;
     walkUnpaint(post);
     psOverview(scroll);
-    walkArm(WALK.top + (scroll && !reduced() ? WALK.scrollPad : 0));
+    walkArm(walkTopMs(advK()) + (scroll && !reduced() ? WALK.scrollPad : 0));
   }
   function walkZone() {
     const box = document.getElementById("psScroll"); if (!box) return null;
@@ -1531,12 +1535,14 @@
     if (post.dataset.walk) { walkUnpaint(post); st.ps = 0; st.spy = 0; spyHold = 0; psPaint(false); psSpyLater(); }
   }
   // a poster was (re)drawn: a new paper starts at its top (and plays if the walkthrough is on); a redraw of the same paper keeps its place
+  // a new pace restarts the block that is lit (or the breather at the poster top) with the new timing
+  if (Adv) Adv.on(() => { psDockPop(); if (!wk.run || !psCur()) return; if (wk.s >= 0) walkSet(wk.s, wk.b, false); else walkArm(walkTopMs(advK())); });
   function walkMount() {
     const post = psCur(); if (!post || st.view !== "car") { walkStop(); return; }
     const id = post.dataset.id || "";
     if (id !== wk.id) { wk.id = id; wk.s = -1; wk.b = -1; wk.run = wk.auto; walkBtnPaint(); walkTop(false); return; }
     walkBtnPaint();
-    if (wk.s >= 0) walkSet(wk.s, wk.b, false); else if (wk.run) walkArm(WALK.top);
+    if (wk.s >= 0) walkSet(wk.s, wk.b, false); else if (wk.run) walkArm(walkTopMs(advK()));
   }
   const psCur = () => document.querySelector("#psScroll > .ps-poster:not(.ps-leaving)");
   // ---------- paper-to-paper transition: the same directional vertical cover as the X explore carousel (app.css "carousel v2") ----------
