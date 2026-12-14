@@ -62,7 +62,7 @@ t("papers page has no preview gate: no coming-soon view, nothing waits on Flags 
   assert.ok(src.includes('".png?v=2"'), "poster PNG url is cache-busted (v2 = refreshed header pills)");
   assert.ok(!/ppEntry|syncPapersEntry|pp-entry|PP_ENTRY/.test(app + rd("app.css")) && !/id="ppEntry"/.test(home), "the home page has no separate Papers pill: the brand switcher links to /papers/ for every visitor");
   assert.ok(/data-sec|"\/papers\/"/.test(rd("nav-switch.js")) && !/flag:/.test(rd("nav-switch.js").match(/id: "papers"[^}]*\}/)[0]), "Papers is listed for everyone (no flag)");
-  assert.ok(/app.css\?v=60/.test(home) && /flags.js\?v=9/.test(home) && /app.js\?v=67/.test(home) && /app.css\?v=60/.test(html));
+  assert.ok(/app.css\?v=60/.test(home) && /flags.js\?v=9/.test(home) && /app.js\?v=68/.test(home) && /app.css\?v=60/.test(html));
 });
 // ---- evidence / Figure 1 / concept data shape ----
 const A = P.ASSET + "2612.00001/";
@@ -1018,7 +1018,7 @@ t("sync: / and /papers render the SAME button and dialog (sync-ui.js), copy iden
   const S = require("../sync-ui.js"), app = readX("app.js"), src = readX("papers", "papers.js"), html = readX("papers", "index.html"), home = readX("index.html");
   assert.strictEqual(P.SyncUI, S, "papers.js uses the shared module");
   for (const l of ["ko", "en"]) for (const [k, v] of Object.entries(S.STR[l])) assert.strictEqual(typeof v === "function" ? String(P.CHROME_I18N[l][k]) : P.CHROME_I18N[l][k], typeof v === "function" ? String(v) : v, l + " " + k);
-  assert.ok(/sync-ui\.js\?v=2[\s\S]*app\.js\?v=67/.test(home) && /sync-ui\.js\?v=2[\s\S]*papers\.js\?v=44/.test(html), "both pages load it before their app script");
+  assert.ok(/sync-ui\.js\?v=2[\s\S]*app\.js\?v=68/.test(home) && /sync-ui\.js\?v=2[\s\S]*papers\.js\?v=44/.test(html), "both pages load it before their app script");
   assert.ok(/SyncUI\.paintButton\(\$\("#syncBtn"\), syncCtx\(\), Flags, morphInto\)/.test(app) && /SyncUI\.paintButton\(document\.getElementById\("syncBtn"\), syCtx\(\), FL, SyncUI\.morphInto\)/.test(src), "same button renderer");
   assert.ok(/SyncUI\.modalHTML\(syncCtx\(\)/.test(app) && /SyncUI\.modalHTML\(syCtx\(\)/.test(src), "same dialog renderer");
   assert.ok(!/syTitle:|syLead:|syRow1:/.test(app) && !/syTitle:|syLead:/.test(src), "the copy lives only in sync-ui.js");

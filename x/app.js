@@ -385,7 +385,7 @@
   const KEY = FEED.stateKey; // per feed, so News marks / filters never mix with Builds
   const THEME_ORDER = FEED.themeOrder || ["로컬·오픈소스 추론", "게임·3D·영상 창작", "개발 도구·에이전트", "생활·개인 도구", "트레이딩/홍보성"];
   const SPEEDS = ["5", "10", "15", "20"]; // the shared presets (advance.js); 10 is the default
-  const Adv = window.OpenPickAdvance || null; // one auto-advance pace for every view (advance.js)
+  const Adv = window.OpenPickAdvance || null; // this view's own auto-advance pace (advance.js, one stored value per view)
   // "5" saved before this date was the old default, not a choice; those settle on the new 10s default
   const SPEED_CUTOFF = Date.parse("2026-12-09T23:40:00Z");
   const mobileQ = window.matchMedia("(max-width: 600px)");
@@ -398,11 +398,18 @@
   let POSTS = [];
   let BY = {};
   const S = loadState();
-  // the pace is one setting for all views (advance.js). A speed this browser already had here carries over once; after that the shared value rules.
-  if (Adv) {
-    if (!Adv.isSet() && S.spdAt) Adv.set(S.speed, { quiet: true });
-    else if (Adv.isSet() && String(Adv.get()) !== S.speed) { S.speed = String(Adv.get()); S.spdAt = Date.now(); }
-    Adv.on((n) => { S.speed = String(n); S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); }); // from the chip here, another view's control, or another tab
+  // Each view keeps its own pace (advance.js). Home (/) is the only one tied to the cloud-synced speed: Home's pace is S.speed, and a speed
+  // arriving from sync sets Home's pace. Built (/built/) runs the same code but keeps its own pace and leaves S.speed (and so the sync) alone.
+  const ADV_HOME = !!Adv && Adv.VIEW === "home";
+  if (Adv && !WALL) {
+    if (ADV_HOME) {
+      if (!Adv.isSet() && S.spdAt) Adv.set(S.speed, { quiet: true });
+      else if (Adv.isSet() && String(Adv.get()) !== S.speed) { S.speed = String(Adv.get()); S.spdAt = Date.now(); }
+      Adv.on((n) => { S.speed = String(n); S.spdAt = Date.now(); persist(); car.elapsed = 0; renderSettings(); }); // from the chip here or another Home tab
+    } else {
+      // Built does not seed from S.speed: that value is shared with Home and changes with Home, so it would leak Home's pace into Built
+      Adv.on(() => { car.elapsed = 0; renderSettings(); });
+    }
   }
   const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false,
     board: { cls: "all", cat: "*", sort: "bookmarks" },
@@ -1055,9 +1062,9 @@
     return `<button type="button" class="rc-switch" role="switch" aria-checked="${on}" data-a="reco-toggle"><span class="rc-sl"><b>${SPARK}${esc(L.reco.sw)}</b><small>${esc(sub)}</small></span><span class="rc-sw" aria-hidden="true"><i></i></span></button>`;
   }
   function speedHTML() {
-    return `<button type="button" class="speed-btn ${ui.settingsOpen ? "on" : ""}" id="speedBtn" data-a="settings" aria-expanded="${ui.settingsOpen}" aria-label="${esc(L.speedBtn)}" title="${esc(L.speedBtn)}">${ICON.gear}<span>${esc(L.sec(S.speed))}</span></button>` +
+    return `<button type="button" class="speed-btn ${ui.settingsOpen ? "on" : ""}" id="speedBtn" data-a="settings" aria-expanded="${ui.settingsOpen}" aria-label="${esc(L.speedBtn)}" title="${esc(L.speedBtn)}">${ICON.gear}<span>${esc(L.sec(Adv && !ADV_HOME ? String(Adv.get()) : S.speed))}</span></button>` +
       (ui.settingsOpen ? `<div class="settings glass speed-pop"><span class="set-l">${esc(L.speedLabel)}</span>
-      <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${S.speed === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
+      <div class="seg">${SPEEDS.map((s) => `<button data-a="speed" data-v="${s}" class="${(Adv && !ADV_HOME ? String(Adv.get()) : S.speed) === s ? "on" : ""}">${esc(L.sec(s))}</button>`).join("")}</div>
       <span class="set-help">${esc(L.speedHelp)}</span>${recoSwitchHTML()}</div>` : "");
   }
   function dockReserve() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-h")) || 84; }
@@ -2449,7 +2456,7 @@
     }
     if (keys(S.seen) !== keys(v.seen)) S.seen = v.seen;
     const spdTs = ((merged.prefs || {}).fts || {}).speed || 0;
-    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); if (Adv) Adv.set(v.speed, { quiet: true }); visible = true; hard = true; }
+    if (SPEEDS.includes(v.speed) && v.speed !== S.speed && !(v.speed === "5" && spdTs < SPEED_CUTOFF)) { S.speed = v.speed; S.spdAt = spdTs || Date.now(); if (ADV_HOME) Adv.set(v.speed, { quiet: true }); visible = true; hard = true; }
     if (typeof v.filter === "string") {
       const sel = parseFlt(v.filter);
       if (sel.join(",") !== S.flt.join(",")) { S.flt = sel; S.fltAt = ((merged.prefs || {}).fts || {}).filter || Date.now(); car.stick = ""; visible = true; hard = true; }

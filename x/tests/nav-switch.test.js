@@ -25,7 +25,7 @@ t("every page carries the brand section switcher with the right active section",
 });
 t("every page loads the shared script and the bumped assets", () => {
   for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=6/.test(h) && /app\.css\?v=60/.test(h), file); assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=6[\s\S]*app\.js\?v=67/.test(rd("index.html")), "home: before app.js");
+  assert.ok(/nav-switch\.js\?v=6[\s\S]*app\.js\?v=68/.test(rd("index.html")), "home: before app.js");
   assert.ok(/papers\.css\?v=44/.test(rd("papers/index.html")) && /papers\.js\?v=44/.test(rd("papers/index.html")));
 });
 t("preview OFF: the switcher lists exactly Built and Papers on every page, in both languages — never News or All", () => {
