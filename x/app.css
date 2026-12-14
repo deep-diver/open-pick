@@ -1454,3 +1454,11 @@ body.is-detail .hero-slim { display: none; }
   body.mode-carousel .hero-main, .hero-slim { padding: 0 0 6px; }
   body.mode-carousel .hero h1, .hero-slim h1 { font-size: clamp(18px, 3vw, 22px); }
 }
+
+/* NB-612: the next-update countdown is a small line at the very bottom of every view (nextupd.js). The old header pill is hidden everywhere. */
+.nu-row, body.nw-page .hero > .nu-row, body.pp-page .pp-hero > .nu-row { display: none !important; }
+body.pp-page:has(.pp-view.pp-car-mode) .site-foot { display: flex; }
+.site-foot { flex-wrap: wrap; }
+.foot-upd { flex: 0 0 100%; order: 9; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink3); font-size: 12.5px; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: center; }
+.foot-upd b { font-weight: 700; color: var(--ink2); }
+.foot-upd .fu-ico { width: 13px; height: 13px; flex: none; opacity: .75; }
