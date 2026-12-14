@@ -1253,7 +1253,7 @@ body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }
 
 /* NB-621: paper title eye-catch. Each grapheme is laid out from the start (invisible), then pops in: rise + scale with a small overshoot. */
 
-.ps-title.ps-tp-split .ps-tpc { display: inline-block; opacity: 0; transform: translateY(.22em) scale(.6); transform-origin: 50% 80%; }
+.ps-title.ps-tp-split .ps-tpc { display: inline-block; letter-spacing: 0; /* the title's negative tracking is already applied once between the boxes; inheriting it again would tighten the split title and change its line breaks */ opacity: 0; transform: translateY(.22em) scale(.6); transform-origin: 50% 80%; }
 .ps-title.ps-tp-split .ps-tpc.on { animation: psTpPop var(--tp-pop, 380ms) cubic-bezier(.2, .9, .3, 1) both; }
 @keyframes psTpPop {
   0% { opacity: 0; transform: translateY(.22em) scale(.6); }
