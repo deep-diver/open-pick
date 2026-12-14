@@ -16,7 +16,7 @@
   "use strict";
   const VERSION = 1;
   const ITEM_FIELDS = ["interest", "bookmark", "hidden", "seen"];
-  const PREF_FIELDS = ["speed", "lang", "filter", "reco"]; // filter: comma list of unseen,liked,saved,hidden ("" = default view); reco: "on" | "off" (taste-based ordering)
+  const PREF_FIELDS = ["speed", "lang", "filter", "reco", "lastView"]; // lastView: the last view a signed-in visitor used (lastview.js writes it; kept here so merges never drop it) // filter: comma list of unseen,liked,saved,hidden ("" = default view); reco: "on" | "off" (taste-based ordering)
   const LEGACY_TS = 1; // marks that existed before sync was added lose to any real write
   const TOMBSTONE_TTL = 60 * 86400 * 1000;
   const SEEN_TTL = 180 * 86400 * 1000;

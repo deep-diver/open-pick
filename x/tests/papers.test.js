@@ -461,7 +461,7 @@ t("marks: the carousel buttons sit in the top strip, outside the poster (full-po
   const poster = src.slice(src.indexOf("function posterArticle"), src.indexOf("function psTipHTML"));
   assert.ok(!/actsHTML|pp-act/.test(poster));
   assert.ok(/ps-top[\s\S]{0,1400}actsHTML\(p\.id, "ps-act", "psAct"\)/.test(src));
-  assert.ok(/sync-core\.js\?v=22[\s\S]*papers.js\?v=47/.test(html));
+  assert.ok(/sync-core\.js\?v=23[\s\S]*papers.js\?v=47/.test(html));
 });
 // ---- no detail page: poster header links straight to the paper, list cards jump to the carousel poster, legacy #paper= -> #car= ----
 t("no detail page: detailHTML, detail branching, detail-only helpers and detail CSS are gone; the poster evidence modal stays", () => {

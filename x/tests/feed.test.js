@@ -63,7 +63,7 @@ t("/news/ page: data-feed=news, noindex, News switcher, shared shell with absolu
   const h = rd("news", "index.html");
   assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(h.includes('<meta name="robots" content="noindex, nofollow"'));
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
-  for (const a of ["/app.css?v=62", "/feed.js?v=3", "/flags.js?v=9", "/nav-switch.js?v=6", "/sync-ui.js?v=2", "/sync-core.js?v=22", "/app.js?v=71"]) assert.ok(h.includes('"' + a + '"'), a);
+  for (const a of ["/app.css?v=62", "/feed.js?v=3", "/flags.js?v=9", "/nav-switch.js?v=6", "/sync-ui.js?v=2", "/sync-core.js?v=23", "/app.js?v=71"]) assert.ok(h.includes('"' + a + '"'), a);
   assert.ok(/feed\.js\?v=3[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
