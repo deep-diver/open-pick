@@ -34,21 +34,48 @@
     if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
     return String(n);
   }
-  // the first media item: image or generated picture as is, video by its poster
-  function heroSources(p) {
-    const m = (p.media || [])[0];
-    if (!m) return { urls: [], kind: "none" };
-    if (m.type === "video") return { urls: [hf(m.poster_hf_path), m.poster_x_url].filter(Boolean), kind: "video" };
-    return { urls: [hf(m.hf_path), m.x_url].filter(Boolean), kind: m.type === "generated" ? "generated" : "image" };
+  // The still the site itself shows for a media item: image or generated picture as is, video / GIF by its poster.
+  function stillOf(m) {
+    if (!m) return null;
+    if (m.type === "video" || m.type === "gif") { // a GIF is stored as clip_<n>.mp4, which an <img> cannot decode: use its poster
+      const urls = [hf(m.poster_hf_path), m.poster_x_url].filter(Boolean);
+      return urls.length ? { urls, kind: "video" } : null;
+    }
+    const urls = [hf(m.hf_path), m.x_url].filter(Boolean);
+    return urls.length ? { urls, kind: m.type === "generated" ? "generated" : "image" } : null;
   }
-  function loadImage(urls) {
-    return urls.reduce((chain, u) => chain.then((got) => got || new Promise((resolve) => {
+  // the first media item that has a still (NB-616: GIFs used to hand the card their .mp4 clip, so the card fell back to the placeholder)
+  function heroSources(p) {
+    for (const m of p.media || []) { const s = stillOf(m); if (s) return s; }
+    return { urls: [], kind: "none" };
+  }
+  function loadViaImg(u) {
+    return new Promise((resolve) => {
       const im = new Image();
       im.crossOrigin = "anonymous";
       im.onload = () => resolve(im.naturalWidth ? im : null);
       im.onerror = () => resolve(null);
       im.src = u;
-    })), Promise.resolve(null));
+    });
+  }
+  // NB-616: the feed shows these pictures in plain <img>s (no CORS). The browser may then answer the card's CORS re-read from that
+  // cached copy, which carries no CORS headers, so the load fails and the card drew its placeholder. fetch() in CORS mode with
+  // cache "reload" always gets a fresh CORS response; the bytes become a same-origin blob URL for the canvas.
+  async function loadViaFetch(u) {
+    if (typeof fetch !== "function" || typeof URL === "undefined" || !URL.createObjectURL || /^(blob|data):/.test(u)) return null;
+    try {
+      const r = await fetch(u, { mode: "cors", credentials: "omit", cache: "reload" });
+      if (!r.ok) return null;
+      const b = await r.blob();
+      if (!b.size || (b.type && !/^image\//.test(b.type))) return null;
+      const obj = URL.createObjectURL(b);
+      const im = await new Promise((resolve) => { const i = new Image(); i.onload = () => resolve(i.naturalWidth ? i : null); i.onerror = () => resolve(null); i.src = obj; });
+      setTimeout(() => { try { URL.revokeObjectURL(obj); } catch (e) { /* ignore */ } }, 60000);
+      return im;
+    } catch (e) { return null; }
+  }
+  function loadImage(urls) {
+    return urls.reduce((chain, u) => chain.then((got) => got || loadViaFetch(u).then((im) => im || loadViaImg(u))), Promise.resolve(null));
   }
   async function ensureFonts(text) {
     if (!(typeof document !== "undefined" && document.fonts && document.fonts.load)) return;
@@ -201,7 +228,7 @@
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(cx - 12 * s, cy - 20 * s); ctx.lineTo(cx + 22 * s, cy); ctx.lineTo(cx - 12 * s, cy + 20 * s); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
-    if (kind === "generated") {
+    if (kind === "generated" && img) { // the badge only when the generated picture is actually drawn
       ctx.font = `700 ${17 * s}px ${F_KO}`;
       const t = AI_TAG[lang] || AI_TAG.ko, tw = ctx.measureText(t).width + 26 * s;
       ctx.fillStyle = "rgba(120,80,255,.82)"; rr(ctx, x + 18 * s, y + h - 18 * s - 34 * s, tw, 34 * s, 17 * s); ctx.fill();
