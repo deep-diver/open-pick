@@ -3137,6 +3137,7 @@
     pill.style.transform = `translateX(${orr.left - br.left - bar.clientLeft}px)`;
   }
   function applyLang() {
+    const vt = document.getElementById("viewTag"); if (vt) vt.textContent = LANG === "en" ? "Research-agent, evaluation and self-improvement (RSI) papers only, up to 5 a day" : "리서치 에이전트·평가·자기개선(RSI) 논문만, 하루 최대 5편";
     document.documentElement.lang = LANG;
     document.body.dataset.lang = LANG;
     document.querySelectorAll("#langToggle button[data-lang]").forEach((b) => { const on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });

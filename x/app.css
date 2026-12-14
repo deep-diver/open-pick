@@ -1435,3 +1435,8 @@ body.feed-gated #view { min-height: auto; padding-bottom: 48px; }
 .adv-row .adv-l { padding-left: 6px; }
 .adv-row .adv-p { height: 32px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .adv-pop { animation: none; } .adv-chip { transition: none; } }
+
+/* NB-608: one-line view tagline under the header on Papers, News and All, in the spirit of Built's hero line (Built and Home keep their hero) */
+.view-tag { margin: 14px 0 2px; font-family: var(--f-disp); font-weight: 800; font-size: clamp(19px, 2vw, 27px); line-height: 1.3; letter-spacing: -0.03em; word-break: keep-all; text-wrap: balance; color: var(--ink); }
+body.is-detail .view-tag { display: none; }
+@media (max-width: 600px) { .view-tag { margin: 10px 0 0; font-size: 16.5px; line-height: 1.35; } }

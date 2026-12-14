@@ -270,6 +270,7 @@
     document.body.dataset.lang = LANG;
     const set = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
     set(".hero h1", L.heroH1);
+    if (FEED.id === "news") set("#viewTag", LANG === "en" ? "Official AI lab and company announcements, and takes from well-known AI researchers only" : "AI 연구소·기업의 공식 발표와 잘 알려진 AI 연구자 의견만");
     set(".desc summary", esc(L.about));
     const ps = document.querySelectorAll(".desc p");
     if (ps[0]) ps[0].innerHTML = L.about1;

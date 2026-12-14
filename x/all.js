@@ -1396,6 +1396,7 @@
     pill.style.width = orr.width + "px"; pill.style.transform = "translateX(" + (orr.left - br.left - bar.clientLeft) + "px)";
   }
   function applyLang() {
+    var vt = doc.getElementById("viewTag"); if (vt) vt.textContent = LANG === "en" ? "Built, Papers and News, mixed in one carousel" : "Built·Papers·News를 한 캐러셀에 모아 넘겨 봐";
     doc.documentElement.lang = LANG; body.dataset.lang = LANG; doc.title = T().docTitle;
     $$("#langToggle button[data-lang]").forEach(function (b) { var on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     requestAnimationFrame(moveLangPill);
