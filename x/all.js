@@ -567,6 +567,17 @@
   // the shared pace (advance.js): a slide lasts that long; a news wall and the paper's five-section walk scale from their 10 s defaults
   function ADV() { return typeof window !== "undefined" && window.OpenPickAdvance ? window.OpenPickAdvance : null; }
   function advMs() { var A = ADV(); return A ? A.ms() : AUTO_MS; }
+  // NB-621: the paper title pops in grapheme by grapheme first; the section walk waits at the overview until the intro is over.
+  // The intro is at most half the pace and the overview phase lasts 0.6 x pace, so the first section always gets its turn.
+  var TP = function () { return typeof window !== "undefined" && window.OpenPickTitlePop ? window.OpenPickTitlePop : null; };
+  function paperTitlePop() {
+    var T_ = TP(), sl = st.slides[car.idx], art = $("#alSlot .ps-poster");
+    car.tpIntro = 0;
+    if (!T_ || !sl || sl.kind !== "papers" || !art) return;
+    var d = reduced() ? 0 : 300; // let the slide's own entrance settle first
+    var ms = T_.play(art, { pace: ADV() ? ADV().get() : 10, reduced: reduced(), delay: d });
+    car.tpIntro = ms ? ms + d : 0; car.tpStart = performance.now();
+  }
   function paperStep() { var A = ADV(); return Math.round(PAPER_STEP * (A ? A.scale() : 1)); }
   function paperSlideHTML(sl, N) {
     var it = sl.items[0], t = T(), steps = N.poster.steps(LANG);
@@ -669,7 +680,7 @@
       (st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
-    car.ps = 0; bindCar(); paintDock(); dockLayout(); refit(); paintCar();
+    car.ps = 0; bindCar(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
@@ -678,7 +689,7 @@
     car.idx = ((car.idx + d) % n + n) % n;
     var sl = st.slides[car.idx]; car.key = sl.key; car.anchor = sl.items[0].key; car.dur = slideDur(sl); car.left = car.dur; car.ps = 0;
     var slot = $("#alSlot"); if (!slot) return render();
-    slot.innerHTML = slideHTML(sl); fitSlide(); paintCar();
+    slot.innerHTML = slideHTML(sl); fitSlide(); paintCar(); paperTitlePop();
     var el = $(".al-slide", slot);
     if (el && !reduced() && el.animate) el.animate([{ opacity: 0, transform: "translateX(" + (d > 0 ? 18 : -18) + "px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
     if (user && car.focus) { var nb = $(d > 0 ? ".al-next" : ".al-prev"); if (nb && doc.activeElement !== nb) nb.focus({ preventScroll: true }); }
@@ -717,7 +728,7 @@
     if (!carBlocked()) {
       car.left -= Math.min(dt, 1000);
       if (car.left <= 0) carStep(1, false);
-      else { var sl = st.slides[car.idx]; if (sl && sl.kind === "papers") { var ph = Math.min(PAPER_PHASES - 1, Math.floor((car.dur - car.left) / paperStep())); if (ph !== car.ps) psFocus(ph); } }
+      else { var sl = st.slides[car.idx]; if (sl && sl.kind === "papers") { var ph = Math.min(PAPER_PHASES - 1, Math.floor((car.dur - car.left) / paperStep())); if (ph > 0 && car.tpIntro && performance.now() - car.tpStart < car.tpIntro) ph = 0; if (ph !== car.ps) psFocus(ph); } }
     }
     paintCar();
   }
@@ -725,7 +736,7 @@
   function advChanged() {
     var sl = st.slides[car.idx]; if (!sl) return;
     car.dur = slideDur(sl); car.left = car.dur;
-    if (sl.kind === "papers" && car.ps) psFocus(0);
+    if (sl.kind === "papers") { if (car.ps) psFocus(0); paperTitlePop(); } // the title intro starts again with the new timing
     paintCar();
   }
   function setPaused(v) { car.paused = !!v; if (!v && car.left < 1500) car.left = 1500; paintCar(); }

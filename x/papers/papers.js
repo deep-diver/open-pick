@@ -1408,6 +1408,8 @@
   // ---------- walkthrough controller: hands-free section -> top-level block spotlight inside the current poster ----------
   const WALK_KEY = "openpick-papers-walk";
   const Adv = window.OpenPickAdvance || null; // one auto-advance pace for every view (advance.js)
+  const TP = window.OpenPickTitlePop || null; // NB-621: the title pops in grapheme by grapheme before the block walkthrough starts
+  let tpIntro = 0, tpStart = 0; // intro length (ms) still owed to the title pop of the poster that just became active, and when it started
   const advK = () => (Adv ? Adv.scale() : 1);
   const wk = { auto: (() => { try { return localStorage.getItem(WALK_KEY) !== "0"; } catch (e) { return true; } })(), run: false, id: "", s: -1, b: -1, t: 0, ms: 0 };
   const walkIn = (s) => `${wk.run ? IC.pause : IC.play}<span>${esc(wk.run ? s.wkPauseS : s.wkPlayS)}</span>`;
@@ -1491,12 +1493,15 @@
     walkArm(ms + (moved && !reduced() ? WALK.scrollPad : 0));
   }
   // back to the poster top: no spotlight, a short breather on the header, then section 1 again
+  // the top breather lasts at least as long as the title pop of a poster that just became active
+  function walkTopWait() { const left = tpIntro ? Math.max(0, tpIntro - (performance.now() - tpStart)) : 0; return Math.max(walkTopMs(advK()), Math.round(left)); }
   function walkTop(scroll) {
     const post = psCur(); walkClear();
     wk.s = -1; wk.b = -1;
     walkUnpaint(post);
     psOverview(scroll);
-    walkArm(walkTopMs(advK()) + (scroll && !reduced() ? WALK.scrollPad : 0));
+    walkArm(walkTopWait() + (scroll && !reduced() ? WALK.scrollPad : 0));
+    tpIntro = 0;
   }
   function walkZone() {
     const box = document.getElementById("psScroll"); if (!box) return null;
@@ -1529,7 +1534,7 @@
   function walkPlay() { wk.auto = true; walkStore(); wk.run = true; walkBtnPaint(); walkResume(); }
   function walkPause(byUser) { wk.run = false; walkClear(); if (byUser) { wk.auto = false; walkStore(); } walkBtnPaint(); }
   function walkToggle() { if (wk.run) walkPause(true); else walkPlay(); psDockPop(); }
-  function walkStop() { wk.run = false; walkClear(); wk.id = ""; wk.s = -1; wk.b = -1; wakeSync(); }
+  function walkStop() { wk.run = false; walkClear(); wk.id = ""; wk.s = -1; wk.b = -1; tpIntro = 0; wakeSync(); }
   // the reader took over (wheel / finger drag / scrollbar / scroll keys): stop at once and drop the dimming so nothing fights the thumb
   function walkUser() {
     const post = psCur(); if (!post) return;
@@ -1539,11 +1544,17 @@
   }
   // a poster was (re)drawn: a new paper starts at its top (and plays if the walkthrough is on); a redraw of the same paper keeps its place
   // a new pace restarts the block that is lit (or the breather at the poster top) with the new timing
-  if (Adv) Adv.on(() => { psDockPop(); if (!wk.run || !psCur()) return; if (wk.s >= 0) walkSet(wk.s, wk.b, false); else walkArm(walkTopMs(advK())); });
+  if (Adv) Adv.on(() => { psDockPop(); if (!wk.run || !psCur()) return; if (wk.s >= 0) walkSet(wk.s, wk.b, false); else walkArm(walkTopWait()); });
   function walkMount() {
     const post = psCur(); if (!post || st.view !== "car") { walkStop(); return; }
     const id = post.dataset.id || "";
-    if (id !== wk.id) { wk.id = id; wk.s = -1; wk.b = -1; wk.run = wk.auto; walkBtnPaint(); walkTop(false); return; }
+    if (id !== wk.id) {
+      wk.id = id; wk.s = -1; wk.b = -1; wk.run = wk.auto; walkBtnPaint();
+      // a new poster (or the carousel shown again): the title pops in first, then the walkthrough starts as usual
+      tpIntro = TP ? TP.play(post, { pace: Adv ? Adv.get() : 10, reduced: reduced(), delay: reduced() ? 0 : 160 }) : 0; tpStart = performance.now();
+      if (tpIntro) tpIntro += reduced() ? 0 : 160;
+      walkTop(false); return;
+    }
     walkBtnPaint();
     if (wk.s >= 0) walkSet(wk.s, wk.b, false); else if (wk.run) walkArm(walkTopMs(advK()));
   }
@@ -1566,6 +1577,7 @@
     old.style.transition = ""; old.style.translate = ""; old.style.opacity = "";
     old.classList.remove("ps-cover-in", "ps-rise-in");
     old.classList.add("ps-leaving");
+    if (TP) TP.reset(old); // a poster leaving mid-pop shows its plain title
     old.classList.toggle("ps-leave-prev", kind === "prev");
     // pin the leaving poster where it is on screen and clip it to the visible slice of the poster, so it leaves like a full-screen card
     const cs = getComputedStyle(box), vh = box.clientHeight;

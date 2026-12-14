@@ -1250,3 +1250,17 @@ body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }
 .ps-dmenu .ps-adv .adv-l { font-size: 12px; }
 .ps-dmenu .ps-adv .adv-seg { gap: 2px; padding: 2px; }
 .ps-dmenu .ps-adv .adv-p { height: 30px; font-size: 12.5px; }
+
+/* NB-621: paper title eye-catch. Each grapheme is laid out from the start (invisible), then pops in: rise + scale with a small overshoot. */
+
+.ps-title.ps-tp-split .ps-tpc { display: inline-block; opacity: 0; transform: translateY(.22em) scale(.6); transform-origin: 50% 80%; }
+.ps-title.ps-tp-split .ps-tpc.on { animation: psTpPop var(--tp-pop, 380ms) cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes psTpPop {
+  0% { opacity: 0; transform: translateY(.22em) scale(.6); }
+  55% { opacity: 1; transform: translateY(-.05em) scale(1.14); }
+  78% { transform: translateY(.01em) scale(.97); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-title.ps-tp-split .ps-tpc { opacity: 1; transform: none; animation: none; }
+}
