@@ -115,7 +115,7 @@
       thumb: thumbOf(r.media), video: (r.media || []).some(function (m) { return m && (m.type === "video" || m.type === "gif"); }),
       tags: tags, theme: str(r.theme), weak: !!r.weak_signal, raw: r
     };
-    it.hay = lowerHay([it.title.ko, it.title.en, it.summary.ko, it.summary.en, it.why.ko, it.why.en, it.author, it.handle, it.theme, r.category, r.text, r.text_ko, r.text_en]
+    it.hay = lowerHay([it.title.ko, it.title.en, it.summary.ko, it.summary.en, it.why.ko, it.why.en, it.author, it.handle, it.theme, r.category, r.said_ko, r.said_en]
       .concat(tags, (r.tools || []).map(function (t) { return t && t.name; }), flatInsights(r), ((r.make || {}).steps_ko || []), ((r.make || {}).steps_en || [])));
     return it;
   }
@@ -346,7 +346,7 @@
       why: "왜 중요해", take: "한 줄 요약", undo: "되돌리기", toastLiked: "관심 표시했어", toastUnliked: "관심을 풀었어", toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어",
       fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       loading: "세 섹션을 불러오는 중…", loadFail: "불러오지 못한 소스가 있어: ", dataNote: function (n) { return n + "개 모음"; },
-      openX: "X에서 원문 보기", orig: "원문 X 글", srcLinks: "출처 링크", replies: "인기 댓글", made: "어떻게 만들었나", stack: "쓴 도구·모델", eng: "반응",
+      openX: "X에서 원문 보기", orig: "원문 각색", srcLinks: "출처 링크", made: "어떻게 만들었나", stack: "쓴 도구·모델", eng: "반응",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", repliesN: "댓글", upvotes: "HF 추천", xlikes: "X 좋아요", stars: "GitHub 스타",
       takeaways: "핵심 주장", evidence: "원문 근거", evalChk: "평가 현실 체크", limits: "한계", authors: "저자", links: "링크", kp: "핵심 포인트", page: function (p) { return "p." + p; },
       prev: "이전", next: "다음", pos: function (i, n) { return i + " / " + n; },
@@ -370,7 +370,7 @@
       why: "Why it matters", take: "In one line", undo: "Undo", toastLiked: "Liked", toastUnliked: "Like removed", toastSaved: "Saved", toastUnsaved: "Removed from Saved", toastHidden: "Hidden", toastRestored: "Back in view",
       fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
       loading: "Loading all three sections…", loadFail: "Couldn't load: ", dataNote: function (n) { return n + " items"; },
-      openX: "Open on X", orig: "Original X post", srcLinks: "Sources", replies: "Top replies", made: "How it was made", stack: "Tools & models", eng: "Traction",
+      openX: "Open on X", orig: "Adapted from the original post", srcLinks: "Sources", made: "How it was made", stack: "Tools & models", eng: "Traction",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", repliesN: "Replies", upvotes: "HF upvotes", xlikes: "X likes", stars: "GitHub stars",
       takeaways: "Key claims", evidence: "From the paper", evalChk: "Eval reality check", limits: "Limitations", authors: "Authors", links: "Links", kp: "Key points", page: function (p) { return "p." + p; },
       prev: "Previous", next: "Next", pos: function (i, n) { return i + " / " + n; },
@@ -1008,7 +1008,7 @@
   function detailNews(it) {
     var r = it.raw, t = T(), ins = NewsCore && NewsCore.insightHTML ? NewsCore.insightHTML(r, LANG) : "";
     var sum = pick(it.summary, LANG);
-    var txt = LANG === "ko" ? r.text_ko || r.text : r.text_en || r.text;
+    var txt = (LANG === "ko" ? r.said_ko : r.said_en) || r.said_ko || r.said_en || "";
     var links = (r.links || []).filter(function (l) { return l && l.url && !/twitter\.com\/i\/status|x\.com\/i\/status/.test(l.url); });
     return mediaHTML(r.media, false) + headHTML(it) + (sum && !ins ? '<p class="al-md-sum">' + esc(sum) + "</p>" : sum ? '<p class="al-md-sum sm">' + esc(sum) + "</p>" : "") +
       '<div class="al-md-ins">' + ins + "</div>" + whyBox(it) +
@@ -1021,13 +1021,11 @@
     var r = it.raw, t = T(), mk = r.make || {}, steps = (LANG === "en" ? mk.steps_en : mk.steps_ko) || mk.steps_ko || [];
     var tools = (r.tools || []).map(function (x) { return x && x.name; }).filter(Boolean);
     var chips = tagsOf({ stack: [].concat(r.stack || [], tools), open_models: r.open_models, open_source_projects: r.open_source_projects }, 12);
-    var reps = (r.top_replies || []).slice(0, 3);
     var links = (r.links || []).filter(function (l) { return l && l.url; });
     return mediaHTML(r.media, true) + headHTML(it) + '<p class="al-md-sum">' + esc(pick(it.summary, LANG)) + "</p>" + whyBox(it) +
       (chips.length ? '<div class="al-md-sec"><h3>' + esc(t.stack) + "</h3>" + chipsRow(chips) + "</div>" : "") +
       (steps.length ? '<div class="al-md-sec"><h3>' + esc(t.made) + '</h3><ol class="al-steps">' + steps.slice(0, 6).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div>" : "") +
       engBox(it) +
-      (reps.length ? '<div class="al-md-sec"><h3>' + esc(t.replies) + '</h3><ul class="al-reps">' + reps.map(function (p) { var tx = LANG === "en" && p.text_en ? p.text_en : p.text; return '<li><b>@' + esc(p.author || "") + "</b><p>" + esc(tx || "") + "</p>" + (p.likes ? '<small>' + IC.heart + esc(fmtCompact(p.likes)) + "</small>" : "") + "</li>"; }).join("") + "</ul></div>" : "") +
       (links.length ? '<div class="al-md-sec"><h3>' + esc(t.links) + '</h3><div class="al-lps">' + links.slice(0, 5).map(function (l) { return linkPill(l.url, l.domain || l.title || l.url); }).join("") + "</div></div>" : "");
   }
   function detailPaper(it) {

@@ -30,7 +30,7 @@ t("exact title only when the compact form differs", () => {
 t("every count display goes through the compact formatter, with exact-count titles", () => {
   assert.ok(!/toLocaleString\("en-US"\)/.test(src.slice(b)), "no raw comma formatting left after the helpers");
   const uses = src.match(/\$\{num\(/g) || [];
-  assert.ok(uses.length >= 12, "count displays: " + uses.length);
+  assert.ok(uses.length >= 10, "count displays: " + uses.length);
   assert.ok((src.match(/exactTitle\(/g) || []).length >= 10, "titles on compact metrics");
 });
 console.log("compact-num: " + n + " passed");

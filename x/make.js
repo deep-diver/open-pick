@@ -185,7 +185,7 @@
       tools: norm(ts.map((t) => [t.name, t.key, t.version, (t.name + " " + (t.version || ""))].join(" ")).join(" \n ") + " \n " + (p.stack || []).join(" \n ")),
       author: norm([p.author_handle, "@" + p.author_handle, p.author_name].join(" ")),
       gist: norm([p.gist_ko, p.gist_en, p.category].join(" \n ")),
-      body: norm([p.why_ko, p.why_en, p.text, p.text_ko, p.text_en, ...(p.make ? [...(p.make.steps_ko || []), ...(p.make.steps_en || [])] : [])].join(" \n ")),
+      body: norm([p.why_ko, p.why_en, p.said_ko, p.said_en, ...(p.make ? [...(p.make.steps_ko || []), ...(p.make.steps_en || [])] : [])].join(" \n ")),
     };
     for (const k of Object.keys(h)) h[k + "NS"] = h[k].replace(/\s+/g, "");
     Object.defineProperty(p, "__mkHay", { value: h, configurable: true, writable: true });

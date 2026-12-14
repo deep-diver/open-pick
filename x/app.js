@@ -37,7 +37,6 @@
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "북마크", chipHidden: "숨김",
       fltTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글만 보기" },
       speedBtn: "넘김 속도",
-      trTranslated: "번역", trOriginal: "원문", trToggle: "번역과 원문 전환", trShowOrig: "원문 보기", trShowTr: "번역 보기", trBadge: "번역됨", trPostLabel: "원문 번역",
       guideBtn: "사용법 보기",
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "크게 보기", tapNext: "다음",
         tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 크게 보기. 꾹 누르면 멈춰!",
@@ -84,11 +83,10 @@
       other: "기타",
       genAlt: "AI가 그린 그림", aiBadge: "AI 생성 이미지", aiTitle: "이 글엔 원본 미디어가 없어서 AI가 그린 그림이야",
       genCaption: (g) => `AI 생성 이미지 · 원본 글에 미디어가 없어서 내용을 보고 그린 그림이야${g ? ` (${g})` : ""}.`,
-      repliesLabel: "댓글 하이라이트", linksLabel: "관련 링크",
+      linksLabel: "관련 링크",
       asOf: (t) => `${t} 기준 · `, asOfShort: (t) => `${t} 기준`,
-      repliesNote: "좋아요 많은 순.",
       back: "돌아가기",
-      why: "왜 눈에 띄었나", original: "원문", viewOnX: "X에서 원문 보기", linkInText: "[링크]",
+      why: "왜 눈에 띄었나", saidLabel: "원문 각색", viewOnX: "X에서 원문 보기",
       reactions: "반응", toolsUsed: "쓴 도구", myMarks: "내 표시",
       unlike: "관심 해제", unsave: "북마크 해제", unhide: "숨김 해제", saveBtn: "북마크", hideBtn: "숨김",
       relatedX: "관련 X 글",
@@ -144,7 +142,6 @@
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
       fltTip: { unseen: "Unseen: only posts you haven't marked yet", liked: "Liked: only posts you liked", saved: "Saved: only posts you saved", hidden: "Hidden: only posts you hid" },
       speedBtn: "Auto-advance speed",
-      trTranslated: "Translated", trOriginal: "Original", trToggle: "Switch between translation and original", trShowOrig: "Show original", trShowTr: "Show translation", trBadge: "Translated", trPostLabel: "Original post, translated",
       guideBtn: "How to use",
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "enlarge", tapNext: "next",
         tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle to enlarge. Hold to pause!",
@@ -191,11 +188,10 @@
       other: "Other",
       genAlt: "Picture drawn by AI", aiBadge: "AI-generated image", aiTitle: "This post had no media, so AI drew a picture for it",
       genCaption: (g) => `AI-generated image · the original post had no media, so this was drawn from its content${g ? ` (${g})` : ""}.`,
-      repliesLabel: "Reply highlights", linksLabel: "Related links",
+      linksLabel: "Related links",
       asOf: (t) => `as of ${t} · `, asOfShort: (t) => `as of ${t}`,
-      repliesNote: "Most liked first.",
       back: "Back",
-      why: "Why it stood out", original: "Original post", viewOnX: "See the original on X", linkInText: "[link]",
+      why: "Why it stood out", saidLabel: "Adapted from the original post", viewOnX: "See the original on X",
       reactions: "Engagement", toolsUsed: "Tools used", myMarks: "Your marks",
       unlike: "Unlike", unsave: "Unsave", unhide: "Unhide", saveBtn: "Save", hideBtn: "Hide",
       relatedX: "Related X post",
@@ -311,7 +307,7 @@
     } catch (e) { /* ignore */ }
     if (lang === LANG) return;
     closeShare();
-    LANG = lang; L = I18N[lang]; ui.orig = {};
+    LANG = lang; L = I18N[lang];
     applyLangChrome();
     mailLangChanged();
     applyFlags();
@@ -765,43 +761,15 @@
     if (fb && el.getAttribute("src") !== fb) { el.removeAttribute("data-fb"); el.setAttribute("src", fb); }
   }, true);
 
-  function cleanText(t) {
-    // a link ends at the first CJK character or closing bracket / sentence punctuation that follows it
-    return esc(t).replace(/https?:\/\/[^\s<]+/g, (u) => {
-      const url = u.match(/^[^\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]*/)[0].replace(/[)\].,;:!?]+$/, "");
-      return `<a href="${url}" target="_blank" rel="noopener">${esc(L.linkInText)}</a>${u.slice(url.length)}`;
-    });
+  // ---------- what the author says (detail view) ----------
+  // said_ko / said_en: our own third-person restatement of the post (the original text and the replies are not stored).
+  // The block is left out when a row has no restatement, so no empty heading appears.
+  function saidOf(p) { return (LANG === "en" ? p.said_en : p.said_ko) || p.said_ko || p.said_en || ""; }
+  function saidHTML(p) {
+    const t = saidOf(p);
+    return t ? `<div class="tr-box"><div class="tr-head"><h3 class="sec-label">${esc(L.saidLabel)}</h3></div><div class="orig">${esc(t)}</div></div>` : "";
   }
-  // ---------- translations (detail view) ----------
-  // A post or reply can carry text_lang (language of the original) and text_ko / text_en (translations; the version in the
-  // source language is left out). In the UI language we show the translation with a switch to the original. No switch when the
-  // text is already in the UI language or has no translation stored (the original is shown then).
-  ui.orig = {}; // id -> true while that text shows its original
-  function trView(o) {
-    const src = String(o.text_lang || o.lang || "").toLowerCase().split("-")[0];
-    const tx = o["text_" + LANG];
-    const has = !!tx && src !== LANG;
-    const showOrig = !has || !!ui.orig[o.id];
-    return { has, showOrig, text: showOrig ? o.text : tx, src };
-  }
-  const trSegHTML = (id, tv) => `<span class="tr-seg" role="group" aria-label="${esc(L.trToggle)}"><button type="button" data-a="tr-toggle" data-id="${id}" data-v="tr" aria-pressed="${!tv.showOrig}" class="${tv.showOrig ? "" : "on"}">${esc(L.trTranslated)}</button><button type="button" data-a="tr-toggle" data-id="${id}" data-v="orig" aria-pressed="${tv.showOrig}" class="${tv.showOrig ? "on" : ""}">${esc(L.trOriginal)}</button></span>`;
-  function postTextHTML(p) {
-    const tv = trView(p);
-    return `<div class="tr-box" data-tr="${p.id}"><div class="tr-head"><h3 class="sec-label">${esc(tv.has && !tv.showOrig ? L.trPostLabel : L.original)} <span class="muted">(${esc(tv.has && !tv.showOrig ? `${tv.src || "?"} → ${LANG}` : p.text_lang || p.lang || "")})</span></h3>${tv.has ? trSegHTML(p.id, tv) : ""}</div><div class="orig">${cleanText(tv.text)}</div></div>`;
-  }
-  function replyHTML(r) {
-    const tv = trView(r);
-    const mini = tv.has ? `<button type="button" class="tr-mini ${tv.showOrig ? "" : "on"}" data-a="tr-toggle" data-id="${r.id}" data-v="${tv.showOrig ? "tr" : "orig"}" aria-label="${esc(tv.showOrig ? L.trShowTr : L.trShowOrig)}">${ICON.globe}<span>${esc(tv.showOrig ? L.trShowTr : L.trShowOrig)}</span>${tv.showOrig ? "" : `<em>${esc(L.trBadge)}</em>`}</button>` : "";
-    return `<div class="reply" data-tr="${r.id}"><a class="rbody" href="${esc(r.url)}" target="_blank" rel="noopener"><div class="rtxt">${esc(tv.text)}</div><div class="rmeta"><span class="ra">@${esc(r.author)}</span><span${exactTitle(r.likes)}>${ICON.heart}${num(r.likes)}</span>${r.posted_at ? `<span>${esc(fmtTs(ms(r.posted_at)))}</span>` : ""}</div></a>${mini}</div>`;
-  }
-  function refreshTr(id) {
-    const el = document.querySelector(`[data-tr="${id}"]`), p = BY[ui.openId];
-    if (!el || !p) return;
-    const tmp = document.createElement("div");
-    if (id === p.id) tmp.innerHTML = postTextHTML(p);
-    else { const r = (p.top_replies || []).find((x) => x.id === id); if (!r) return; tmp.innerHTML = replyHTML(r); }
-    el.replaceWith(tmp.firstElementChild);
-  }
+
 
   // ---------- load ----------
   async function boot() {
@@ -1814,7 +1782,6 @@
     const mt = p.metrics || {};
     const v = visual(p);
     setAmbient(v ? (v.kind === "image" ? v.src : v.poster) : "", acc(p));
-    const repliesHTML = (p.top_replies || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.repliesLabel)}</h3><div class="replies">${p.top_replies.map(replyHTML).join("")}</div><p class="muted small">${p.replies_updated_at ? esc(L.asOf(fmtTs(ms(p.replies_updated_at)))) : ""}${esc(L.repliesNote)}</p></section>` : "";
     const refsHTML = (p.open_models || []).length || (p.open_source_projects || []).length
       ? `<section class="mag-sec">${(p.open_models || []).length ? `<h3 class="sec-label">${esc(L.refsModels)}</h3><div class="lchips wrap">${(p.open_models || []).map(modelChip).join("")}</div>` : ""}${(p.open_source_projects || []).length ? `<h3 class="sec-label" ${(p.open_models || []).length ? 'style="margin-top:16px"' : ""}>${esc(L.refsProjects)}</h3><div class="lchips wrap">${(p.open_source_projects || []).map(projectChip).join("")}</div>` : ""}</section>` : "";
     const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
@@ -1839,9 +1806,8 @@
             ${window.OPMake ? window.OPMake.detailHTML(p) : ""}
             ${refsHTML}
             ${linksHTML}
-            <section class="mag-sec">${postTextHTML(p)}
+            <section class="mag-sec">${saidHTML(p)}
               <a class="big-link" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(L.viewOnX)} ${ICON.ext}</a></section>
-            ${repliesHTML}
           </div>
           <aside class="mag-side">
             <div class="side-card glass">
@@ -1891,7 +1857,6 @@
       case "like": toggleLike(); break;
       case "save": if (fActive() || S.saved[car.curId]) markInPlace("save"); else removeCur("save"); break;
       case "hide": if (fActive() || S.hidden[car.curId]) markInPlace("hide"); else removeCur("hide"); break;
-      case "tr-toggle": e.preventDefault(); e.stopPropagation(); ui.orig[id] = el.dataset.v === "orig"; refreshTr(id); break;
       case "flt": toggleFilter(el.dataset.k); break;
       case "flt-reset": setFilter([]); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;

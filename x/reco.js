@@ -80,7 +80,7 @@
     for (const n of listOf(p.open_models)) addTool(nameOf(n));
     const media = (p.media || []);
     const mt = media.length ? (media.some((m) => m && m.type === "video") ? "video" : media.some((m) => m && m.type === "generated") ? "generated" : "image") : "text";
-    const body = [p.title_en, p.title_ko, p.gist_en, p.gist_ko, p.text_en, p.text_lang === "en" ? p.text : "", p.text_ko].join(" \n ");
+    const body = [p.title_en, p.title_ko, p.gist_en, p.gist_ko, p.said_en, p.said_ko].join(" \n ");
     const kws = new Set(tokens(body));
     for (const k of toolSeen.keys()) for (const w of k.split(" ")) kws.delete(w);
     const f = {
