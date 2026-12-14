@@ -42,29 +42,29 @@ t("list() only holds preview flags", () => { Flags.init(""); assert(Flags.list()
 t("papers is a public flag: always on, never in the preview panel", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.papers.stage, "public"); assert.strictEqual(Flags.on("papers"), true); assert.ok(!Flags.list().some((f) => f.name === "papers")); });
 t("the removed recipes preview is gone: no \"recipes\" flag, unknown flags stay off", () => { Flags.init(""); assert.strictEqual(Flags.REGISTRY.recipes, undefined); Flags.setAdmin(true, "u1"); Flags.setMaster(true); assert.strictEqual(Flags.on("recipes"), false); assert.ok(!Flags.list().some((f) => f.name === "recipes")); });
 t("the preview panel still lists badge-demo for an admin", () => { Flags.init(""); Flags.setAdmin(true, "u1"); Flags.setMaster(true); assert.ok(Flags.list().some((f) => f.name === "preview-badge-demo" && f.active)); });
-t("unifiedFeed is a preview flag (All): off by default, on only for admin + master, listed with KO/EN copy", () => {
+t("NB-611: unifiedFeed is public (All): on for everyone, not listed as a preview any more", () => {
   Flags._reset(); Flags.init("");
-  const f = Flags.REGISTRY.unifiedFeed; assert.ok(f && f.stage === "preview" && f.ko === "All" && f.en === "All" && f.desc_ko && f.desc_en);
-  assert.strictEqual(Flags.on("unifiedFeed"), false);
-  Flags.setMaster(true); assert.strictEqual(Flags.on("unifiedFeed"), false);
+  const f = Flags.REGISTRY.unifiedFeed; assert.ok(f && f.stage === "public" && f.ko === "All" && f.en === "All" && f.desc_ko && f.desc_en);
+  assert.strictEqual(Flags.on("unifiedFeed"), true);
+  Flags.setMaster(true); assert.strictEqual(Flags.on("unifiedFeed"), true);
   Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("unifiedFeed"), true);
-  assert.ok(Flags.list().some((x) => x.name === "unifiedFeed" && x.active));
-  Flags.setFlag("unifiedFeed", false); assert.strictEqual(Flags.on("unifiedFeed"), false);
+  assert.ok(!Flags.list().some((x) => x.name === "unifiedFeed"), "public flags are not in the preview panel");
+  Flags.setFlag("unifiedFeed", false); assert.strictEqual(Flags.on("unifiedFeed"), true, "a public flag cannot be switched off");
   Flags._reset();
 });
-t("newsFeed is a preview flag: off for everyone by default and listed in the preview panel with KO/EN copy", () => {
+t("NB-611: newsFeed is public: on for everyone, not listed as a preview any more", () => {
   Flags.init("");
-  const f = Flags.REGISTRY.newsFeed; assert.ok(f && f.stage === "preview" && f.ko && f.en && f.desc_ko && f.desc_en);
-  assert.strictEqual(Flags.on("newsFeed"), false);
-  Flags.setMaster(true); assert.strictEqual(Flags.on("newsFeed"), false, "master on is not enough without admin");
-  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("newsFeed"), true, "admin + master: on (flags default to on)");
-  assert.ok(Flags.list().some((x) => x.name === "newsFeed" && x.active && x.enabled));
-  Flags.setFlag("newsFeed", false); assert.strictEqual(Flags.on("newsFeed"), false);
-  assert.ok(Flags.list().some((x) => x.name === "newsFeed" && !x.active && !x.enabled));
+  const f = Flags.REGISTRY.newsFeed; assert.ok(f && f.stage === "public" && f.ko && f.en && f.desc_ko && f.desc_en);
+  assert.strictEqual(Flags.on("newsFeed"), true);
+  Flags.setMaster(true); assert.strictEqual(Flags.on("newsFeed"), true);
+  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("newsFeed"), true);
+  assert.ok(!Flags.list().some((x) => x.name === "newsFeed"), "public flags are not in the preview panel");
+  Flags.setFlag("newsFeed", false); assert.strictEqual(Flags.on("newsFeed"), true, "a public flag cannot be switched off");
 });
 t("?preview=1 switches the master switch on (admins only); ?preview=0 still forces it off", () => {
-  Flags.init("?preview=1"); assert.strictEqual(Flags.master(), true); assert.strictEqual(Flags.on("newsFeed"), false, "not admin: still off");
-  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("newsFeed"), true);
-  Flags.init("?preview=0"); assert.strictEqual(Flags.master(), false); assert.strictEqual(Flags.on("newsFeed"), false);
+  Flags.init("?preview=1"); assert.strictEqual(Flags.master(), true); assert.strictEqual(Flags.on("preview-badge-demo"), false, "not admin: still off");
+  Flags.setAdmin(true, "u1"); assert.strictEqual(Flags.on("preview-badge-demo"), true);
+  Flags.init("?preview=0"); assert.strictEqual(Flags.master(), false); assert.strictEqual(Flags.on("preview-badge-demo"), false);
+  assert.strictEqual(Flags.on("newsFeed"), true, "public News stays on");
 });
 console.log("flags tests ok (" + n + ")");

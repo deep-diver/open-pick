@@ -24,32 +24,32 @@ t("every page carries the brand section switcher with the right active section",
   }
 });
 t("every page loads the shared script and the bumped assets", () => {
-  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=6/.test(h) && /app\.css\?v=62/.test(h), file); assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6/.test(h), file + " flags.js first"); }
-  assert.ok(/nav-switch\.js\?v=6[\s\S]*app\.js\?v=71/.test(rd("index.html")), "home: before app.js");
+  for (const [, file] of PAGES) { const h = rd(file); assert.ok(/nav-switch\.js\?v=7/.test(h) && /app\.css\?v=62/.test(h), file); assert.ok(/flags\.js\?v=10[\s\S]*nav-switch\.js\?v=7/.test(h), file + " flags.js first"); }
+  assert.ok(/nav-switch\.js\?v=7[\s\S]*app\.js\?v=71/.test(rd("index.html")), "home: before app.js");
   assert.ok(/papers\.css\?v=44/.test(rd("papers/index.html")) && /papers\.js\?v=47/.test(rd("papers/index.html")));
 });
-t("preview OFF: the switcher lists exactly Built and Papers on every page, in both languages — never News or All", () => {
+t("NB-611: News and All are public: the switcher lists Built, Papers, News and All on every page, in both languages, whatever the preview flags say", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) for (const lang of ["ko", "en"]) for (const f of [off, undefined, (n) => n !== "newsFeed" && n !== "unifiedFeed"]) {
-    const l = N.items(sec, lang, f); assert.deepStrictEqual(ids(l), ["built", "papers"], sec + lang);
+    const l = N.items(sec, lang, f); assert.deepStrictEqual(ids(l), ["built", "papers", "news", "all"], sec + lang);
     assert.ok(l.every((i) => !i.preview && i.previewLabel === ""), "no preview tag on public sections");
     if (sec !== "news" && sec !== "all") { assert.strictEqual(l.filter((i) => i.active).length, 1); assert.strictEqual(l.find((i) => i.active).id, sec === "x" ? "built" : sec); }
   }
-  assert.deepStrictEqual(N.items("papers", "ko", off).map((i) => i.href), ["/", "/papers/"]);
+  assert.deepStrictEqual(N.items("papers", "ko", off).map((i) => i.href), ["/", "/papers/", "/news/", "/all/"]);
   assert.deepStrictEqual(N.SECTIONS.map((s) => s.id), ["built", "papers", "news", "all"]);
   assert.strictEqual(N.normId("x"), "built", "data-section=x on / is the Built section");
 });
-t("preview ON (newsFeed + unifiedFeed): Built, Papers, News and All with a Preview tag on News and All only", () => {
+t("NB-611: no Preview tag on News or All any more", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) for (const lang of ["ko", "en"]) {
     const l = N.items(sec, lang, allOn); assert.deepStrictEqual(ids(l), ["built", "papers", "news", "all"], sec + lang);
-    assert.deepStrictEqual(l.map((i) => i.preview), [false, false, true, true]);
-    assert.strictEqual(l[2].previewLabel, lang === "en" ? "Preview" : "프리뷰");
-    assert.strictEqual(l[3].previewLabel, lang === "en" ? "Preview" : "프리뷰");
+    assert.deepStrictEqual(l.map((i) => i.preview), [false, false, false, false]);
+    assert.strictEqual(l[2].previewLabel, "");
+    assert.strictEqual(l[3].previewLabel, "");
     assert.strictEqual(l[3].label, "All");
     assert.strictEqual(l.find((i) => i.active).id, sec === "x" ? "built" : sec);
   }
   assert.deepStrictEqual(N.items("news", "en", allOn).map((i) => i.href), ["/", "/papers/", "/news/", "/all/"]);
-  assert.deepStrictEqual(ids(N.items("built", "ko", (n) => n === "unifiedFeed")), ["built", "papers", "all"], "unifiedFeed alone adds only All");
-  assert.deepStrictEqual(ids(N.items("built", "ko", (n) => n === "newsFeed")), ["built", "papers", "news"], "only the newsFeed flag matters");
+  assert.deepStrictEqual(ids(N.items("built", "ko", (n) => n === "unifiedFeed")), ["built", "papers", "news", "all"], "no flag gates the list");
+  assert.ok(N.SECTIONS.every((s) => !s.flag && !s.preview), "no section carries a flag or preview tag");
 });
 t("KO and EN labels exist for every item; labels are Built / Papers / News / All", () => {
   const ko = N.items("x", "ko", allOn), en = N.items("x", "en", allOn);
@@ -61,17 +61,17 @@ t("KO and EN labels exist for every item; labels are Built / Papers / News / All
   for (const l of ["ko", "en"]) for (const k of Object.keys(N.UI[l])) assert.ok(N.UI[l][k]);
   assert.deepStrictEqual(N.items("x", "fr", off).map((i) => i.sub), N.items("x", "ko", off).map((i) => i.sub), "unknown language falls back to KO");
 });
-t("with the real flags.js: News shows only for an admin with the master switch and the newsFeed flag on", () => {
+t("NB-611: with the real flags.js, News and All are listed for everyone (visitor, admin, signed out)", () => {
   const f = (name) => Flags.on(name);
   Flags._reset(); Flags.init("");
-  assert.deepStrictEqual(ids(N.items("x", "ko", f)), ["built", "papers"], "normal visitor");
-  Flags.setMaster(true); assert.deepStrictEqual(ids(N.items("x", "ko", f)), ["built", "papers"], "master stored on, not admin");
+  assert.deepStrictEqual(ids(N.items("x", "ko", f)), ["built", "papers", "news", "all"], "normal visitor");
+  Flags.setMaster(true); assert.deepStrictEqual(ids(N.items("x", "ko", f)), ["built", "papers", "news", "all"], "master stored on, not admin");
   Flags.setAdmin(true, "u1"); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers", "news", "all"], "admin + master");
-  Flags.setFlag("unifiedFeed", false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers", "news"], "unifiedFeed toggled off");
-  Flags.setFlag("newsFeed", false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers"], "flag toggled off");
+  Flags.setFlag("unifiedFeed", false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers", "news", "all"], "unifiedFeed toggled off: still listed, public");
+  Flags.setFlag("newsFeed", false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers", "news", "all"], "flag toggled off: still listed");
   Flags.setFlag("unifiedFeed", true);
-  Flags.setFlag("newsFeed", true); Flags.setMaster(false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers"], "master off");
-  Flags.setMaster(true); Flags.setAdmin(false); assert.deepStrictEqual(ids(N.items("x", "en", f)), ["built", "papers"], "signed out");
+  Flags.setFlag("newsFeed", true); Flags.setMaster(false); assert.deepStrictEqual(ids(N.items("papers", "en", f)), ["built", "papers", "news", "all"], "master off: still listed");
+  Flags.setMaster(true); Flags.setAdmin(false); assert.deepStrictEqual(ids(N.items("x", "en", f)), ["built", "papers", "news", "all"], "signed out");
   Flags._reset();
 });
 t("interaction contract is in the script: menu role, aria-expanded, Esc / arrows / outside click, live lang + flag updates", () => {

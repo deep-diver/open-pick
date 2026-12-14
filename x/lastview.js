@@ -1,6 +1,6 @@
 /* open-pick: remember the last view a signed-in visitor used, and open it first on the next visit to bare "/" (NB-610).
  *
- * Views: home (/), built (/built/), papers (/papers/), news (/news/, preview), all (/all/, preview). Picking Home counts too.
+ * Views: home (/), built (/built/), papers (/papers/), news (/news/), all (/all/). Picking Home counts too.
  * Stored in the account's synced settings: public.user_state.state.prefs.lastView (+ prefs.fts.lastView, last write wins), the same
  * document and table Home uses for its synced speed. sync-core.js keeps the field through merges. A local copy
  * (localStorage "openpick-last-view" = { uid, view, at }) makes the redirect on "/" instant, before anything is painted.
@@ -13,12 +13,10 @@
 })(typeof self !== "undefined" ? self : this, function (root) {
   "use strict";
   var VIEWS = { home: "/", built: "/built/", papers: "/papers/", news: "/news/", all: "/all/" };
-  var PREVIEW = { news: "newsFeed", all: "unifiedFeed" };
   var LOCAL_KEY = "openpick-last-view";
   var STAY_KEY = "openpick-last-view-stay";   // sessionStorage: an in-site link to "/" was clicked
   var SYNC_KEY = "openpick-x-sync-v1";        // Home/Built's local copy of the synced document
   var AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
-  var ADMIN_KEY = "openpick-x-admin", PREVIEW_KEY = "openpick-x-preview";
   var SB_URL = "https://mbubqlrthckqmqmulpfr.supabase.co";
   var SB_KEY = "sb_publishable_jBC_t5VhX4nm-__C1LXF_w_W9Hb2Ifv"; // public publishable key
   var PUSH_DELAY = 2500;
@@ -33,7 +31,7 @@
   }
   function isLandingPath(path) { return viewOf(path) === "home"; }
 
-  // should this load of "/" send the visitor to the saved view? o: { path, search, hash, signedIn, stay, navType, saved, previewOk(view) }
+  // should this load of "/" send the visitor to the saved view? o: { path, search, hash, signedIn, stay, navType, saved }
   function target(o) {
     if (!isLandingPath(o.path)) return null;
     if (o.hash) return null;                                   // deep link (#p=..., #liked, ...)
@@ -44,7 +42,6 @@
     if (o.navType === "back_forward") return null;             // Back / Forward shows what was there
     var v = o.saved;
     if (!isView(v) || v === "home") return null;
-    if (PREVIEW[v] && !(o.previewOk && o.previewOk(v))) return null; // no preview access: stay on Home
     return VIEWS[v];
   }
 
@@ -88,14 +85,7 @@
   }
   function localOf(uid) { var l = json(ls(LOCAL_KEY)); return l && l.uid === uid ? l : null; }
   function syncDoc() { var m = json(ls(SYNC_KEY)); return m && m.doc ? m : null; }
-  function previewOk(uid, view) {
-    if (!PREVIEW[view]) return true;
-    try {
-      if (ls(ADMIN_KEY) !== uid) return false;
-      var s = json(ls(PREVIEW_KEY)) || {};
-      return s.master === true && !(s.off && s.off[PREVIEW[view]] === true);
-    } catch (e) { return false; }
-  }
+
   function navType() { try { return (root.performance.getEntriesByType("navigation")[0] || {}).type || ""; } catch (e) { return ""; } }
 
   var L = root.location, view = viewOf(L.pathname);
@@ -121,7 +111,7 @@
   if (view === "home") {
     var m = syncDoc();
     var saved = pick(localOf(uid), m ? syncedOf(m.doc) : null);
-    var to = target({ path: L.pathname, search: L.search, hash: L.hash, signedIn: true, stay: stay, navType: navType(), saved: saved, previewOk: function (v) { return previewOk(uid, v); } });
+    var to = target({ path: L.pathname, search: L.search, hash: L.hash, signedIn: true, stay: stay, navType: navType(), saved: saved });
     if (to) { try { L.replace(to + L.search); } catch (e) { /* stay */ } return api; }
   }
   if (!view) return api;

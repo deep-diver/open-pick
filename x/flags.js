@@ -48,17 +48,17 @@
       desc_en: "Agentic AI research papers at /papers, with a shortcut at the top of the home page."
     },
     // News feed (/news): high-traction AI news, launches, research, takes and tool lists from X (dataset subset news/).
-    // Preview only: the section switcher lists News and /news/ shows the feed only while this flag is on.
+    // public since 2026-12-14: always on for everyone (promoted from preview, like papers)
     "newsFeed": {
-      stage: "preview",
+      stage: "public",
       ko: "News 피드", en: "News feed",
       desc_ko: "/news 에서 반응 터진 AI 소식(발표·연구·의견·툴 모음)을 모아 봐. 섹션 전환 메뉴에 News가 생겨.",
       desc_en: "High-traction AI news (launches, research, takes, tool lists) at /news, listed in the section switcher."
     },
     // Unified view (/all): News + Built + Papers in one stream with the same dock, filters, search, share and marks (NB-603).
-    // Preview only: the section switcher lists All and /all/ shows the stream only while this flag is on.
+    // public since 2026-12-14: always on for everyone (promoted from preview, like papers)
     "unifiedFeed": {
-      stage: "preview",
+      stage: "public",
       ko: "All", en: "All",
       desc_ko: "/all 에서 News·Built·Papers를 한 흐름으로 모아 봐. 관심·북마크·숨김 표시는 각 섹션과 그대로 이어져. 섹션 전환 메뉴에 All이 생겨.",
       desc_en: "News, Built and Papers in one stream at /all. Likes, saves and hidden marks stay shared with each section. Listed in the section switcher."

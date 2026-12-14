@@ -18,12 +18,12 @@ t("Builds feed keeps every key and path it had before (/ unchanged)", () => {
   assert.strictEqual(b.guideKey, "openpick-x-guide"); assert.strictEqual(b.flag, ""); assert.strictEqual(b.path, "/");
   assert.ok(b.remoteSync && b.community && b.shareManifest); assert.strictEqual(b.i18n, null);
 });
-t("/news feed config: news/posts.jsonl, own localStorage keys, preview flag newsFeed, no community, local marks", () => {
+t("/news feed config: news/posts.jsonl, own localStorage keys, public flag newsFeed, no community, local marks", () => {
   const f = F.get("news"), b = F.get("built");
   assert.strictEqual(f.dataPath, "news/posts.jsonl"); assert.strictEqual(f.path, "/news/"); assert.strictEqual(f.flag, "newsFeed");
   for (const k of ["stateKey", "syncKey", "guideKey"]) { assert.ok(f[k] && f[k] !== b[k], k + " differs from Builds"); assert.ok(/^openpick-news-/.test(f[k]), k); }
   assert.strictEqual(f.community, false); assert.strictEqual(f.remoteSync, false); assert.strictEqual(f.shareManifest, false); assert.strictEqual(f.stat4, "authors");
-  assert.ok(Flags.REGISTRY[f.flag] && Flags.REGISTRY[f.flag].stage === "preview", "gated by a registered preview flag");
+  assert.ok(Flags.REGISTRY[f.flag] && Flags.REGISTRY[f.flag].stage === "public", "NB-611: public for everyone");
 });
 t("news themes: five, each with a colour and KO/EN name + gist; same list as the collector (news_ingest.py)", () => {
   const f = F.get("news");
@@ -38,10 +38,10 @@ t("gate: allowed() follows the flag; Builds never gated", () => {
   assert.strictEqual(F.allowed("news"), false); assert.strictEqual(F.allowed("news", () => false), false);
   assert.strictEqual(F.allowed("news", (n) => n === "newsFeed"), true);
   const on = (n) => Flags.on(n);
-  Flags.init(""); assert.strictEqual(F.allowed("news", on), false, "normal visitor");
-  Flags.setAdmin(true, "u1"); assert.strictEqual(F.allowed("news", on), false, "admin, master off");
+  Flags.init(""); assert.strictEqual(F.allowed("news", on), true, "NB-611: normal visitor, public");
+  Flags.setAdmin(true, "u1"); assert.strictEqual(F.allowed("news", on), true, "admin, master off");
   Flags.setMaster(true); assert.strictEqual(F.allowed("news", on), true, "admin + master");
-  Flags.setFlag("newsFeed", false); assert.strictEqual(F.allowed("news", on), false, "flag off");
+  Flags.setFlag("newsFeed", false); assert.strictEqual(F.allowed("news", on), true, "public: the per-flag switch does not hide it");
 });
 t("KO/EN copy: same keys in both languages, gate copy complete, no promo words", () => {
   const f = F.get("news");
@@ -63,8 +63,8 @@ t("/news/ page: data-feed=news, noindex, News switcher, shared shell with absolu
   const h = rd("news", "index.html");
   assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(h.includes('<meta name="robots" content="noindex, nofollow"'));
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
-  for (const a of ["/app.css?v=62", "/feed.js?v=3", "/flags.js?v=9", "/nav-switch.js?v=6", "/sync-ui.js?v=2", "/sync-core.js?v=23", "/app.js?v=71"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/feed\.js\?v=3[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
+  for (const a of ["/app.css?v=62", "/feed.js?v=4", "/flags.js?v=10", "/nav-switch.js?v=7", "/sync-ui.js?v=2", "/sync-core.js?v=23", "/app.js?v=71"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/feed\.js\?v=4[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
   assert.ok(!h.includes('og:image'), "no share card while News is a preview");

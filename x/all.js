@@ -1,4 +1,4 @@
-/* open-pick All (/all/, NB-603): News + Built + Papers in ONE stream, behind the "unifiedFeed" preview flag.
+/* open-pick All (/all/, NB-603): News + Built + Papers in ONE stream, public since 2026-12-14.
  *
  * - Data: the exact dataset files the three sections read (posts.jsonl, papers/papers.jsonl, news/posts.jsonl), fetched in parallel and
  *   normalized into one card model { key: "<source>:<id>", src, id, ts, eng, title, summary, why, thumb, media, tags, hay, raw }.

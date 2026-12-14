@@ -19,21 +19,21 @@ const DATA = {
 };
 const items = A.normalizeAll(DATA);
 
-t("preview gate: /all/ only for an admin with the master switch and the unifiedFeed flag; All in KO and EN", () => {
-  const f = Flags.REGISTRY.unifiedFeed; assert.ok(f && f.stage === "preview" && f.ko === "All" && f.en === "All" && f.desc_ko && f.desc_en);
+t("NB-611: /all/ is public: open for every visitor; All in KO and EN", () => {
+  const f = Flags.REGISTRY.unifiedFeed; assert.ok(f && f.stage === "public" && f.ko === "All" && f.en === "All" && f.desc_ko && f.desc_en);
   assert.strictEqual(A.FLAG, "unifiedFeed");
-  Flags._reset(); Flags.init(""); assert.strictEqual(A.allowed(Flags), false, "visitor");
-  Flags.setMaster(true); assert.strictEqual(A.allowed(Flags), false, "master only");
+  Flags._reset(); Flags.init(""); assert.strictEqual(A.allowed(Flags), true, "visitor");
+  Flags.setMaster(true); assert.strictEqual(A.allowed(Flags), true, "master only");
   Flags.setAdmin(true, "u1"); assert.strictEqual(A.allowed(Flags), true, "admin + master");
-  Flags.setFlag("unifiedFeed", false); assert.strictEqual(A.allowed(Flags), false, "flag off");
+  Flags.setFlag("unifiedFeed", false); assert.strictEqual(A.allowed(Flags), true, "public: the per-flag switch does not hide it");
   Flags._reset(); assert.strictEqual(A.allowed(null), false); assert.strictEqual(A.allowed({ on() { throw new Error("x"); } }), false);
 });
-t("switcher: All appears on every section only with the flag, links /all/, carries the Preview tag", () => {
+t("NB-611: switcher: All appears on every section for everyone, links /all/, no Preview tag", () => {
   for (const sec of ["x", "built", "papers", "news", "all"]) {
     const l = N.items(sec, "ko", () => true), a = l.find((i) => i.id === "all");
-    assert.ok(a && a.href === "/all/" && a.label === "All" && a.preview && a.previewLabel === "프리뷰");
+    assert.ok(a && a.href === "/all/" && a.label === "All" && !a.preview && a.previewLabel === "");
     assert.strictEqual(N.items(sec, "en", () => true).find((i) => i.id === "all").label, "All");
-    assert.ok(!N.items(sec, "ko", (n) => n !== "unifiedFeed").some((i) => i.id === "all"));
+    assert.ok(N.items(sec, "ko", (n) => n !== "unifiedFeed").some((i) => i.id === "all"), "listed even when the flag is off");
   }
   assert.strictEqual(N.items("all", "ko", () => true).find((i) => i.active).id, "all");
 });
@@ -196,8 +196,8 @@ t("page wiring: /all/ HTML loads its assets with versions, the gate, the switche
   const h = rd("all", "index.html");
   assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">All</span>'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/all/"'));
-  for (const a of ["/app.css?v=62", "/make.css?v=5", "/news.css?v=12", "/papers/papers.css?v=44", "/all.css?v=5", "/sync-core.js?v=23", "/card.js?v=18", "/news.js?v=12", "/sync-ui.js?v=2", "/flags.js?v=9", "/nav-switch.js?v=6", "/make.js?v=1", "/all-native.js?v=2", "/all.js?v=9"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/flags\.js\?v=9[\s\S]*nav-switch\.js\?v=6[\s\S]*all-native\.js\?v=2[\s\S]*all\.js\?v=9/.test(h), "flags before the switcher before all.js");
+  for (const a of ["/app.css?v=62", "/make.css?v=5", "/news.css?v=12", "/papers/papers.css?v=44", "/all.css?v=5", "/sync-core.js?v=23", "/card.js?v=18", "/news.js?v=12", "/sync-ui.js?v=2", "/flags.js?v=10", "/nav-switch.js?v=7", "/make.js?v=1", "/all-native.js?v=2", "/all.js?v=9"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/flags\.js\?v=10[\s\S]*nav-switch\.js\?v=7[\s\S]*all-native\.js\?v=2[\s\S]*all\.js\?v=9/.test(h), "flags before the switcher before all.js");
   assert.ok(h.includes('<footer class="site-foot" id="siteFoot">') && h.includes('id="toast"') && h.includes('id="view"') && h.includes('id="guideBtn"'));
   assert.ok(!h.includes("app.js"), "the Built/News app shell is not loaded here");
   const js = rd("all.js"), css = rd("all.css");

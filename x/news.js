@@ -1,4 +1,4 @@
-/* open-pick News: traction-proportional heatmap wall (/news/ only, behind the newsFeed preview flag).
+/* open-pick News: traction-proportional heatmap wall (/news/ only, public since 2026-12-14).
  * Official AI news (labs, companies, products, research) and takes from well-known AI people, laid out as a wall whose
  * tile areas follow each post's traction (likes + 2 x bookmarks, softened), so the biggest story of the day is the
  * biggest tile. app.js keeps the header chrome (language, sync / sign-in, preview gate, countdown, guide engine) and hands

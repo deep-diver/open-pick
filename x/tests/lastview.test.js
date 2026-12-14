@@ -33,11 +33,10 @@ t("signed out, deep links, auth returns, in-site clicks to Home, Back/Forward an
   assert.strictEqual(LV.target({ ...base, navType: "back_forward" }), null);
   for (const p of ["/built/", "/papers/", "/news/", "/all/", "/privacy/"]) assert.strictEqual(LV.target({ ...base, path: p }), null, p);
 });
-t("preview views need preview access, otherwise Home", () => {
-  assert.strictEqual(LV.target({ ...base, saved: "news", previewOk: () => false }), null);
-  assert.strictEqual(LV.target({ ...base, saved: "all", previewOk: () => false }), null);
-  assert.strictEqual(LV.target({ ...base, saved: "news", previewOk: (v) => v === "news" }), "/news/");
-  assert.strictEqual(LV.target({ ...base, saved: "papers", previewOk: () => false }), "/papers/", "public views are not gated");
+t("NB-611: News and All are public, so a saved News or All view redirects for any signed-in visitor", () => {
+  assert.strictEqual(LV.target({ ...base, saved: "news" }), "/news/");
+  assert.strictEqual(LV.target({ ...base, saved: "all" }), "/all/");
+  assert.ok(!rd("lastview.js").includes("previewOk"));
 });
 t("saved view: newer of local copy and synced value", () => {
   assert.strictEqual(LV.pick({ view: "papers", at: 5 }, { view: "news", at: 9 }), "news");
