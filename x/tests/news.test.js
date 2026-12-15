@@ -221,7 +221,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=14/.test(html));
+  assert.ok(/news\.css\?v=13/.test(html) && /news\.js\?v=15/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -246,7 +246,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=14/.test(html));
+  assert.ok(/news\.css\?v=13/.test(html) && /news\.js\?v=15/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -359,5 +359,15 @@ t("NB-602 share: modal + roomy tiles open app.js's share sheet (same as Built); 
   assert.ok(/\.nw-ar \.nw-a\.sh \{ display: none; \}/.test(css) && /body\.nw-page \.sm \{ z-index: 96; \}/.test(css), "share only on roomy tiles; sheet above the modal");
   assert.ok(/var id = readHash\(\); if \(id\) st\.openId = id;/.test(js) && /if \(st\.openId && \(!md \|\| md\.getAttribute\("data-lang"\) !== LANG\(\)\)\) openDetail\(st\.openId, true\);/.test(js), "deep link opens the modal on load; language switch re-renders it");
   assert.strictEqual(N.I18N ? N.I18N.ko.copied : "링크를 복사했어", "링크를 복사했어"); assert.strictEqual(N.I18N ? N.I18N.en.copied : "Link copied", "Link copied");
+});
+t("NB-624: slide chips group consecutive slides with the same label, numbered squares jump by data-nw-go", () => {
+  const fs = require("fs"), path = require("path");
+  const src = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
+  assert.ok(src.includes("function chipGroupsHTML"), "grouped chips");
+  assert.ok(/if \(g && g\.name === name\) g\.items\.push\(i\)/.test(src), "runs of the same label merge");
+  assert.ok(/class="nw-dotb nw-sq" data-nw-go="' \+ i/.test(src), "each square targets its slide");
+  assert.ok(/\(k \+ 1\) \+ "<\/button>"/.test(src), "squares numbered from 1 inside the group");
+  assert.ok(!/nw-dl">' \+ esc\(slideName\(sl\)\) \+ "<\/span><b>"/.test(src), "per-slide chips with post counts are gone");
+  assert.ok(css.includes(".nw-dotb.nw-sq.on"), "active square style");
 });
 console.log("news: " + n + " passed");

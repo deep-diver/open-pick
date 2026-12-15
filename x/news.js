@@ -682,11 +682,25 @@
   function slideAcc(sl) { return sl.mixed || !sl.theme ? "#a0a6ba" : THEME_ACC[sl.theme] || "#a0a6ba"; }
   function slideName(sl) { return sl.mixed ? T().mixed : themeLabel(sl.theme); }
   function slideLabel(sl) { return slideName(sl) + " · " + T().count(sl.posts.length); }
+  // NB-624: consecutive slides with the same label share ONE chip: the label once, then a small numbered square per slide of that
+  // run ("여러 주제 [1] [2]"), numbered from 1 inside the run. A square jumps to its slide; the active square is highlighted.
+  function chipGroupsHTML() {
+    var t = T(), n = st.slides.length, groups = [];
+    st.slides.forEach(function (sl, i) {
+      var name = slideName(sl), g = groups[groups.length - 1];
+      if (g && g.name === name) g.items.push(i); else groups.push({ name: name, acc: slideAcc(sl), items: [i] });
+    });
+    return groups.map(function (g) {
+      var sq = g.items.map(function (i, k) {
+        var lab = t.slide(i + 1, n) + ": " + g.name + (g.items.length > 1 ? " " + (k + 1) : "");
+        return '<button type="button" class="nw-dotb nw-sq" data-nw-go="' + i + '" title="' + esc(lab) + '" aria-label="' + esc(lab) + '">' + (k + 1) + "</button>";
+      }).join("");
+      return '<span class="nw-grp" style="--tacc:' + g.acc + '"><i class="nw-gi" aria-hidden="true"></i><span class="nw-dl">' + esc(g.name) + '</span><span class="nw-sqs">' + sq + "</span></span>";
+    }).join("");
+  }
   function carouselHTML() {
     var t = T(), n = st.slides.length;
-    var dots = st.slides.map(function (sl, i) {
-      return '<button type="button" class="nw-dotb" data-nw-go="' + i + '" style="--tacc:' + slideAcc(sl) + '" title="' + esc(slideLabel(sl)) + '" aria-label="' + esc(t.slide(i + 1, n) + ": " + slideLabel(sl)) + '"><i aria-hidden="true"></i><span class="nw-dl">' + esc(slideName(sl)) + "</span><b>" + sl.posts.length + "</b></button>";
-    }).join("");
+    var dots = chipGroupsHTML();
     var slides = st.slides.map(function (sl, i) { return '<div class="nw-slide" data-nw-slide="' + i + '" role="group" aria-roledescription="slide" aria-label="' + esc(t.slide(i + 1, n)) + '"></div>'; }).join("");
     return '<section class="nw-car" id="nwCar" aria-roledescription="carousel" aria-label="News">' +
       '<div class="nw-nav" id="nwNav"><div class="nw-nh"><span class="nw-badge" id="nwBadge"></span><span class="nw-cnt2" id="nwCnt2" aria-live="polite"></span></div>' +
@@ -826,12 +840,13 @@
     track.style.transform = "translate3d(" + -i * 100 + "%,0,0)";
     if (instant) { void track.offsetWidth; track.style.transition = ""; }
     document.querySelectorAll("#nwTrack .nw-slide").forEach(function (el, k) { var cur = k === i; el.classList.toggle("on", cur); el.setAttribute("aria-hidden", cur ? "false" : "true"); if (cur) el.removeAttribute("inert"); else el.setAttribute("inert", ""); });
-    document.querySelectorAll("#nwDots .nw-dotb").forEach(function (b, k) { b.classList.toggle("on", k === i); if (k === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+    document.querySelectorAll("#nwDots .nw-sq").forEach(function (b) { var cur = +b.getAttribute("data-nw-go") === i; b.classList.toggle("on", cur); if (cur) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+    document.querySelectorAll("#nwDots .nw-grp").forEach(function (g) { g.classList.toggle("on", !!g.querySelector(".nw-sq.on")); });
     var badge = $("#nwBadge"); if (badge && sl) { badge.style.setProperty("--tacc", slideAcc(sl)); badge.textContent = slideLabel(sl); }
     var c = $("#nwCnt2"); if (c) c.textContent = (i + 1) + " / " + n;
     document.querySelectorAll("#nwNav [data-nw-arrow]").forEach(function (b) { b.disabled = n < 2; });
     paintPlay(); paintProg();
-    var on = $("#nwDots .nw-dotb.on"); if (on && on.scrollIntoView && $("#nwDots").scrollWidth > $("#nwDots").clientWidth + 1) { var d = $("#nwDots"); d.scrollLeft = on.offsetLeft - (d.clientWidth - on.offsetWidth) / 2; }
+    var on = $("#nwDots .nw-grp.on") || $("#nwDots .nw-sq.on"); if (on && on.scrollIntoView && $("#nwDots").scrollWidth > $("#nwDots").clientWidth + 1) { var d = $("#nwDots"); d.scrollLeft = on.offsetLeft - (d.clientWidth - on.offsetWidth) / 2; }
   }
   function setSlide(i, instant) {
     var n = st.slides.length; if (!n) return;
