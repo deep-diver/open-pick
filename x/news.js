@@ -104,6 +104,17 @@
   function packSlides(list, o) {
     o = o || {};
     var mode = o.sort === "new" ? "new" : "heat", line = megaLine(o.ref || list);
+    // NB-623: newest first is strictly chronological across themes: no theme grouping and no traction mega-hit slides pulled
+    // to the front, so slide 1 opens on the newest post and the slides run newest -> oldest (ties by traction).
+    if (mode === "new") {
+      var chron = sortPosts(list || [], "new"), outN = [], atN = 0;
+      splitSizes(chron.length).forEach(function (n) {
+        var ps = chron.slice(atN, atN + n); atN += n;
+        var th = ps[0].theme || ""; if (!ps.every(function (p) { return (p.theme || "") === th; })) th = "";
+        outN.push({ theme: th, layout: n === 1 ? "solo" : n === 2 ? "split" : n === 3 ? "metro3" : "metro4", mega: false, mixed: th === "" && ps.length > 1, posts: ps });
+      });
+      return outN;
+    }
     var groups = {}, order = [];
     (list || []).forEach(function (p) { var t = p.theme || ""; if (!groups[t]) { groups[t] = []; order.push(t); } groups[t].push(p); });
     var gs = order.map(function (t, i) { return { theme: t, i: i, posts: sortPosts(groups[t], mode) }; });
@@ -353,7 +364,7 @@
   };
 
   var api = null, mounted = false;
-  var st = { theme: "", sort: "heat", marks: [], openId: "", pushed: false, lastFocus: null, list: [], slides: [], slide: 0, tiers: {}, raf: 0, gi: 0 };
+  var st = { theme: "", sort: "new", marks: [], openId: "", pushed: false, lastFocus: null, list: [], slides: [], slide: 0, tiers: {}, raf: 0, gi: 0 };
   var au = { elapsed: 0, last: 0, raf: 0, user: false, pref: undefined, hover: false, reason: "single" };
   var sr = { open: false, q: "", sel: 0, res: [] };
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -398,7 +409,8 @@
   function loadUi() {
     var s = S(), u = (s && s.nw) || {};
     st.theme = THEMES.indexOf(u.theme) >= 0 ? u.theme : "";
-    st.sort = u.sort === "new" ? "new" : "heat";
+    // NB-623: every load starts on newest first; the traction sort stays available in the popover for this visit only
+    st.sort = "new";
     st.marks = parseMarks(u.marks !== undefined ? u.marks : u.mark); // "mark" (one string) is what older versions saved
     au.pref = u.autoOff === true ? true : u.autoOff === false ? false : undefined;
     var rm = false; try { rm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { /* ignore */ }
@@ -538,8 +550,8 @@
     var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.marks.length;
     var fb = $("#nwDockFlt");
     if (fb) {
-      var act = !!st.theme || st.sort === "new";
-      var lab = (st.theme ? themeLabel(st.theme) : t.fltBtn) + (st.sort === "new" ? " · " + t.sortNew : "");
+      var act = !!st.theme || st.sort !== "new";
+      var lab = (st.theme ? themeLabel(st.theme) : t.fltBtn) + (st.sort !== "new" ? " · " + t.sortHeat : "");
       fb.querySelector(".dk-l").textContent = lab;
       fb.classList.toggle("act", act);
       fb.style.setProperty("--fc", st.theme ? THEME_ACC[st.theme] : "#8f98ff");

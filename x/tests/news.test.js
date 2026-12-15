@@ -79,6 +79,13 @@ t("packSlides: a filtered list keeps the global mega-hit line (ref), so a lone t
   assert.deepStrictEqual(N.packSlides(ind, { ref: LIVE }).map((s) => s.layout), ["split"]);
   assert.deepStrictEqual(N.packSlides(LIVE.filter((p) => p.theme === "모델·제품 발표"), { ref: LIVE }).map((s) => s.layout), ["solo", "metro4"]);
 });
+t("NB-623: newest sort is strictly chronological across themes, no mega-hit slides pulled ahead", () => {
+  const S = N.packSlides(LIVE, { sort: "new", ref: LIVE });
+  const ts = [].concat(...S.map((s) => s.posts.map((p) => Date.parse(p.posted_at))));
+  for (let i = 1; i < ts.length; i++) assert.ok(ts[i - 1] >= ts[i], "newest -> oldest across slides");
+  assert.ok(S.every((s) => !s.mega), "no mega slides in newest mode");
+  assert.strictEqual(ts[0], Math.max(...LIVE.map((p) => Date.parse(p.posted_at))), "slide 1 opens on the newest post");
+});
 t("packSlides: newest sort orders groups and tiles by time", () => {
   const S = N.packSlides(LIVE, { sort: "new", ref: LIVE });
   S.forEach((s) => { const ts = s.posts.map((p) => Date.parse(p.posted_at)); if (!s.mega) assert.deepStrictEqual(ts.slice().sort((a, b) => b - a), ts); });
@@ -214,7 +221,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=13/.test(html));
+  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=14/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -239,7 +246,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=13/.test(html));
+  assert.ok(/news\.css\?v=12/.test(html) && /news\.js\?v=14/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {

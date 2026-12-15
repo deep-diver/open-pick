@@ -443,7 +443,7 @@
     return doc.documentElement.lang === "en" ? "en" : "ko";
   })();
   var T = function () { return I18N[LANG]; };
-  var ui = (function () { var u = readJSON(store, UI_KEY) || {}; return { src: "all", marks: parseFlt(u.marks), sort: u.sort === "new" ? "new" : "trend" }; })();
+  var ui = (function () { var u = readJSON(store, UI_KEY) || {}; return { src: "all", marks: parseFlt(u.marks), sort: "new" }; })(); // NB-623: Latest is the default on every load; Trending stays as a toggle for this visit
   var st = { items: [], by: {}, pcts: {}, M: readAllMarks(store), q: "", keep: {}, list: [], slides: [], tiers: {}, maxT: 1, gate: "wait", loaded: false, fails: [], openKey: "", now: Date.now() };
   function saveUi() { try { store.setItem(UI_KEY, JSON.stringify({ src: ui.src, marks: ui.marks, sort: ui.sort })); } catch (e) { /* ignore */ } }
   var reduced = function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
@@ -1588,6 +1588,13 @@
   }
 
   // ---------- boot ----------
+  // NB-623: a reload (browser refresh, pull-down refresh, update reload) starts again at #1: a #p= detail left open is closed.
+  // A freshly opened share link is a "navigate", not a reload, and still opens its item; Back / Forward keep the URL.
+  (function () {
+    var reload = false;
+    try { var n = root.performance && performance.getEntriesByType && performance.getEntriesByType("navigation")[0]; reload = n && n.type ? n.type === "reload" : !!(performance.navigation && performance.navigation.type === 1); } catch (e) { reload = false; }
+    if (reload && parseHash(location.hash)) { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
+  })();
   if (Flags) { Flags.init(); Flags.subscribe(function () { paintHeader(); decide(); }); }
   applyLang();
   try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }

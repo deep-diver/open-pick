@@ -862,7 +862,7 @@
   const reduced = () => !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let savedFlt = []; try { savedFlt = parseFlt(localStorage.getItem(FLT_KEY)); } catch (e) { /* ignore */ }
   let savedView = "list"; try { savedView = localStorage.getItem(VIEW_KEY) === "car" ? "car" : "list"; } catch (e) { /* ignore */ }
-  const st = { spy: 0, gate: "open", rows: null, err: "", loading: false, sort: "trend", grp: "", meta: null,
+  const st = { spy: 0, gate: "open", rows: null, err: "", loading: false, sort: "new", grp: "", meta: null,
     view: savedView, ci: 0, carMedia: "fig1", ps: 0, carHash: "", flt: savedFlt, keep: new Set(), sig: "", list: null, listRaw: "" };
   const $view = () => document.getElementById("view");
 
@@ -3275,7 +3275,20 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitCar(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveLangPill);
   }
+  // NB-623: while the carousel is shown the URL follows the poster (#car=<id>), so a reload would reopen that poster.
+  // A reload (browser refresh, pull-down refresh, update reload) drops that hash and starts again at #1. A freshly opened
+  // share link (/papers/p/<id>/ -> #car=<id>) or copied #car= link is a "navigate", not a reload, and still opens its poster;
+  // Back / Forward keep the URL. #list= shared reading lists are left alone (they already start at their first paper).
+  function dropPosterHashOnReload() {
+    let reload = false;
+    try { const n = root.performance && performance.getEntriesByType && performance.getEntriesByType("navigation")[0]; reload = n && n.type ? n.type === "reload" : !!(performance.navigation && performance.navigation.type === 1); } catch (e) { reload = false; }
+    if (reload && /^#(car|paper)=/.test(location.hash || "")) {
+      try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* ignore */ }
+      st.view = "car"; st.ci = 0; st.ps = 0; // the poster was on screen: stay in the carousel, at #1
+    }
+  }
   function start() {
+    dropPosterHashOnReload();
     if (FL) FL.init();
     applyLang();
     wire();

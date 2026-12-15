@@ -772,7 +772,19 @@
 
 
   // ---------- load ----------
+  // NB-623: a reload (browser refresh, pull-down refresh, update reload) starts the carousel again at #1. Built / News write
+  // #p= / #n= only while a detail is open, so on a reload that detail hash is dropped. A fresh open of a shared link is a
+  // "navigate" (not a reload) and still opens its item; Back / Forward keep the URL as it was.
+  function isReload() {
+    try { const n = performance.getEntriesByType && performance.getEntriesByType("navigation")[0]; if (n && n.type) return n.type === "reload"; } catch (e) { /* old API below */ }
+    try { return !!(performance.navigation && performance.navigation.type === 1); } catch (e) { return false; }
+  }
+  function dropHashOnReload(re) {
+    if (!location.hash || !re.test(location.hash) || !isReload()) return;
+    try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* ignore */ }
+  }
   async function boot() {
+    dropHashOnReload(WALL ? /^#[np]=\d+/ : /^#p=\d+/);
     bindStatic();
     applyLangChrome();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); syncDockH(); fitCarouselText(); });
@@ -941,17 +953,20 @@
 
   // ===== carousel =====
   // carousel order: strong posts by score first, weak or promo-suspect ones at the end
-  const pool = () => POSTS.filter((p) => (fActive() ? fMatch(p) : !S.saved[p.id] && !S.hidden[p.id])).sort((a, b) => (a.weak_signal - b.weak_signal) || byScore(a, b));
+  const pool = () => POSTS.filter((p) => (fActive() ? fMatch(p) : !S.saved[p.id] && !S.hidden[p.id])).sort((a, b) => byNewest(a, b));
+  // NB-623: newest post first; posts with the same time fall back to the score
+  function byNewest(a, b) { return (ms(b.posted_at) - ms(a.posted_at)) || byScore(a, b); }
+  // NB-623: the carousel walks its newest-first order in sequence. It starts at #1 on every load / refresh (seen posts are no
+  // longer skipped and taste-based picking no longer reorders it). fromId "" = start; otherwise the item after fromId, wrapping.
   function pick(list, fromId) {
-    const fresh = list.filter((p) => !S.seen[p.id] && p.id !== fromId);
-    if (fresh.length) return recoPickOn() ? recoTop(fresh) : fresh[0].id;
-    const seq = [];
-    for (let r = 0; r < 3; r++) list.forEach((p) => { if (r === 0 || S.liked[p.id]) seq.push(p); });
-    if (!seq.length) return "";
-    let i = car.step % seq.length, guard = 0;
-    while (seq[i].id === fromId && guard < seq.length) { i = (i + 1) % seq.length; guard++; }
-    car.step = i + 1;
-    return seq[i].id;
+    if (!list.length) return "";
+    if (!fromId) return list[0].id;
+    const i = list.findIndex((p) => p.id === fromId);
+    if (i >= 0) return list[(i + 1) % list.length].id;
+    // fromId left the pool (saved / hidden): the next item after it in the full newest-first order
+    const full = POSTS.slice().sort(byNewest), j = full.findIndex((p) => p.id === fromId);
+    if (j >= 0) for (let k = 1; k <= full.length; k++) { const c = full[(j + k) % full.length]; if (list.some((p) => p.id === c.id)) return c.id; }
+    return list[0].id;
   }
   // ---- status filter (shared by carousel, catch-up and board) ----
   const fActive = () => S.flt.length > 0;
@@ -1752,7 +1767,7 @@
     if (ui.mode === "community") return cpList().map((r) => r.p.id);
     if (ui.mode === "board") return boardList().map((p) => p.id);
     // carousel detail: with no status filter, hidden posts are out of the order too (as in the carousel itself)
-    return POSTS.filter((p) => (fActive() ? fShow(p) : !S.hidden[p.id] || p.id === ui.openId)).sort((x, y) => (x.weak_signal - y.weak_signal) || byScore(x, y)).map((p) => p.id);
+    return POSTS.filter((p) => (fActive() ? fShow(p) : !S.hidden[p.id] || p.id === ui.openId)).sort(byNewest).map((p) => p.id);
   }
   // Desktop detail: two real columns (flex), so the left one stacks media (sticky) + links + replies without row gaps.
   // The original text goes under the main text on the right, or under the left column when the right would run much longer.
