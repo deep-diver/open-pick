@@ -16,7 +16,7 @@ const xDir = path.resolve(here, "../..");
 const outDir = path.join(xDir, "p");
 const SITE = "https://openpick.dev/";
 const DATA = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/posts.jsonl";
-const PAGE_VERSION = 5; // bump when the page template changes: pages are rewritten, images are kept
+const PAGE_VERSION = 6; // bump when the page template changes: pages are rewritten, images are kept
 const MIN_REFRESH_MS = 24 * 3600 * 1000; // shown numbers alone never trigger more than one rebuild per day
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -42,12 +42,17 @@ function pageHTML(p, lang, hash) {
   const en = lang === "en";
   const title = (en ? p.title_en || p.title_ko : p.title_ko || p.title_en) || "open-pick X";
   const gist = (en ? p.gist_en || p.gist_ko : p.gist_ko || p.gist_en) || "";
+  // link previews (og:/twitter:, and the <title>/description crawlers read) are always English, on the Korean page too
+  const metaTitle = p.title_en || title;
+  const metaGist = p.gist_en || gist;
   const base = `${SITE}p/${p.id}/`;
   const url = en ? base + "en/" : base;
-  const img = `${base}${en ? "og-en.png" : "og.png"}?v=${hash}`;
+  const img = `${base}og-en.png?v=${hash}`; // English card for link previews in both languages
   const siteName = "open-pick X";
   const fullTitle = `${title} · ${siteName}`;
   const desc = gist.length > 190 ? gist.slice(0, 189) + "…" : gist;
+  const metaFullTitle = `${metaTitle} · ${siteName}`;
+  const metaDesc = metaGist.length > 190 ? metaGist.slice(0, 189) + "…" : metaGist;
   const up = en ? "../../../" : "../../"; // path from this page back to the site root
   // the English page opens the app in English (?lang=en), the Korean one leaves the visitor's own language setting alone
   const target = en ? `${up}?lang=en#p=${p.id}` : `${up}#p=${p.id}`;
@@ -68,29 +73,28 @@ function pageHTML(p, lang, hash) {
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(fullTitle)}</title>
-<meta name="description" content="${esc(desc)}">
+<title>${esc(metaFullTitle)}</title>
+<meta name="description" content="${esc(metaDesc)}">
 <link rel="canonical" href="${esc(url)}">
 <link rel="alternate" hreflang="ko" href="${esc(base)}">
 <link rel="alternate" hreflang="en" href="${esc(base + "en/")}">
 <link rel="alternate" hreflang="x-default" href="${esc(base)}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="${siteName}">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(metaTitle)}">
+<meta property="og:description" content="${esc(metaDesc)}">
 <meta property="og:url" content="${esc(url)}">
-<meta property="og:locale" content="${en ? "en_US" : "ko_KR"}">
-<meta property="og:locale:alternate" content="${en ? "ko_KR" : "en_US"}">
+<meta property="og:locale" content="en_US">
 <meta property="og:image" content="${esc(img)}">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(title)}">
+<meta property="og:image:alt" content="${esc(metaTitle)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(title)}">
-<meta name="twitter:description" content="${esc(desc)}">
+<meta name="twitter:title" content="${esc(metaTitle)}">
+<meta name="twitter:description" content="${esc(metaDesc)}">
 <meta name="twitter:image" content="${esc(img)}">
-<meta name="twitter:image:alt" content="${esc(title)}">
+<meta name="twitter:image:alt" content="${esc(metaTitle)}">
 <meta name="theme-color" content="#07070c">
 <script>if (location.hostname !== "deep-diver.github.io") location.replace(${JSON.stringify(target)});</script>
 <style>

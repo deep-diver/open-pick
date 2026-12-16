@@ -346,16 +346,17 @@ t("poster deep link + share source: #car=<id> synced with replaceState, share bu
   const top = src.slice(src.indexOf('<div class="ps-top">'), src.indexOf('<div class="ps-scroll"'));
   assert.ok(top.includes("ps-pn") && top.includes("ps-share") && top.indexOf("ps-pn") < top.indexOf("ps-share"));
 });
-t("share pages papers/p/<id>/: rich og card per language (1200x630 jpg on HF, <id>.jpg / <id>-en.jpg, ?v=2), twitter summary_large_image, instant redirect to /papers/#car=<id>", () => {
+t("share pages papers/p/<id>/: rich English og card (1200x630 jpg on HF, <id>-en.jpg, ?v=2) in both languages, twitter summary_large_image, instant redirect to /papers/#car=<id>, indexable", () => {
   const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "papers", "p");
   const ids = fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => fs.statSync(path.join(dir, x)).isDirectory()) : [];
   assert.ok(ids.length >= 1);
   for (const id of ids) for (const [sub, go] of [["", "../../#car=" + id], ["en", "../../../?lang=en#car=" + id]]) {
     const h = fs.readFileSync(path.join(dir, id, sub, "index.html"), "utf8");
-    const img = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/" + id + (sub ? "-en" : "") + ".jpg?v=2";
+    const img = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/" + id + "-en.jpg?v=2"; // link previews use the English card in both languages
     for (const k of ['property="og:image" content="' + img + '"', 'name="twitter:image" content="' + img + '"', 'og:image:width" content="1200"', 'og:image:height" content="630"', 'name="twitter:card" content="summary_large_image"',
       'name="twitter:title"', 'name="twitter:description"', 'property="og:title"', 'property="og:description"', 'http-equiv="refresh" content="0; url=' + go + '"', 'location.replace("' + go + '")']) assert.ok(h.includes(k), id + " " + sub + " " + k);
     assert.ok(!/content="">/.test(h));
+    assert.ok(!h.includes('noindex'), id + ' ' + sub + ' indexable'); assert.ok(h.includes('<meta property="og:locale" content="en_US">'), id + ' ' + sub + ' English preview locale'); assert.ok(!/[가-힣]/.test((h.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || ''), id + ' ' + sub + ' English description');
   }
 });
 

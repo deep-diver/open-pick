@@ -59,20 +59,20 @@ t("mergeI18n: nested objects merge, themes replace, base untouched", () => {
   assert.deepStrictEqual(m.guide, { tabs: "T", sync: "y", lang: "z" }); assert.deepStrictEqual(m.themes, { n: "N" }); assert.deepStrictEqual(m.stats, [3]);
   assert.strictEqual(base.guide.tabs, "x"); assert.strictEqual(F.mergeI18n(base, null), base);
 });
-t("/news/ page: data-feed=news, noindex, News switcher, shared shell with absolute paths, no Community tab", () => {
+t("/news/ page: data-feed=news, indexable, News switcher, shared shell with absolute paths, no Community tab", () => {
   const h = rd("news", "index.html");
-  assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(h.includes('<meta name="robots" content="noindex, nofollow"'));
+  assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(!h.includes('noindex'), "News is indexable");
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
   for (const a of ["/app.css?v=64", "/feed.js?v=4", "/flags.js?v=10", "/nav-switch.js?v=8", "/sync-ui.js?v=2", "/sync-core.js?v=23", "/app.js?v=73"]) assert.ok(h.includes('"' + a + '"'), a);
   assert.ok(/feed\.js\?v=4[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
-  assert.ok(!h.includes('og:image'), "no share card while News is a preview");
+  assert.ok(h.includes('<meta property="og:image" content="https://openpick.dev/og/openpick-en.png" />'), "News has an English share card");
 });
 t("/built/ page: Builds feed with the same OG + canonical as /, absolute paths, Built switcher", () => {
   const h = rd("built", "index.html"), home = rd("index.html");
   assert.ok(/<body[^>]*data-feed="built"/.test(h) && h.includes('data-section="built"') && h.includes('<span class="bx-t">Built</span>'));
-  for (const tag of ['<link rel="canonical" href="https://openpick.dev/" />', '<meta property="og:image" content="https://openpick.dev/og/home.png" />', '<meta property="og:url" content="https://openpick.dev/" />']) { assert.ok(h.includes(tag), tag); assert.ok(home.includes(tag), "home " + tag); }
+  for (const tag of ['<link rel="canonical" href="https://openpick.dev/" />', '<meta property="og:image" content="https://openpick.dev/og/home-en.png" />', '<meta property="og:url" content="https://openpick.dev/" />']) { assert.ok(h.includes(tag), tag); assert.ok(home.includes(tag), "home " + tag); }
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(h.includes('data-mode="community"'), "Builds keeps Community");
   assert.ok(!h.includes("noindex"));
@@ -80,7 +80,7 @@ t("/built/ page: Builds feed with the same OG + canonical as /, absolute paths, 
 t("/ and /en/ stay as they were: data-section x, OG tags, no data-feed", () => {
   const home = rd("index.html"), en = rd("en", "index.html");
   assert.ok(home.includes('data-section="x"') && !/data-feed=/.test(home));
-  assert.ok(home.includes('<meta property="og:image" content="https://openpick.dev/og/home.png" />'));
+  assert.ok(home.includes('<meta property="og:image" content="https://openpick.dev/og/home-en.png" />'));
   assert.ok(en.includes('<meta property="og:image" content="https://openpick.dev/og/home-en.png">') && en.includes('location.replace("../?lang=en"'));
 });
 t("app.js reads its feed: data URL, keys, themes, gate, community + remote sync off for News", () => {

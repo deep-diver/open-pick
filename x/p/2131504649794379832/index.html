@@ -12,29 +12,28 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>맥 스튜디오에서 Qwen 4를 초당 197토큰으로 돌린 MLX 커널 · open-pick X</title>
-<meta name="description" content="EXL3 2.5bpw로 양자화한 Qwen4-35B-A3B를 직접 만든 mlx-exl3 Metal 커널과 MTP(K=2)로 돌려, M4 Max 맥 스튜디오와 24GB 맥 미니에서 속도를 쟀어.">
+<title>Qwen 4 at 197 tok/s on a Mac Studio with custom MLX kernels · open-pick X</title>
+<meta name="description" content="Ran Qwen4-35B-A3B quantized to EXL3 2.5bpw on their own mlx-exl3 Metal kernels with MTP (K=2), benchmarking an M4 Max Mac Studio and a base 24GB Mac mini.">
 <link rel="canonical" href="https://openpick.dev/p/2131504649794379832/">
 <link rel="alternate" hreflang="ko" href="https://openpick.dev/p/2131504649794379832/">
 <link rel="alternate" hreflang="en" href="https://openpick.dev/p/2131504649794379832/en/">
 <link rel="alternate" hreflang="x-default" href="https://openpick.dev/p/2131504649794379832/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="open-pick X">
-<meta property="og:title" content="맥 스튜디오에서 Qwen 4를 초당 197토큰으로 돌린 MLX 커널">
-<meta property="og:description" content="EXL3 2.5bpw로 양자화한 Qwen4-35B-A3B를 직접 만든 mlx-exl3 Metal 커널과 MTP(K=2)로 돌려, M4 Max 맥 스튜디오와 24GB 맥 미니에서 속도를 쟀어.">
+<meta property="og:title" content="Qwen 4 at 197 tok/s on a Mac Studio with custom MLX kernels">
+<meta property="og:description" content="Ran Qwen4-35B-A3B quantized to EXL3 2.5bpw on their own mlx-exl3 Metal kernels with MTP (K=2), benchmarking an M4 Max Mac Studio and a base 24GB Mac mini.">
 <meta property="og:url" content="https://openpick.dev/p/2131504649794379832/">
-<meta property="og:locale" content="ko_KR">
-<meta property="og:locale:alternate" content="en_US">
-<meta property="og:image" content="https://openpick.dev/p/2131504649794379832/og.png?v=5801982565">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://openpick.dev/p/2131504649794379832/og-en.png?v=5801982565">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="맥 스튜디오에서 Qwen 4를 초당 197토큰으로 돌린 MLX 커널">
+<meta property="og:image:alt" content="Qwen 4 at 197 tok/s on a Mac Studio with custom MLX kernels">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="맥 스튜디오에서 Qwen 4를 초당 197토큰으로 돌린 MLX 커널">
-<meta name="twitter:description" content="EXL3 2.5bpw로 양자화한 Qwen4-35B-A3B를 직접 만든 mlx-exl3 Metal 커널과 MTP(K=2)로 돌려, M4 Max 맥 스튜디오와 24GB 맥 미니에서 속도를 쟀어.">
-<meta name="twitter:image" content="https://openpick.dev/p/2131504649794379832/og.png?v=5801982565">
-<meta name="twitter:image:alt" content="맥 스튜디오에서 Qwen 4를 초당 197토큰으로 돌린 MLX 커널">
+<meta name="twitter:title" content="Qwen 4 at 197 tok/s on a Mac Studio with custom MLX kernels">
+<meta name="twitter:description" content="Ran Qwen4-35B-A3B quantized to EXL3 2.5bpw on their own mlx-exl3 Metal kernels with MTP (K=2), benchmarking an M4 Max Mac Studio and a base 24GB Mac mini.">
+<meta name="twitter:image" content="https://openpick.dev/p/2131504649794379832/og-en.png?v=5801982565">
+<meta name="twitter:image:alt" content="Qwen 4 at 197 tok/s on a Mac Studio with custom MLX kernels">
 <meta name="theme-color" content="#07070c">
 <script>if (location.hostname !== "deep-diver.github.io") location.replace("../../#p=2131504649794379832");</script>
 <style>
