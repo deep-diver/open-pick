@@ -224,7 +224,8 @@ html.nw-lock, html.nw-lock body { overflow: hidden; }
 .nw-nh { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .nw-badge { --tacc: #8f98ff; display: inline-flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 16px 0 14px; border-radius: 10px; font: 800 15px/1 var(--f-sans); letter-spacing: -.01em; color: var(--ink); background: color-mix(in srgb, var(--tacc) 26%, #0b0b16); border-left: 5px solid var(--tacc); white-space: nowrap; }
 .nw-cnt2 { font: 800 14px/1 var(--f-mono); color: var(--ink2); white-space: nowrap; }
-.nw-dots { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.nw-dots { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.nw-dots::-webkit-scrollbar { display: none; }
 .nw-dotb { --tacc: #8f98ff; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 11px 0 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); color: var(--ink3); font: 700 13px/1 var(--f-sans); cursor: pointer; white-space: nowrap; transition: background .2s, color .2s, border-color .2s, transform .25s var(--spring); }
 .nw-dotb i { width: 10px; height: 10px; border-radius: 2px; background: var(--tacc); flex: none; }
 .nw-dotb b { font: 800 12px/1 var(--f-mono); padding: 3px 6px; border-radius: 5px; background: rgba(255, 255, 255, .08); color: var(--ink2); }
@@ -601,3 +602,15 @@ body.nw-page .sm { z-index: 96; }
 .nw-dotb.nw-sq.on { color: #0b0b16; background: var(--tacc); border-color: var(--tacc); }
 .nw-ell { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; min-height: 26px; padding: 0 2px; border: 0; border-radius: 5px; background: transparent; color: var(--ink3); font: 800 13px/1 var(--f-mono); cursor: pointer; transition: color .2s, background .2s; }
 .nw-ell:hover { color: var(--ink); background: rgba(255, 255, 255, .07); }
+/* NB-627: one chip per category; at desktop widths the chips are tightened so the four category chips sit on one line */
+@media (min-width: 900px) {
+  .nw-nav { gap: 12px 6px; justify-content: start; }
+  .nw-nav .nw-nh { min-width: 190px; }
+  .nw-nh .nw-badge { padding: 0 12px 0 11px; }
+  .nw-dots { gap: 4px; }
+  .nw-grp { gap: 4px; padding: 3px 3px 3px 7px; font-size: 12px; }
+  .nw-grp .nw-gi { display: none; }
+  .nw-dotb.nw-sq { min-width: 22px; min-height: 24px; padding: 0 3px; }
+  .nw-ell { min-width: 12px; min-height: 24px; padding: 0; }
+  .nw-sqs { gap: 2px; }
+}

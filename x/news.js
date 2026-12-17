@@ -104,41 +104,32 @@
   function packSlides(list, o) {
     o = o || {};
     var mode = o.sort === "new" ? "new" : "heat", line = megaLine(o.ref || list);
-    // NB-623: newest first is strictly chronological across themes: no theme grouping and no traction mega-hit slides pulled
-    // to the front, so slide 1 opens on the newest post and the slides run newest -> oldest (ties by traction).
-    if (mode === "new") {
-      var chron = sortPosts(list || [], "new"), outN = [], atN = 0;
-      splitSizes(chron.length).forEach(function (n) {
-        var ps = chron.slice(atN, atN + n); atN += n;
-        var th = ps[0].theme || ""; if (!ps.every(function (p) { return (p.theme || "") === th; })) th = "";
-        outN.push({ theme: th, layout: n === 1 ? "solo" : n === 2 ? "split" : n === 3 ? "metro3" : "metro4", mega: false, mixed: th === "" && ps.length > 1, posts: ps });
-      });
-      return outN;
-    }
+    // NB-627: slides are grouped into category blocks so one category plays contiguously. Blocks are ordered by each
+    // category's newest post (most recent first) in both sorts. Inside a block, newest sort runs newest -> oldest;
+    // traction sort keeps its mega-hit slides and orders by traction. Slides never mix categories.
     var groups = {}, order = [];
     (list || []).forEach(function (p) { var t = p.theme || ""; if (!groups[t]) { groups[t] = []; order.push(t); } groups[t].push(p); });
-    var gs = order.map(function (t, i) { return { theme: t, i: i, posts: sortPosts(groups[t], mode) }; });
-    gs.sort(function (a, b) {
-      var d = mode === "new" ? postedMs(b.posts[0]) - postedMs(a.posts[0]) : traction(b.posts[0]) - traction(a.posts[0]);
-      return d || a.i - b.i;
-    });
-    var slides = [];
+    var newest = function (ps) { return Math.max.apply(null, ps.map(postedMs)); };
+    var gs = order.map(function (t, i) { return { theme: t, i: i, posts: groups[t], newest: newest(groups[t]) }; });
+    gs.sort(function (a, b) { return b.newest - a.newest || a.i - b.i; });
+    var out = [];
     gs.forEach(function (g) {
+      if (mode === "new") {
+        var chron = sortPosts(g.posts, "new"), atN = 0;
+        splitSizes(chron.length).forEach(function (n) {
+          var ps = chron.slice(atN, atN + n); atN += n;
+          out.push({ theme: g.theme, layout: n === 1 ? "solo" : n === 2 ? "split" : n === 3 ? "metro3" : "metro4", mega: false, posts: ps });
+        });
+        return;
+      }
       var rest = [];
-      g.posts.forEach(function (p) { if (traction(p) >= line) slides.push({ theme: g.theme, layout: "solo", mega: true, posts: [p] }); else rest.push(p); });
+      sortPosts(g.posts, "heat").forEach(function (p) { if (traction(p) >= line) out.push({ theme: g.theme, layout: "solo", mega: true, posts: [p] }); else rest.push(p); });
       var at = 0;
       splitSizes(rest.length).forEach(function (n) {
         var ps = rest.slice(at, at + n); at += n;
-        slides.push({ theme: g.theme, layout: n === 1 ? "solo" : n === 2 ? "split" : n === 3 ? "metro3" : "metro4", mega: false, posts: ps });
+        out.push({ theme: g.theme, layout: n === 1 ? "solo" : n === 2 ? "split" : n === 3 ? "metro3" : "metro4", mega: false, posts: ps });
       });
     });
-    // two lone leftovers of neighbouring themes share one slide instead of two near-empty ones
-    var out = [];
-    for (var i = 0; i < slides.length; i++) {
-      var s = slides[i], nx = slides[i + 1];
-      if (s.posts.length === 1 && !s.mega && nx && nx.posts.length === 1 && !nx.mega) { out.push({ theme: s.theme === nx.theme ? s.theme : "", layout: "split", mega: false, mixed: s.theme !== nx.theme, posts: [s.posts[0], nx.posts[0]] }); i++; }
-      else out.push(s);
-    }
     return out;
   }
   // tile boxes of one slide as fractions of the stage (they tile it exactly). ts = tractions in tile order; wide = side by side, else stacked
@@ -685,7 +676,7 @@
   function slideAcc(sl) { var th = slideTheme(sl); return THEME_ACC[th] || "#a0a6ba"; }
   function slideName(sl) { return themeLabel(slideTheme(sl)); }
   function slideLabel(sl) { return slideName(sl) + " · " + T().count(sl.posts.length); }
-  // NB-626: per-topic chips again (NB-624): consecutive slides with the same topic label share ONE chip, the label once, then
+  // NB-627: per-topic chips: all slides with the same topic label share ONE chip (even if not consecutive), the label once, then
   // numbered squares numbered from 1 inside that chip. Labels come from slideName, so a mixed-theme slide uses its newest
   // post's topic and the mixed-topic fallback never shows.
   // NB-626: each chip shows AT MOST 2 squares, in a sliding window with "…" on each side that hides squares of that chip:
@@ -703,8 +694,10 @@
   function chipGroupsHTML() {
     var t = T(), n = st.slides.length, cur = Math.max(0, Math.min(n - 1, st.slide || 0)), groups = [];
     st.slides.forEach(function (sl, i) {
-      var name = slideName(sl), g = groups[groups.length - 1];
-      if (g && g.name === name) g.items.push(i); else groups.push({ name: name, acc: slideAcc(sl), items: [i] });
+      // NB-627: ONE chip per topic label, merging slides that are not consecutive; chips ordered by first appearance
+      var name = slideName(sl), g = null;
+      for (var q = 0; q < groups.length; q++) if (groups[q].name === name) { g = groups[q]; break; }
+      if (g) g.items.push(i); else groups.push({ name: name, acc: slideAcc(sl), items: [i] });
     });
     return groups.map(function (g) {
       var m = g.items.length, key = g.items[0] + ":" + g.name, p = g.items.indexOf(cur), active = p >= 0, w;

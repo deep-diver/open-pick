@@ -42,18 +42,19 @@ t("megaLine: >= 45% of the biggest traction and >= 3x the median; nothing is a m
 });
 t("packSlides: GPT-6.3 Astra is a solo hero slide", () => {
   const S = N.packSlides(FEED, { sort: "heat" });
-  assert.strictEqual(S[0].layout, "solo"); assert.ok(S[0].mega); assert.deepStrictEqual(S[0].posts.map((p) => p.id), ["1"]);
+  const hero = S.find((s) => s.mega); assert.strictEqual(hero.layout, "solo"); // NB-627: blocks are ordered by newest post, so the hero leads its own block
+  assert.deepStrictEqual(hero.posts.map((p) => p.id), ["1"]);
   assert.strictEqual(S.filter((s) => s.mega).length, 1, "only the blockbuster is a mega-hit");
 });
 // real-feed shape: 5 launches (incl. the blockbuster), 2 industry, 4 research, 2 takes; (+ 13 posts in total)
 const LIVE = [P(1, 88357, 21871), P(2, 26879, 8976, { theme: "업계 동향" }), P(3, 9679, 6357), P(4, 6368, 1760, { theme: "연구·벤치마크" }), P(5, 6087, 2118, { theme: "연구자 의견·논쟁" }),
   P(6, 4428, 2461, { theme: "업계 동향" }), P(7, 4410, 1795, { theme: "연구·벤치마크" }), P(8, 3762, 1217), P(9, 2192, 624), P(10, 1738, 677), P(11, 568, 178, { theme: "연구자 의견·논쟁" }),
   P(12, 518, 142, { theme: "연구·벤치마크" }), P(13, 163, 89, { theme: "연구·벤치마크" })];
-t("packSlides: the 13 live-shaped posts become 5 cohesive slides (1 + 4 + 2 + 2 + 4)", () => {
+t("packSlides: the 13 live-shaped posts become 5 cohesive slides in category blocks ordered by each category's newest post", () => {
   const S = N.packSlides(LIVE, { sort: "heat" });
-  assert.deepStrictEqual(S.map((s) => s.posts.length), [1, 4, 2, 2, 4]);
-  assert.deepStrictEqual(S.map((s) => s.layout), ["solo", "metro4", "split", "split", "metro4"]);
-  assert.deepStrictEqual(S.map((s) => s.theme), ["모델·제품 발표", "모델·제품 발표", "업계 동향", "연구자 의견·논쟁", "연구·벤치마크"]);
+  assert.deepStrictEqual(S.map((s) => s.posts.length), [2, 1, 4, 4, 2]);
+  assert.deepStrictEqual(S.map((s) => s.layout), ["split", "solo", "metro4", "metro4", "split"]);
+  assert.deepStrictEqual(S.map((s) => s.theme), ["연구자 의견·논쟁", "모델·제품 발표", "모델·제품 발표", "연구·벤치마크", "업계 동향"]);
   S.forEach((s) => assert.ok(s.posts.every((p) => p.theme === s.theme), "slide is one theme"));
   assert.strictEqual(S.reduce((n, s) => n + s.posts.length, 0), 13);
   const ids = S.flatMap((s) => s.posts.map((p) => p.id)); assert.strictEqual(new Set(ids).size, 13, "every post once");
@@ -67,11 +68,11 @@ t("packSlides: 5 left in a theme -> 3 + 2, 6 -> 3 + 3, never 4 + 1", () => {
   assert.deepStrictEqual(N.packSlides(mk(3), {}).map((s) => s.layout), ["metro3"]);
   assert.deepStrictEqual(N.packSlides(mk(2), {}).map((s) => s.layout), ["split"]);
 });
-t("packSlides: a single post is one slide; empty is none; two lone posts of different themes share a slide", () => {
+t("packSlides: a single post is one slide; empty is none; lone posts of different themes stay in their own category blocks (NB-627)", () => {
   assert.deepStrictEqual(N.packSlides([], {}), []);
   const one = N.packSlides([P(1, 500, 5)], {}); assert.strictEqual(one.length, 1); assert.strictEqual(one[0].layout, "solo"); assert.ok(!one[0].mega);
   const two = N.packSlides([P(1, 500, 5), P(2, 400, 5, { theme: "업계 동향" })], {});
-  assert.strictEqual(two.length, 1); assert.strictEqual(two[0].layout, "split"); assert.ok(two[0].mixed && two[0].theme === "");
+  assert.strictEqual(two.length, 2); assert.deepStrictEqual(two.map((s) => s.layout), ["solo", "solo"]); assert.ok(two.every((s) => !s.mixed && s.theme));
   const same = N.packSlides([P(1, 500, 5), P(2, 400, 5)], {}); assert.ok(!same[0].mixed && same[0].theme === "모델·제품 발표");
 });
 t("packSlides: a filtered list keeps the global mega-hit line (ref), so a lone theme is not forced into a solo slide", () => {
@@ -79,12 +80,18 @@ t("packSlides: a filtered list keeps the global mega-hit line (ref), so a lone t
   assert.deepStrictEqual(N.packSlides(ind, { ref: LIVE }).map((s) => s.layout), ["split"]);
   assert.deepStrictEqual(N.packSlides(LIVE.filter((p) => p.theme === "모델·제품 발표"), { ref: LIVE }).map((s) => s.layout), ["solo", "metro4"]);
 });
-t("NB-623: newest sort is strictly chronological across themes, no mega-hit slides pulled ahead", () => {
+t("NB-627: newest sort plays category blocks contiguously, blocks by newest post, slides newest -> oldest inside a block", () => {
   const S = N.packSlides(LIVE, { sort: "new", ref: LIVE });
   const ts = [].concat(...S.map((s) => s.posts.map((p) => Date.parse(p.posted_at))));
-  for (let i = 1; i < ts.length; i++) assert.ok(ts[i - 1] >= ts[i], "newest -> oldest across slides");
+  const seen = [];
+  S.forEach((s) => { if (seen[seen.length - 1] !== s.theme) { assert.ok(!seen.includes(s.theme), "a category is one contiguous block"); seen.push(s.theme); } });
+  for (let b = 0; b < seen.length; b++) {
+    const bs = S.filter((s) => s.theme === seen[b]), bt = [].concat(...bs.map((s) => s.posts.map((p) => Date.parse(p.posted_at))));
+    for (let i = 1; i < bt.length; i++) assert.ok(bt[i - 1] >= bt[i], "newest -> oldest inside a block");
+    if (b) { const prev = [].concat(...S.filter((s) => s.theme === seen[b - 1]).map((s) => s.posts.map((p) => Date.parse(p.posted_at)))); assert.ok(Math.max(...prev) >= Math.max(...bt), "blocks ordered by newest post"); }
+  }
   assert.ok(S.every((s) => !s.mega), "no mega slides in newest mode");
-  assert.strictEqual(ts[0], Math.max(...LIVE.map((p) => Date.parse(p.posted_at))), "slide 1 opens on the newest post");
+  assert.ok(S[0].posts.some((p) => Date.parse(p.posted_at) === Math.max(...LIVE.map((p) => Date.parse(p.posted_at)))), "slide 1 opens on the newest post");
 });
 t("packSlides: newest sort orders groups and tiles by time", () => {
   const S = N.packSlides(LIVE, { sort: "new", ref: LIVE });
@@ -221,7 +228,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=15/.test(html) && /news\.js\?v=17/.test(html));
+  assert.ok(/news\.css\?v=16/.test(html) && /news\.js\?v=18/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -246,7 +253,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=15/.test(html) && /news\.js\?v=17/.test(html));
+  assert.ok(/news\.css\?v=16/.test(html) && /news\.js\?v=18/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -363,7 +370,8 @@ t("NB-602 share: modal + roomy tiles open app.js's share sheet (same as Built); 
 t("NB-626: per-topic chips again, each chip showing at most 2 numbered squares (numbered inside the chip) in a sliding window with ellipses", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
   assert.ok(src.includes("function chipGroupsHTML") && !src.includes("pagerHTML"), "grouped chips are back");
-  assert.ok(/if \(g && g\.name === name\) g\.items\.push\(i\)/.test(src), "runs of the same label merge");
+  assert.ok(/if \(groups\[q\]\.name === name\)/.test(src) && !/g && g\.name === name/.test(src), "NB-627: one chip per label, non-consecutive slides merged");
+  assert.ok(/\.nw-dots \{[^}]*flex-wrap: nowrap/.test(css), "NB-627: chip row stays on one line (sideways scroll instead of wrapping)");
   assert.ok(/data-nw-go="' \+ i \+ '"/.test(src), "each square targets its slide");
   assert.ok(src.includes('class="nw-ell" data-nw-go='), "ellipsis buttons jump via data-nw-go");
   assert.ok(/dotsEl\.innerHTML = chipGroupsHTML\(\)/.test(src), "chips are repainted on every slide change");
