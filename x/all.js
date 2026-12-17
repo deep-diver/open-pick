@@ -830,6 +830,33 @@
     clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? UNDO_MS : TOAST_MS);
   }
   function hideToast() { clearTimeout(toastT); toastUndo = null; var el = $("#toast"); if (el) el.hidden = true; }
+  // 24h auto-hide: an unseen item (not liked, saved or hidden) that reached open-pick 24h ago or earlier gets the usual hidden mark in its
+  // home section's store (+ sync document), exactly as on Built / News / Papers: first_seen_at for Built and News posts, collected_at for
+  // papers; a manual unhide of an already-old item is respected (sync-core keptBack). Signed in, Built and Papers wait for the first sync
+  // of this visit so likes / saves from another device protect their items first; News marks never sync, so News runs at once.
+  var ahHold = false, ahTimer = 0;
+  function ahDoc(src) { var meta = readJSON(store, HOME[src].sync); return meta && meta.doc ? meta.doc : null; }
+  function autoHideOld() {
+    if (!Core || !Core.autoHideIds || !st.loaded) return 0;
+    var now = Date.now(), n = 0, srcs = {};
+    SOURCES.forEach(function (src) {
+      if (ahHold && HOME[src].table) return;
+      var rows = st.items.filter(function (it) { return it.src === src; }).map(function (it) { return it.raw; });
+      var ids = Core.autoHideIds(rows, marksOf(store, src), ahDoc(src), now, src);
+      ids.forEach(function (id) { var M = marksOf(store, src); writeMarks(store, src, id, { liked: !!M.liked[id], saved: !!M.saved[id], hidden: true }, now, Core); });
+      if (ids.length) { srcs[src] = 1; n += ids.length; }
+    });
+    if (!n) return 0;
+    SOURCES.forEach(function (src) { st.M[src] = marksOf(store, src); if (srcs[src]) syncSoon(src); });
+    render();
+    return n;
+  }
+  function ahRelease() { if (!ahHold) return; ahHold = false; autoHideOld(); }
+  function ahStart() {
+    if (!ahTimer) ahTimer = setInterval(autoHideOld, 60 * 1000); // a page left open still hides items as they pass 24h
+    autoHideOld();
+  }
+
   // "hide all unseen": every item with no reaction yet (not liked, saved or hidden), across Built / News / Papers. Writes the usual hidden mark into each source's own store (+ its sync document), so each section agrees.
   var HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
   var huUndo = null;
@@ -1291,6 +1318,7 @@
     if (H.seen && keys(s.seen) !== keys(v.seen)) { s.seen = v.seen; }
     store.setItem(H.state, JSON.stringify(s));
     if (ch) marksChangedOutside();
+    if (!ahHold || !H.table) autoHideOld(); // marks merged from another device: likes / saves protect, a remote unhide of an old item is respected
   }
   async function cycleOne(src) {
     var H = HOME[src], cur = localDoc(src);
@@ -1318,6 +1346,7 @@
       var now = Date.now(); sy.fails = 0; sy.lastSync = now;
       ["built", "papers"].forEach(function (s) { var m = readJSON(store, HOME[s].sync); if (m) { m.lastSync = now; store.setItem(HOME[s].sync, JSON.stringify(m)); } });
       setStatus("synced");
+      ahRelease(); // first sync of this visit done: remote likes / saves are merged now
     } catch (e) {
       if (!sy.user) return;
       sy.fails++;
@@ -1350,7 +1379,7 @@
   }
   function onSession(user) {
     if (user) { if (!sy.user || sy.user.id !== user.id) { sy.user = user; setStatus("syncing"); adminCheck(user); syCycle(); } else sy.user = user; }
-    else { if (sy.user) { clearTimeout(sy.pushT); clearTimeout(sy.retryT); sy.user = null; sy.status = "local"; } adminCheck(null); }
+    else { if (sy.user) { clearTimeout(sy.pushT); clearTimeout(sy.retryT); sy.user = null; sy.status = "local"; } adminCheck(null); ahRelease(); }
     paintHeader();
   }
   async function signIn(provider) {
@@ -1604,6 +1633,7 @@
     st.items = normalizeAll(d); st.by = {}; st.items.forEach(function (it) { st.by[it.key] = it; });
     st.pcts = percentiles(st.items); st.now = Date.now(); st.loaded = true; st.M = readAllMarks(store);
     paintHeader(); render();
+    ahStart();
     var h = parseHash(location.hash); if (h && st.by[h.key]) { md.seeded = Back.seed(/^#p=/); openDetail(h.key, true); } // a deep link: the bare view goes behind it, so Back returns to the carousel
     var seen = false; try { seen = store.getItem(GUIDE_KEY) === "1"; } catch (e) { seen = true; }
     if (!seen && !h) setTimeout(function () { if (!st.openKey && !hd.open && !sh.open && !fd.open) gdOpen(); }, 1100);
@@ -1633,9 +1663,10 @@
     if (codeBack) sy.welcome = true;
     var has = false; try { has = !!store.getItem(SB_AUTH_KEY); } catch (e) { has = false; }
     if (!has && !codeBack) { if (Flags) Flags.setAdmin(false); return; }
+    ahHold = true; // auto-hide of Built / Papers waits for the session and its first sync
     ensureClient().then(function (c) { return c.auth.getSession(); }).then(function (r) {
       if (codeBack) { var u = new URLSearchParams(location.search); u.delete("code"); history.replaceState(history.state, "", location.pathname + (u.toString() ? "?" + u : "") + location.hash); }
-      var user = r && r.data && r.data.session && r.data.session.user; if (user) onSession(user);
+      var user = r && r.data && r.data.session && r.data.session.user; if (user) onSession(user); else ahRelease(); // stored session gone
     }).catch(function () { setStatus(navigator.onLine === false ? "offline" : "error"); });
   })();
   decide();

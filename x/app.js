@@ -854,6 +854,7 @@
     // make.js (따라 만들기, search, browse by tool) reads the app through this
     window.OPApp = { get posts() { return POSTS; }, get by() { return BY; }, get S() { return S; }, get lang() { return LANG; },
       fMatch: (p) => fMatch(p), fActive: () => fActive(), visual, openDetail, rerender: () => render() };
+    ahStart();
     if (WALL) WALL.mount({ posts: () => POSTS, lang: () => LANG, S, persist, toast, visual, hf, kst, share: (id) => openShare(id), // NB-602: News uses /'s share sheet
       blocked: () => guide.open || syncUI.open || shareUI.open || lb.open });
     render();
@@ -1040,6 +1041,30 @@
       return `<button type="button" class="dk dk-f f-${k} ${on ? "on" : ""}" data-a="flt" data-k="${k}" aria-pressed="${on}" aria-label="${esc(`${tip} (${c[k]})`)}" data-tip="${esc(tip)}">${DOCK_IC[k]}<span class="dk-l">${esc(lab[k])}</span><b class="dk-n" id="${ids[k]}">${c[k]}</b></button>`; }).join("");
     return btns + huBtnHTML() + (fActive() ? `<button type="button" class="dk-reset" data-a="flt-reset" data-tip="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "");
   }
+  // 24h auto-hide: an unseen post (not liked, saved or hidden) that reached open-pick 24h ago or earlier (first_seen_at) gets the usual
+  // hidden mark, so it moves to the Hidden filter like a manual hide. A post the user un-hid by hand when it was already older than 24h
+  // stays visible (sync-core keptBack reads that unhide from this feed's sync document). Signed in on Built, it waits for the first
+  // sync of this visit, so likes / saves made on another device protect their posts first. News marks never sync, so News runs at once.
+  const AH_SYNCED = FEED.remoteSync !== false;
+  let ahHold = false, ahTimer = 0;
+  function autoHideOld() {
+    if (ahHold || !Core || !Core.autoHideIds || !POSTS.length) return 0;
+    const ids = Core.autoHideIds(POSTS, S, sync.doc, Date.now(), FEED.id);
+    if (!ids.length) return 0;
+    const now = Date.now();
+    ids.forEach((id) => { S.hidden[id] = FEED.id === "news" ? now : true; });
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* quota or private mode */ }
+    persist(); // stamps the new hidden marks into the sync document and schedules the upload when signed in
+    if (!WALL && car.curId && S.hidden[car.curId] && !(fActive() && S.flt.includes("hidden"))) { car.curId = pick(pool(), ""); car.stick = ""; }
+    render();
+    return ids.length;
+  }
+  function ahRelease() { if (!ahHold) return; ahHold = false; autoHideOld(); }
+  function ahStart() {
+    if (!ahTimer) ahTimer = setInterval(autoHideOld, 60 * 1000); // a page left open still hides posts as they pass 24h
+    autoHideOld();
+  }
+
   // "hide all unseen": an extra button at the end of the status pill. "Unseen" = no reaction yet (not liked, saved or hidden), the same bucket as the unseen filter.
   const HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
   const huUnseen = (p) => !S.hidden[p.id] && !S.liked[p.id] && !S.saved[p.id];
@@ -2485,6 +2510,7 @@
       if (!hard && car.curId === was && ui.mode === "carousel" && !ui.openId && curPost() && $("#card")) { refreshLikes(); }
       else render();
     }
+    if (!ahHold) autoHideOld(); // marks merged from another device: likes / saves protect, a remote unhide of an old post is respected
   }
 
   // ----- status + header button -----
@@ -2635,6 +2661,7 @@
       loadMailPref();
       checkAdmin(user.id);
     } else if (!user && was) {
+      ahRelease();
       Flags.setAdmin(false);
       stopRealtime();
       mail.row = undefined; clearTimeout(mail.waitT);
@@ -2675,6 +2702,7 @@
     if (!sync.client || !sync.user) return;
     if (!FEED.remoteSync) { // News (preview): signed in for the account, admin check and preview panel; marks are kept on this device
       clearTimeout(sync.pushTimer); clearTimeout(sync.retryTimer);
+      ahRelease();
       sync.fails = 0; sync.lastSync = Date.now(); saveSyncMeta(); setStatus("synced");
       return;
     }
@@ -2706,6 +2734,7 @@
       if (!pushedDoc) throw new Error("busy");
       sync.fails = 0; sync.lastSync = Date.now(); saveSyncMeta();
       setStatus("synced");
+      ahRelease(); // first sync of this visit done: remote likes / saves are merged now
       cpInvalidate(); // our likes are on the server now, so the ranking may have changed
       if (sync.welcome) { sync.welcome = false; toast(L.syWelcome); }
       if (!Core.same(sync.doc, pushedDoc)) sync.again = true; // edits made while we were talking to the server
@@ -2858,6 +2887,7 @@
     let hasSession = false;
     try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
     if (!hasSession && !q.has("code")) Flags.setAdmin(false); // signed out: drop a stale admin hint from an earlier session
+    if (AH_SYNCED && (hasSession || q.has("code"))) ahHold = true; // auto-hide waits for the session and its first sync
     if (hasSession || q.has("code")) {
       // restore a session or finish the login redirect (detectSessionInUrl exchanges the code)
       ensureClient().then((c) => c.auth.getSession()).then(({ data }) => {
@@ -2866,6 +2896,7 @@
           history.replaceState(history.state, "", location.pathname + (u.toString() ? "?" + u : "") + location.hash);
         }
         if (data && data.session) onSession(data.session.user, "INITIAL_SESSION");
+        else ahRelease(); // the stored session is gone: nothing to merge, run auto-hide on the local marks
       }).catch(() => { setStatus(navigator.onLine ? "error" : "offline"); });
     }
   }

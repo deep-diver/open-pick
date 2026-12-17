@@ -191,5 +191,44 @@
   // a realtime payload whose new row already equals this device's document needs no pull and no write
   const isEcho = (payload, doc) => !!(payload && payload.new && payload.new.state && doc && same(payload.new.state, doc));
 
-  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same, isEcho };
+  // ----- 24h auto-hide of unseen items (Built, News, Papers, All) -----
+  // Age counts from when the item reached open-pick: first_seen_at for Built / News posts, collected_at for papers,
+  // so a newly collected older X post or arXiv paper still stays visible for a full day.
+  const AUTO_HIDE_MS = 24 * 60 * 60 * 1000;
+  function arrivalOf(row, src) {
+    if (!row || typeof row !== "object") return 0;
+    const v = src === "papers" ? row.collected_at : (row.first_seen_at || row.posted_at);
+    const t = typeof v === "number" ? v : Date.parse(v || "");
+    return isFinite(t) && t > 0 ? t : 0;
+  }
+  // A manual unhide is a real write of hidden=false, kept in the section's sync document as a tombstone with its time.
+  // If that unhide happened when the item was already older than 24h, the user brought an old item back on purpose,
+  // so auto-hide leaves it alone (on every device, since the sync document syncs). An unhide made while the item was
+  // younger than 24h (e.g. undoing "hide all unseen") does not exempt it later.
+  function keptBack(doc, id, arrived) {
+    const items = doc && typeof doc === "object" && doc.items && typeof doc.items === "object" ? doc.items : null;
+    if (!items || !arrived) return false;
+    const r = items[canonicalId(id)] || items[String(id)];
+    if (!r || typeof r !== "object" || r.hidden === true) return false;
+    const ft = r.fts && typeof r.fts.hidden === "number" ? r.fts.hidden : 0;
+    return ft > 0 && ft >= arrived + AUTO_HIDE_MS;
+  }
+  // ids to auto-hide: unseen (not liked, saved or hidden), arrived >= 24h ago, not manually brought back when old.
+  // rows: dataset rows; marks: { liked, saved, hidden } maps; doc: the section's sync document ({ doc } wrapper ok).
+  function autoHideIds(rows, marks, doc, now, src) {
+    const m = marks || {}, out = [];
+    const d = doc && doc.doc && !doc.items ? doc.doc : doc;
+    for (const row of rows || []) {
+      if (!row || row.id == null) continue;
+      const id = String(row.id);
+      if ((m.hidden && m.hidden[id]) || (m.liked && m.liked[id]) || (m.saved && m.saved[id])) continue;
+      const at = arrivalOf(row, src);
+      if (!at || now - at < AUTO_HIDE_MS) continue;
+      if (keptBack(d, id, at)) continue;
+      out.push(id);
+    }
+    return out;
+  }
+
+  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same, isEcho, AUTO_HIDE_MS, arrivalOf, keptBack, autoHideIds };
 });

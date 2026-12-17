@@ -872,7 +872,7 @@
     fetch(DATA_URL, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
       .then((t) => { st.rows = parseJSONL(t); st.meta = st.rows.reduce((m, r) => (r.collected_at > m ? r.collected_at : m), ""); })
       .catch((e) => { st.err = String((e && e.message) || e); })
-      .finally(() => { st.loading = false; render(); });
+      .finally(() => { st.loading = false; render(); ahStart(); });
   }
   // legacy links: /papers/#paper=<id> used to open the removed detail page; treat it as /papers/#car=<id> and normalise the hash (no new history entry)
   function legacyPaperHash() {
@@ -2411,6 +2411,30 @@
     window.addEventListener("scroll", () => hideDockTip(true), { passive: true });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDockTip(true); });
   }
+  // 24h auto-hide: an unseen paper (not liked, saved or hidden) collected 24h ago or earlier (collected_at) gets the usual hidden mark, so it
+  // moves to the Hidden filter like a manual hide. A paper the user un-hid by hand when it was already older than 24h stays visible
+  // (sync-core keptBack reads that unhide from the papers sync document). Signed in, it waits for the first sync of this visit, so likes /
+  // saves made on another device protect their papers first.
+  let ahHold = false, ahTimer = 0;
+  function ahDoc() {
+    if (sy.doc) return sy.doc;
+    try { const meta = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); return meta && meta.doc ? meta.doc : null; } catch (e) { return null; }
+  }
+  function autoHideOld() {
+    if (ahHold || !SyncCore || !SyncCore.autoHideIds || !st.rows || !st.rows.length) return 0;
+    const ids = SyncCore.autoHideIds(st.rows, mk, ahDoc(), Date.now(), "papers");
+    if (!ids.length) return 0;
+    ids.forEach((id) => { mk.hidden[id] = true; });
+    marksStore(); // saves the marks and stamps them into the sync document (uploads when signed in)
+    refreshChips(); render();
+    return ids.length;
+  }
+  function ahRelease() { if (!ahHold) return; ahHold = false; autoHideOld(); }
+  function ahStart() {
+    if (!ahTimer) ahTimer = setInterval(autoHideOld, 60 * 1000); // a page left open still hides papers as they pass 24h
+    autoHideOld();
+  }
+
   // "hide all unseen": every paper with no reaction yet (not liked, saved or hidden), the same bucket as the unseen filter. Stored as the usual hidden mark.
   const HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
   function hideAllUnseen() {
@@ -2711,6 +2735,7 @@
     let ch = false;
     for (const f of ["liked", "saved", "hidden"]) if (keys(mk[f]) !== keys(v[f])) { mk[f] = v[f]; ch = true; }
     if (ch) { mk = normMarks(mk); try { localStorage.setItem(MK_KEY, JSON.stringify(mk)); } catch (e) { /* ignore */ } marksChanged(); hdrPaint(); }
+    if (!ahHold) autoHideOld(); // marks merged from another device: likes / saves protect, a remote unhide of an old paper is respected
   }
   async function syCycle(show) { // show = true when the visitor pressed "Sync now": the status says so right away (like the X page)
     if (!SyncCore || !sy.client || !sy.user) return;
@@ -2737,6 +2762,7 @@
       }
       if (!pushed) throw new Error("busy");
       sy.fails = 0; sy.lastSync = Date.now(); syStore(); sySet("synced");
+      ahRelease(); // first sync of this visit done: remote likes / saves are merged now
       if (!SyncCore.same(sy.doc, pushed)) sy.again = true; // edits made while we were talking to the server
     } catch (e) {
       if (!sy.user) return; // signed out while the request was in flight
@@ -2904,7 +2930,7 @@
   }
   function onSession(user) {
     if (user) { if (!sy.user || sy.user.id !== user.id) { mail.row = undefined; syStart(sy.client, user); adminHint(user); loadMail(); } else sy.user = user; }
-    else { if (sy.user) syStop(); mail.row = undefined; adminHint(null); }
+    else { if (sy.user) syStop(); mail.row = undefined; adminHint(null); ahRelease(); }
     hdrPaint();
   }
   async function hdrSignIn(provider) {
@@ -2968,6 +2994,7 @@
     let hasSession = false;
     try { hasSession = !!localStorage.getItem(SB_AUTH_KEY); } catch (e) { hasSession = false; }
     if (!hasSession && !codeBack) { if (FL) FL.setAdmin(false); return; } // signed out: drop a stale admin hint from an earlier session
+    ahHold = true; // auto-hide waits for the session and its first sync
     try {
       const c = await ensureClient(); // detectSessionInUrl exchanges the login code
       const { data } = await c.auth.getSession();
@@ -2977,6 +3004,7 @@
       }
       const user = data && data.session && data.session.user;
       if (user) onSession(user);
+      else ahRelease(); // the stored session is gone: nothing to merge, run auto-hide on the local marks
     } catch (e) { /* offline: the marks stay local */ }
   }
 
