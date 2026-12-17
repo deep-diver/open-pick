@@ -754,11 +754,11 @@
       fltNote: (n, l) => `${l} 논문 ${n}편`,
       ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "북마크한 논문 내보내기",
       lbT: (n) => `공유된 리딩 리스트 · ${n}편`, lbSave: "모두 북마크하기", lbSaved: (n) => `북마크했어 (${n}편)`, lbAll: "전체 논문 보기", lbL: "공유된 리딩 리스트",
-      toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어", undo: "되돌리기",
+      toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어", undo: "되돌리기", huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 논문이 없어", huDone: (n) => "안 본 논문 " + n + "편을 숨겼어",
       feH: "고른 조건에 맞는 논문이 없어", feP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fePRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", feBtn: "기본 보기로",
       emUnseenT: "다 봤어! 새로 안 본 논문이 없어", emUnseenP: "새 논문이 올라오면 여기에 먼저 떠. 관심·북마크·숨김으로 정리한 논문은 각 필터에서 볼 수 있어.", emLikedT: "아직 관심 표시한 논문이 없어", emLikedP: "관심을 누르면 여기에 모여.", emFltT: "이 조합에 맞는 논문이 없어", emFltP: "필터를 바꾸거나 풀어 봐.",
       emSavedT: "아직 북마크한 논문이 없어", emSavedP: "논문에서 북마크를 누르면 여기에 모여.", emHiddenT: "숨긴 논문이 없어", emHiddenP: "숨김을 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
-      emAllHiddenT: "이 주제의 논문을 모두 숨겼어", emAllHiddenP: "숨긴 논문을 다시 보거나 다른 주제로 넘어가 봐.", viewHidden: (n) => `숨긴 논문 보기 (${n})`, allTopics: "전체 주제 보기",
+      emAllHiddenT: "지금은 볼 논문이 없어", emAllHiddenP: "새 논문이 오면 여기 뜰 거야. 숨긴 논문은 아래 버튼이나 숨김 필터에서 다시 볼 수 있어.", viewHidden: (n) => `숨긴 논문 보기 (${n})`, allTopics: "전체 주제 보기",
       syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
     },
     en: {
@@ -794,11 +794,11 @@
       fltNote: (n, l) => `${n} paper${n === 1 ? "" : "s"} · ${l}`,
       ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
       lbT: (n) => `Shared reading list · ${n} paper${n === 1 ? "" : "s"}`, lbSave: "Save all to my list", lbSaved: (n) => `Saved (${n})`, lbAll: "Show all papers", lbL: "Shared reading list",
-      toastSaved: "Saved", toastUnsaved: "Removed from saved", toastHidden: "Hidden", toastRestored: "Unhidden", undo: "Undo",
+      toastSaved: "Saved", toastUnsaved: "Removed from saved", toastHidden: "Hidden", toastRestored: "Unhidden", undo: "Undo", huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: (n) => "Hid " + n + " unseen " + (n === 1 ? "paper" : "papers"),
       feH: "No papers match this filter", feP: "Turn other statuses on or off in the filter below, or go back to the default view.", fePRail: "Toggle another status in the left filter, or jump back to the default view.", feBtn: "Back to default",
       emUnseenT: "All caught up", emUnseenP: "New papers land here first. The ones you liked, saved or hid live under their own filters.", emLikedT: "No liked papers yet", emLikedP: "Tap Like on a paper and it shows up here.", emFltT: "No papers match this mix", emFltP: "Change or clear the filters.",
       emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No hidden papers", emHiddenP: "Papers you hide pile up here. You can restore them any time.",
-      emAllHiddenT: "You hid every paper in this topic", emAllHiddenP: "View the hidden papers again, or switch to another topic.", viewHidden: (n) => `View hidden (${n})`, allTopics: "Show all topics",
+      emAllHiddenT: "No papers to see right now", emAllHiddenP: "New papers will show up here. Hidden ones can be brought back with the button below or the Hidden filter.", viewHidden: (n) => `View hidden (${n})`, allTopics: "Show all topics",
       syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
     },
   };
@@ -2319,7 +2319,7 @@
   function sdInner() {
     const t = T();
     const tabs = tabGroup("pp-tg-view", t.viewLabel, [["list", t.viewList], ["car", t.viewCar]], "view") + (st.list ? "" : `<i class="pp-dsep2" aria-hidden="true"></i>` + tabGroup("pp-tg-sort", t.sortLabel, [["trend", t.trending], ["new", t.newest]], "sort"));
-    const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false" data-tip="${esc(t.fTip[k])}">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}<button type="button" class="dk-reset" data-sd="x" hidden data-tip="${esc(t.fltReset)}">${IC.x}</button></div>`;
+    const flt = st.list ? "" : `<div class="dock-pill dock-filters pp-sd-panel" id="ppSDPanel" role="group" aria-label="${esc(t.fltL)}">${FKEYS.map((k) => `<button type="button" class="dk dk-f f-${k}" data-sd="flt" data-k="${k}" aria-pressed="false" data-tip="${esc(t.fTip[k])}">${SD_IC[k]}<span class="dk-l">${esc(t.fLbl[k])}</span><b class="dk-n">0</b></button>`).join("")}` + '<button type="button" class="dk hu-btn" data-sd="hu" aria-label="' + esc(t.huBtn) + '" data-tip="' + esc(t.huBtn) + '" title="' + esc(t.huBtn) + '">' + HU_IC + '</button>' + '<button type="button" class="dk-reset" data-sd="x" hidden data-tip="' + esc(t.fltReset) + '">' + IC.x + '</button></div>';
     const find = `<div class="dock-pill dock-find" id="ppSDFind"><button type="button" class="dk dk-find" data-sd="find" aria-haspopup="dialog" aria-expanded="false" data-tip="${esc(CH().fd.find + " (/)")}">${dsvg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>')}<span class="dk-l"></span></button></div>`;
     sdEl.innerHTML = `<div class="dock-in"><nav class="dock-pill dock-tabs pp-sd-tabs">${tabs}</nav>${flt}${find}</div>`;
     sdEl.classList.remove("ind-ready");
@@ -2411,6 +2411,22 @@
     window.addEventListener("scroll", () => hideDockTip(true), { passive: true });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideDockTip(true); });
   }
+  // "hide all unseen": every paper with no reaction yet (not liked, saved or hidden), the same bucket as the unseen filter. Stored as the usual hidden mark.
+  const HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
+  function hideAllUnseen() {
+    const ids = (st.rows || []).filter((r) => !mk.hidden[r.id] && !mk.liked[r.id] && !mk.saved[r.id]).map((r) => r.id);
+    if (!ids.length) { toast(T().huNone); return; }
+    ids.forEach((id) => { mk.hidden[id] = true; });
+    marksStore();
+    st.ci = 0; st.ps = 0;
+    refreshChips(); render();
+    clearTimeout(toastT);
+    toast(T().huDone(ids.length), () => {
+      ids.forEach((id) => { delete mk.hidden[id]; });
+      marksStore(); st.ci = 0; st.ps = 0; refreshChips(); render();
+    });
+    clearTimeout(toastT); toastT = setTimeout(hideToast, 6000);
+  }
   function sdWire() {
     bindDockTips(sdEl);
     sdEl.addEventListener("click", (e) => {
@@ -2418,6 +2434,7 @@
       if (b.dataset.sd === "view" || b.dataset.sd === "sort") { if (e.detail > 0) b.blur(); if (b.dataset.sd === "view") setView(b.dataset.v); else setSort(b.dataset.v); }
       else if (b.dataset.sd === "flt") { if (e.detail > 0) b.blur(); setFilter(toggleFlt(st.flt, b.dataset.k)); } // a mouse / touch pick hands the keyboard back to the poster (P, arrows); Enter / Space keep focus
       else if (b.dataset.sd === "x") setFilter([]);
+      else if (b.dataset.sd === "hu") hideAllUnseen();
       else if (b.dataset.sd === "find") fdToggle(e.detail === 0 || !!(root.matchMedia && root.matchMedia("(pointer: fine)").matches));
     });
     const onRail = () => dockPaint();

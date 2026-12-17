@@ -289,3 +289,14 @@ a.al-src:hover, a.al-src:focus-visible { filter: brightness(1.12); transform: tr
 /* NB-607: the shared auto-advance pace chip sits in the carousel bar beside the play ring; on phones the ring alone shows the countdown */
 .al-adv .adv-chip { height: 40px; }
 @media (max-width: 440px) { .al-auto-t { display: none; } .al-auto { padding: 0 6px; } .al-adv .adv-chip { padding: 0 10px 0 9px; } .al-count { min-width: 0; } }
+
+/* hide all unseen: sweep button at the end of each status pill */
+.hu-btn { margin-left: 4px; position: relative; color: rgba(255,255,255,.82); }
+.hu-btn::before { content: ""; position: absolute; left: -3px; top: 22%; bottom: 22%; width: 1px; background: rgba(255,255,255,.16); }
+.hu-btn:hover { color: #fff; }
+.hu-btn.hu-none { opacity: .45; }
+body.mode-community .dock-filters:has(.hu-btn) { display: flex; }
+body.mode-community .dock-filters > :not(.hu-btn) { display: none; }
+body.mode-community .hu-btn { margin-left: 0; }
+body.mode-community .hu-btn::before { display: none; }
+.toast{bottom:calc(var(--dock-h, 70px) + 16px)}

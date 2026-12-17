@@ -103,7 +103,7 @@ t("empty state: the desktop rail says 왼쪽 필터 / left filter, bottom-dock v
 
 // ---- chrome parity ----
 t("toasts: 4000 ms with Undo, 2400 ms without, in all three views", () => {
-  assert.ok(APP.includes("toastTimer = setTimeout(hideToast, undo ? 4000 : 2400);"));
+  assert.ok(APP.includes("toastTimer = setTimeout(hideToast, undo ? (ms || 4000) : 2400);"));
   assert.ok(PAP.includes("toastT = setTimeout(hideToast, undo ? 4000 : 2400);"));
   assert.ok(NEWS.includes("toastT = setTimeout(hideUndo, 4000);"), "News only toasts with Undo (hide); other marks use the host toast");
 });
@@ -132,7 +132,7 @@ t("papers footer: the same site-foot (coffee / privacy / terms) as Built and New
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 64, "app.js": 73, "make.css": 5, "sync-ui.js": 2, "papers.css": 46, "papers.js": 49, "news.css": 17, "news.js": 19, "flags.js": 10, "nav-switch.js": 8, "all.css": 5, "all.js": 12 };
+  const want = { "app.css": 65, "app.js": 74, "make.css": 5, "sync-ui.js": 2, "papers.css": 47, "papers.js": 50, "news.css": 18, "news.js": 20, "flags.js": 10, "nav-switch.js": 8, "all.css": 6, "all.js": 13 };
   const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js", "flags.js", "nav-switch.js"], "all/index.html": ["app.css", "make.css", "sync-ui.js", "news.js", "flags.js", "nav-switch.js", "all.css", "all.js"] };
   for (const f of ["index.html", "built/index.html", "news/index.html"]) pages[f].push("flags.js", "nav-switch.js");
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }

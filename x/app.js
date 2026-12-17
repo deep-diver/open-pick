@@ -63,8 +63,9 @@
       fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로",
       fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       dgFiltered: (n) => `고른 조건에 맞는 글 <em>${n}건</em>`, dgFilteredSub: "아래 상태 필터가 켜져 있어서, 새 글 말고 모든 기간의 글에서 골랐어.",
-      doneH: "다 봤어!", doneP: "남은 카드가 없어. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.",
+      doneH: "지금은 볼 게 없어", doneP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.",
       undo: "되돌리기",
+      huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 글이 없어", huDone: (n) => "안 본 글 " + n + "개를 숨겼어",
       toastSaved: "북마크했어", toastHidden: "숨겼어", unmarked: "표시를 풀었어",
       agoHours: (n) => `${n}시간`, agoDays: (n) => `${n}일`,
       triSave: "북마크", triSkip: "숨김",
@@ -168,8 +169,9 @@
       fltGroup: "Filter by status (pick several)", fltReset: "Back to default",
       fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
       dgFiltered: (n) => `<em>${n} posts</em> match your filter`, dgFilteredSub: "A status filter is on, so this picks from all time, not just what is new.",
-      doneH: "You're all caught up!", doneP: "No cards left. Hidden posts are still under the Hidden filter.",
+      doneH: "Nothing to see right now", doneP: "New posts will show up here. Hidden ones stay under the Hidden filter.",
       undo: "Undo",
+      huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: (n) => "Hid " + n + " unseen " + (n === 1 ? "post" : "posts"),
       toastSaved: "Saved", toastHidden: "Hidden", unmarked: "Mark removed",
       agoHours: (n) => (n === 1 ? "1 hour" : `${n} hours`), agoDays: (n) => (n === 1 ? "1 day" : `${n} days`),
       triSave: "Save", triSkip: "Hide",
@@ -1036,7 +1038,34 @@
     const lab = { unseen: L.chipUnseen, liked: L.chipLiked, saved: L.chipSaved, hidden: L.chipHidden };
     const btns = FKEYS.map((k) => { const on = fKeeps(k), tip = L.fltTip[k];
       return `<button type="button" class="dk dk-f f-${k} ${on ? "on" : ""}" data-a="flt" data-k="${k}" aria-pressed="${on}" aria-label="${esc(`${tip} (${c[k]})`)}" data-tip="${esc(tip)}">${DOCK_IC[k]}<span class="dk-l">${esc(lab[k])}</span><b class="dk-n" id="${ids[k]}">${c[k]}</b></button>`; }).join("");
-    return btns + (fActive() ? `<button type="button" class="dk-reset" data-a="flt-reset" data-tip="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "");
+    return btns + huBtnHTML() + (fActive() ? `<button type="button" class="dk-reset" data-a="flt-reset" data-tip="${esc(L.fltReset)}" aria-label="${esc(L.fltReset)}">${ICON.x}</button>` : "");
+  }
+  // "hide all unseen": an extra button at the end of the status pill. "Unseen" = no reaction yet (not liked, saved or hidden), the same bucket as the unseen filter.
+  const HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
+  const huUnseen = (p) => !S.hidden[p.id] && !S.liked[p.id] && !S.saved[p.id];
+  function huBtnHTML() {
+    const n = POSTS.filter(huUnseen).length, tip = L.huBtn;
+    return '<button type="button" class="dk hu-btn ' + (n ? '' : 'hu-none') + '" data-a="hu" aria-label="' + esc(tip + ' (' + n + ')') + '" data-tip="' + esc(tip) + '">' + HU_IC + '</button>';
+  }
+  let huUndo = null; // ids hidden by the last sweep, so Undo only brings those back
+  function hideAllUnseen() {
+    const ids = POSTS.filter(huUnseen).map((p) => p.id);
+    if (!ids.length) { huUndo = null; toast(L.huNone, false); return; }
+    ids.forEach((id) => { S.hidden[id] = true; });
+    persist();
+    huUndo = ids;
+    car.curId = ""; car.history = []; car.stick = "";
+    render();
+    toast(L.huDone(ids.length), true, 6000);
+  }
+  function undoHideAllUnseen() {
+    if (!huUndo) return;
+    huUndo.forEach((id) => { delete S.hidden[id]; });
+    huUndo = null;
+    persist();
+    hideToast();
+    car.curId = ""; car.history = []; car.stick = "";
+    render();
   }
   // carousel auto-advance speed: a small chip floating over the top right of the card
   function recoSwitchHTML() {
@@ -1504,16 +1533,17 @@
     } else render();
   }
   let toastTimer = 0;
-  function toast(text, undo) {
+  function toast(text, undo, ms) {
+    if (!ms) huUndo = null; // any other toast takes over the Undo button
     const t = $("#toast");
     t.innerHTML = `<span class="t-ico">${undo ? ICON.x : ICON.check}</span><span>${esc(text)}</span>${undo ? `<button data-a="undo">${esc(L.undo)}</button>` : ""}`;
     t.hidden = false;
     restartAnim(t, "toast");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, undo ? 4000 : 2400);
+    toastTimer = setTimeout(hideToast, undo ? (ms || 4000) : 2400);
   }
   function hideToast() { $("#toast").hidden = true; }
-  $("#toast").addEventListener("click", (e) => { if (e.target.closest("[data-a=undo]")) undoGone(); });
+  $("#toast").addEventListener("click", (e) => { if (e.target.closest("[data-a=undo]")) { if (huUndo) undoHideAllUnseen(); else undoGone(); } });
 
   function tick(ts) {
     if (running()) {
@@ -1873,6 +1903,7 @@
       case "save": if (fActive() || S.saved[car.curId]) markInPlace("save"); else removeCur("save"); break;
       case "hide": if (fActive() || S.hidden[car.curId]) markInPlace("hide"); else removeCur("hide"); break;
       case "flt": toggleFilter(el.dataset.k); break;
+      case "hu": hideAllUnseen(); break;
       case "flt-reset": setFilter([]); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;
       case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;

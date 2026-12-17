@@ -1264,3 +1264,13 @@ body.pp-sdb .gd-bar:not(.top) { bottom: calc(var(--dock-h, 70px) + 10px); }
 @media (prefers-reduced-motion: reduce) {
   .ps-title.ps-tp-split .ps-tpc { opacity: 1; transform: none; animation: none; }
 }
+
+/* hide all unseen: sweep button at the end of each status pill */
+.hu-btn { margin-left: 4px; position: relative; color: rgba(255,255,255,.82); }
+.hu-btn::before { content: ""; position: absolute; left: -3px; top: 22%; bottom: 22%; width: 1px; background: rgba(255,255,255,.16); }
+.hu-btn:hover { color: #fff; }
+.hu-btn.hu-none { opacity: .45; }
+body.mode-community .dock-filters:has(.hu-btn) { display: flex; }
+body.mode-community .dock-filters > :not(.hu-btn) { display: none; }
+body.mode-community .hu-btn { margin-left: 0; }
+body.mode-community .hu-btn::before { display: none; }

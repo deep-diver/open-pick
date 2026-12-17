@@ -343,8 +343,8 @@
       reset: "기본 보기로", sortTrend: "트렌딩", sortNew: "최신", sortTip: { trend: "트렌딩: 소스마다 반응 순위 + 최신도로 섞어서 보기 (눌러서 최신순)", "new": "최신: 올라온 시간순으로 보기 (눌러서 트렌딩)" },
       find: "검색", findPh: "제목·요약·작성자·태그·모델·인사이트 검색", findN: function (n) { return n + "개 찾음"; }, findClear: "검색 지우기", close: "닫기",
       like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 풀기", share: "공유", actsL: "표시",
-      why: "왜 중요해", take: "한 줄 요약", undo: "되돌리기", toastLiked: "관심 표시했어", toastUnliked: "관심을 풀었어", toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어",
-      fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
+      why: "왜 중요해", take: "한 줄 요약", undo: "되돌리기", huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 글이 없어", huDone: function (n) { return "안 본 글 " + n + "개를 숨겼어"; }, toastLiked: "관심 표시했어", toastUnliked: "관심을 풀었어", toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어",
+      huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.", fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       loading: "세 섹션을 불러오는 중…", loadFail: "불러오지 못한 소스가 있어: ", dataNote: function (n) { return n + "개 모음"; },
       openX: "X에서 원문 보기", orig: "원문 각색", srcLinks: "출처 링크", made: "어떻게 만들었나", stack: "쓴 도구·모델", eng: "반응",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", repliesN: "댓글", upvotes: "HF 추천", xlikes: "X 좋아요", stars: "GitHub 스타",
@@ -367,8 +367,8 @@
       reset: "Back to default", sortTrend: "Trending", sortNew: "Latest", sortTip: { trend: "Trending: rank within each source + freshness (tap for Latest)", "new": "Latest: newest first (tap for Trending)" },
       find: "Search", findPh: "Search titles, summaries, authors, tags, models, insights", findN: function (n) { return n + (n === 1 ? " match" : " matches"); }, findClear: "Clear search", close: "Close",
       like: "Like", save: "Save", saveOn: "Saved", hide: "Hide", hideOn: "Unhide", share: "Share", actsL: "Marks",
-      why: "Why it matters", take: "In one line", undo: "Undo", toastLiked: "Liked", toastUnliked: "Like removed", toastSaved: "Saved", toastUnsaved: "Removed from Saved", toastHidden: "Hidden", toastRestored: "Back in view",
-      fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
+      why: "Why it matters", take: "In one line", undo: "Undo", huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: function (n) { return "Hid " + n + " unseen " + (n === 1 ? "item" : "items"); }, toastLiked: "Liked", toastUnliked: "Like removed", toastSaved: "Saved", toastUnsaved: "Removed from Saved", toastHidden: "Hidden", toastRestored: "Back in view",
+      huEmptyH: "Nothing to see right now", huEmptyP: "New posts will show up here. Hidden ones stay under the Hidden filter.", fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
       loading: "Loading all three sections…", loadFail: "Couldn't load: ", dataNote: function (n) { return n + " items"; },
       openX: "Open on X", orig: "Adapted from the original post", srcLinks: "Sources", made: "How it was made", stack: "Tools & models", eng: "Traction",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", repliesN: "Replies", upvotes: "HF upvotes", xlikes: "X likes", stars: "GitHub stars",
@@ -639,6 +639,8 @@
   function refit() { fitStage(); fitSlide(); }
   function emptyHTML() {
     var t = T();
+    var cleared = !ui.marks.length && !st.q && st.items.length > 0 && st.items.every(function (it) { return markOf(st.M, it).hidden; });
+    if (cleared) return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p></div>';
     return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + "</div><h3>" + esc(t.fltEmptyH) + "</h3><p>" + esc(railOn() ? t.fltEmptyPRail : t.fltEmptyP) + '</p><button type="button" class="ghost-btn" data-al="reset">' + esc(t.reset) + "</button></div>";
   }
   function srcBarHTML() {
@@ -828,6 +830,30 @@
     clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? UNDO_MS : TOAST_MS);
   }
   function hideToast() { clearTimeout(toastT); toastUndo = null; var el = $("#toast"); if (el) el.hidden = true; }
+  // "hide all unseen": every item with no reaction yet (not liked, saved or hidden), across Built / News / Papers. Writes the usual hidden mark into each source's own store (+ its sync document), so each section agrees.
+  var HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
+  var huUndo = null;
+  function hideAllUnseen() {
+    var list = [];
+    st.items.forEach(function (it) { var m = markOf(st.M, it); if (!m.hidden && !m.liked && !m.saved) list.push({ src: it.src, id: it.id }); });
+    if (!list.length) { huUndo = null; toast(T().huNone); return; }
+    var now = Date.now(), srcs = {};
+    list.forEach(function (x) { var M = marksOf(store, x.src); writeMarks(store, x.src, x.id, { liked: !!M.liked[x.id], saved: !!M.saved[x.id], hidden: true }, now, Core); srcs[x.src] = 1; });
+    SOURCES.forEach(function (src) { st.M[src] = marksOf(store, src); if (srcs[src]) syncSoon(src); });
+    huUndo = list; st.keep = {};
+    car.idx = 0; car.key = "";
+    render();
+    toast(T().huDone(list.length), undoHideAllUnseen, true);
+    clearTimeout(toastT); toastT = setTimeout(hideToast, 6000);
+  }
+  function undoHideAllUnseen() {
+    if (!huUndo) return;
+    var now = Date.now(), srcs = {};
+    huUndo.forEach(function (x) { var M = marksOf(store, x.src); writeMarks(store, x.src, x.id, { liked: !!M.liked[x.id], saved: !!M.saved[x.id], hidden: false }, now, Core); srcs[x.src] = 1; });
+    huUndo = null;
+    SOURCES.forEach(function (src) { st.M[src] = marksOf(store, src); if (srcs[src]) syncSoon(src); });
+    hideToast(); render();
+  }
   function mark(key, kind, from) {
     var it = st.by[key]; if (!it) return;
     var r = applyMark(store, it.src, it.id, kind, Date.now(), Core); if (!r) return;
@@ -879,6 +905,7 @@
     dk.el.innerHTML = '<div class="dock-in">' +
       '<div class="dock-pill dock-filters al-dmarks" id="allDockMarks" role="group" aria-label="' + esc(t.markDock) + '">' +
       FKEYS.map(function (k) { return '<button type="button" class="dk dk-f f-' + k + '" data-al="dmark" data-k="' + k + '" aria-pressed="false" data-tip="' + esc(t.markTip[k]) + '">' + DK_IC[k] + '<span class="dk-l">' + esc(t.marks[k]) + '</span><b class="dk-n">0</b></button>'; }).join("") +
+      '<button type="button" class="dk hu-btn" data-al="hu" aria-label="' + esc(t.huBtn) + '" data-tip="' + esc(t.huBtn) + '" title="' + esc(t.huBtn) + '">' + HU_IC + '</button>' +
       '<button type="button" class="dk-reset" data-al="reset" hidden data-tip="' + esc(t.reset) + '" aria-label="' + esc(t.reset) + '" title="' + esc(t.reset) + '">' + IC.x + "</button></div>" +
       '<div class="dock-pill al-dtools" id="allDockTools">' +
       '<button type="button" class="dk al-dsort" id="allSort" data-al="sort" data-tip=""><span class="al-sic"></span><span class="dk-l"></span></button>' +
@@ -1196,6 +1223,7 @@
     else if (k === "src") setSrc(b.dataset.src);
     else if (k === "dmark") setMarks(toggleFlt(ui.marks, b.dataset.k));
     else if (k === "reset") setMarks([]);
+    else if (k === "hu") hideAllUnseen();
     else if (k === "sort") setSort(ui.sort === "new" ? "trend" : "new");
     else if (k === "find") { if (fd.open) closeFind(true); else openFind(); }
     else if (k === "qclear") { st.q = ""; var i = $("#alFindIn"); if (i) i.value = ""; render(); paintFindN(); }

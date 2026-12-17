@@ -295,9 +295,9 @@
       sortL: "정렬", sortHeat: "반응 비례", sortNew: "최신순", markL: "표시", marks: { "": "전체", unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
       hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "여러 주제", count: function (n) { return n + "건"; }, slide: function (i, n) { return i + " / " + n + " 슬라이드"; },
       slides: "슬라이드 이동", prevSlide: "이전 슬라이드", nextSlide: "다음 슬라이드",
-      tLike: "관심", tSave: "북마크", tHide: "숨김", triage: "바로 분류", hideToast: "숨겼어", undoT: "되돌리기",
+      tLike: "관심", tSave: "북마크", tHide: "숨김", triage: "바로 분류", hideToast: "숨겼어", undoT: "되돌리기", huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 소식이 없어", huDone: function (n) { return "안 본 소식 " + n + "개를 숨겼어"; },
       secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
-      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로",
+      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로", huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 소식이 오면 여기 뜰 거야. 숨긴 소식은 숨김 필터에서 다시 볼 수 있어.",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       why: "왜 중요해", orig: "원문 각색", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 각색", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
@@ -326,9 +326,9 @@
       sortL: "Sort", sortHeat: "By traction", sortNew: "Newest", markL: "Show", marks: { "": "All", unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
       hot: "HOT", mid: "MID", quiet: "QUIET", mixed: "Mixed", count: function (n) { return n + (n === 1 ? " story" : " stories"); }, slide: function (i, n) { return "Slide " + i + " of " + n; },
       slides: "Jump to a slide", prevSlide: "Previous slide", nextSlide: "Next slide",
-      tLike: "Like", tSave: "Save", tHide: "Hide", triage: "Quick actions", hideToast: "Hidden", undoT: "Undo",
+      tLike: "Like", tSave: "Save", tHide: "Hide", triage: "Quick actions", hideToast: "Hidden", undoT: "Undo", huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: function (n) { return "Hid " + n + " unseen " + (n === 1 ? "story" : "stories"); },
       secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
-      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default",
+      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default", huEmptyH: "Nothing to see right now", huEmptyP: "New stories will show up here. Hidden ones stay under the Hidden filter.",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       why: "Why it matters", orig: "Adapted from the original post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Adapted from the original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
@@ -515,6 +515,7 @@
     dk.el.innerHTML = '<div class="dock-in">' +
       '<div class="dock-pill dock-filters nw-dmarks" id="nwDockMarks" role="group" aria-label="' + esc(t.markDock) + '">' +
         DMARKS.map(function (k) { return '<button type="button" class="dk dk-f f-' + k + '" data-nw-dmark="' + k + '" aria-pressed="false" data-tip="' + esc(t.markTip[k]) + '">' + DK_IC[k] + '<span class="dk-l">' + esc(t.marks[k]) + '</span><b class="dk-n">0</b></button>'; }).join("") +
+        '<button type="button" class="dk hu-btn" data-nw-hu aria-label="' + esc(t.huBtn) + '" data-tip="' + esc(t.huBtn) + '" title="' + esc(t.huBtn) + '">' + HU_IC + '</button>' +
         '<button type="button" class="dk-reset" data-nw-dreset hidden data-tip="' + esc(t.reset) + '" aria-label="' + esc(t.reset) + '" title="' + esc(t.reset) + '">' + IC.x + "</button></div>" +
       '<div class="dock-pill nw-dtools" id="nwDockTools">' +
         '<button type="button" class="dk nw-dflt" id="nwDockFlt" data-nw-pop data-tip="' + esc(t.fltTitle) + '" aria-haspopup="dialog" aria-expanded="false" aria-controls="nwPop">' + IC.funnel + '<span class="dk-l"></span><i class="nw-dfd" aria-hidden="true"></i></button>' +
@@ -631,7 +632,8 @@
     render();
   }
   function onDockClick(e) {
-    var b = e.target.closest("[data-nw-dmark],[data-nw-dreset],[data-nw-pop],[data-nw-find]"); if (!b) return;
+    var b = e.target.closest("[data-nw-dmark],[data-nw-dreset],[data-nw-pop],[data-nw-find],[data-nw-hu]"); if (!b) return;
+    if (b.hasAttribute("data-nw-hu")) { closePop(); hideAllUnseen(); return; }
     if (b.hasAttribute("data-nw-pop")) { if (dk.pop) closePop(true); else openPop(); return; }
     if (b.hasAttribute("data-nw-find")) { closePop(); openSearch(); return; }
     closePop();
@@ -871,6 +873,8 @@
   var ES_CHECK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function emptyHTML() {
     var t = T();
+    var all = posts(), cleared = !st.marks.length && all.length > 0 && all.every(function (p) { return !!(S().hidden || {})[p.id]; });
+    if (cleared) return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p></div>';
     return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(railOn() ? t.emptyPRail : t.emptyP) + '</p><button type="button" class="ghost-btn" data-nw-reset>' + esc(t.emptyReset) + "</button></div>";
   }
   function render() {
@@ -1200,9 +1204,9 @@
   var toastT = 0;
   function showUndo(id) {
     var el = $("#nwToast");
-    if (!el) { el = document.createElement("div"); el.id = "nwToast"; el.className = "nw-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", function (e) { if (e.target.closest("[data-nw-undo]")) undoHide(el.getAttribute("data-id")); }); }
+    if (!el) { el = document.createElement("div"); el.id = "nwToast"; el.className = "nw-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", function (e) { if (e.target.closest("[data-nw-undo]")) { if (huUndo) undoHideAllUnseen(); else undoHide(el.getAttribute("data-id")); } }); }
     var t = T();
-    el.setAttribute("data-id", id);
+    el.setAttribute("data-id", id); huUndo = null;
     el.innerHTML = '<span class="nw-tx">' + IC.x + "</span><span>" + esc(t.hideToast) + "</span><button type=\"button\" data-nw-undo>" + esc(t.undoT) + "</button>";
     el.hidden = false; el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
     clearTimeout(toastT); toastT = setTimeout(hideUndo, 4000);
@@ -1225,6 +1229,38 @@
     btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on));
     btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop");
     refreshBar();
+  }
+
+  // "hide all unseen": every story with no reaction yet (not liked, saved or hidden), the same bucket as the unseen filter. Stored as the usual hidden mark.
+  var HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
+  var huUndo = null;
+  function huUnseen(p) { var m = markOf(S(), p); return !m.hidden && !m.liked && !m.saved; }
+  function huToast(msg, undo) {
+    var el = $("#nwToast");
+    if (!el) { el = document.createElement("div"); el.id = "nwToast"; el.className = "nw-toast"; el.setAttribute("role", "status"); document.body.appendChild(el); el.addEventListener("click", function (e) { if (e.target.closest("[data-nw-undo]")) { if (huUndo) undoHideAllUnseen(); else undoHide(el.getAttribute("data-id")); } }); }
+    el.removeAttribute("data-id");
+    el.innerHTML = '<span class="nw-tx">' + (undo ? IC.x : "") + "</span><span>" + esc(msg) + "</span>" + (undo ? '<button type="button" data-nw-undo>' + esc(T().undoT) + "</button>" : "");
+    el.hidden = false; el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
+    clearTimeout(toastT); toastT = setTimeout(hideUndo, undo ? 6000 : 2400);
+  }
+  function hideAllUnseen() {
+    var ids = posts().filter(huUnseen).map(function (p) { return p.id; });
+    if (!ids.length) { huUndo = null; huToast(T().huNone, false); return; }
+    var s = S(); s.hidden = s.hidden || {};
+    var now = Date.now(); ids.forEach(function (id) { s.hidden[id] = now; });
+    api.persist();
+    huUndo = ids;
+    st.slide = 0; au.elapsed = 0;
+    render();
+    huToast(T().huDone(ids.length), true);
+  }
+  function undoHideAllUnseen() {
+    if (!huUndo) return;
+    var s = S(); huUndo.forEach(function (id) { if (s.hidden) delete s.hidden[id]; });
+    huUndo = null; api.persist();
+    clearTimeout(toastT); hideUndo();
+    st.slide = 0; au.elapsed = 0;
+    render();
   }
 
   // ---------- events ----------

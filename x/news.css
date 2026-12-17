@@ -622,3 +622,15 @@ body.nw-page .sm { z-index: 96; }
 .nw-qn { display: inline-block; }
 .nw-ghost { position: absolute !important; pointer-events: none; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .nw-bub { transition: none; } }
+
+/* hide all unseen: sweep button at the end of each status pill */
+.hu-btn { margin-left: 4px; position: relative; color: rgba(255,255,255,.82); }
+.hu-btn::before { content: ""; position: absolute; left: -3px; top: 22%; bottom: 22%; width: 1px; background: rgba(255,255,255,.16); }
+.hu-btn:hover { color: #fff; }
+.hu-btn.hu-none { opacity: .45; }
+body.mode-community .dock-filters:has(.hu-btn) { display: flex; }
+body.mode-community .dock-filters > :not(.hu-btn) { display: none; }
+body.mode-community .hu-btn { margin-left: 0; }
+body.mode-community .hu-btn::before { display: none; }
+.nw-toast{bottom:calc(var(--dock-h, 70px) + 16px);white-space:nowrap}
+.nw-toast button{white-space:nowrap;flex:none}
