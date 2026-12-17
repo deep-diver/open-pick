@@ -685,37 +685,49 @@
   function slideAcc(sl) { var th = slideTheme(sl); return THEME_ACC[th] || "#a0a6ba"; }
   function slideName(sl) { return themeLabel(slideTheme(sl)); }
   function slideLabel(sl) { return slideName(sl) + " · " + T().count(sl.posts.length); }
-  // NB-625: ONE pager for the whole carousel instead of per-label chips: the current slide's topic, then a sliding window of
-  // (up to) 3 numbered squares with global slide numbers 1..N, and "…" on each side that hides slides.
-  // Window: slides 1..3 active -> [1 2 3]; after that the active square sits at the right end (4 -> [2 3 4], 5 -> [3 4 5]);
-  // at the end the window stays on the last 3. Tapping "…" jumps to the nearest hidden slide on that side.
-  var PAGER_WIN = 3;
-  function pagerWindow(i, n, w) {
-    w = w || PAGER_WIN;
+  // NB-626: per-topic chips again (NB-624): consecutive slides with the same topic label share ONE chip, the label once, then
+  // numbered squares numbered from 1 inside that chip. Labels come from slideName, so a mixed-theme slide uses its newest
+  // post's topic and the mixed-topic fallback never shows.
+  // NB-626: each chip shows AT MOST 2 squares, in a sliding window with "…" on each side that hides squares of that chip:
+  // a 10-slide chip shows [1 2 …] while its slides 1-2 are active (and by default), [… 2 3 …] on its slide 3, [… 9 10] at its end.
+  // The active square sits at the right end once past the first two. A chip that is not active keeps the window it last had.
+  // A square jumps to its slide; "…" jumps to the nearest hidden slide of that chip on that side.
+  var CHIP_WIN = 2, chipWin = {};
+  function chipWindow(p, n, w) {
+    w = w || CHIP_WIN;
     if (n <= w) return { start: 0, end: Math.max(0, n - 1) };
-    var start = i < w ? 0 : i - w + 1;
+    var start = p < w ? 0 : p - w + 1;
     start = Math.max(0, Math.min(start, n - w));
     return { start: start, end: start + w - 1 };
   }
-  function pagerHTML() {
-    var t = T(), n = st.slides.length; if (!n) return "";
-    var i = Math.max(0, Math.min(n - 1, st.slide || 0)), sl = st.slides[i], w = pagerWindow(i, n), h = "";
-    function sq(k) {
-      var lab = t.slide(k + 1, n) + ": " + slideName(st.slides[k]), on = k === i;
-      return '<button type="button" class="nw-dotb nw-sq' + (on ? " on" : "") + '" data-nw-go="' + k + '"' + (on ? ' aria-current="true"' : "") + ' title="' + esc(lab) + '" aria-label="' + esc(lab) + '">' + (k + 1) + "</button>";
-    }
-    function ell(k, back) {
-      var lab = (back ? t.prevSlide : t.nextSlide) + " · " + t.slide(k + 1, n);
-      return '<button type="button" class="nw-ell" data-nw-go="' + k + '" title="' + esc(lab) + '" aria-label="' + esc(lab) + '">…</button>';
-    }
-    if (w.start > 0) h += ell(w.start - 1, true);
-    for (var k = w.start; k <= w.end; k++) h += sq(k);
-    if (w.end < n - 1) h += ell(w.end + 1, false);
-    return '<span class="nw-pager" style="--tacc:' + slideAcc(sl) + '"><i class="nw-gi" aria-hidden="true"></i><span class="nw-pl">' + esc(slideName(sl)) + '</span><span class="nw-sqs">' + h + "</span></span>";
+  function chipGroupsHTML() {
+    var t = T(), n = st.slides.length, cur = Math.max(0, Math.min(n - 1, st.slide || 0)), groups = [];
+    st.slides.forEach(function (sl, i) {
+      var name = slideName(sl), g = groups[groups.length - 1];
+      if (g && g.name === name) g.items.push(i); else groups.push({ name: name, acc: slideAcc(sl), items: [i] });
+    });
+    return groups.map(function (g) {
+      var m = g.items.length, key = g.items[0] + ":" + g.name, p = g.items.indexOf(cur), active = p >= 0, w;
+      if (active) { w = chipWindow(p, m); chipWin[key] = w.start; }
+      else { var s0 = chipWin[key] || 0; s0 = Math.max(0, Math.min(s0, m - Math.min(CHIP_WIN, m))); w = { start: s0, end: s0 + Math.min(CHIP_WIN, m) - 1 }; }
+      function sq(k) {
+        var i = g.items[k], on = i === cur, lab = t.slide(i + 1, n) + ": " + g.name + (m > 1 ? " " + (k + 1) : "");
+        return '<button type="button" class="nw-dotb nw-sq' + (on ? " on" : "") + '" data-nw-go="' + i + '"' + (on ? ' aria-current="true"' : "") + ' title="' + esc(lab) + '" aria-label="' + esc(lab) + '">' + (k + 1) + "</button>";
+      }
+      function ell(k, back) {
+        var i = g.items[k], lab = (back ? t.prevSlide : t.nextSlide) + " · " + t.slide(i + 1, n) + ": " + g.name + " " + (k + 1);
+        return '<button type="button" class="nw-ell" data-nw-go="' + i + '" title="' + esc(lab) + '" aria-label="' + esc(lab) + '">…</button>';
+      }
+      var h = "";
+      if (w.start > 0) h += ell(w.start - 1, true);
+      for (var k = w.start; k <= w.end; k++) h += sq(k);
+      if (w.end < m - 1) h += ell(w.end + 1, false);
+      return '<span class="nw-grp' + (active ? " on" : "") + '" style="--tacc:' + g.acc + '"><i class="nw-gi" aria-hidden="true"></i><span class="nw-dl">' + esc(g.name) + '</span><span class="nw-sqs">' + h + "</span></span>";
+    }).join("");
   }
   function carouselHTML() {
     var t = T(), n = st.slides.length;
-    var dots = pagerHTML();
+    var dots = chipGroupsHTML();
     var slides = st.slides.map(function (sl, i) { return '<div class="nw-slide" data-nw-slide="' + i + '" role="group" aria-roledescription="slide" aria-label="' + esc(t.slide(i + 1, n)) + '"></div>'; }).join("");
     return '<section class="nw-car" id="nwCar" aria-roledescription="carousel" aria-label="News">' +
       '<div class="nw-nav" id="nwNav"><div class="nw-nh"><span class="nw-badge" id="nwBadge"></span><span class="nw-cnt2" id="nwCnt2" aria-live="polite"></span></div>' +
@@ -855,11 +867,12 @@
     track.style.transform = "translate3d(" + -i * 100 + "%,0,0)";
     if (instant) { void track.offsetWidth; track.style.transition = ""; }
     document.querySelectorAll("#nwTrack .nw-slide").forEach(function (el, k) { var cur = k === i; el.classList.toggle("on", cur); el.setAttribute("aria-hidden", cur ? "false" : "true"); if (cur) el.removeAttribute("inert"); else el.setAttribute("inert", ""); });
-    var dotsEl = $("#nwDots"); if (dotsEl) dotsEl.innerHTML = pagerHTML(); // NB-625: the window and the topic label follow the active slide
+    var dotsEl = $("#nwDots"); if (dotsEl) dotsEl.innerHTML = chipGroupsHTML(); // NB-626: chip windows follow the active slide
     var badge = $("#nwBadge"); if (badge && sl) { badge.style.setProperty("--tacc", slideAcc(sl)); badge.textContent = slideLabel(sl); }
     var c = $("#nwCnt2"); if (c) c.textContent = (i + 1) + " / " + n;
     document.querySelectorAll("#nwNav [data-nw-arrow]").forEach(function (b) { b.disabled = n < 2; });
     paintPlay(); paintProg();
+    var onG = $("#nwDots .nw-grp.on"); if (onG && onG.scrollIntoView && $("#nwDots").scrollWidth > $("#nwDots").clientWidth + 1) { var dd = $("#nwDots"); dd.scrollLeft = onG.offsetLeft - (dd.clientWidth - onG.offsetWidth) / 2; }
   }
   function setSlide(i, instant) {
     var n = st.slides.length; if (!n) return;
