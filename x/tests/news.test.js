@@ -228,7 +228,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=16/.test(html) && /news\.js\?v=18/.test(html));
+  assert.ok(/news\.css\?v=17/.test(html) && /news\.js\?v=19/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -253,7 +253,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=16/.test(html) && /news\.js\?v=18/.test(html));
+  assert.ok(/news\.css\?v=17/.test(html) && /news\.js\?v=19/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -374,7 +374,7 @@ t("NB-626: per-topic chips again, each chip showing at most 2 numbered squares (
   assert.ok(/\.nw-dots \{[^}]*flex-wrap: nowrap/.test(css), "NB-627: chip row stays on one line (sideways scroll instead of wrapping)");
   assert.ok(/data-nw-go="' \+ i \+ '"/.test(src), "each square targets its slide");
   assert.ok(src.includes('class="nw-ell" data-nw-go='), "ellipsis buttons jump via data-nw-go");
-  assert.ok(/dotsEl\.innerHTML = chipGroupsHTML\(\)/.test(src), "chips are repainted on every slide change");
+  assert.ok(/syncChips\(!instant\)/.test(src) && src.includes("function syncChips"), "NB-628: chips are updated in place on every slide change");
   assert.ok(css.includes(".nw-grp.on") && css.includes(".nw-ell") && css.includes(".nw-dotb.nw-sq.on"), "chip styles");
   assert.ok(!css.includes(".nw-pager"), "single-pager styles removed");
   // window of 2 inside a chip: 1 2 … by default, … 2 3 … on the chip's 3rd slide, … 9 10 at the end of a 10-slide chip

@@ -614,3 +614,11 @@ body.nw-page .sm { z-index: 96; }
   .nw-ell { min-width: 12px; min-height: 24px; padding: 0; }
   .nw-sqs { gap: 2px; }
 }
+/* NB-628: bubbly chip motion: a shared highlight bubble springs between the numbers of a chip, numbers pop, windows slide */
+.nw-sqs { position: relative; }
+.nw-bub { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 5px; background: var(--tacc); opacity: 0; pointer-events: none; z-index: 0; transition: transform .42s cubic-bezier(.34,1.56,.64,1), width .3s, opacity .2s; will-change: transform; }
+.nw-sqs > .nw-sq, .nw-sqs > .nw-ell { position: relative; z-index: 1; }
+.nw-dotb.nw-sq.on { background: transparent; border-color: transparent; }
+.nw-qn { display: inline-block; }
+.nw-ghost { position: absolute !important; pointer-events: none; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .nw-bub { transition: none; } }

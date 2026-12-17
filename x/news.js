@@ -705,18 +705,157 @@
       else { var s0 = chipWin[key] || 0; s0 = Math.max(0, Math.min(s0, m - Math.min(CHIP_WIN, m))); w = { start: s0, end: s0 + Math.min(CHIP_WIN, m) - 1 }; }
       function sq(k) {
         var i = g.items[k], on = i === cur, lab = t.slide(i + 1, n) + ": " + g.name + (m > 1 ? " " + (k + 1) : "");
-        return '<button type="button" class="nw-dotb nw-sq' + (on ? " on" : "") + '" data-nw-go="' + i + '"' + (on ? ' aria-current="true"' : "") + ' title="' + esc(lab) + '" aria-label="' + esc(lab) + '">' + (k + 1) + "</button>";
+        return '<button type="button" class="nw-dotb nw-sq' + (on ? " on" : "") + '" data-nw-go="' + i + '" data-k="' + k + '"' + (on ? ' aria-current="true"' : "") + ' title="' + esc(lab) + '" aria-label="' + esc(lab) + '"><span class="nw-qn">' + (k + 1) + "</span></button>";
       }
       function ell(k, back) {
         var i = g.items[k], lab = (back ? t.prevSlide : t.nextSlide) + " · " + t.slide(i + 1, n) + ": " + g.name + " " + (k + 1);
-        return '<button type="button" class="nw-ell" data-nw-go="' + i + '" title="' + esc(lab) + '" aria-label="' + esc(lab) + '">…</button>';
+        return '<button type="button" class="nw-ell" data-nw-go="' + i + '" data-k="' + (back ? "L" : "R") + '" title="' + esc(lab) + '" aria-label="' + esc(lab) + '">…</button>';
       }
       var h = "";
       if (w.start > 0) h += ell(w.start - 1, true);
       for (var k = w.start; k <= w.end; k++) h += sq(k);
       if (w.end < m - 1) h += ell(w.end + 1, false);
-      return '<span class="nw-grp' + (active ? " on" : "") + '" style="--tacc:' + g.acc + '"><i class="nw-gi" aria-hidden="true"></i><span class="nw-dl">' + esc(g.name) + '</span><span class="nw-sqs">' + h + "</span></span>";
+      return '<span class="nw-grp' + (active ? " on" : "") + '" data-chip="' + esc(g.name) + '" style="--tacc:' + g.acc + '"><i class="nw-gi" aria-hidden="true"></i><span class="nw-dl">' + esc(g.name) + '</span><span class="nw-sqs"><i class="nw-bub" aria-hidden="true"></i>' + h + "</span></span>";
     }).join("");
+  }
+  // NB-628: bubbly chip motion. The chip row is no longer rebuilt on every slide change: chips are matched by category and
+  // their squares / ellipses by key, so elements persist and can animate.
+  //  - a shared highlight bubble inside each chip springs from the old active square to the new one (within a chip);
+  //  - the newly active number pops (scale .72 -> 1.18 -> 1, spring easing), the previous one softly settles back;
+  //  - when the 2-number window shifts, squares keep their identity (keyed by their number inside the chip): the one that
+  //    stays slides to its new slot, the leaving one slides out and fades, the new one slides in from the other side;
+  //  - when the active chip changes, the newly active chip gives a gentle bounce and its bubble pops in.
+  //  prefers-reduced-motion: no animation at all.
+  function reducedMotion() { try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } }
+  var BUB_SPRING = "cubic-bezier(.34,1.56,.64,1)", BUB_SOFT = "cubic-bezier(.22,.9,.3,1)";
+  function chipModel() {
+    var t = T(), n = st.slides.length, cur = Math.max(0, Math.min(n - 1, st.slide || 0)), groups = [];
+    st.slides.forEach(function (sl, i) {
+      var name = slideName(sl), g = null;
+      for (var q = 0; q < groups.length; q++) if (groups[q].name === name) { g = groups[q]; break; }
+      if (g) g.items.push(i); else groups.push({ name: name, acc: slideAcc(sl), items: [i] });
+    });
+    return groups.map(function (g) {
+      var m = g.items.length, key = g.items[0] + ":" + g.name, p = g.items.indexOf(cur), active = p >= 0, w, cells = [];
+      if (active) { w = chipWindow(p, m); chipWin[key] = w.start; }
+      else { var s0 = chipWin[key] || 0; s0 = Math.max(0, Math.min(s0, m - Math.min(CHIP_WIN, m))); w = { start: s0, end: s0 + Math.min(CHIP_WIN, m) - 1 }; }
+      if (w.start > 0) { var il = g.items[w.start - 1]; cells.push({ key: "L", ell: true, go: il, lab: t.prevSlide + " · " + t.slide(il + 1, n) + ": " + g.name + " " + w.start }); }
+      for (var k = w.start; k <= w.end; k++) {
+        var i = g.items[k], on = i === cur;
+        cells.push({ key: "s" + k, go: i, on: on, num: k + 1, lab: t.slide(i + 1, n) + ": " + g.name + (m > 1 ? " " + (k + 1) : "") });
+      }
+      if (w.end < m - 1) { var ir = g.items[w.end + 1]; cells.push({ key: "R", ell: true, go: ir, lab: t.nextSlide + " · " + t.slide(ir + 1, n) + ": " + g.name + " " + (w.end + 2) }); }
+      return { name: g.name, acc: g.acc, active: active, cells: cells };
+    });
+  }
+  function makeCell(c) {
+    var b = document.createElement("button"); b.type = "button";
+    if (c.ell) { b.className = "nw-ell"; b.textContent = "…"; }
+    else { b.className = "nw-dotb nw-sq"; var sp = document.createElement("span"); sp.className = "nw-qn"; b.appendChild(sp); }
+    b.setAttribute("data-k", c.key);
+    return b;
+  }
+  function fillCell(b, c) {
+    b.setAttribute("data-nw-go", c.go); b.setAttribute("title", c.lab); b.setAttribute("aria-label", c.lab);
+    if (!c.ell) {
+      var sp = b.querySelector(".nw-qn"); if (sp && sp.textContent !== String(c.num)) sp.textContent = c.num;
+      b.classList.toggle("on", !!c.on);
+      if (c.on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    }
+  }
+  function placeBubble(chip, animate) {
+    var bub = chip.querySelector(".nw-bub"), sq = chip.querySelector(".nw-sq.on");
+    if (!bub) return;
+    if (!sq) { bub.style.opacity = "0"; chip._bubOn = false; return; }
+    var x = sq.offsetLeft, y = sq.offsetTop, w = sq.offsetWidth, h = sq.offsetHeight;
+    var tf = "translate(" + x + "px," + y + "px)";
+    if (!animate || !chip._bubOn || reducedMotion() || !bub.animate) {
+      bub.style.transition = "none"; bub.style.width = w + "px"; bub.style.height = h + "px"; bub.style.transform = tf; bub.style.opacity = "1";
+      void bub.offsetWidth; bub.style.transition = "";
+    } else {
+      bub.style.width = w + "px"; bub.style.height = h + "px"; bub.style.transform = tf; bub.style.opacity = "1";
+    }
+    chip._bubOn = true;
+  }
+  function syncChips(animate) {
+    var dots = $("#nwDots"); if (!dots) return;
+    var model = chipModel(), motion = animate && !reducedMotion() && !!dots.animate;
+    var existing = [].slice.call(dots.querySelectorAll(".nw-grp"));
+    var sameSet = existing.length === model.length && model.every(function (g, q) { return existing[q].getAttribute("data-chip") === g.name; });
+    if (!sameSet) { dots.innerHTML = chipGroupsHTML(); existing = [].slice.call(dots.querySelectorAll(".nw-grp")); motion = false; }
+    model.forEach(function (g, q) {
+      var chip = existing[q], sqs = chip.querySelector(".nw-sqs"); if (!sqs) return;
+      var wasActive = chip.classList.contains("on");
+      chip.classList.toggle("on", g.active);
+      chip.style.setProperty("--tacc", g.acc);
+      var bub = sqs.querySelector(".nw-bub");
+      if (!bub) { bub = document.createElement("i"); bub.className = "nw-bub"; bub.setAttribute("aria-hidden", "true"); sqs.insertBefore(bub, sqs.firstChild); }
+      // snapshot current cells (skip ghosts from an earlier transition)
+      var olds = [].slice.call(sqs.querySelectorAll("[data-k]:not(.nw-ghost)")), oldBy = {}, oldRect = {}, box = sqs.getBoundingClientRect();
+      olds.forEach(function (el) { oldBy[el.getAttribute("data-k")] = el; var r = el.getBoundingClientRect(); oldRect[el.getAttribute("data-k")] = { x: r.left - box.left, y: r.top - box.top }; });
+      var prevOn = sqs.querySelector(".nw-sq.on:not(.nw-ghost)"), prevKey = prevOn ? prevOn.getAttribute("data-k") : null;
+      var want = {}, dir = 0;
+      g.cells.forEach(function (c) { want[c.key] = true; });
+      var oldNums = olds.filter(function (el) { return el.classList.contains("nw-sq"); }).map(function (el) { return +el.getAttribute("data-k").slice(1); });
+      var newNums = g.cells.filter(function (c) { return !c.ell; }).map(function (c) { return +c.key.slice(1); });
+      if (oldNums.length && newNums.length) dir = newNums[0] > oldNums[0] ? 1 : newNums[0] < oldNums[0] ? -1 : 0;
+      // leaving cells -> ghosts that slide out and fade
+      olds.forEach(function (el) {
+        var k = el.getAttribute("data-k"); if (want[k]) return;
+        if (!motion) { el.parentNode.removeChild(el); return; }
+        var r = oldRect[k], gh = el;
+        gh.classList.add("nw-ghost"); gh.removeAttribute("data-nw-go"); gh.setAttribute("aria-hidden", "true"); gh.tabIndex = -1;
+        gh.style.left = r.x + "px"; gh.style.top = r.y + "px";
+        var out = dir > 0 ? -14 : dir < 0 ? 14 : 0;
+        var a = gh.animate([{ transform: "translate(0,0) scale(1)", opacity: 1 }, { transform: "translate(" + out + "px,0) scale(.7)", opacity: 0 }], { duration: 260, easing: BUB_SOFT, fill: "forwards" });
+        a.onfinish = function () { if (gh.parentNode) gh.parentNode.removeChild(gh); };
+      });
+      // place wanted cells in order after the bubble
+      var ref = bub;
+      g.cells.forEach(function (c) {
+        var el = oldBy[c.key], isNew = !el || el.classList.contains("nw-ghost");
+        if (isNew) el = makeCell(c);
+        fillCell(el, c);
+        if (ref.nextSibling !== el) sqs.insertBefore(el, ref.nextSibling);
+        ref = el;
+        el._isNew = isNew;
+      });
+      if (!motion) { placeBubble(chip, false); return; }
+      var box2 = sqs.getBoundingClientRect();
+      g.cells.forEach(function (c) {
+        var el = sqs.querySelector('[data-k="' + c.key + '"]:not(.nw-ghost)'); if (!el) return;
+        var r = el.getBoundingClientRect(), nx = r.left - box2.left, ny = r.top - box2.top;
+        if (el._isNew) {
+          if (dir !== 0) el.animate([{ transform: "translate(" + (dir * 14) + "px,0) scale(.7)", opacity: 0 }, { transform: "translate(0,0) scale(1)", opacity: 1 }], { duration: 320, easing: BUB_SPRING });
+          else el.animate([{ transform: "scale(.7)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 280, easing: BUB_SPRING });
+        } else if (oldRect[c.key]) {
+          var dx = oldRect[c.key].x - nx, dy = oldRect[c.key].y - ny;
+          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "translate(0,0)" }], { duration: 340, easing: BUB_SPRING });
+        }
+        el._isNew = false;
+      });
+      // bubble
+      var onSq = sqs.querySelector(".nw-sq.on");
+      if (g.active && onSq) {
+        if (!wasActive || !chip._bubOn) {
+          placeBubble(chip, false);
+          bub.animate([{ transform: bub.style.transform + " scale(.3)", opacity: 0 }, { transform: bub.style.transform + " scale(1.12)", opacity: 1, offset: .65 }, { transform: bub.style.transform + " scale(1)", opacity: 1 }], { duration: 380, easing: BUB_SOFT });
+          chip.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)", offset: .45 }, { transform: "scale(.985)", offset: .75 }, { transform: "scale(1)" }], { duration: 420, easing: BUB_SOFT });
+        } else {
+          bub.style.transition = "transform .42s " + BUB_SPRING + ", width .3s " + BUB_SOFT + ", opacity .2s";
+          placeBubble(chip, true);
+        }
+        var qn = onSq.querySelector(".nw-qn") || onSq;
+        if (prevKey !== onSq.getAttribute("data-k") || !wasActive) qn.animate([{ transform: "scale(.72)" }, { transform: "scale(1.18)", offset: .6 }, { transform: "scale(1)" }], { duration: 380, easing: BUB_SPRING });
+        if (prevKey && prevKey !== onSq.getAttribute("data-k")) {
+          var prevEl = sqs.querySelector('[data-k="' + prevKey + '"]:not(.nw-ghost) .nw-qn');
+          if (prevEl) prevEl.animate([{ transform: "scale(1.08)" }, { transform: "scale(.94)", offset: .55 }, { transform: "scale(1)" }], { duration: 320, easing: BUB_SOFT });
+        }
+      } else {
+        if (wasActive && bub.animate && chip._bubOn) bub.animate([{ opacity: 1, transform: bub.style.transform + " scale(1)" }, { opacity: 0, transform: bub.style.transform + " scale(.6)" }], { duration: 240, easing: BUB_SOFT });
+        placeBubble(chip, false);
+      }
+    });
   }
   function carouselHTML() {
     var t = T(), n = st.slides.length;
@@ -860,7 +999,7 @@
     track.style.transform = "translate3d(" + -i * 100 + "%,0,0)";
     if (instant) { void track.offsetWidth; track.style.transition = ""; }
     document.querySelectorAll("#nwTrack .nw-slide").forEach(function (el, k) { var cur = k === i; el.classList.toggle("on", cur); el.setAttribute("aria-hidden", cur ? "false" : "true"); if (cur) el.removeAttribute("inert"); else el.setAttribute("inert", ""); });
-    var dotsEl = $("#nwDots"); if (dotsEl) dotsEl.innerHTML = chipGroupsHTML(); // NB-626: chip windows follow the active slide
+    var dotsEl = $("#nwDots"); if (dotsEl) syncChips(!instant); // NB-628: chips update in place so the bubble, pops and window slides can animate
     var badge = $("#nwBadge"); if (badge && sl) { badge.style.setProperty("--tacc", slideAcc(sl)); badge.textContent = slideLabel(sl); }
     var c = $("#nwCnt2"); if (c) c.textContent = (i + 1) + " / " + n;
     document.querySelectorAll("#nwNav [data-nw-arrow]").forEach(function (b) { b.disabled = n < 2; });
