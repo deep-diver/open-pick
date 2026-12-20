@@ -278,8 +278,12 @@
     if (d.caveats.length) h += '<section class="nw-cav"><h3>' + CAV_IC + escH(L.caveats) + "</h3><ul>" + d.caveats.map(function (c) { return "<li>" + escH(c) + "</li>"; }).join("") + "</ul></section>";
     return h;
   }
-  // permalink of one story: the same shape app.js's share sheet uses for News (/news/[?lang=en]#p=<id>)
-  function shareUrlOf(id, lang, origin) { return (origin || "") + "/news/" + (lang === "en" ? "?lang=en" : "") + "#p=" + encodeURIComponent(String(id)); }
+  // permalink of one story: static share page /news/p/<id>/[en/] when present in manifest, else /news/[?lang=en]#p=<id>
+  function shareUrlOf(id, lang, origin, manifest) {
+    var k = String(id);
+    if (manifest && manifest[k]) return (origin || "") + "/news/p/" + encodeURIComponent(k) + "/" + (lang === "en" ? "en/" : "");
+    return (origin || "") + "/news/" + (lang === "en" ? "?lang=en" : "") + "#p=" + encodeURIComponent(k);
+  }
   function hashId(h) { var m = String(h || "").match(/^#[np]=(\d+)/); return m ? m[1] : ""; }
   var core = { insightsOf: insightsOf, insightHTML: insightHTML, hasInsights: hasInsights, shareUrlOf: shareUrlOf, hashId: hashId, INS_L: INS_L, agoText: agoText, densityPlan: densityPlan, tagsOf: tagsOf, dropSkinnySlices: dropSkinnySlices, isSkinnySlice: isSkinnySlice, markOf: markOf, slideDuration: slideDuration, autoPauseReason: autoPauseReason, autoTick: autoTick, toggleMark: toggleMark, markCounts: markCounts, stillMatches: stillMatches, DUR_SOLO: DUR_SOLO, DUR_MULTI: DUR_MULTI, THEMES: THEMES, THEME_ACC: THEME_ACC, exact: exact, fmtCompact: fmtCompact, exactTitle: exactTitle, metricsOf: metricsOf,
     traction: traction, splitSizes: splitSizes, packSlides: packSlides, slideRects: slideRects, megaLine: megaLine, heatTiers: heatTiers, sizeClass: sizeClass,
@@ -1134,8 +1138,14 @@
     if (api && api.share) return api.share(p.id); // app.js share sheet (same as Built)
     return copyLink(p);
   }
+  var shareManifest = null;
+  async function loadShareManifest() {
+    if (shareManifest !== null) return shareManifest;
+    try { var r = await fetch("/news/p/manifest.json", { cache: "no-cache" }); shareManifest = r.ok ? (await r.json()).posts || {} : {}; } catch (e) { shareManifest = {}; }
+    return shareManifest;
+  }
   async function copyLink(p) {
-    var url = shareUrlOf(p.id, LANG(), location.origin), title = cf(p, "title");
+    var url = shareUrlOf(p.id, LANG(), location.origin, await loadShareManifest()), title = cf(p, "title");
     try { if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: title, url: url }); return; } } catch (e) { return; }
     try { await navigator.clipboard.writeText(url); } catch (e) {
       var ta = document.createElement("textarea"); ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();

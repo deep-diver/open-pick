@@ -71,7 +71,7 @@ t("every page loads backstack.js before advance.js and the views register their 
   for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) {
     const h = rd(f); const a = h.search(/backstack\.js\?v=\d+/), b = h.search(/advance\.js\?v=\d+/); assert.ok(a > 0 && a < b, f);
   }
-  const need = { "app.js": ['Back.open("share"', 'Back.open("sync"', 'Back.open("guide"', 'Back.open("settings"', "Back.seed(/^#p=\\d"], "news.js": ['Back.open("search"', 'Back.open("pop"', "Back.seed(/^#n=/"], "all.js": ['Back.open("find"', 'Back.open("share"', 'Back.open("sync"', 'Back.open("guide"', 'Back.open("detail"', "Back.adopt("], "papers/papers.js": ['Back.open("ovl"', 'Back.open("share"', 'Back.open("sheet"', 'Back.open("find"', 'Back.open("guide"', 'Back.open("sync"', 'Back.open("dock"', "Back.seed(/^#(car|paper)=/"], "advance.js": ['OpenPickBack.open("pace"'] };
+  const need = { "app.js": ['Back.open("share"', 'Back.open("sync"', 'Back.open("guide"', 'Back.open("settings"', "Back.seed(/^#p=\\d"], "news.js": ['Back.open("search"', 'Back.open("pop"', "Back.seed(/^#n=/"], "all.js": ['Back.open("find"', 'Back.open("share"', 'Back.open("sync"', 'Back.open("guide"', 'Back.open("detail"', "Back.adopt("], "papers/papers.js": ['Back.open("ovl"', 'Back.open("share"', 'Back.open("sheet"', 'Back.open("find"', 'Back.open("guide"', 'Back.open("sync"', 'Back.open("dock"', "Back.seed(/^#(car|paper|p)=/"], "advance.js": ['OpenPickBack.open("pace"'] };
   for (const f in need) for (const k of need[f]) assert.ok(rd(f).includes(k), f + ": " + k);
 });
 console.log("backstack: " + n + " tests passed");

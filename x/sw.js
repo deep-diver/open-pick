@@ -157,7 +157,7 @@ self.addEventListener("fetch", (event) => {
     if (req.mode === "navigate") return event.respondWith(navigate(event));
     if (/\.(?:js|css)$/.test(url.pathname) && url.search) return event.respondWith(staticAsset(event));
     if (/^\/(?:icons|og)\//.test(url.pathname) || /\.(?:png|jpe?g|webp|svg|gif|avif)$/.test(url.pathname)) return event.respondWith(swr(req, IMGS, IMG_MAX));
-    if (url.pathname === "/p/manifest.json") return event.respondWith(networkFirst(req, DATA, DATA_TIMEOUT));
+    if (/^\/(?:(?:news|papers)\/)?p\/manifest\.json$/.test(url.pathname)) return event.respondWith(networkFirst(req, DATA, DATA_TIMEOUT));
     if (/\.webmanifest$/.test(url.pathname) || url.pathname === "/offline.html") return event.respondWith(swr(req, SHELL));
     return;
   }

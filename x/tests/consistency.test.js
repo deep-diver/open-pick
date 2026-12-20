@@ -128,11 +128,11 @@ t("built phone: the countdown + search row is gone below 1150px and the dock car
 t("papers footer: the same site-foot (coffee / privacy / terms) as Built and News, kept clear of the floating dock, KO + EN", () => {
   const html = rd("papers", "index.html"), css = rd("papers", "papers.css");
   assert.ok(/<\/main>\s*<footer class="site-foot" id="siteFoot">/.test(html) && html.includes('href="/privacy/"') && html.includes('href="/terms/"') && html.includes("buymeacoffee.com/chansung"));
-  assert.ok(css.includes("body.pp-page.pp-sdb .site-foot { padding-bottom: calc(30px + 76px); }"));
+  assert.ok(css.includes("body.pp-page.pp-sdb .site-foot { padding-bottom: calc(36px + var(--dock-h, 84px) + env(safe-area-inset-bottom, 0px)); }"));
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 65, "app.js": 75, "make.css": 5, "sync-ui.js": 2, "papers.css": 47, "papers.js": 51, "news.css": 18, "news.js": 20, "flags.js": 10, "nav-switch.js": 8, "all.css": 6, "all.js": 14 };
+  const want = { "app.css": 66, "app.js": 76, "make.css": 5, "sync-ui.js": 2, "papers.css": 48, "papers.js": 52, "news.css": 19, "news.js": 21, "flags.js": 10, "nav-switch.js": 8, "all.css": 7, "all.js": 15 };
   const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js", "flags.js", "nav-switch.js"], "all/index.html": ["app.css", "make.css", "sync-ui.js", "news.js", "flags.js", "nav-switch.js", "all.css", "all.js"] };
   for (const f of ["index.html", "built/index.html", "news/index.html"]) pages[f].push("flags.js", "nav-switch.js");
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }
@@ -147,5 +147,17 @@ t("unified view (/all/): the same vocabulary, empty state, toast lengths, number
   assert.ok(/<\/main>\s*<footer class="site-foot" id="siteFoot">/.test(html) && html.includes('href="/privacy/"') && html.includes('href="/terms/"') && html.includes("buymeacoffee.com/chansung"));
   assert.ok(ALL.includes('id="allDockTip"') || ALL.includes('"allDockTip"'));
   assert.ok((ALL.match(/data-tip="/g) || []).length >= 3, "dock buttons carry tooltips");
+});
+t("Built and All unhide button label: 숨김 해제 / Unhide when hidden, 숨김 / Hide when not, never banned word", () => {
+  const A = require("../all.js"), ALL = rd("all.js"), NAT = rd("all-native.js");
+  assert.strictEqual(A.I18N.ko.hide, "숨김");
+  assert.strictEqual(A.I18N.ko.hideOn, "숨김 해제");
+  assert.strictEqual(A.I18N.en.hide, "Hide");
+  assert.strictEqual(A.I18N.en.hideOn, "Unhide");
+  assert.ok(APP.includes("S.hidden[p.id] ? L.unhide : L.nope"), "Built carousel card uses L.unhide when hidden");
+  assert.ok(NAT.includes("S.hidden[p.id] ? L.unhide : L.nope"), "All native Built card uses L.unhide when hidden");
+  for (const [name, src] of [["app.js", APP], ["all.js", ALL], ["all-native.js", NAT], ["papers.js", PAP], ["news.js", NEWS]]) {
+    assert.ok(!src.includes("숨기" + "기"), name + " must never contain banned word");
+  }
 });
 console.log("consistency: " + n + " passed");

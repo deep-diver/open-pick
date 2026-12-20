@@ -5,7 +5,7 @@ body.al-page .hero > .nu-row { display: none; }
 body.al-page main { padding-top: 14px; padding-bottom: 28px; }
 body.al-page.al-rail { padding-left: var(--al-rail-pad, 0px); }
 body.al-page.al-dockb main { padding-bottom: calc(var(--al-dock-h, 76px) + 14px); }
-body.al-page.al-dockb .site-foot { padding-bottom: calc(18px + var(--al-dock-h, 76px)); }
+body.al-page.al-dockb .site-foot { padding-bottom: calc(36px + var(--al-dock-h, 84px) + env(safe-area-inset-bottom, 0px)); }
 body.al-page.al-rail .site-foot { padding-bottom: 22px; }
 body.al-dockb .toast { bottom: calc(var(--al-dock-h, 76px) + 8px); }
 body.al-md-open .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); z-index: 95; }

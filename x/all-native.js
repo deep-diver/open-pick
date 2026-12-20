@@ -448,7 +448,7 @@
         <div class="car-actions">
           <div class="car-act" id="actLike"><button class="act like ${liked ? "on" : ""}" data-a="like">${ICON.heart}<span>${esc(L.like)}</span></button></div>
           <div class="car-act" id="actSave"><button class="act save ${S.saved[p.id] ? "on" : ""}" data-a="save">${ICON.bookmark}<span>${esc(L.bookmark)}</span></button></div>
-          <div class="car-act" id="actHide"><button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="hide">${ICON.x}<span>${esc(L.nope)}</span></button></div>
+          <div class="car-act" id="actHide"><button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="hide">${ICON.x}<span>${esc(S.hidden[p.id] ? L.unhide : L.nope)}</span></button></div>
         </div>
       </div>
     </article>`;

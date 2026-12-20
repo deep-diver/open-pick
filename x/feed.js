@@ -24,7 +24,7 @@
       id: "news", path: "/news/", dataPath: "news/posts.jsonl", flag: "newsFeed",
       stateKey: "openpick-news-v1", syncKey: "openpick-news-sync-v1", guideKey: "openpick-news-guide",
       // news marks stay in this browser while the feed is a preview (the account row public.user_state holds Builds marks only)
-      remoteSync: false, community: false, shareManifest: false, stat4: "authors",
+      remoteSync: false, community: false, shareManifest: true, stat4: "authors",
       themeOrder: NEWS_THEMES.slice(),
       themeAcc: { "모델·제품 발표": "#8f98ff", "연구·벤치마크": "#34f5c5", "연구자 의견·논쟁": "#ff5fa2", "툴·리소스 모음": "#ffbd4a", "업계 동향": "#7cc8ff" },
       i18n: {

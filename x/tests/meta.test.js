@@ -22,7 +22,7 @@ t("public views: English preview text, og:locale en_US, English card image, og +
 });
 t("every public view is indexable: no noindex on /, /built/, /news/, /papers/, /all/, /en/, share pages", () => {
   for (const p of views) assert.ok(!rd(...p).includes("noindex"), p.join("/"));
-  for (const dir of ["p", path.join("papers", "p")]) for (const id of fs.readdirSync(path.join(X, dir))) {
+  for (const dir of ["p", path.join("news", "p"), path.join("papers", "p")]) for (const id of fs.readdirSync(path.join(X, dir))) {
     for (const sub of ["", "en"]) {
       const f = path.join(X, dir, id, sub, "index.html");
       if (!fs.existsSync(f)) continue;
@@ -32,7 +32,7 @@ t("every public view is indexable: no noindex on /, /built/, /news/, /papers/, /
       for (const l of metaLines(h)) assert.ok(!/[가-힣]/.test(l), f + " Korean in metadata: " + l.trim());
       assert.ok(h.includes('<meta property="og:locale" content="en_US">'), f + " og:locale");
       const img = (h.match(/property="og:image" content="([^"]+)"/) || [])[1] || "";
-      assert.ok(dir === "p" ? /\/og-en\.png\?v=/.test(img) : /-en\.jpg\?v=/.test(img), f + " English card " + img);
+      assert.ok(dir === "p" || dir === path.join("news", "p") ? /\/og-en\.png\?v=/.test(img) : /-en\.jpg\?v=/.test(img), f + " English card " + img);
     }
   }
 });
@@ -45,6 +45,14 @@ t("robots.txt allows crawling and names the sitemap; sitemap lists the public vi
   assert.strictEqual((s.match(/<url>/g) || []).length, (s.match(/<\/url>/g) || []).length);
   for (const u of ["/", "/built/", "/news/", "/papers/", "/all/", "/en/", "/en/papers/"]) assert.ok(s.includes("<loc>https://openpick.dev" + u + "</loc>"), u);
   assert.ok(!s.includes("/unsubscribe/") && !s.includes("offline"));
-  for (const id of fs.readdirSync(path.join(X, "papers", "p"))) assert.ok(s.includes("<loc>https://openpick.dev/papers/p/" + id + "/</loc>"), id);
+  for (const [dir, pre] of [["p", "/p/"], [path.join("news", "p"), "/news/p/"], [path.join("papers", "p"), "/papers/p/"]]) {
+    for (const id of fs.readdirSync(path.join(X, dir))) {
+      const full = path.join(X, dir, id);
+      if (!fs.statSync(full).isDirectory()) continue;
+      const idx = path.join(full, "index.html");
+      if (!fs.existsSync(idx) || fs.readFileSync(idx, "utf8").includes("noindex")) continue;
+      assert.ok(s.includes("<loc>https://openpick.dev" + pre + id + "/</loc>"), pre + id);
+    }
+  }
 });
 console.log("meta tests ok (" + n + ")");

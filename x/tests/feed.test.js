@@ -22,7 +22,7 @@ t("/news feed config: news/posts.jsonl, own localStorage keys, public flag newsF
   const f = F.get("news"), b = F.get("built");
   assert.strictEqual(f.dataPath, "news/posts.jsonl"); assert.strictEqual(f.path, "/news/"); assert.strictEqual(f.flag, "newsFeed");
   for (const k of ["stateKey", "syncKey", "guideKey"]) { assert.ok(f[k] && f[k] !== b[k], k + " differs from Builds"); assert.ok(/^openpick-news-/.test(f[k]), k); }
-  assert.strictEqual(f.community, false); assert.strictEqual(f.remoteSync, false); assert.strictEqual(f.shareManifest, false); assert.strictEqual(f.stat4, "authors");
+  assert.strictEqual(f.community, false); assert.strictEqual(f.remoteSync, false); assert.strictEqual(f.shareManifest, true); assert.strictEqual(f.stat4, "authors");
   assert.ok(Flags.REGISTRY[f.flag] && Flags.REGISTRY[f.flag].stage === "public", "NB-611: public for everyone");
 });
 t("news themes: five, each with a colour and KO/EN name + gist; same list as the collector (news_ingest.py)", () => {
@@ -63,8 +63,8 @@ t("/news/ page: data-feed=news, indexable, News switcher, shared shell with abso
   const h = rd("news", "index.html");
   assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(!h.includes('noindex'), "News is indexable");
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
-  for (const a of ["/app.css?v=65", "/feed.js?v=4", "/flags.js?v=10", "/nav-switch.js?v=8", "/sync-ui.js?v=2", "/sync-core.js?v=24", "/app.js?v=75"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/feed\.js\?v=4[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
+  for (const a of ["/app.css?v=66", "/feed.js?v=5", "/flags.js?v=10", "/nav-switch.js?v=8", "/sync-ui.js?v=2", "/sync-core.js?v=25", "/app.js?v=76"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/feed\.js\?v=5[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
   assert.ok(h.includes('<meta property="og:image" content="https://openpick.dev/og/openpick-en.png" />'), "News has an English share card");
@@ -102,7 +102,7 @@ t("NB-599 Built: the old bottom Saved / Hidden list under the carousel is gone (
   for (const s of [".lists", ".box-h", ".mini-list", ".mini-t", ".chev"]) assert.ok(!css.includes(s), "app.css no longer has " + s);
   assert.ok(!/아래 저장함|saved or hidden list below/.test(js), "the all-done copy no longer points at a list below");
   assert.ok(js.includes("dk-f f-"), "dock status filters kept");
-  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html"]) { const h = rd(f); assert.ok(/app\.css\?v=65/.test(h), f + " app.css bumped"); }
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(/app\.js\?v=75/.test(rd(f)), f + " app.js bumped");
+  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html"]) { const h = rd(f); assert.ok(/app\.css\?v=66/.test(h), f + " app.css bumped"); }
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(/app\.js\?v=76/.test(rd(f)), f + " app.js bumped");
 });
 console.log("feed tests ok (" + n + ")");

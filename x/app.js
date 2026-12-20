@@ -1312,7 +1312,7 @@
         <div class="car-actions">
           <div class="car-act" id="actLike"><button class="act like ${liked ? "on" : ""}" data-a="like">${ICON.heart}<span>${esc(L.like)}</span></button></div>
           <div class="car-act" id="actSave"><button class="act save ${S.saved[p.id] ? "on" : ""}" data-a="save">${ICON.bookmark}<span>${esc(L.bookmark)}</span></button></div>
-          <div class="car-act" id="actHide"><button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="hide">${ICON.x}<span>${esc(L.nope)}</span></button></div>
+          <div class="car-act" id="actHide"><button class="act hide ${S.hidden[p.id] ? "on" : ""}" data-a="hide">${ICON.x}<span>${esc(S.hidden[p.id] ? L.unhide : L.nope)}</span></button></div>
         </div>
       </div>
     </article>`;
@@ -1466,7 +1466,7 @@
     if (badge) badge.innerHTML = on ? `<span class="pill like car-badge">${ICON.heart}${esc(L.likedTag)}</span>` : "";
     const sb = $("#actSave button"), hb = $("#actHide button");
     if (sb) sb.classList.toggle("on", !!S.saved[p.id]);
-    if (hb) hb.classList.toggle("on", !!S.hidden[p.id]);
+    if (hb) { hb.classList.toggle("on", !!S.hidden[p.id]); const hs = hb.querySelector("span"); if (hs) hs.textContent = S.hidden[p.id] ? L.unhide : L.nope; }
     updateChips();
   }
   // save and skip toggle their mark; when a filter is on and the card no longer matches it, the card slides away to the next match
@@ -1652,7 +1652,7 @@
     return h < 24 ? L.agoHours(Math.max(1, Math.round(h))) : L.agoDays(Math.round(h / 24));
   }
   function triBtns(p) {
-    return `<span class="tri"><button data-a="tri-save" data-id="${p.id}" class="${S.saved[p.id] ? "on" : ""}">${esc(L.triSave)}</button><button data-a="tri-skip" data-id="${p.id}" class="${S.hidden[p.id] ? "on" : ""}">${esc(L.triSkip)}</button></span>`;
+    return `<span class="tri"><button data-a="tri-save" data-id="${p.id}" class="${S.saved[p.id] ? "on" : ""}">${esc(L.triSave)}</button><button data-a="tri-skip" data-id="${p.id}" class="${S.hidden[p.id] ? "on" : ""}">${esc(S.hidden[p.id] ? L.unhide : L.triSkip)}</button></span>`;
   }
   function rowHTML(p) {
     const t = thumbImg(p);

@@ -26,6 +26,24 @@ t("Built / News: arrival is first_seen_at (not the older X posted_at); < 24h sta
   assert.deepStrictEqual(C.autoHideIds(rows, none, null, NOW - 2 * H, "built"), ["old", "nofirst"]);
 });
 
+t("Papers latest-batch retention: papers within 2h of the newest collected_at stay visible even past 24h; older batches still auto-hide", () => {
+  assert.strictEqual(C.PAPERS_BATCH_MS, 2 * H);
+  const rows = [
+    { id: "2612.30001", collected_at: iso(NOW - 30 * H) }, // newest batch (30h old, past 24h) -> kept!
+    { id: "2612.30002", collected_at: iso(NOW - 31 * H) }, // same latest batch (within 2h of newest) -> kept!
+    { id: "2612.20001", collected_at: iso(NOW - 33 * H) }, // older batch (>2h before newest & >24h old) -> auto-hidden
+    { id: "2612.10001", collected_at: iso(NOW - 54 * H) }, // much older batch -> auto-hidden
+  ];
+  assert.deepStrictEqual(C.autoHideIds(rows, none, null, NOW, "papers"), ["2612.20001", "2612.10001"]);
+  // Built and News do NOT exempt their newest batch past 24h
+  const bRows = [
+    { id: "b1", first_seen_at: iso(NOW - 30 * H) },
+    { id: "b2", first_seen_at: iso(NOW - 54 * H) },
+  ];
+  assert.deepStrictEqual(C.autoHideIds(bRows, none, null, NOW, "built"), ["b1", "b2"]);
+  assert.deepStrictEqual(C.autoHideIds(bRows, none, null, NOW, "news"), ["b1", "b2"]);
+});
+
 t("Papers: arrival is collected_at, so today's newly collected older papers stay a full 24h", () => {
   const rows = [
     { id: "2612.00001", collected_at: iso(NOW - 2 * H), published: "2026-11-18", hf_daily_date: "2026-11-30" },
@@ -106,9 +124,9 @@ t("existing hide-all-unseen sweep untouched", () => {
 });
 
 t("assets bumped", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=75") && rd(f).includes("sync-core.js?v=24"), f);
-  assert.ok(rd("papers/index.html").includes("papers.js?v=51") && rd("papers/index.html").includes("sync-core.js?v=24"));
-  assert.ok(rd("all/index.html").includes("/all.js?v=14") && rd("all/index.html").includes("sync-core.js?v=24"));
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=76") && rd(f).includes("sync-core.js?v=25"), f);
+  assert.ok(rd("papers/index.html").includes("papers.js?v=52") && rd("papers/index.html").includes("sync-core.js?v=25"));
+  assert.ok(rd("all/index.html").includes("/all.js?v=15") && rd("all/index.html").includes("sync-core.js?v=25"));
 });
 
 console.log("auto-hide: " + n + " tests passed");

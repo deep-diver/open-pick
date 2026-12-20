@@ -228,7 +228,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=18/.test(html) && /news\.js\?v=20/.test(html));
+  assert.ok(/news\.css\?v=19/.test(html) && /news\.js\?v=21/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -242,7 +242,7 @@ t("NB-597: every tile with media shows its picture (no size / tier gate), no top
   assert.ok(js.includes('"(min-width: 1180px) and (not (any-pointer: coarse))"') && fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").includes('"(min-width: 1180px) and (not (any-pointer: coarse))"'), "same rail breakpoint as / (app.js)");
   assert.ok(!/body\.nw-page \.hero-main \{ position: absolute/.test(css), "NB-608: the gradient hero is visible on News like on Built (no more screen-reader-only hero)");
   assert.ok(/body\.nw-page \.hero > \.nu-row \{ display: none; \}/.test(css), "no countdown / search row under the header");
-  assert.ok(/@media \(max-width: 899px\) \{[^}]*\}\s*\.nw-dots \{ display: none !important; \}/.test(css) || /\.nw-dots \{ display: none !important; \}/.test(css), "one slim slide bar: no second row of slide pills on narrow screens");
+  assert.ok(/@media \(max-width: 899px\) \{[\s\S]*?\.nw-dots \{ display: flex;/.test(css), "NB-628: category chips stay visible below 900px in a compact scrollable row");
   assert.ok(/@media \(min-width: 1180px\) and \(not \(any-pointer: coarse\)\) \{\s*\.nw-dock \{ left: var\(--nw-rail-left/.test(css), "desktop rail");
   assert.ok(/body\.nw-dockb \.gd-bar:not\(\.top\)/.test(css), "guide buttons ride above the bottom dock");
   for (const l of ["ko", "en"]) { const I = N.I18N; if (I) { assert.ok(I[l].fltBtn && I[l].guide.tools && I[l].guide.dockAll, l); } }
@@ -253,7 +253,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=18/.test(html) && /news\.js\?v=20/.test(html));
+  assert.ok(/news\.css\?v=19/.test(html) && /news\.js\?v=21/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -358,6 +358,9 @@ t("NB-602 share: modal + roomy tiles open app.js's share sheet (same as Built); 
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
   assert.strictEqual(N.shareUrlOf("2131466959531442389", "ko", "https://openpick.dev"), "https://openpick.dev/news/#p=2131466959531442389");
   assert.strictEqual(N.shareUrlOf("42", "en", "https://openpick.dev"), "https://openpick.dev/news/?lang=en#p=42");
+  assert.strictEqual(N.shareUrlOf("42", "ko", "https://openpick.dev", { "42": { hash: "a" } }), "https://openpick.dev/news/p/42/");
+  assert.strictEqual(N.shareUrlOf("42", "en", "https://openpick.dev", { "42": { hash: "a" } }), "https://openpick.dev/news/p/42/en/");
+  assert.strictEqual(N.shareUrlOf("99", "ko", "https://openpick.dev", { "42": { hash: "a" } }), "https://openpick.dev/news/#p=99");
   assert.strictEqual(N.hashId("#p=2131466959531442389"), "2131466959531442389"); assert.strictEqual(N.hashId("#n=42"), "42"); assert.strictEqual(N.hashId("#paper=1"), ""); assert.strictEqual(N.hashId(""), "");
   assert.ok(/share: \(id\) => openShare\(id\)/.test(app), "app.js hands its share sheet to the wall");
   assert.ok(/shareBase\(\) \+ \(LANG === "en" \? "\?lang=en" : ""\) \+ "#p=" \+ id/.test(app) && /const shareBase = \(\) => location\.origin \+ FEED\.path/.test(app), "share sheet link = the same /news/#p=<id> permalink");
@@ -372,6 +375,7 @@ t("NB-626: per-topic chips again, each chip showing at most 2 numbered squares (
   assert.ok(src.includes("function chipGroupsHTML") && !src.includes("pagerHTML"), "grouped chips are back");
   assert.ok(/if \(groups\[q\]\.name === name\)/.test(src) && !/g && g\.name === name/.test(src), "NB-627: one chip per label, non-consecutive slides merged");
   assert.ok(/\.nw-dots \{[^}]*flex-wrap: nowrap/.test(css), "NB-627: chip row stays on one line (sideways scroll instead of wrapping)");
+  assert.ok(!/\.nw-dots \{ display: none !important; \}/.test(css), "NB-628: News category chips stay visible below 900px (Fold7 717px / mobile 390px)");
   assert.ok(/data-nw-go="' \+ i \+ '"/.test(src), "each square targets its slide");
   assert.ok(src.includes('class="nw-ell" data-nw-go='), "ellipsis buttons jump via data-nw-go");
   assert.ok(/syncChips\(!instant\)/.test(src) && src.includes("function syncChips"), "NB-628: chips are updated in place on every slide change");

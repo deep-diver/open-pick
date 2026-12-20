@@ -342,7 +342,7 @@
       markTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글만 보기" },
       reset: "기본 보기로", sortTrend: "트렌딩", sortNew: "최신", sortTip: { trend: "트렌딩: 소스마다 반응 순위 + 최신도로 섞어서 보기 (눌러서 최신순)", "new": "최신: 올라온 시간순으로 보기 (눌러서 트렌딩)" },
       find: "검색", findPh: "제목·요약·작성자·태그·모델·인사이트 검색", findN: function (n) { return n + "개 찾음"; }, findClear: "검색 지우기", close: "닫기",
-      like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 풀기", share: "공유", actsL: "표시",
+      like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 해제", share: "공유", actsL: "표시",
       why: "왜 중요해", take: "한 줄 요약", undo: "되돌리기", huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 글이 없어", huDone: function (n) { return "안 본 글 " + n + "개를 숨겼어"; }, toastLiked: "관심 표시했어", toastUnliked: "관심을 풀었어", toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어",
       huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.", fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       loading: "세 섹션을 불러오는 중…", loadFail: "불러오지 못한 소스가 있어: ", dataNote: function (n) { return n + "개 모음"; },
@@ -808,7 +808,7 @@
     if (it.src === "built") {
       var card = $('#alSlot .car-card[data-id="' + cssq(it.id) + '"]');
       if (card) {
-        [["like", m.liked], ["save", m.saved], ["hide", m.hidden]].forEach(function (x) { var b = $(".act." + x[0], card); if (b) b.classList.toggle("on", x[1]); });
+        [["like", m.liked], ["save", m.saved], ["hide", m.hidden]].forEach(function (x) { var b = $(".act." + x[0], card); if (b) { b.classList.toggle("on", x[1]); if (x[0] === "hide") { var sp = $("span", b); if (sp) sp.textContent = x[1] ? t.hideOn : t.hide; } } });
         var N = nativeCtx(), lb = $("#likeBadge", card);
         if (N && lb) { var tmp = doc.createElement("div"); tmp.innerHTML = N.built.cardHTML(it.raw, ""); var nb = $("#likeBadge", tmp); if (nb) lb.innerHTML = nb.innerHTML; }
       }

@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import sharp from "sharp";
+import { genSitemap } from "./gen-sitemap.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const xDir = path.resolve(here, "../..");
@@ -154,7 +155,7 @@ async function main() {
     if (why) todo.push({ p, hash, shown, why });
   }
   console.log(`posts: ${posts.length}, to build: ${todo.length}${todo.length ? " (" + todo.map((t) => `${t.p.id}:${t.why}`).join(", ") + ")" : ""}`);
-  if (!todo.length) return;
+  if (!todo.length) { genSitemap(xDir); return; }
   const pageOnly = todo.filter((t) => t.why === "page");
   for (const t of pageOnly) {
     const dir = path.join(outDir, t.p.id);
@@ -164,7 +165,7 @@ async function main() {
   }
   todo.splice(0, todo.length, ...todo.filter((t) => t.why !== "page"));
 
-  if (!todo.length) { man.version = 1; man.card = cardVersion; fs.writeFileSync(manPath, JSON.stringify(man, null, 1) + "\n"); return; }
+  if (!todo.length) { man.version = 1; man.card = cardVersion; fs.writeFileSync(manPath, JSON.stringify(man, null, 1) + "\n"); genSitemap(xDir); return; }
   const server = await staticServer(xDir);
   const port = server.address().port;
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox", "--disable-gpu"] });
@@ -193,4 +194,4 @@ async function main() {
   man.version = 1; man.card = cardVersion;
   fs.writeFileSync(manPath, JSON.stringify(man, null, 1) + "\n");
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().then(() => genSitemap(xDir)).catch((e) => { console.error(e); process.exit(1); });

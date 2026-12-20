@@ -710,7 +710,13 @@
     const notes = info.map((it, si) => ({ sp: it.sp, si, nr: best.pick[si].nr, side: best.pick[si].side, u: it.u, own: it.own }));
     return { notes, holes };
   }
-  const core = { nextDailyInfo, searchTokens, paperHay, paperScore, searchPapers, hlHTML, SyncUI, WALK, GD_COL, gdPlace, gdRoughBox, gdRoughArrow, gdUnion, gdPad, gdOverlap, gdSeeded, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
+  function paperShareUrl(id, lang, base, manifest) {
+    const b = String(base || "/papers/").replace(/([^/])$/, "$1/");
+    const k = String(id);
+    if (manifest && manifest[k]) return b + "p/" + encodeURIComponent(k) + "/" + (lang === "en" ? "en/" : "");
+    return b + (lang === "en" ? "?lang=en" : "") + "#p=" + encodeURIComponent(k);
+  }
+  const core = { paperShareUrl, nextDailyInfo, searchTokens, paperHay, paperScore, searchPapers, hlHTML, SyncUI, WALK, GD_COL, gdPlace, gdRoughBox, gdRoughArrow, gdUnion, gdPad, gdOverlap, gdSeeded, walkBlocks, walkTextLen, walkDwell, walkNext, walkScrollY, walkUserGesture, BMC_URL, oauthRedirectTo, safeReturnHash, markCounts, CHROME_I18N, parseListHash, buildListUrl, buildBibtex, buildMarkdown, bibKey, oneLineOf, headRepro, MARK_FIELDS, emptyMarks, normMarks, toggleMark, FKEYS, parseFlt, toggleFlt, fMatch, fCounts, createWakeLock, SyncCore, sumLines, pickSplit, infoWidth, listAspects, normRepro, normEvalCheck, normLimits, SCOPES, interpOf, deckStep, deckDepth, parseJSONL, sortPapers, trendScore, matchGroup, groupCounts, GROUPS, tagLabel, DATA_URL, claimsOf, normEvidence, evLabel, pdfPage, showQuote, mediaOf, ASSET, evSpread, claimPages, doodlesOf, rotPlan, ROT, PARTS, captionOf, normTimers, ROT_LIM, normPoster, barVal, shortTitle };
   if (!root || !root.document) return core; // node: helpers only
 
   // ---------- page ----------
@@ -874,9 +880,9 @@
       .catch((e) => { st.err = String((e && e.message) || e); })
       .finally(() => { st.loading = false; render(); ahStart(); });
   }
-  // legacy links: /papers/#paper=<id> used to open the removed detail page; treat it as /papers/#car=<id> and normalise the hash (no new history entry)
+  // legacy & fallback links: /papers/#paper=<id> and /papers/#p=<id> open the poster as /papers/#car=<id> (no new history entry)
   function legacyPaperHash() {
-    const m = (location.hash || "").match(/^#paper=([\w.\-]+)/); if (!m) return;
+    const m = (location.hash || "").match(/^#(?:paper|p)=([\w.\-]+)/); if (!m) return;
     history.replaceState(history.state, "", location.pathname + location.search + "#car=" + encodeURIComponent(decodeURIComponent(m[1])));
   }
   // a shared reading list (#list=...) shows exactly its papers, in the link's order, whatever was dismissed or filtered here
@@ -1665,7 +1671,19 @@
   }
   const POSTER_IMG = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/poster-img/";
   const OG_IMG = "https://huggingface.co/datasets/chansung/open-pick-media/resolve/main/papers/og/";
-  const shareUrlOf = (p) => location.origin + location.pathname.replace(/[^/]*$/, "") + "p/" + encodeURIComponent(p.id) + "/" + (LANG === "en" ? "en/" : ""); // static share page: og:image card, then redirects to #car=<id>
+  let shareManifest = null, shareManifestP = null;
+  function loadShareManifest() {
+    if (shareManifest !== null) return Promise.resolve(shareManifest);
+    if (!shareManifestP) {
+      const u = location.origin + location.pathname.replace(/[^/]*$/, "") + "p/manifest.json";
+      shareManifestP = fetch(u, { cache: "no-cache" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { shareManifest = (j && (j.posts || j.papers)) || {}; return shareManifest; })
+        .catch(() => { shareManifest = {}; return shareManifest; });
+    }
+    return shareManifestP;
+  }
+  const shareUrlOf = (p, manifest) => paperShareUrl(p.id, LANG, location.origin + location.pathname.replace(/[^/]*$/, ""), manifest === undefined ? shareManifest : manifest);
   const ogImgUrl = (id, lang) => OG_IMG + encodeURIComponent(id) + (lang === "en" ? "-en" : "") + ".jpg?v=2";
   const oneLinerOf = (p) => { const P = posterOf(p); return P && P.oneliner ? String(lt(P.oneliner) || "").trim() : ""; };
   // X post text: title, then the one-liner; kept short so title + text + the link (counted as 23) stay well inside 280
@@ -1742,7 +1760,7 @@
   }
   function shareLink(p, btn) {
     const s = pst();
-    copyText(shareUrlOf(p)).then((ok) => {
+    loadShareManifest().then((m) => copyText(shareUrlOf(p, m))).then((ok) => {
       if (!shareMenu || !shareMenu.el.contains(btn)) return;
       const m = shareMenu, ic = btn.querySelector(".ps-shbic");
       smState(btn, ok ? "ok" : "bad", s.linkS);
@@ -3327,7 +3345,7 @@
   function dropPosterHashOnReload() {
     let reload = false;
     try { const n = root.performance && performance.getEntriesByType && performance.getEntriesByType("navigation")[0]; reload = n && n.type ? n.type === "reload" : !!(performance.navigation && performance.navigation.type === 1); } catch (e) { reload = false; }
-    if (reload && /^#(car|paper)=/.test(location.hash || "")) {
+    if (reload && /^#(car|paper|p)=/.test(location.hash || "")) {
       try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) { /* ignore */ }
       st.view = "car"; st.ci = 0; st.ps = 0; // the poster was on screen: stay in the carousel, at #1
     }
@@ -3340,7 +3358,8 @@
     hdrWire();
     initNextUpd();
     const codeBack = authReturn(); // before the first render: it puts the #hash back
-    Back.seed(/^#(car|paper)=/); // a shared poster link gets the bare list behind it, so Back returns to the list
+    Back.seed(/^#(car|paper|p)=/); // a shared poster link gets the bare list behind it, so Back returns to the list
+    loadShareManifest();
     render();
     verify(codeBack);
   }

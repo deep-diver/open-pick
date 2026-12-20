@@ -195,6 +195,7 @@
   // Age counts from when the item reached open-pick: first_seen_at for Built / News posts, collected_at for papers,
   // so a newly collected older X post or arXiv paper still stays visible for a full day.
   const AUTO_HIDE_MS = 24 * 60 * 60 * 1000;
+  const PAPERS_BATCH_MS = 2 * 60 * 60 * 1000; // exempt latest daily Papers batch from 24h auto-hide
   function arrivalOf(row, src) {
     if (!row || typeof row !== "object") return 0;
     const v = src === "papers" ? row.collected_at : (row.first_seen_at || row.posted_at);
@@ -218,17 +219,25 @@
   function autoHideIds(rows, marks, doc, now, src) {
     const m = marks || {}, out = [];
     const d = doc && doc.doc && !doc.items ? doc.doc : doc;
+    let newestPaperAt = 0;
+    if (src === "papers") {
+      for (const row of rows || []) {
+        const at = arrivalOf(row, "papers");
+        if (at > newestPaperAt) newestPaperAt = at;
+      }
+    }
     for (const row of rows || []) {
       if (!row || row.id == null) continue;
       const id = String(row.id);
       if ((m.hidden && m.hidden[id]) || (m.liked && m.liked[id]) || (m.saved && m.saved[id])) continue;
       const at = arrivalOf(row, src);
       if (!at || now - at < AUTO_HIDE_MS) continue;
+      if (src === "papers" && newestPaperAt > 0 && at >= newestPaperAt - PAPERS_BATCH_MS) continue;
       if (keptBack(d, id, at)) continue;
       out.push(id);
     }
     return out;
   }
 
-  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same, isEcho, AUTO_HIDE_MS, arrivalOf, keptBack, autoHideIds };
+  return { VERSION, ITEM_FIELDS, PREF_FIELDS, LEGACY_TS, ALIASES, canonicalId, foldView, emptyDoc, normalize, merge, project, applyLocal, prune, same, isEcho, AUTO_HIDE_MS, PAPERS_BATCH_MS, arrivalOf, keptBack, autoHideIds };
 });
