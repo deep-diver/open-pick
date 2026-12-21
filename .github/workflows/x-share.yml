@@ -2,7 +2,8 @@ name: X share pages
 
 # Builds the static share pages and card images under x/p/ from the public dataset
 # chansung/open-pick-media. It runs a little after the 6-hourly collector (which writes to the dataset,
-# not to this repo) and never touches anything outside x/p/.
+# not to this repo). Besides x/p/, gen.mjs also rewrites x/sitemap.xml and x/papers/p/manifest.json,
+# so all three are committed together.
 on:
   schedule:
     - cron: "40 3,9,15,21 * * *" # 12:40, 18:40, 00:40, 06:40 in Korea
@@ -39,10 +40,11 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
       - name: Commit x/p
         run: |
-          if [ -n "$(git status --porcelain x/p)" ]; then
+          paths=(x/p x/sitemap.xml x/papers/p/manifest.json)
+          if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add x/p
+            git add -- "${paths[@]}"
             git commit -m "x: share pages and card images $(date -u +%F-%H%M)"
             # Someone may have pushed to main while the job ran.
             git pull --rebase
