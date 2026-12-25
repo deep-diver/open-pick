@@ -196,8 +196,8 @@ t("page wiring: /all/ HTML loads its assets with versions, the gate, the switche
   const h = rd("all", "index.html");
   assert.ok(h.includes('data-page="all"') && h.includes('data-gate="wait"') && h.includes('data-section="all"') && h.includes('<span class="bx-t">All</span>'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/all/"'));
-  for (const a of ["/app.css?v=66", "/make.css?v=5", "/news.css?v=19", "/papers/papers.css?v=49", "/all.css?v=8", "/sync-core.js?v=25", "/card.js?v=19", "/news.js?v=22", "/sync-ui.js?v=2", "/flags.js?v=10", "/nav-switch.js?v=8", "/make.js?v=2", "/all-native.js?v=4", "/all.js?v=17"]) assert.ok(h.includes('"' + a + '"'), a);
-  assert.ok(/flags\.js\?v=10[\s\S]*nav-switch\.js\?v=8[\s\S]*all-native\.js\?v=4[\s\S]*all\.js\?v=17/.test(h), "flags before the switcher before all.js");
+  for (const a of ["/app.css?v=66", "/make.css?v=5", "/news.css?v=19", "/papers/papers.css?v=49", "/all.css?v=9", "/sync-core.js?v=25", "/card.js?v=19", "/news.js?v=22", "/sync-ui.js?v=2", "/flags.js?v=10", "/nav-switch.js?v=8", "/make.js?v=2", "/all-native.js?v=4", "/all.js?v=18"]) assert.ok(h.includes('"' + a + '"'), a);
+  assert.ok(/flags\.js\?v=10[\s\S]*nav-switch\.js\?v=8[\s\S]*all-native\.js\?v=4[\s\S]*all\.js\?v=18/.test(h), "flags before the switcher before all.js");
   assert.ok(h.includes('<footer class="site-foot" id="siteFoot">') && h.includes('id="toast"') && h.includes('id="view"') && h.includes('id="guideBtn"'));
   assert.ok(!h.includes("app.js"), "the Built/News app shell is not loaded here");
   const js = rd("all.js"), css = rd("all.css");
@@ -263,7 +263,7 @@ t("wake lock: wired to the All auto-advance (playing, carousel shown, no modal /
   assert.ok(/function paintCar\(\) \{\s*wakeSync\(\);/.test(src), "every carousel paint re-syncs the lock (before the early return)");
   assert.ok(/visibilitychange[\s\S]{0,120}wl\.onVisibility\(\)/.test(src), "visibility changes release / re-acquire");
   assert.ok(src.includes("wl.onGesture()"), "a gesture retries a rejected request");
-  assert.ok(rd("all", "index.html").includes('"/all.js?v=17"'), "cache bump");
+  assert.ok(rd("all", "index.html").includes('"/all.js?v=18"'), "cache bump");
 });
 t("sort toggle: Latest <-> Trending restarts at slide 1 / N, and the sort hint stays on the dock and hides on click", () => {
   const js = rd("all.js"), css = rd("all.css");
@@ -271,5 +271,14 @@ t("sort toggle: Latest <-> Trending restarts at slide 1 / N, and the sort hint s
   assert.ok(/if \(btn\.id === "allSort"\)/.test(js) && /el\.classList\.add\("over"\)/.test(js), "sort hint uses the on-dock placement");
   assert.ok(/tip\.quiet = b; hideTip\(true\)/.test(js) && /tip\.quiet && tip\.quiet === btn/.test(js), "a click hides the hint and keeps it hidden until the pointer leaves");
   assert.ok(/#allDockTip\.over::after \{ display: none; \}/.test(css) && /#allDockTip\.over \{ max-width: 176px; \}/.test(css), "on-dock hint styling");
+});
+t("Round 6: /all/ pause button is icon-only (ring + pause/play icon), so the pace text lives only on the gear chip", () => {
+  const js = rd("all.js"), css = rd("all.css");
+  assert.ok(js.includes('id="alAuto"') && js.includes('class="al-ring"') && js.includes('class="al-auto-ic"'), "ring and icon stay");
+  assert.ok(!js.includes("al-auto-t") && !css.includes(".al-auto-t"), "no countdown text span on the pause button");
+  assert.ok(js.includes('b.setAttribute("aria-label", car.paused ? t.autoOff : t.autoOn); b.title = car.paused ? t.autoOff : t.autoOn;'), "aria-label and tooltip stay");
+  assert.ok(js.includes('$(".al-auto-ic", b).innerHTML = car.paused ? IC.play : PAUSE_SVG;'), "pause/play icon toggle stays");
+  assert.ok(/\.al-auto \{[^}]*border-radius: 50%/.test(css), "round icon-only button");
+  assert.ok(js.includes('e.key === " " || e.code === "Space"'), "Space shortcut stays");
 });
 wlDone.then(() => console.log("all: " + n + " passed"));

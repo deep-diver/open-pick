@@ -257,15 +257,14 @@ a.al-src:hover, a.al-src:focus-visible { filter: brightness(1.12); transform: tr
 .al-where { display: inline-flex; min-width: 0; }
 .al-cnav { display: none; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 50%; border: 1px solid var(--line2); background: rgba(255, 255, 255, .05); color: #fff; cursor: pointer; }
 .al-cnav .ic { width: 16px; height: 16px; }
-.al-auto { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .05); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.al-auto { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: rgba(255, 255, 255, .05); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .al-auto:hover { background: rgba(255, 255, 255, .1); }
 .al-ring { width: 30px; height: 30px; transform: rotate(-90deg); flex: none; }
 .al-ring circle { fill: none; stroke-width: 3; }
 .al-ring .bg { stroke: rgba(255, 255, 255, .12); }
 .al-ring .fg { stroke: #8f98ff; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .2s linear; }
-.al-auto-ic { position: absolute; left: 6px; width: 30px; height: 30px; display: grid; place-items: center; }
+.al-auto-ic { position: absolute; inset: 0; display: grid; place-items: center; }
 .al-auto-ic .ic { width: 11px; height: 11px; fill: currentColor; }
-.al-auto-t { min-width: 3.2em; font-variant-numeric: tabular-nums; text-align: left; }
 .al-auto.hold .fg { stroke: #ffbd4a; }
 .al-auto.off { color: var(--ink2); } .al-auto.off .fg { stroke: transparent; }
 .al-count { font: 700 13.5px/1 var(--f-mono); color: var(--ink3); font-variant-numeric: tabular-nums; min-width: 6ch; text-align: center; }
@@ -289,9 +288,9 @@ a.al-src:hover, a.al-src:focus-visible { filter: brightness(1.12); transform: tr
 }
 @media (max-width: 420px) { .al-prog { display: none; } .al-cbar { gap: 8px; } }
 
-/* NB-607: the shared auto-advance pace chip sits in the carousel bar beside the play ring; on phones the ring alone shows the countdown */
+/* NB-607: the shared auto-advance pace chip sits in the carousel bar beside the play ring. Round 6: the play/pause button is icon-only (ring + icon) at every width, so only the gear chip shows the pace */
 .al-adv .adv-chip { height: 40px; }
-@media (max-width: 440px) { .al-auto-t { display: none; } .al-auto { padding: 0 6px; } .al-adv .adv-chip { padding: 0 10px 0 9px; } .al-count { min-width: 0; } }
+@media (max-width: 440px) { .al-adv .adv-chip { padding: 0 10px 0 9px; } .al-count { min-width: 0; } }
 
 /* hide all unseen: sweep button at the end of each status pill */
 .hu-btn { margin-left: 4px; position: relative; color: rgba(255,255,255,.82); }

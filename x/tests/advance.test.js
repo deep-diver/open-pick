@@ -123,7 +123,7 @@ t("All: slide length, the paper's five-section walk and the hold while the pop-u
 });
 t("styles: chip, pop-up and row exist in app.css (loaded by every page that uses them), and the narrow-screen tweaks are in place", () => {
   const c = rd("app.css"); for (const s of [".adv-chip", ".adv-pop", ".adv-seg", ".adv-p.on", ".adv-row"]) assert.ok(c.includes(s), s);
-  assert.ok(rd("all.css").includes(".al-auto-t { display: none; }") && rd("news.css").includes(".nw-arrows .adv-chip"));
+  assert.ok(!rd("all.css").includes(".al-auto-t") && !rd("all.js").includes("al-auto-t") && rd("news.css").includes(".nw-arrows .adv-chip"));
   assert.ok(rd("papers", "papers.css").includes(".ps-dmenu .ps-adv"));
 });
 console.log("advance: " + n + " tests passed");

@@ -668,7 +668,7 @@
       '<div class="al-cbar">' +
       '<button type="button" class="al-cnav" data-al="cprev" aria-label="' + esc(t.prev) + '">' + IC.prev + "</button>" +
       '<span class="al-where" id="alWhere"></span>' +
-      '<button type="button" class="al-auto" id="alAuto" data-al="auto"><svg class="al-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5" pathLength="100"/></svg><span class="al-auto-ic"></span><span class="al-auto-t"></span></button>' + (ADV() ? ADV().html({ lang: LANG, cls: "al-adv" }) : "") +
+      '<button type="button" class="al-auto" id="alAuto" data-al="auto"><svg class="al-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5"/><circle class="fg" cx="18" cy="18" r="15.5" pathLength="100"/></svg><span class="al-auto-ic"></span></button>' + (ADV() ? ADV().html({ lang: LANG, cls: "al-adv" }) : "") +
       '<span class="al-count" id="alCount" aria-live="polite"></span>' +
       '<span class="al-prog" aria-hidden="true"><i id="alProg"></i></span>' +
       '<button type="button" class="al-cnav" data-al="cnext" aria-label="' + esc(t.next) + '">' + IC.next + "</button></div></section>";
@@ -710,7 +710,6 @@
     b.setAttribute("aria-pressed", String(!car.paused)); b.setAttribute("aria-label", car.paused ? t.autoOff : t.autoOn); b.title = car.paused ? t.autoOff : t.autoOn;
     var fg = $(".fg", b); if (fg) fg.style.strokeDashoffset = String(100 - frac * 100);
     $(".al-auto-ic", b).innerHTML = car.paused ? IC.play : PAUSE_SVG;
-    $(".al-auto-t", b).textContent = car.paused ? t.paused : t.secs(Math.max(1, Math.ceil(car.left / 1000)));
     // the Built card's own ring and progress bar follow the same clock
     var ring = $("#alSlot #ring"), pb = $("#alSlot #pauseBtn"), pi = $("#alSlot #pauseIco"), prog = $("#alSlot #prog");
     if (ring) ring.style.strokeDashoffset = String(119.38 * frac);
