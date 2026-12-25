@@ -963,8 +963,7 @@ html.ps-sheet-open, html.ps-sheet-open body { overflow: hidden; }
 .pp-toast button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pp-act.pop, .pp-toast.in { animation: none; } .pp-burst { display: none; } }
 
-/* fit: carousel keeps the short axis names so the two boxes always fit; phones tighten the chip row and turn the story bar into a hairline */
-.pp-car-mode .pp-chips .pp-cl { display: none; } .pp-car-mode .pp-chips .pp-cs { display: inline; }
+/* axis chips use the same labels in list and carousel (full names above 720px, short names on narrower screens); phones tighten the chip row and turn the story bar into a hairline */
 .pp-car-mode .pp-chips .pp-chip { padding: 0 13px; gap: 6px; }
 @media (max-width: 480px) {
   .pp-chips { gap: 6px; }
@@ -1028,7 +1027,6 @@ a.ps-idl .pp-i { width: 12px; height: 12px; opacity: .7; }
   .pp-view.pp-car-mode > .pp-head { display: none; }
   .pp-view.pp-car-mode .pp-segs, .pp-view.pp-car-mode .pp-segs:not(#x) { grid-column: 1; justify-self: start; flex-wrap: nowrap; gap: 6px; }
   .pp-view.pp-car-mode .pp-chips, .pp-view.pp-car-mode .pp-chips:not(#x) { grid-column: 2; }
-  .pp-car-mode .pp-chips .pp-cl { display: none; } .pp-car-mode .pp-chips .pp-cs { display: inline; }
   .pp-car-mode .pp-chips .pp-chip, .pp-car-mode .pp-chips .pp-chip:not(#x) { height: 34px; padding: 0 12px; gap: 6px; }
   .pp-view.pp-car-mode .pp-ctl .pp-sort button, .pp-view.pp-car-mode .pp-ctl .pp-sort button:not(#x) { padding: 6px 11px; font-size: 14px; }
   .pp-view.pp-car-mode .pp-vw .pp-i { display: none; }
@@ -1274,3 +1272,8 @@ body.mode-community .dock-filters:has(.hu-btn) { display: flex; }
 body.mode-community .dock-filters > :not(.hu-btn) { display: none; }
 body.mode-community .hu-btn { margin-left: 0; }
 body.mode-community .hu-btn::before { display: none; }
+
+/* Round 3: a single visible paper shows no flank arrows; 0-count axis chips are disabled and dimmed */
+.ps-side[hidden] { display: none !important; }
+.pp-chip.zero, .pp-chip:disabled { opacity: .4; cursor: default; }
+.pp-chip.zero:hover, .pp-chip:disabled:hover { border-color: var(--line); color: var(--ink2); }

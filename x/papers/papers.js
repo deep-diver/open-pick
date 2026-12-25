@@ -765,6 +765,9 @@
       emUnseenT: "다 봤어! 새로 안 본 논문이 없어", emUnseenP: "새 논문이 올라오면 여기에 먼저 떠. 관심·북마크·숨김으로 정리한 논문은 각 필터에서 볼 수 있어.", emLikedT: "아직 관심 표시한 논문이 없어", emLikedP: "관심을 누르면 여기에 모여.", emFltT: "이 조합에 맞는 논문이 없어", emFltP: "필터를 바꾸거나 풀어 봐.",
       emSavedT: "아직 북마크한 논문이 없어", emSavedP: "논문에서 북마크를 누르면 여기에 모여.", emHiddenT: "숨긴 논문이 없어", emHiddenP: "숨김을 누른 논문이 여기에 쌓여. 언제든 되돌릴 수 있어.",
       emAllHiddenT: "지금은 볼 논문이 없어", emAllHiddenP: "새 논문이 오면 여기 뜰 거야. 숨긴 논문은 아래 버튼이나 숨김 필터에서 다시 볼 수 있어.", viewHidden: (n) => `숨긴 논문 보기 (${n})`, allTopics: "전체 주제 보기",
+      emAxisT: (a) => `‘${a}’에 지금 볼 논문이 없어`, emAxisP: "이 축에서 숨긴 논문은 아래 버튼이나 숨김 필터에서 다시 볼 수 있어. 다른 축을 골라도 돼.",
+      emAxisNoneT: (a) => `‘${a}’에 맞는 논문이 없어`, emAxisNoneP: "다른 축을 고르거나 기본 보기로 돌아갈 수 있어.",
+      emMixT: (a) => `${a}에 맞는 논문이 없어`, emMixP: "필터를 바꾸거나 풀어서 다시 볼 수 있어.",
       syLocal: "이 브라우저에만 저장돼", syBusy: "동기화 중…", syDone: "기기 간 동기화됨", syOff: "오프라인 · 연결되면 동기화돼", syErr: "동기화 실패 · 다시 시도할게",
     },
     en: {
@@ -805,6 +808,9 @@
       emUnseenT: "All caught up", emUnseenP: "New papers land here first. The ones you liked, saved or hid live under their own filters.", emLikedT: "No liked papers yet", emLikedP: "Tap Like on a paper and it shows up here.", emFltT: "No papers match this mix", emFltP: "Change or clear the filters.",
       emSavedT: "No saved papers yet", emSavedP: "Tap Save on a paper and it shows up here.", emHiddenT: "No hidden papers", emHiddenP: "Papers you hide pile up here. You can restore them any time.",
       emAllHiddenT: "No papers to see right now", emAllHiddenP: "New papers will show up here. Hidden ones can be brought back with the button below or the Hidden filter.", viewHidden: (n) => `View hidden (${n})`, allTopics: "Show all topics",
+      emAxisT: (a) => `No ${a} papers to see right now`, emAxisP: "Hidden papers in this axis can be brought back with the button below or the Hidden filter, or pick another axis.",
+      emAxisNoneT: (a) => `No papers in ${a} right now`, emAxisNoneP: "Pick another axis, or go back to the default view.",
+      emMixT: (a) => `No papers match ${a}`, emMixP: "Change or clear the filters to see papers again.",
       syLocal: "Saved in this browser only", syBusy: "Syncing…", syDone: "Synced across devices", syOff: "Offline · syncs when you're back", syErr: "Sync failed · will retry",
     },
   };
@@ -937,7 +943,7 @@
   // curation-axis chips (counts follow the box in view) + the Saved / Hidden boxes, pinned to the right end
   function chipsInner() {
     const all = st.rows || [], c = groupCounts(all.filter((p) => fMatch(p.id, mk, st.flt))), on = st.grp || "all";
-    return GROUPS.map((g) => `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}" aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`).join("");
+    return GROUPS.map((g) => { const off = g.k !== "all" && !c[g.k] && on !== g.k; return `<button type="button" class="pp-chip ${on === g.k ? "on" : ""}${off ? " zero" : ""}" data-pp="grp" data-v="${g.k}" aria-pressed="${on === g.k}"${off ? " disabled" : ""} aria-label="${esc(g[LANG] + " " + c[g.k])}"><span class="pp-cl">${esc(g[LANG])}</span><span class="pp-cs" aria-hidden="true">${esc(g[LANG + "s"])}</span><b>${c[g.k]}</b></button>`; }).join("");
   }
   function refreshChips() { const el = document.querySelector(".pp-chips"); if (el && st.rows) el.innerHTML = chipsInner(); dockPaint(); }
   function controlsHTML(all) {
@@ -988,7 +994,12 @@
     const allHidden = !f.length && !st.list && c.hidden;
     const extra = allHidden ? '<button type="button" class="ghost-btn" data-pp="flt" data-v="hidden">' + esc(t.viewHidden(c.hidden)) + '</button>' : "";
     const reset = st.list ? "" : '<button type="button" class="ghost-btn' + (extra ? " fe-alt" : "") + '" data-pp="default">' + esc(t.feBtn) + '</button>';
-    return '<div class="flt-empty glass pp-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(allHidden ? t.emAllHiddenT : t.feH) + '</h3><p>' + esc(allHidden ? t.emAllHiddenP : railOn() ? t.fePRail : t.feP) + '</p>' + (extra || reset ? '<div class="fe-btns">' + extra + reset + '</div>' : "") + '</div>';
+    // an axis (or a status filter) narrowed the list to nothing: name that filter, so the card never reads as "the site has no papers"
+    const g = st.grp && !st.list ? GROUPS.find((x) => x.k === st.grp && x.k !== "all") : null;
+    let h = allHidden ? t.emAllHiddenT : t.feH, p = allHidden ? t.emAllHiddenP : railOn() ? t.fePRail : t.feP;
+    if (g && !f.length) { h = allHidden ? t.emAxisT(g[LANG]) : t.emAxisNoneT(g[LANG]); p = allHidden ? t.emAxisP : t.emAxisNoneP; }
+    else if (!st.list && (g || f.length) && !(allHidden)) { const names = (g ? [g[LANG]] : []).concat(f.map((k) => t.fLbl[k])); h = t.emMixT(names.join(" · ")); p = t.emMixP; }
+    return '<div class="flt-empty glass pp-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(h) + '</h3><p>' + esc(p) + '</p>' + (extra || reset ? '<div class="fe-btns">' + extra + reset + '</div>' : "") + '</div>';
   }
   const ubBtn = (v, ic, label, cls) => `<button type="button" class="pp-ubtn${cls ? " " + cls : ""}" data-pp="${v === "save" ? "lsave" : v === "exit" ? "lexit" : "ucopy"}" data-v="${v}" data-l="${esc(label)}">${ic}<span>${esc(label)}</span></button>`;
   // Saved view: share the reading list as a link, or copy it as BibTeX / Markdown
@@ -1339,8 +1350,8 @@
         <div class="ps-shw"><button type="button" class="ps-share" id="psShare" data-pp="psshare" aria-haspopup="dialog" aria-expanded="false" aria-controls="psShareMenu" aria-label="${esc(s.shareL)}" title="${esc(s.shareL)}">${IC.up}</button><span class="ps-copied" id="psCopied" role="status" aria-live="polite"></span></div>
       </div>
       <div class="ps-scroll" id="psScroll">${posterArticle(p, P)}</div>
-      <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
-      <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
+      <button type="button" class="ps-side prev" data-pp="pspaper" data-d="-1" aria-label="${esc(s.prevP)}"${dis}${n <= 1 ? " hidden" : ""}>${IC.back}<span class="ps-tip" id="psTipP" aria-hidden="true">${psTipHTML(list, st.ci, -1)}</span></button>
+      <button type="button" class="ps-side next" data-pp="pspaper" data-d="1" aria-label="${esc(s.nextP)}"${dis}${n <= 1 ? " hidden" : ""}>${IC.chev}<span class="ps-tip" id="psTipN" aria-hidden="true">${psTipHTML(list, st.ci, 1)}</span></button>
       <nav class="ps-dock${step ? " spot" : ""}" id="psDock" data-open="false" aria-label="${esc(s.stepsLabel)}"><button type="button" class="ps-dtrig" id="psDTrig" data-pp="psdock" aria-haspopup="true" aria-expanded="false" aria-controls="psDMenu" aria-label="${esc(s.dkOpen(s.stepsS[step]))}" title="${esc(s.dkOpen(s.stepsS[step]))}">${ic[step]}</button><div class="ps-dmenu" id="psDMenu" role="group" aria-label="${esc(s.stepsLabel)}">${walkBtnHTML()}<i class="ps-dsep" aria-hidden="true"></i>${s.steps.map((l, i) => `<button type="button" class="ps-dk${i === step ? " on" : ""}" data-pp="psstep" data-s="${i}" aria-label="${esc(l)}" title="${esc(l)}" aria-pressed="${i === step}">${ic[i]}<span>${esc(s.stepsS[i])}</span></button>`).join("")}${Adv ? '<i class="ps-dsep" aria-hidden="true"></i>' + Adv.html({ variant: "row", lang: LANG, cls: "ps-adv" }) : ""}</div></nav>
     </section>`;
   }
@@ -2228,7 +2239,8 @@
   // ----- applying a mark -----
   const curPosterId = () => { const el = psCur(); return el ? el.dataset.id || "" : ""; };
   const byId = (id) => (st.rows ? st.rows.find((r) => r.id === id) : null);
-  function psNavState(n) { document.querySelectorAll(".ps-nav, .ps-side, .ps-cnt").forEach((b) => { b.disabled = n < 2; }); }
+  // one visible paper: the flank arrows go away entirely (a disabled pair would still name the same paper as both Prev and Next)
+  function psNavState(n) { document.querySelectorAll(".ps-nav, .ps-side, .ps-cnt").forEach((b) => { b.disabled = n < 2; }); document.querySelectorAll(".ps-side").forEach((b) => { b.hidden = n <= 1; }); }
   // the list under the carousel changed (dismiss / restore / remote change): rebuild the story bar and slide to the paper at index i
   function psResync(i, dir) {
     const list = posterList(), n = list.length;
@@ -3243,7 +3255,7 @@
       const el = e.target.closest("[data-pp]"); if (!el || !view.contains(el)) return;
       const a = el.dataset.pp;
       if (a === "sort") setSort(el.dataset.v);
-      else if (a === "grp") { st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
+      else if (a === "grp") { if (el.disabled) return; st.grp = el.dataset.v === "all" ? "" : el.dataset.v; st.keep.clear(); st.ci = 0; st.ps = 0; render(); }
       else if (a === "retry") { st.err = ""; load(); render(); }
       else if (a === "mark") { e.preventDefault(); e.stopPropagation(); markPaper(el.dataset.id, el.dataset.k, el); }
       else if (a === "default") { st.grp = ""; setFilter([]); }
