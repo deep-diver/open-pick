@@ -1069,6 +1069,70 @@
     }
     return t; // a real Korean source headline stays as the source wrote it
   }
+  // Round 14: link chips. Show x.com (never twitter.com), name the author of a related X post when the URL carries a
+  // real handle, and give every link one canonical key so the same destination is listed once.
+  const LINK_TRACKING = /^(utm_[a-z_]*|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref_src|ref_url|si|_hs[a-z]*|yclid)$/i;
+  const isXHost = (h) => /^(www\.|mobile\.)?(x|twitter)\.com$/.test(String(h || "").toLowerCase());
+  function normHost(h) {
+    h = String(h || "").trim().toLowerCase().replace(/^www\./, "");
+    return h === "twitter.com" || h === "mobile.twitter.com" || h === "mobile.x.com" ? "x.com" : h;
+  }
+  function linkHost(u) { try { return normHost(new URL(String(u).trim()).hostname); } catch (e) { return ""; } }
+  // host printed on a chip: the stored domain, read as x.com when it is twitter.com
+  const chipHost = (l) => {
+    const d = normHost(l && l.domain);
+    return d || linkHost(l && l.url);
+  };
+  // shared canonical key: scheme dropped (http == https), host lowercased, www./mobile. stripped, twitter.com -> x.com,
+  // trailing slashes, #hash and tracking parameters removed, remaining parameters sorted
+  function canonLink(u) {
+    try {
+      const x = new URL(String(u).trim());
+      const q = [];
+      x.searchParams.forEach((v, k) => { if (!LINK_TRACKING.test(k)) q.push(k + "=" + v); });
+      q.sort();
+      return normHost(x.hostname) + (x.pathname.replace(/\/+$/, "") || "") + (q.length ? "?" + q.join("&") : "");
+    } catch (e) { return String(u || "").trim().replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase(); }
+  }
+  // { handle } for an X status URL; handle "" when the path has no real author handle
+  // (/i/status, /i/web/status, a numeric segment, or a segment longer than 15 characters)
+  function xStatusOf(u) {
+    try {
+      const x = new URL(String(u).trim());
+      if (!isXHost(x.hostname)) return null;
+      const m = x.pathname.replace(/^\/i\/web\/status\//, "/i/status/").match(/^\/([^/]+)\/status(?:es)?\/(\d+)/);
+      if (!m) return null;
+      const h = m[1];
+      const real = /^[A-Za-z0-9_]{1,15}$/.test(h) && !/^(i|web)$/i.test(h) && !/^\d+$/.test(h);
+      return { handle: real ? h : "" };
+    } catch (e) { return null; }
+  }
+  const isGenericXLabel = (t) => /^(관련 X 글|related x posts?)$/i.test(String(t || "").trim());
+  const isRawXLabel = (t) => /^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com(\/|$)/i.test(String(t || "").trim());
+  // label for a link whose (localized) stored title is t; generic or raw-URL labels on X status links become
+  // "@handle · <related>" (or plain <related> when the URL has no real handle). Other titles are kept.
+  function xChipLabel(u, t, related) {
+    const s = xStatusOf(u);
+    if (!s) return t;
+    const tt = String(t || "").trim();
+    if (tt && !isGenericXLabel(tt) && !isRawXLabel(tt)) return t;
+    return s.handle ? "@" + s.handle + " · " + related : related;
+  }
+  // collapse links that point to the same destination; keep the first slot and prefer an https URL
+  function dedupeLinks(list) {
+    const out = [], at = new Map();
+    for (const l of list || []) {
+      const u = typeof l === "string" ? l : l && l.url;
+      if (!u) continue;
+      const k = canonLink(u);
+      if (!at.has(k)) { at.set(k, out.length); out.push(typeof l === "string" ? l : Object.assign({}, l)); continue; }
+      if (typeof l !== "string") {
+        const cur = out[at.get(k)];
+        if (/^http:\/\//i.test(cur.url) && /^https:\/\//i.test(l.url)) cur.url = l.url;
+      }
+    }
+    return out;
+  }
   // ---------- detail ----------
   function mediaHTML(p) {
     var ms = (p.media || []).filter(function (m) { return m && (m.hf_path || m.x_url); });
@@ -1087,7 +1151,9 @@
     var info = st.tiers[p.id] || { tier: "quiet", rank: 0 };
     var text = (lang === "ko" ? p.said_ko : p.said_en) || p.said_ko || p.said_en || "";
     var xPill = p.url ? '<a class="nw-lk nw-lkx" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(t.xPost) + "</b></a>" : "";
-    var links = xPill + (p.links || []).filter(function (l) { return l && l.url; }).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(l.domain || "") + "</b>" + (function () { var lt = linkTitle(l, lang); return lt ? "<span>" + esc(lt.length > 46 ? lt.slice(0, 45) + "…" : lt) + "</span>" : ""; })() + "</a>"; }).join("");
+    // Round 14: x.com instead of twitter.com, @handle for generic / raw-URL X labels, one pill per destination
+    var relX = lang === "en" ? "Related X post" : "관련 X 글";
+    var links = xPill + dedupeLinks((p.links || []).filter(function (l) { return l && l.url; })).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(chipHost(l)) + "</b>" + (function () { var lt = linkTitle(l, lang); lt = xChipLabel(l.url, lt, relX); return lt ? "<span>" + esc(lt.length > 46 ? lt.slice(0, 45) + "…" : lt) + "</span>" : ""; })() + "</a>"; }).join("");
     var media = mediaHTML(p), ins = insightHTML(p, lang), gist = cf(p, "gist"), why = cf(p, "why");
     return '<div class="nw-scrim" data-nw-close></div>' +
       '<article class="nw-panel t-' + info.tier + (media ? "" : " no-media") + (ins ? " has-ins" : " no-ins") + '" role="document" style="--tacc:' + acc(p) + '">' +

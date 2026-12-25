@@ -739,7 +739,71 @@
     countUp($("#stats"), FEED.id === "news" ? true : countStill);
   }
   const title = (p) => cf(p, "title") || cf(p, "gist");
-  const chipLabel = (l) => { let t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); if (t === "관련 X 글") t = L.relatedX; return t && t !== l.domain ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
+  // Round 14: link chips. Show x.com (never twitter.com), name the author of a related X post when the URL carries a
+  // real handle, and give every link one canonical key so the same destination is listed once.
+  const LINK_TRACKING = /^(utm_[a-z_]*|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref_src|ref_url|si|_hs[a-z]*|yclid)$/i;
+  const isXHost = (h) => /^(www\.|mobile\.)?(x|twitter)\.com$/.test(String(h || "").toLowerCase());
+  function normHost(h) {
+    h = String(h || "").trim().toLowerCase().replace(/^www\./, "");
+    return h === "twitter.com" || h === "mobile.twitter.com" || h === "mobile.x.com" ? "x.com" : h;
+  }
+  function linkHost(u) { try { return normHost(new URL(String(u).trim()).hostname); } catch (e) { return ""; } }
+  // host printed on a chip: the stored domain, read as x.com when it is twitter.com
+  const chipHost = (l) => {
+    const d = normHost(l && l.domain);
+    return d || linkHost(l && l.url);
+  };
+  // shared canonical key: scheme dropped (http == https), host lowercased, www./mobile. stripped, twitter.com -> x.com,
+  // trailing slashes, #hash and tracking parameters removed, remaining parameters sorted
+  function canonLink(u) {
+    try {
+      const x = new URL(String(u).trim());
+      const q = [];
+      x.searchParams.forEach((v, k) => { if (!LINK_TRACKING.test(k)) q.push(k + "=" + v); });
+      q.sort();
+      return normHost(x.hostname) + (x.pathname.replace(/\/+$/, "") || "") + (q.length ? "?" + q.join("&") : "");
+    } catch (e) { return String(u || "").trim().replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase(); }
+  }
+  // { handle } for an X status URL; handle "" when the path has no real author handle
+  // (/i/status, /i/web/status, a numeric segment, or a segment longer than 15 characters)
+  function xStatusOf(u) {
+    try {
+      const x = new URL(String(u).trim());
+      if (!isXHost(x.hostname)) return null;
+      const m = x.pathname.replace(/^\/i\/web\/status\//, "/i/status/").match(/^\/([^/]+)\/status(?:es)?\/(\d+)/);
+      if (!m) return null;
+      const h = m[1];
+      const real = /^[A-Za-z0-9_]{1,15}$/.test(h) && !/^(i|web)$/i.test(h) && !/^\d+$/.test(h);
+      return { handle: real ? h : "" };
+    } catch (e) { return null; }
+  }
+  const isGenericXLabel = (t) => /^(관련 X 글|related x posts?)$/i.test(String(t || "").trim());
+  const isRawXLabel = (t) => /^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com(\/|$)/i.test(String(t || "").trim());
+  // label for a link whose (localized) stored title is t; generic or raw-URL labels on X status links become
+  // "@handle · <related>" (or plain <related> when the URL has no real handle). Other titles are kept.
+  function xChipLabel(u, t, related) {
+    const s = xStatusOf(u);
+    if (!s) return t;
+    const tt = String(t || "").trim();
+    if (tt && !isGenericXLabel(tt) && !isRawXLabel(tt)) return t;
+    return s.handle ? "@" + s.handle + " · " + related : related;
+  }
+  // collapse links that point to the same destination; keep the first slot and prefer an https URL
+  function dedupeLinks(list) {
+    const out = [], at = new Map();
+    for (const l of list || []) {
+      const u = typeof l === "string" ? l : l && l.url;
+      if (!u) continue;
+      const k = canonLink(u);
+      if (!at.has(k)) { at.set(k, out.length); out.push(typeof l === "string" ? l : Object.assign({}, l)); continue; }
+      if (typeof l !== "string") {
+        const cur = out[at.get(k)];
+        if (/^http:\/\//i.test(cur.url) && /^https:\/\//i.test(l.url)) cur.url = l.url;
+      }
+    }
+    return out;
+  }
+  const chipLabel = (l) => { let t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); if (t === "관련 X 글") t = L.relatedX; const x = xChipLabel(l.url, t, L.relatedX); if (x !== t) return x; const h = chipHost(l); return t && t !== l.domain && t !== h && normHost(t) !== h ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
   // when the like/bookmark/repost numbers were counted (metrics_as_of; old name metrics_updated_at)
   const asOfOf = (p) => ms(p.metrics_as_of) || ms(p.metrics_updated_at) || 0;
   const asOfText = (p) => (asOfOf(p) ? L.asOfShort(fmtTs(asOfOf(p))) : "");
@@ -759,9 +823,12 @@
     return out.slice(0, max || 99).join("");
   };
   const topicPills = (p) => topicList(p).map((k) => `<span class="pill tpill" style="--tacc:${TOPIC_ACC[k]}">${esc(L.topics[k])}</span>`).join("");
-  const linkChips = (p, max) => {
-    const ls = (p.links || []).slice(0, max || 99);
-    return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc((l.title === "관련 X 글" ? L.relatedX : l.title) || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
+  // Round 14: one chip per destination, x.com host, @handle labels; skip = destinations already shown above on the Built detail page
+  const linkChips = (p, max, skip) => {
+    let ls = dedupeLinks(p.links || []);
+    if (skip && skip.size) ls = ls.filter((l) => !skip.has(canonLink(l.url)));
+    ls = ls.slice(0, max || 99);
+    return ls.map((l) => { const lab = chipLabel(l); const tip = xChipLabel(l.url, (l.title === "관련 X 글" ? L.relatedX : l.title) || "", L.relatedX) || l.url; return `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(tip)}"><b>${esc(chipHost(l))}</b>${lab ? ` <span>${esc(lab)}</span>` : ""}</a>`; }).join("");
   };
   const isGen = (p) => !!p.generated_media || (p.media || []).some((m) => m.type === "generated");
   function thumbImg(p) {
@@ -1895,9 +1962,18 @@
     const mt = p.metrics || {};
     const v = visual(p);
     setAmbient(v ? (v.kind === "image" ? v.src : v.poster) : "", acc(p));
-    const refsHTML = (p.open_models || []).length || (p.open_source_projects || []).length
-      ? `<section class="mag-sec">${(p.open_models || []).length ? `<h3 class="sec-label">${esc(L.refsModels)}</h3><div class="lchips wrap">${(p.open_models || []).map(modelChip).join("")}</div>` : ""}${(p.open_source_projects || []).length ? `<h3 class="sec-label" ${(p.open_models || []).length ? 'style="margin-top:16px"' : ""}>${esc(L.refsProjects)}</h3><div class="lchips wrap">${(p.open_source_projects || []).map(projectChip).join("")}</div>` : ""}</section>` : "";
-    const linksHTML = (p.links || []).length ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${linkChips(p)}</div></section>` : "";
+    // Round 14: Built detail lists each destination once, in page order: 따라 만들기 links -> 참고한 곳 -> 오픈 모델 /
+    // 오픈소스 프로젝트 -> 관련 링크. Later sections drop anything an earlier section already shows (same canonical key,
+    // so http/https, www., trailing slash, #hash and tracking params do not make a repeat look new).
+    const mkPlan = window.OPMake && window.OPMake.detailLinks ? window.OPMake.detailLinks(p) : null;
+    const seenDetail = new Set(mkPlan ? mkPlan.keys : []);
+    const freshRefs = (list, urlOf) => { const out = []; for (const r of list || []) { const u = r && urlOf(r); if (u) { const k = canonLink(u); if (seenDetail.has(k)) continue; seenDetail.add(k); } out.push(r); } return out; };
+    const dModels = freshRefs(p.open_models, (m) => m.hf_url);
+    const dProjects = freshRefs(p.open_source_projects, (r) => r.repo_url);
+    const refsHTML = dModels.length || dProjects.length
+      ? `<section class="mag-sec">${dModels.length ? `<h3 class="sec-label">${esc(L.refsModels)}</h3><div class="lchips wrap">${dModels.map(modelChip).join("")}</div>` : ""}${dProjects.length ? `<h3 class="sec-label" ${dModels.length ? 'style="margin-top:16px"' : ""}>${esc(L.refsProjects)}</h3><div class="lchips wrap">${dProjects.map(projectChip).join("")}</div>` : ""}</section>` : "";
+    const detailChips = linkChips(p, 99, seenDetail);
+    const linksHTML = detailChips ? `<section class="mag-sec"><h3 class="sec-label">${esc(L.linksLabel)}</h3><div class="lchips wrap">${detailChips}</div></section>` : "";
     $("#view").innerHTML = `<nav class="dnav glass">
         <button class="ghost-btn" data-a="back" aria-label="${esc(L.back)}">${ICON.back}<span>${esc(L.back)}</span></button>
         <span class="pos">${i >= 0 ? `<b>${i + 1}</b> / ${order.length}` : ""}</span>

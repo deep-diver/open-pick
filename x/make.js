@@ -138,7 +138,95 @@
       return host;
     } catch (e) { return u; }
   }
-  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+  // Round 14: link chips. Show x.com (never twitter.com), name the author of a related X post when the URL carries a
+  // real handle, and give every link one canonical key so the same destination is listed once.
+  const LINK_TRACKING = /^(utm_[a-z_]*|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref_src|ref_url|si|_hs[a-z]*|yclid)$/i;
+  const isXHost = (h) => /^(www\.|mobile\.)?(x|twitter)\.com$/.test(String(h || "").toLowerCase());
+  function normHost(h) {
+    h = String(h || "").trim().toLowerCase().replace(/^www\./, "");
+    return h === "twitter.com" || h === "mobile.twitter.com" || h === "mobile.x.com" ? "x.com" : h;
+  }
+  function linkHost(u) { try { return normHost(new URL(String(u).trim()).hostname); } catch (e) { return ""; } }
+  // host printed on a chip: the stored domain, read as x.com when it is twitter.com
+  const chipHost = (l) => {
+    const d = normHost(l && l.domain);
+    return d || linkHost(l && l.url);
+  };
+  // shared canonical key: scheme dropped (http == https), host lowercased, www./mobile. stripped, twitter.com -> x.com,
+  // trailing slashes, #hash and tracking parameters removed, remaining parameters sorted
+  function canonLink(u) {
+    try {
+      const x = new URL(String(u).trim());
+      const q = [];
+      x.searchParams.forEach((v, k) => { if (!LINK_TRACKING.test(k)) q.push(k + "=" + v); });
+      q.sort();
+      return normHost(x.hostname) + (x.pathname.replace(/\/+$/, "") || "") + (q.length ? "?" + q.join("&") : "");
+    } catch (e) { return String(u || "").trim().replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase(); }
+  }
+  // { handle } for an X status URL; handle "" when the path has no real author handle
+  // (/i/status, /i/web/status, a numeric segment, or a segment longer than 15 characters)
+  function xStatusOf(u) {
+    try {
+      const x = new URL(String(u).trim());
+      if (!isXHost(x.hostname)) return null;
+      const m = x.pathname.replace(/^\/i\/web\/status\//, "/i/status/").match(/^\/([^/]+)\/status(?:es)?\/(\d+)/);
+      if (!m) return null;
+      const h = m[1];
+      const real = /^[A-Za-z0-9_]{1,15}$/.test(h) && !/^(i|web)$/i.test(h) && !/^\d+$/.test(h);
+      return { handle: real ? h : "" };
+    } catch (e) { return null; }
+  }
+  const isGenericXLabel = (t) => /^(관련 X 글|related x posts?)$/i.test(String(t || "").trim());
+  const isRawXLabel = (t) => /^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com(\/|$)/i.test(String(t || "").trim());
+  // label for a link whose (localized) stored title is t; generic or raw-URL labels on X status links become
+  // "@handle · <related>" (or plain <related> when the URL has no real handle). Other titles are kept.
+  function xChipLabel(u, t, related) {
+    const s = xStatusOf(u);
+    if (!s) return t;
+    const tt = String(t || "").trim();
+    if (tt && !isGenericXLabel(tt) && !isRawXLabel(tt)) return t;
+    return s.handle ? "@" + s.handle + " · " + related : related;
+  }
+  // collapse links that point to the same destination; keep the first slot and prefer an https URL
+  function dedupeLinks(list) {
+    const out = [], at = new Map();
+    for (const l of list || []) {
+      const u = typeof l === "string" ? l : l && l.url;
+      if (!u) continue;
+      const k = canonLink(u);
+      if (!at.has(k)) { at.set(k, out.length); out.push(typeof l === "string" ? l : Object.assign({}, l)); continue; }
+      if (typeof l !== "string") {
+        const cur = out[at.get(k)];
+        if (/^http:\/\//i.test(cur.url) && /^https:\/\//i.test(l.url)) cur.url = l.url;
+      }
+    }
+    return out;
+  }
+  const hostOf = (u) => linkHost(u); // Round 14: twitter.com reads as x.com
+  // Round 14: which links the 따라 만들기 section shows, after dropping repeats, plus the canonical keys it shows,
+  // so the sections below it (오픈 모델 / 오픈소스 프로젝트, 관련 링크) can skip the same destination.
+  function detailLinks(p) {
+    const m = p && p.make && typeof p.make === "object" ? p.make : null;
+    const ts = toolsOf(p);
+    const L0 = lang();
+    const steps = m ? (L0 === "en" ? m.steps_en : m.steps_ko) || m.steps_ko || [] : [];
+    const pr = p && p.prompt && p.prompt.text ? p.prompt : null;
+    const rawLinks = m && Array.isArray(m.links) ? m.links.filter((l) => l && l.url) : [];
+    const rawSrcs = m && Array.isArray(m.sources) ? m.sources.filter(Boolean) : [];
+    const shown = !!(ts.length || steps.length || pr || rawLinks.length); // same condition detailHTML uses to render
+    const links = dedupeLinks(rawLinks);
+    const keys = new Set();
+    if (shown) {
+      for (const l of links) keys.add(canonLink(l.url));
+      if (pr && pr.source_url) keys.add(canonLink(pr.source_url));
+    }
+    const linkKeys = new Set(links.map((l) => canonLink(l.url)));
+    const srcSeen = new Set();
+    const prKey = pr && pr.source_url ? canonLink(pr.source_url) : "";
+    const sources = rawSrcs.filter((u) => { const k = canonLink(u); if (linkKeys.has(k) || srcSeen.has(k) || (prKey && k === prKey)) return false; srcSeen.add(k); return true; });
+    if (shown) for (const k of srcSeen) keys.add(k);
+    return { shown, links, sources, keys };
+  }
   function diffHTML(d) {
     if (!d || !I.ko.diff[d]) return "";
     const lv = { easy: 1, medium: 2, hard: 3 }[d];
@@ -151,8 +239,9 @@
     const steps = m ? (L === "en" ? m.steps_en : m.steps_ko) || m.steps_ko || [] : [];
     const unknown = m ? (L === "en" ? m.unknown_en : m.unknown_ko) || "" : "";
     const pr = p.prompt && p.prompt.text ? p.prompt : null;
-    const links = m && Array.isArray(m.links) ? m.links.filter((l) => l && l.url) : [];
-    const srcs = m && Array.isArray(m.sources) ? m.sources.filter(Boolean) : [];
+    const plan = detailLinks(p);
+    const links = plan.links;
+    const srcs = plan.sources;
     if (!ts.length && !steps.length && !pr && !links.length) return "";
     const toolsH = ts.length ? `<div class="mk-block"><h4 class="mk-h">${esc(t.tools)}</h4><div class="mk-tools">${ts.map((x) => chip(x)).join("")}</div></div>` : "";
     const stepsH = steps.length ? `<div class="mk-block"><h4 class="mk-h">${esc(t.steps)}</h4><ol class="mk-steps">${steps.map((s, i) => `<li><span class="mk-n" aria-hidden="true">${i + 1}</span><p>${codeify(s)}</p></li>`).join("")}</ol>${unknown ? `<p class="mk-unknown">${IC.info}<span><b>${esc(t.unknownLead)}</b> ${esc(unknown)}</span></p>` : ""}</div>` : "";
@@ -161,11 +250,11 @@
         <div class="mk-ph"><span class="mk-pl">${IC.kinds.writeup}${esc(pr.kind === "example" ? t.promptEx : t.prompt)}</span>
           <button type="button" class="mk-copy" data-mk-copy="${esc(p.id)}" aria-live="polite">${IC.copy}<span>${esc(t.copy)}</span></button></div>
         <pre class="mk-pre" lang="${esc(pr.lang || "en")}">${esc(pr.text)}</pre>
-        <div class="mk-pf">${long ? `<button type="button" class="mk-more" data-mk-expand>${esc(t.more)}</button>` : "<span></span>"}${pr.source_url ? `<a class="mk-psrc" href="${esc(pr.source_url)}" target="_blank" rel="noopener">${esc(t.promptSrc)} · ${esc(srcLabel(pr.source_url, p))}${IC.ext}</a>` : ""}</div>
+        <div class="mk-pf">${long ? `<button type="button" class="mk-more" data-mk-expand>${esc(t.more)}</button>` : "<span></span>"}${pr.source_url && !plan.links.some((l) => canonLink(l.url) === canonLink(pr.source_url)) ? `<a class="mk-psrc" href="${esc(pr.source_url)}" target="_blank" rel="noopener">${esc(t.promptSrc)} · ${esc(srcLabel(pr.source_url, p))}${IC.ext}</a>` : ""}</div>
       </div>` : "";
     const linksH = links.length ? `<div class="mk-block"><h4 class="mk-h">${esc(t.links)}</h4><div class="mk-links">${links.map((l) => {
       const k = IC.kinds[l.kind] ? l.kind : "other";
-      return `<a class="mk-link k-${k}" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="mk-li">${IC.kinds[k]}</span><span class="mk-lt"><b>${esc((L === "en" ? l.label_en : l.label_ko) || l.label_en || hostOf(l.url))}</b><span>${esc(t.kinds[k])} · ${esc(hostOf(l.url))}</span></span>${IC.ext}</a>`;
+      return `<a class="mk-link k-${k}" href="${esc(l.url)}" target="_blank" rel="noopener"><span class="mk-li">${IC.kinds[k]}</span><span class="mk-lt"><b>${esc(xChipLabel(l.url, (L === "en" ? l.label_en : l.label_ko) || l.label_en || "", L === "en" ? "Related X post" : "관련 X 글") || hostOf(l.url))}</b><span>${esc(t.kinds[k])} · ${esc(hostOf(l.url))}</span></span>${IC.ext}</a>`;
     }).join("")}</div></div>` : "";
     const srcH = srcs.length ? `<p class="mk-src"><span>${esc(t.sources)}</span>${srcs.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(srcLabel(u, p))}</a>`).join("")}</p>` : "";
     return `<section class="mag-sec mk-make" aria-labelledby="mkH-${esc(p.id)}">
@@ -464,5 +553,5 @@
   }
   function onRender() { entries(); if (st.open) render(); }
 
-  window.OPMake = { init, onRender, cardTools, sideTools, detailHTML, isOpen: () => st.open, toolIndex };
+  window.OPMake = { init, onRender, cardTools, sideTools, detailHTML, isOpen: () => st.open, toolIndex, detailLinks, canonLink };
 })();
