@@ -994,7 +994,9 @@
     const t = T(), rows = st.rows || [], f = st.flt, c = fCounts(rows.filter((r) => matchGroup(r, st.grp)), mk);
     // the default view hid everything the user dismissed: offer that bucket next to the reset
     const allHidden = !f.length && !st.list && c.hidden;
-    const extra = allHidden ? '<button type="button" class="ghost-btn" data-pp="flt" data-v="hidden">' + esc(t.viewHidden(c.hidden)) + '</button>' : "";
+    // Round 12: the Unseen filter alone ran out while hidden papers exist: same one-tap jump to Hidden as the default view
+    const unseenEmpty = f.length === 1 && f[0] === "unseen" && !st.list && c.hidden;
+    const extra = allHidden || unseenEmpty ? '<button type="button" class="fe-go" data-pp="flt" data-v="hidden">' + esc(t.viewHidden(c.hidden)) + '</button>' : "";
     const reset = st.list ? "" : '<button type="button" class="ghost-btn' + (extra ? " fe-alt" : "") + '" data-pp="default">' + esc(t.feBtn) + '</button>';
     // an axis (or a status filter) narrowed the list to nothing: name that filter, so the card never reads as "the site has no papers"
     const g = st.grp && !st.list ? GROUPS.find((x) => x.k === st.grp && x.k !== "all") : null;
@@ -2377,6 +2379,7 @@
   }
   function showDockTip(btn) {
     const text = btn && btn.getAttribute("data-tip"); if (!text) return;
+    if (btn.classList.contains("hu-none")) return; // Round 12: "Hide all unseen (0)" never floats over the empty card
     const el = tipEl();
     clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer);
     el.textContent = text; el.hidden = false; el.classList.remove("on");
@@ -2527,7 +2530,9 @@
     const x = sdEl.querySelector(".dk-reset"); if (x) { x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset; x.setAttribute("data-tip", t.fltReset); }
     // Round 9: "Hide all unseen" tooltip / aria-label carry the live unseen count, refreshed on every dock paint (marks, reactions, language)
     const hub = sdEl.querySelector(".hu-btn");
-    if (hub) { const hn = (st.rows || []).filter((r) => !mk.hidden[r.id] && !mk.liked[r.id] && !mk.saved[r.id]).length, htip = t.huBtn + " (" + hn + ")"; hub.setAttribute("aria-label", htip); hub.setAttribute("data-tip", htip); hub.title = htip; hub.classList.toggle("hu-none", !hn); }
+    if (hub) { const hn = (st.rows || []).filter((r) => !mk.hidden[r.id] && !mk.liked[r.id] && !mk.saved[r.id]).length, htip = t.huBtn + " (" + hn + ")"; hub.setAttribute("aria-label", htip); hub.setAttribute("data-tip", htip); if (hn) hub.title = htip; else hub.removeAttribute("title"); hub.classList.toggle("hu-none", !hn);
+    // Round 12: once nothing unseen is left, drop focus from the button and take down any "(0)" tooltip it left over the empty card
+    if (!hn) { if (document.activeElement === hub) hub.blur(); if (dockTip.el && !dockTip.el.hidden && dockTip.el.textContent === htip) hideDockTip(true); } }
     fdEntries(); dockLayout(); tabInd();
   }
   // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing

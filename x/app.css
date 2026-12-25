@@ -1498,3 +1498,12 @@ body.mode-carousel .hid-note { margin-bottom: 8px; }
   .dock .hu-btn:hover, .dock .hu-btn:focus-visible { color: #ffd9d2; background: rgba(236, 112, 104, .16); }
   body.mode-community .dock .hu-btn { margin-top: 0; }
 }
+
+/* Round 12: empty Unseen view -> one-tap jump to the Hidden filter (primary, filled), shared by Built / News / Papers / All */
+.fe-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; border-radius: 999px; border: 1px solid #fff; background: #fff; color: #0b0b12; font: inherit; font-size: 16.5px; font-weight: 800; line-height: 1.3; cursor: pointer; box-shadow: 0 14px 36px -16px rgba(255, 255, 255, .55); transition: transform .25s var(--spring), box-shadow .2s; }
+.fe-go:hover { transform: translateY(-1px); box-shadow: 0 16px 40px -14px rgba(255, 255, 255, .7); }
+.fe-go:focus-visible { outline: 3px solid rgba(255, 255, 255, .55); outline-offset: 3px; }
+.empty-state .fe-go { margin-top: 22px; }
+.flt-empty .fe-go { font-size: 16.5px; }
+.flt-empty .fe-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.flt-empty .ghost-btn.fe-alt { background: transparent; }

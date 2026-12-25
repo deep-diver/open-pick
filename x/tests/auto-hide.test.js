@@ -124,9 +124,9 @@ t("existing hide-all-unseen sweep untouched", () => {
 });
 
 t("assets bumped", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=82") && rd(f).includes("sync-core.js?v=25"), f);
-  assert.ok(rd("papers/index.html").includes("papers.js?v=57") && rd("papers/index.html").includes("sync-core.js?v=25"));
-  assert.ok(rd("all/index.html").includes("/all.js?v=21") && rd("all/index.html").includes("sync-core.js?v=25"));
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=83") && rd(f).includes("sync-core.js?v=25"), f);
+  assert.ok(rd("papers/index.html").includes("papers.js?v=58") && rd("papers/index.html").includes("sync-core.js?v=25"));
+  assert.ok(rd("all/index.html").includes("/all.js?v=22") && rd("all/index.html").includes("sync-core.js?v=25"));
 });
 
 console.log("auto-hide: " + n + " tests passed");

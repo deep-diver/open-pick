@@ -301,7 +301,7 @@
       slides: "슬라이드 이동", prevSlide: "이전 슬라이드", nextSlide: "다음 슬라이드",
       tLike: "관심", tSave: "북마크", tHide: "숨김", triage: "바로 분류", hideToast: "숨겼어", undoT: "되돌리기", huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 소식이 없어", huDone: function (n) { return "안 본 소식 " + n + "개를 숨겼어"; },
       secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
-      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로", huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 소식이 오면 여기 뜰 거야. 숨긴 소식은 숨김 필터에서 다시 볼 수 있어.",
+      emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로", huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 소식이 오면 여기 뜰 거야. 숨긴 소식은 숨김 필터에서 다시 볼 수 있어.", viewHidden: function (n) { return "숨긴 소식 보기 (" + n + ")"; },
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       relatedX: "관련 X 글", why: "왜 중요해", orig: "원문 각색", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 각색", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
@@ -332,7 +332,7 @@
       slides: "Jump to a slide", prevSlide: "Previous slide", nextSlide: "Next slide",
       tLike: "Like", tSave: "Save", tHide: "Hide", triage: "Quick actions", hideToast: "Hidden", undoT: "Undo", huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: function (n) { return "Hid " + n + " unseen " + (n === 1 ? "story" : "stories"); },
       secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
-      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default", huEmptyH: "Nothing to see right now", huEmptyP: "New stories will show up here. Hidden ones stay under the Hidden filter.",
+      emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default", huEmptyH: "Nothing to see right now", huEmptyP: "New stories will show up here. Hidden ones stay under the Hidden filter.", viewHidden: function (n) { return "View hidden (" + n + ")"; },
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       relatedX: "Related X posts", why: "Why it matters", orig: "Adapted from the original post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Adapted from the original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
@@ -437,6 +437,7 @@
   }
   function showDockTip(btn) {
     const text = btn && btn.getAttribute("data-tip"); if (!text) return;
+    if (btn.classList.contains("hu-none")) return; // Round 12: "Hide all unseen (0)" never floats over the empty card
     const el = tipEl();
     clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer);
     el.textContent = text; el.hidden = false; el.classList.remove("on");
@@ -546,7 +547,9 @@
     var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.marks.length;
     // Round 9: "Hide all unseen" tooltip / aria-label carry the live unseen count, refreshed on every dock paint (marks, reactions, language)
     var hu = dk.el.querySelector("[data-nw-hu]");
-    if (hu) { var hn = posts().filter(huUnseen).length, htip = t.huBtn + " (" + hn + ")"; hu.setAttribute("aria-label", htip); hu.setAttribute("data-tip", htip); hu.title = htip; hu.classList.toggle("hu-none", !hn); }
+    if (hu) { var hn = posts().filter(huUnseen).length, htip = t.huBtn + " (" + hn + ")"; hu.setAttribute("aria-label", htip); hu.setAttribute("data-tip", htip); if (hn) hu.title = htip; else hu.removeAttribute("title"); hu.classList.toggle("hu-none", !hn);
+      // Round 12: once nothing unseen is left, drop focus from the button and take down any "(0)" tooltip it left over the empty card
+      if (!hn) { if (document.activeElement === hu) hu.blur(); if (dockTip.el && !dockTip.el.hidden && dockTip.el.textContent === htip) hideDockTip(true); } }
     var fb = $("#nwDockFlt");
     if (fb) {
       var act = !!st.theme || st.sort !== "new";
@@ -881,8 +884,12 @@
   function emptyHTML() {
     var t = T();
     var all = posts(), cleared = !st.marks.length && all.length > 0 && all.every(function (p) { return !!(S().hidden || {})[p.id]; });
-    if (cleared) return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p></div>';
-    return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(railOn() ? t.emptyPRail : t.emptyP) + '</p><button type="button" class="ghost-btn" data-nw-reset>' + esc(t.emptyReset) + "</button></div>";
+    // Round 12: the Unseen view (default, or the Unseen filter alone) ran out while hidden stories exist: offer a one-tap jump to Hidden
+    var unseenView = !st.marks.length || (st.marks.length === 1 && st.marks[0] === "unseen");
+    var hid = unseenView ? all.filter(function (p) { return !!(S().hidden || {})[p.id] && (!st.theme || p.theme === st.theme); }).length : 0;
+    var jump = hid ? '<button type="button" class="fe-go" data-nw-hidden>' + esc(t.viewHidden(hid)) + "</button>" : "";
+    if (cleared) return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p>' + jump + "</div>";
+    return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(railOn() ? t.emptyPRail : t.emptyP) + '</p><div class="fe-btns">' + jump + '<button type="button" class="ghost-btn' + (jump ? " fe-alt" : "") + '" data-nw-reset>' + esc(t.emptyReset) + "</button></div></div>";
   }
   // Round 7: while the Hidden filter is on, a compact note above the wall explains the 24h auto-hide of unseen stories
   function syncHidNote(view) {
@@ -1326,6 +1333,8 @@
     if (tile) return openDetail(tile.getAttribute("data-nw-id"));
     var go = e.target.closest("[data-nw-go],[data-nw-arrow]");
     if (go) { if (go.hasAttribute("data-nw-go")) setSlide(+go.getAttribute("data-nw-go")); else setSlide(st.slide + +go.getAttribute("data-nw-arrow")); return; }
+    var hb = e.target.closest("[data-nw-hidden]");
+    if (hb) { st.marks = ["hidden"]; saveUi(); st.slide = 0; au.elapsed = 0; render(); return; } // Round 12: jump straight to the Hidden filter
     var b = e.target.closest("[data-nw-reset]");
     if (!b) return;
     st.theme = ""; st.marks = [];

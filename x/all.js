@@ -345,7 +345,7 @@
       find: "검색", findPh: "제목·요약·작성자·태그·모델·인사이트 검색", findN: function (n) { return n + "개 찾음"; }, findClear: "검색 지우기", close: "닫기",
       like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 해제", share: "공유", actsL: "표시",
       why: "왜 중요해", take: "한 줄 요약", undo: "되돌리기", huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 글이 없어", huDone: function (n) { return "안 본 글 " + n + "개를 숨겼어"; }, toastLiked: "관심 표시했어", toastUnliked: "관심을 풀었어", toastSaved: "북마크했어", toastUnsaved: "북마크를 풀었어", toastHidden: "숨겼어", toastRestored: "숨김을 풀었어",
-      huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.", fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
+      huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.", viewHidden: function (n) { return "숨긴 글 보기 (" + n + ")"; }, fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       loading: "세 섹션을 불러오는 중…", loadFail: "불러오지 못한 소스가 있어: ", dataNote: function (n) { return n + "개 모음"; },
       openX: "X에서 원문 보기", orig: "원문 각색", srcLinks: "출처 링크", made: "어떻게 만들었나", stack: "쓴 도구·모델", eng: "반응",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", repliesN: "댓글", upvotes: "HF 추천", xlikes: "X 좋아요", stars: "GitHub 스타",
@@ -370,7 +370,7 @@
       find: "Search", findPh: "Search titles, summaries, authors, tags, models, insights", findN: function (n) { return n + (n === 1 ? " match" : " matches"); }, findClear: "Clear search", close: "Close",
       like: "Like", save: "Save", saveOn: "Saved", hide: "Hide", hideOn: "Unhide", share: "Share", actsL: "Marks",
       why: "Why it matters", take: "In one line", undo: "Undo", huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: function (n) { return "Hid " + n + " unseen " + (n === 1 ? "item" : "items"); }, toastLiked: "Liked", toastUnliked: "Like removed", toastSaved: "Saved", toastUnsaved: "Removed from Saved", toastHidden: "Hidden", toastRestored: "Back in view",
-      huEmptyH: "Nothing to see right now", huEmptyP: "New posts will show up here. Hidden ones stay under the Hidden filter.", fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
+      huEmptyH: "Nothing to see right now", huEmptyP: "New posts will show up here. Hidden ones stay under the Hidden filter.", viewHidden: function (n) { return "View hidden (" + n + ")"; }, fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
       loading: "Loading all three sections…", loadFail: "Couldn't load: ", dataNote: function (n) { return n + " items"; },
       openX: "Open on X", orig: "Adapted from the original post", srcLinks: "Sources", made: "How it was made", stack: "Tools & models", eng: "Traction",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", repliesN: "Replies", upvotes: "HF upvotes", xlikes: "X likes", stars: "GitHub stars",
@@ -642,8 +642,12 @@
   function emptyHTML() {
     var t = T();
     var cleared = !ui.marks.length && !st.q && st.items.length > 0 && st.items.every(function (it) { return markOf(st.M, it).hidden; });
-    if (cleared) return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p></div>';
-    return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + "</div><h3>" + esc(t.fltEmptyH) + "</h3><p>" + esc(railOn() ? t.fltEmptyPRail : t.fltEmptyP) + '</p><button type="button" class="ghost-btn" data-al="reset">' + esc(t.reset) + "</button></div>";
+    // Round 12: the Unseen view (default, or the Unseen filter alone) ran out while hidden items exist: offer a one-tap jump to Hidden
+    var unseenView = !ui.marks.length || (ui.marks.length === 1 && ui.marks[0] === "unseen");
+    var hid = unseenView ? baseFilter(curItems(), { q: st.q, marks: ["hidden"] }, st.M).filter(function (it) { return ui.src === "all" || it.src === ui.src; }).length : 0;
+    var jump = hid ? '<button type="button" class="fe-go" data-al="hidden">' + esc(t.viewHidden(hid)) + "</button>" : "";
+    if (cleared) return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p>' + jump + "</div>";
+    return '<div class="flt-empty glass al-empty"><div class="es-ico">' + IC.check + "</div><h3>" + esc(t.fltEmptyH) + "</h3><p>" + esc(railOn() ? t.fltEmptyPRail : t.fltEmptyP) + '</p><div class="fe-btns">' + jump + '<button type="button" class="ghost-btn' + (jump ? " fe-alt" : "") + '" data-al="reset">' + esc(t.reset) + "</button></div></div>";
   }
   function srcBarHTML() {
     var t = T();
@@ -974,7 +978,9 @@
     var rs = $("[data-al=reset]", dk.el); if (rs) rs.hidden = !ui.marks.length;
     // Round 9: "Hide all unseen" tooltip / aria-label carry the live unseen count (same set hideAllUnseen sweeps), refreshed on every dock paint
     var hub = $("[data-al=hu]", dk.el);
-    if (hub) { var hn = st.items.filter(function (it) { var m = markOf(st.M, it); return !m.hidden && !m.liked && !m.saved; }).length, htip = t.huBtn + " (" + hn + ")"; hub.setAttribute("aria-label", htip); hub.setAttribute("data-tip", htip); hub.title = htip; hub.classList.toggle("hu-none", !hn); }
+    if (hub) { var hn = st.items.filter(function (it) { var m = markOf(st.M, it); return !m.hidden && !m.liked && !m.saved; }).length, htip = t.huBtn + " (" + hn + ")"; hub.setAttribute("aria-label", htip); hub.setAttribute("data-tip", htip); if (hn) hub.title = htip; else hub.removeAttribute("title"); hub.classList.toggle("hu-none", !hn);
+    // Round 12: once nothing unseen is left, drop focus from the button and take down any "(0)" tooltip it left over the empty card
+    if (!hn) { if (doc.activeElement === hub) hub.blur(); if (tip.el && !tip.el.hidden && tip.el.textContent === htip) hideTip(true); } }
     var sb = $("#allSort");
     if (sb) {
       var nw = ui.sort === "new", lab = nw ? t.sortNew : t.sortTrend;
@@ -1007,6 +1013,7 @@
   function tipEl() { if (!tip.el) { var el = doc.createElement("div"); el.className = "dock-tip al-dock-tip"; el.id = "allDockTip"; el.setAttribute("role", "tooltip"); el.hidden = true; body.appendChild(el); tip.el = el; } return tip.el; }
   function showTip(btn) {
     var text = btn && btn.getAttribute("data-tip"); if (!text) return;
+    if (btn.classList.contains("hu-none")) return; // Round 12: "Hide all unseen (0)" never floats over the empty card
     if (tip.quiet && tip.quiet === btn) return; // just clicked: stay hidden until the pointer / focus leaves this button
     var el = tipEl(); clearTimeout(tip.hideT); clearTimeout(tip.showT);
     el.textContent = text; el.hidden = false; el.classList.remove("on");
@@ -1292,6 +1299,7 @@
     else if (k === "src") setSrc(b.dataset.src);
     else if (k === "dmark") setMarks(toggleFlt(ui.marks, b.dataset.k));
     else if (k === "reset") setMarks([]);
+    else if (k === "hidden") setMarks(["hidden"]); // Round 12: empty-state jump straight to the Hidden filter
     else if (k === "hu") hideAllUnseen();
     else if (k === "sort") setSort(ui.sort === "new" ? "trend" : "new");
     else if (k === "find") { if (fd.open) closeFind(true); else openFind(); }

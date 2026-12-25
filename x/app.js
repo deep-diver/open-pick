@@ -64,7 +64,7 @@
       fltGroup: "상태로 골라 보기 (여러 개 가능)", fltReset: "기본 보기로",
       fltEmptyH: "고른 조건에 맞는 글이 없어", fltEmptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", fltEmptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.",
       dgFiltered: (n) => `고른 조건에 맞는 글 <em>${n}건</em>`, dgFilteredSub: "아래 상태 필터가 켜져 있어서, 새 글 말고 모든 기간의 글에서 골랐어.",
-      doneH: "지금은 볼 게 없어", doneP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.",
+      doneH: "지금은 볼 게 없어", doneP: "새 글이 오면 여기 뜰 거야. 숨긴 글은 숨김 필터에서 다시 볼 수 있어.", viewHidden: (n) => "숨긴 글 보기 (" + n + ")",
       undo: "되돌리기",
       huBtn: "안 본 것 모두 숨김", huNone: "숨길 안 본 글이 없어", huDone: (n) => "안 본 글 " + n + "개를 숨겼어",
       toastSaved: "북마크했어", toastHidden: "숨겼어", unmarked: "표시를 풀었어",
@@ -171,7 +171,7 @@
       fltGroup: "Filter by status (pick several)", fltReset: "Back to default",
       fltEmptyH: "No posts match this filter", fltEmptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", fltEmptyPRail: "Toggle another status in the left filter, or jump back to the default view.",
       dgFiltered: (n) => `<em>${n} posts</em> match your filter`, dgFilteredSub: "A status filter is on, so this picks from all time, not just what is new.",
-      doneH: "Nothing to see right now", doneP: "New posts will show up here. Hidden ones stay under the Hidden filter.",
+      doneH: "Nothing to see right now", doneP: "New posts will show up here. Hidden ones stay under the Hidden filter.", viewHidden: (n) => "View hidden (" + n + ")",
       undo: "Undo",
       huBtn: "Hide all unseen", huNone: "Nothing unseen to hide", huDone: (n) => "Hid " + n + " unseen " + (n === 1 ? "post" : "posts"),
       toastSaved: "Saved", toastHidden: "Hidden", unmarked: "Mark removed",
@@ -1041,8 +1041,18 @@
   function toggleFilter(k) {
     setFilter(S.flt.includes(k) ? S.flt.filter((x) => x !== k) : [...S.flt, k]);
   }
+  // Round 12: the Unseen view (default, or the Unseen filter alone) ran out while hidden posts exist: offer a one-tap jump to Hidden
+  function hiddenJumpHTML() {
+    const unseenView = !fActive() || (S.flt.length === 1 && S.flt[0] === "unseen");
+    const n = unseenView ? fCounts().hidden : 0;
+    return n ? `<button type="button" class="fe-go" data-a="flt-hidden">${esc(L.viewHidden(n))}</button>` : "";
+  }
   function filterEmptyHTML() {
-    return `<div class="flt-empty glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.fltEmptyH)}</h3><p>${esc(railOn() ? L.fltEmptyPRail : L.fltEmptyP)}</p><button class="ghost-btn" data-a="flt-reset">${esc(L.fltReset)}</button></div>`;
+    const jump = hiddenJumpHTML();
+    return `<div class="flt-empty glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.fltEmptyH)}</h3><p>${esc(railOn() ? L.fltEmptyPRail : L.fltEmptyP)}</p><div class="fe-btns">${jump}<button class="ghost-btn${jump ? " fe-alt" : ""}" data-a="flt-reset">${esc(L.fltReset)}</button></div></div>`;
+  }
+  function doneEmptyHTML() {
+    return `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p>${hiddenJumpHTML()}</div>`;
   }
   const curPost = () => {
     const p = car.curId ? BY[car.curId] : null;
@@ -1099,7 +1109,7 @@
   const huUnseen = (p) => !S.hidden[p.id] && !S.liked[p.id] && !S.saved[p.id];
   function huBtnHTML() {
     const n = POSTS.filter(huUnseen).length, tip = L.huBtn + ' (' + n + ')'; // Round 9: the tooltip shows how many unseen posts the sweep would hide
-    return '<button type="button" class="dk hu-btn ' + (n ? '' : 'hu-none') + '" data-a="hu" aria-label="' + esc(tip) + '" data-tip="' + esc(tip) + '" title="' + esc(tip) + '">' + HU_IC + '</button>';
+    return '<button type="button" class="dk hu-btn ' + (n ? '' : 'hu-none') + '" data-a="hu" aria-label="' + esc(tip) + '" data-tip="' + esc(tip) + '"' + (n ? ' title="' + esc(tip) + '"' : '') + '>' + HU_IC + '</button>'; // Round 12: no native title at 0, so no stray "(0)" browser tooltip
   }
   let huUndo = null; // ids hidden by the last sweep, so Undo only brings those back
   function hideAllUnseen() {
@@ -1187,6 +1197,7 @@
   function showDockTip(btn) {
     const el = $("#dockTip"), text = btn && btn.getAttribute("data-tip");
     if (!el || !text) return;
+    if (btn.classList.contains("hu-none")) return; // Round 12: "Hide all unseen (0)" never floats over the empty card
     clearTimeout(dockTip.hideTimer); clearTimeout(dockTip.showTimer);
     el.textContent = text; el.hidden = false; el.classList.remove("on");
     const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
@@ -1291,6 +1302,9 @@
     const c = $("#chips");
     if (!c) return;
     c.innerHTML = chipsHTML();
+    // Round 12: the chips re-render replaces the clicked "Hide all unseen" button; drop focus and any tooltip it left behind once it is hu-none
+    const hu0 = c.querySelector(".hu-btn.hu-none");
+    if (hu0) { if (document.activeElement === hu0) hu0.blur(); const tip = $("#dockTip"); if (tip && !tip.hidden && tip.textContent === hu0.getAttribute("data-tip")) hideDockTip(true); }
     if (bump && motionOK()) { const b = $("#" + bump); if (b) b.classList.add("car-bump"); }
   }
   function mediaHTML(p) {
@@ -1362,7 +1376,7 @@
       updateChips();
       return;
     }
-    if (!p) { setAmbient(""); st.innerHTML = `<div class="empty-state glass"><div class="es-ico">${ICON.check}</div><h3>${esc(L.doneH)}</h3><p>${esc(L.doneP)}</p></div>`; return; }
+    if (!p) { setAmbient(""); st.innerHTML = doneEmptyHTML(); return; }
     recoShown(p);
     // next / prev: the old card stays on the stage and slides out while the new one slides in beside it (transform only),
     // so the stage is never empty between two cards. Anything else replaces the card in place.
@@ -1842,7 +1856,7 @@
         ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)], ...(recoOn() ? [["foryou", `${SPARK}${esc(L.reco.sortForYou)}`]] : [])], b.sort === "foryou" && !recoOn() ? "bookmarks" : b.sort)}
         <button class="ghost-btn" data-a="board-reset">${esc(L.reset)}</button></div>
       <p class="muted board-note">${esc(L.boardNote(shown.length, POSTS.filter((p) => S.saved[p.id]).length, POSTS.filter((p) => S.hidden[p.id]).length))}</p>
-      <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || (fActive() ? filterEmptyHTML() : `<p class="empty">${esc(L.boardEmpty)}</p>`)}</div>`;
+      <div class="masonry">${shown.map((p) => cardSmall(p)).join("") || (fActive() ? filterEmptyHTML() : (() => { const jump = hiddenJumpHTML(); return jump ? `<div class="flt-empty glass"><p class="empty">${esc(L.boardEmpty)}</p>${jump}</div>` : `<p class="empty">${esc(L.boardEmpty)}</p>`; })())}</div>`;
   }
 
   // ===== detail =====
@@ -1961,6 +1975,7 @@
       case "flt": toggleFilter(el.dataset.k); break;
       case "hu": hideAllUnseen(); break;
       case "flt-reset": setFilter([]); break;
+      case "flt-hidden": setFilter(["hidden"]); break;
       case "open-id": if (!e.target.closest(".tri, a")) openDetail(id); break;
       case "tri-save": e.stopPropagation(); S.saved[id] ? delete S.saved[id] : (S.saved[id] = true, delete S.hidden[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
       case "tri-skip": e.stopPropagation(); S.hidden[id] ? delete S.hidden[id] : (S.hidden[id] = true, delete S.saved[id]); persist(); if (BY[id] && (fActive() ? !fMatch(BY[id]) : listHidesByDefault() && !!S.hidden[id]) && motionOK()) { fadingOut.add(id); render(); setTimeout(dropFaded, 340); } else render(); break;
