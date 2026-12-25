@@ -734,7 +734,9 @@
       : (p.stack || []).map((x) => "s:" + x)))).size;
     $("#stats").innerHTML = L.stats.map((l, i) => [l, [POSTS.length, likes, bms, tools][i]])
       .map(([l, v]) => `<div class="hstat"><b data-count="${v}"${exactTitle(v)}>${num(v)}</b><span>${l}</span></div>`).join("");
-    countUp($("#stats"));
+    // Round 11: News header totals are read as facts; draw the loaded numbers at once instead of a 0 -> N count-up
+    // whose ease-out lingers on readable partial totals (242 / 1.8M / 577.4K) before the real 243 / 1.9M / 588.4K.
+    countUp($("#stats"), FEED.id === "news" ? true : countStill);
   }
   const title = (p) => cf(p, "title") || cf(p, "gist");
   const chipLabel = (l) => { let t = (l.title || "").replace(/^GitHub - /, "").split(":")[0].trim(); if (t === "관련 X 글") t = L.relatedX; return t && t !== l.domain ? (t.length > 28 ? t.slice(0, 27) + "…" : t) : ""; };
@@ -1929,7 +1931,9 @@
           </aside>
         </div>
       </article>`;
-    countUp($("#view"));
+    // Round 11: the detail's reaction numbers must match the carousel / board / All card the reader just saw,
+    // so draw them final at once (a count-up from 0 showed e.g. 13 / 34 while the card said 18 / 47).
+    countUp($("#view"), true);
     fitSticky();
     window.scrollTo(0, 0);
   }
