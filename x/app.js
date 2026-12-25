@@ -935,13 +935,6 @@
   async function boot() {
     dropHashOnReload(WALL ? /^#[np]=\d+/ : /^#p=\d+/);
     bindStatic();
-    // Controls Round 6: one-hand outer left/right edge tap on the Built carousel stage
-    if (!WALL && window.OPSwipe && window.OPSwipe.bindEdgeTap) window.OPSwipe.bindEdgeTap($("#view"), {
-      stage: () => $("#stage"),
-      blocked: () => gated || ui.mode !== "carousel" || !!ui.openId || guide.open || lb.open || shareUI.open || syncUI.open || ui.settingsOpen || !!(window.OPMake && window.OPMake.isOpen()) || !!document.querySelector("#brandSwMenu:not([hidden])") || pool().length < 2,
-      swiped: () => !!(tsw.swiped || car.hush),
-      step: (d) => { if (d > 0) goNext(); else goPrev(); }
-    });
     // Controls Round 2: horizontal two-finger trackpad swipe flips exactly one carousel card (shared swipe.js)
     if (!WALL && window.OPSwipe && window.OPSwipe.bindWheel) window.OPSwipe.bindWheel({
       blocked: () => ui.mode !== "carousel" || !!ui.openId || guide.open || lb.open || shareUI.open || syncUI.open || ui.settingsOpen || !!(window.OPMake && window.OPMake.isOpen()) || !!document.querySelector("#brandSwMenu:not([hidden])"),

@@ -13,9 +13,6 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var LOCK = 11, DIST = 48, FLICK = 32, DIAG = 26, RATIO = 1.25, FLICK_MS = 280, FLICK_V = 0.3, FOLLOW = 0.32, FOLLOW_MAX = 64;
-  var EDGE_PCT = 0.12, EDGE_MAX = 56;
-  var EDGE_SEL = "a, button, input, textarea, select, label, summary, video, audio, [role=button], [role=link], [role=tab], [role=menuitem], [contenteditable], .nw-acts, .nw-acts3, [data-nw-act], .dock, #dock, .chips, #chips, .car-tap, .car-hud, .car-actions, .al-nav, .ps-nav, .pp-act, [data-mk-tool], [data-mk-detail], .adv-pop";
-  var lastSwipeAt = 0;
 
   // Direction lock after the finger moved. Returns "" (undecided), "v" (vertical / diagonal: page keeps it),
   // "inner" (an inner sideways scroller keeps it) or "h" (the carousel takes it).
@@ -115,7 +112,7 @@
       var r = decide({ lock: g.lock, dx: dx, dy: dy, dt: dt, inner: innerScrolls(g.target, g.card, dx), blocked: opts.blocked() });
       if (r.go) {
         clear(g.card, false);
-        swipedAt = Date.now(); lastSwipeAt = performance.now();
+        swipedAt = Date.now();
         opts.step(r.dir);
         return;
       }
@@ -222,44 +219,5 @@
       opts.run(a);
     });
   }
-  // ---------- Controls Round 6: one-hand left/right edge-tap navigation ----------
-  // edgeZone(x, left, width) -> -1 (left strip) | 0 (center / outside) | 1 (right strip).
-  // Strip is ~12% of stage width, capped at 56px so wide screens stay unobtrusive.
-  function edgeZone(x, left, width) {
-    if (!(width > 0)) return 0;
-    var rx = x - left;
-    if (rx < 0 || rx > width) return 0;
-    var strip = Math.min(EDGE_MAX, width * EDGE_PCT);
-    if (rx <= strip) return -1;
-    if (rx >= width - strip) return 1;
-    return 0;
-  }
-  function edgeBlocked(target, allowSel) {
-    if (!target || !target.closest) return false;
-    var hit = target.closest(EDGE_SEL);
-    if (!hit) return false;
-    if (allowSel && hit.matches && hit.matches(allowSel)) return false;
-    return true;
-  }
-  function bindEdgeTap(el, opts) {
-    if (!el || !el.addEventListener) return;
-    el.addEventListener("click", function (e) {
-      if (e.defaultPrevented || (e.button && e.button !== 0)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      if (opts.blocked && opts.blocked()) return;
-      if (performance.now() - lastSwipeAt < 400) return;
-      if (opts.swiped && opts.swiped()) return;
-      try { var sel = window.getSelection && window.getSelection(); if (sel && !sel.isCollapsed && String(sel).trim()) return; } catch (x) { /* ignore */ }
-      var stage = opts.stage && opts.stage();
-      if (!stage || !stage.contains(e.target)) return;
-      var rect = stage.getBoundingClientRect();
-      var dir = edgeZone(e.clientX, rect.left, rect.width);
-      if (!dir) return;
-      if (edgeBlocked(e.target, opts.allowSel)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      opts.step(dir);
-    }, true);
-  }
-  return { LOCK: LOCK, DIST: DIST, FLICK: FLICK, EDGE_PCT: EDGE_PCT, EDGE_MAX: EDGE_MAX, EDGE_SEL: EDGE_SEL, lockOf: lockOf, isFlick: isFlick, decide: decide, follow: follow, followOpacity: followOpacity, innerScrolls: innerScrolls, bind: bind, wheelState: wheelState, wheelStep: wheelStep, wheelInnerScrolls: wheelInnerScrolls, bindWheel: bindWheel, keyAction: keyAction, keyEventInfo: keyEventInfo, bindKeys: bindKeys, edgeZone: edgeZone, edgeBlocked: edgeBlocked, bindEdgeTap: bindEdgeTap, WH_COOL: WH_COOL, WH_QUIET: WH_QUIET };
+  return { LOCK: LOCK, DIST: DIST, FLICK: FLICK, lockOf: lockOf, isFlick: isFlick, decide: decide, follow: follow, followOpacity: followOpacity, innerScrolls: innerScrolls, bind: bind, wheelState: wheelState, wheelStep: wheelStep, wheelInnerScrolls: wheelInnerScrolls, bindWheel: bindWheel, keyAction: keyAction, keyEventInfo: keyEventInfo, bindKeys: bindKeys, WH_COOL: WH_COOL, WH_QUIET: WH_QUIET };
 });

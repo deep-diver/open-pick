@@ -698,7 +698,7 @@
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
     syncHidNote(view);
-    car.ps = 0; bindCar(); bindSwipe(); bindWheel(); bindKeys(); bindEdgeTap(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
+    car.ps = 0; bindCar(); bindSwipe(); bindWheel(); bindKeys(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
@@ -830,17 +830,6 @@
         if (a === "open") return openDetail(key);
         mark(key, a, null);
       }
-    });
-  }
-  // Controls Round 6: one-hand outer left/right edge tap on the All carousel stage
-  function bindEdgeTap() {
-    if (bindEdgeTap.done || !root.OPSwipe || !root.OPSwipe.bindEdgeTap) return;
-    bindEdgeTap.done = true;
-    root.OPSwipe.bindEdgeTap($("#view"), {
-      stage: function () { return $("#alStage"); },
-      blocked: function () { return st.gate !== "open" || !$("#alCar") || st.slides.length < 2 || !!st.openKey || sh.open || fd.open || gd.open || hd.open || !!(ADV() && ADV().isOpen()) || !!doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
-      allowSel: ".nw-main",
-      step: function (d) { carStep(d, true); }
     });
   }
   // clicks on the copied native markup: Built's data-a buttons, News' data-nw-* tile buttons

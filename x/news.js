@@ -1518,13 +1518,6 @@
     }
     if (!au.raf) au.raf = requestAnimationFrame(autoLoop);
     bindSwipe(view);
-    // Controls Round 6: one-hand outer left/right edge tap on the News carousel stage
-    if (root.OPSwipe && root.OPSwipe.bindEdgeTap) root.OPSwipe.bindEdgeTap(view, {
-      stage: function () { return $("#nwStage"); },
-      blocked: function () { return st.slides.length < 2 || !!st.openId || sr.open || dk.pop || !!(api && api.blocked && api.blocked()) || !!document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
-      allowSel: ".nw-main",
-      step: function (d) { setSlide(st.slide + d); }
-    });
     // Controls Round 2: horizontal two-finger trackpad swipe flips exactly one slide (shared swipe.js)
     if (root.OPSwipe && root.OPSwipe.bindWheel) root.OPSwipe.bindWheel({
       blocked: function () { return st.slides.length < 2 || !!st.openId || sr.open || !!(api && api.blocked && api.blocked()) || !!document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },

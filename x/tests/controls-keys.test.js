@@ -55,7 +55,7 @@ ok("all four views bind the keys with their own guards", () => {
   assert.ok(news.includes("OPSwipe.bindKeys") && news.includes("multi: !!(sl && sl.posts.length > 1)") && news.includes("sl.posts.length !== 1"));
   assert.ok(papers.includes("OPSwipe.bindKeys") && papers.includes('if (a === "open") return;') && papers.includes("markPaper(id, a"));
   assert.ok(all.includes("OPSwipe.bindKeys") && all.includes('multi: !!(sl && sl.kind === "news" && sl.items.length > 1)') && all.includes("mark(key, a, null)"));
-  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=6/.test(rd(f)), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=7/.test(rd(f)), f);
 });
 ok("banned Korean word stays absent", () => {
   for (const f of ["swipe.js", "app.js", "news.js", "all.js", "papers/papers.js"]) assert.ok(!rd(f).includes("\uC228\uAE30\uAE30"), f);
