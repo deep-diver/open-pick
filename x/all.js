@@ -698,7 +698,7 @@
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
     syncHidNote(view);
-    car.ps = 0; bindCar(); bindSwipe(); bindWheel(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
+    car.ps = 0; bindCar(); bindSwipe(); bindWheel(); bindKeys(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
@@ -802,6 +802,23 @@
     root.OPSwipe.bindWheel({
       blocked: function () { return st.slides.length < 2 || !!st.openKey || sh.open || fd.open || gd.open || hd.open || !!(ADV() && ADV().isOpen()) || !!doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
       step: function (d) { carStep(d, true); }
+    });
+  }
+  // Controls Round 3: j/k move slides; l/s/x/o act on the current item (a News slide with 2+ stories only moves)
+  function bindKeys() {
+    if (bindKeys.done || !root.OPSwipe || !root.OPSwipe.bindKeys) return;
+    bindKeys.done = true;
+    root.OPSwipe.bindKeys({
+      ctx: function () { var sl = st.slides[car.idx]; return { active: !!sl && !!$("#alCar") && st.gate === "open" && !st.openKey && !sh.open && !fd.open && !gd.open && !hd.open && !(ADV() && ADV().isOpen()) && !doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"), multi: !!(sl && sl.kind === "news" && sl.items.length > 1) }; },
+      run: function (a) {
+        if (a === "next") return carStep(1, true);
+        if (a === "prev") return carStep(-1, true);
+        var sl = st.slides[car.idx]; if (!sl || !sl.items.length) return;
+        if (sl.kind === "news" && sl.items.length > 1) return;
+        var key = sl.items[0].key;
+        if (a === "open") return openDetail(key);
+        mark(key, a, null);
+      }
     });
   }
   // clicks on the copied native markup: Built's data-a buttons, News' data-nw-* tile buttons

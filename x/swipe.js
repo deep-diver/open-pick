@@ -179,5 +179,42 @@
       if (r.fire) opts.step(r.fire);
     }, { passive: false });
   }
-  return { LOCK: LOCK, DIST: DIST, FLICK: FLICK, lockOf: lockOf, isFlick: isFlick, decide: decide, follow: follow, followOpacity: followOpacity, innerScrolls: innerScrolls, bind: bind, wheelState: wheelState, wheelStep: wheelStep, wheelInnerScrolls: wheelInnerScrolls, bindWheel: bindWheel, WH_COOL: WH_COOL, WH_QUIET: WH_QUIET };
+
+  // ---------- Controls Round 3: desktop one-key navigation and triage ----------
+  // keyAction(ev, ctx) is pure. ev = { key, ctrlKey, metaKey, altKey, shiftKey, isComposing, repeat, tag, editable, onControl }
+  // ctx = { active, multi } (active: carousel mode with no detail / modal / search / guide open; multi: News slide with 2+ stories).
+  // Returns "" | "next" | "prev" | "like" | "save" | "hide" | "open".
+  function keyAction(ev, ctx) {
+    if (!ctx || !ctx.active) return "";
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return "";
+    var tag = String(ev.tag || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.editable) return "";
+    var k = ev.key;
+    if (k === "j") return "next";
+    if (k === "k") return "prev";
+    if (ctx.multi) return ""; // never guess which of 2-4 News tiles was meant
+    if (k === "l") return ev.repeat ? "" : "like";
+    if (k === "s") return ev.repeat ? "" : "save";
+    if (k === "x") return ev.repeat ? "" : "hide";
+    if (k === "o") return "open";
+    if (k === "Enter" && !ev.shiftKey && !ev.onControl) return "open";
+    return "";
+  }
+  function keyEventInfo(e) {
+    var t = e.target, tag = t && t.tagName ? t.tagName : "";
+    var editable = !!(t && t.closest && t.closest("[contenteditable=''], [contenteditable='true'], [contenteditable]"));
+    var onControl = !!(t && t.closest && t.closest("button, a, summary, video, [role=button], [role=menuitem], [tabindex]:not([tabindex='-1'])") && tag !== "BODY" && tag !== "HTML");
+    return { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey, isComposing: e.isComposing, repeat: e.repeat, tag: tag, editable: editable, onControl: onControl };
+  }
+  // bindKeys(opts): opts.ctx() -> { active, multi }, opts.run(action)
+  function bindKeys(opts) {
+    document.addEventListener("keydown", function (e) {
+      if (e.defaultPrevented) return;
+      var a = keyAction(keyEventInfo(e), opts.ctx());
+      if (!a) return;
+      e.preventDefault();
+      opts.run(a);
+    });
+  }
+  return { LOCK: LOCK, DIST: DIST, FLICK: FLICK, lockOf: lockOf, isFlick: isFlick, decide: decide, follow: follow, followOpacity: followOpacity, innerScrolls: innerScrolls, bind: bind, wheelState: wheelState, wheelStep: wheelStep, wheelInnerScrolls: wheelInnerScrolls, bindWheel: bindWheel, keyAction: keyAction, keyEventInfo: keyEventInfo, bindKeys: bindKeys, WH_COOL: WH_COOL, WH_QUIET: WH_QUIET };
 });

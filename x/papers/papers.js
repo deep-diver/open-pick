@@ -3303,6 +3303,17 @@
       blocked: () => st.view !== "car" || !!(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open) || !!document.querySelector("#gd, #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])") || posterList().length < 2,
       step: (d) => psPaper(d)
     });
+    // Controls Round 3: j/k move papers, l like, s save, x hide. The poster is already the full paper, so o / Enter do nothing here.
+    if (window.OPSwipe && window.OPSwipe.bindKeys) window.OPSwipe.bindKeys({
+      ctx: () => ({ active: st.view === "car" && !!document.querySelector(".ps-poster") && !(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open || dkOpen) && !document.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])") }),
+      run: (a) => {
+        if (a === "next") return psPaper(1);
+        if (a === "prev") return psPaper(-1);
+        if (a === "open") return;
+        const id = curPosterId(); if (!id) return;
+        markPaper(id, a, document.querySelector('#psAct .pp-act[data-k="' + a + '"]'));
+      }
+    });
     // poster: tapping a section spotlights it, tapping the spotlighted one again goes back to the overview (links and buttons keep their own action)
     view.addEventListener("click", (e) => {
       const sec = e.target.closest && e.target.closest(".ps-sec"); if (!sec || e.target.closest("a, button")) return;

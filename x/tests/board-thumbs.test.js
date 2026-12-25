@@ -57,7 +57,7 @@ t("banned word stays out", () => {
 });
 
 t("versions bumped", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=89") && rd(f).includes("app.css?v=70"), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=90") && rd(f).includes("app.css?v=70"), f);
 });
 
 console.log("board-thumbs: " + n + " tests passed");

@@ -940,6 +940,18 @@
       blocked: () => ui.mode !== "carousel" || !!ui.openId || guide.open || lb.open || shareUI.open || syncUI.open || ui.settingsOpen || !!(window.OPMake && window.OPMake.isOpen()) || !!document.querySelector("#brandSwMenu:not([hidden])"),
       step: (d) => { if (d > 0) goNext(); else goPrev(); }
     });
+    // Controls Round 3: j/k move, l like, s save, x hide, o / Enter open the current carousel card
+    if (!WALL && window.OPSwipe && window.OPSwipe.bindKeys) window.OPSwipe.bindKeys({
+      ctx: () => ({ active: !gated && ui.mode === "carousel" && !!car.curId && !!$("#card") && !ui.openId && !guide.open && !lb.open && !shareUI.open && !syncUI.open && !ui.settingsOpen && !(window.OPMake && window.OPMake.isOpen()) && !document.querySelector("#brandSwMenu:not([hidden])") }),
+      run: (a) => {
+        if (a === "next") goNext();
+        else if (a === "prev") goPrev();
+        else if (a === "like") toggleLike();
+        else if (a === "save") { if (fActive() || S.saved[car.curId]) markInPlace("save"); else removeCur("save"); }
+        else if (a === "hide") { if (fActive() || S.hidden[car.curId]) markInPlace("hide"); else removeCur("hide"); }
+        else if (a === "open" && car.curId) openDetail(car.curId);
+      }
+    });
     applyLangChrome();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); syncDockH(); fitCarouselText(); });
     try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
