@@ -1287,3 +1287,11 @@ body.mode-community .hu-btn::before { display: none; }
   .pp-sdock .hu-btn:hover, .pp-sdock .hu-btn:focus-visible { color: #ffd9d2; background: rgba(236, 112, 104, .16); }
   body.mode-community .pp-sdock .hu-btn { margin-top: 0; }
 }
+
+/* Round 10: while the status dock floats at the bottom, the poster stage used to run to the bottom edge of the screen,
+   so the dock lay on top of the poster and covered its lowest lines (Setup text, the Claims section) at every scroll position.
+   Reserve the dock's footprint (its height + bottom offset, kept in --dock-h) plus a small gap under the stage, so the poster
+   scrollport ends above the dock and every line can be read.
+   Only body.pp-sdb (bottom dock showing); the desktop side rail (>= 1180px, fine pointer) is body.pp-rail and is untouched. */
+body.pp-page.pp-sdb .ps-car { padding-bottom: calc(var(--dock-h, 84px) + 4px); }
+body.pp-page.pp-sdb .ps-scroll { padding-bottom: 24px; scroll-padding-bottom: 24px; }

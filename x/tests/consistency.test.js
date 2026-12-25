@@ -132,7 +132,7 @@ t("papers footer: the same site-foot (coffee / privacy / terms) as Built and New
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 68, "app.js": 81, "make.css": 6, "sync-ui.js": 2, "papers.css": 50, "papers.js": 57, "news.css": 20, "news.js": 24, "flags.js": 10, "nav-switch.js": 8, "all.css": 11, "all.js": 21 };
+  const want = { "app.css": 68, "app.js": 81, "make.css": 6, "sync-ui.js": 2, "papers.css": 51, "papers.js": 57, "news.css": 20, "news.js": 24, "flags.js": 10, "nav-switch.js": 8, "all.css": 11, "all.js": 21 };
   const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js", "flags.js", "nav-switch.js"], "all/index.html": ["app.css", "make.css", "sync-ui.js", "news.js", "flags.js", "nav-switch.js", "all.css", "all.js"] };
   for (const f of ["index.html", "built/index.html", "news/index.html"]) pages[f].push("flags.js", "nav-switch.js");
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }

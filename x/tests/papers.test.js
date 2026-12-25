@@ -310,7 +310,7 @@ t("poster navigation v2 source: story bar, jump sheet, flank arrows, icon dock; 
   const art = src.slice(src.indexOf("function posterArticle"), src.indexOf("const DOCK_IC"));
   assert.ok(!art.includes("IC.grid") && !art.includes("IC.layers") && !art.includes("<img") && !art.includes("ps-dock"));
   assert.ok(/min-width: 1120px/.test(css) && /min-width: 960px/.test(css));
-  assert.ok(/papers\.css\?v=50/.test(html) && /papers.js\?v=57/.test(html));
+  assert.ok(/papers\.css\?v=51/.test(html) && /papers.js\?v=57/.test(html));
 });
 t("NB-623: papers default to newest first; a reload drops the #car= poster hash (starts at #1) while a fresh link keeps it", () => {
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "papers", "papers.js"), "utf8");
@@ -436,7 +436,7 @@ t("status filter: the dock reuses the X page's pill classes and ships the bottom
   for (const s of [".pp-sdock {", "justify-content: center", "body.pp-sdb .pp-toast", "body.pp-rail { padding-left: var(--pp-rail-pad, 0px); }", "@media (min-width: 1180px) and (not (any-pointer: coarse))"]) assert.ok(css.includes(s), s);
   assert.ok(!/pp-boxes|pp-box\b/.test(css), "the old header Saved / Dismissed chips are gone");
   assert.ok(!/pp-sd-trig|above-dock/.test(css), "the round trigger + vertical drawer CSS is gone");
-  assert.ok(/papers\.css\?v=50/.test(html) && /papers\.js\?v=57/.test(html) && /app\.css\?v=68/.test(html));
+  assert.ok(/papers\.css\?v=51/.test(html) && /papers\.js\?v=57/.test(html) && /app\.css\?v=68/.test(html));
 });
 t("marks sync: the papers doc reuses sync-core: cross-device merge, un-save / un-dismiss tombstones, no X post id involved", () => {
   assert.ok(P.SyncCore && typeof P.SyncCore.merge === "function");
@@ -607,7 +607,7 @@ t("header: the utility buttons sit in .top-right (coffee, sync, ?, KO/EN) with t
 });
 t("header: the page reuses /app.css for the coffee, sync, ? and dialog look (no copied styles) and the assets were bumped", () => {
   const html = readX("papers", "index.html"), app = readX("app.css"), css = readX("papers", "papers.css");
-  assert.ok(/\/app.css\?v=68/.test(html) && /papers\.css\?v=50/.test(html) && /papers.js\?v=57/.test(html));
+  assert.ok(/\/app.css\?v=68/.test(html) && /papers\.css\?v=51/.test(html) && /papers.js\?v=57/.test(html));
   for (const sel of [".bmc-btn", ".sync-btn", ".guide-btn", ".sm-card", ".sm-back", ".sm-gh", ".sm-user", ".sm-actions", ".sdot", "body.sm-open"]) assert.ok(app.includes(sel), sel);
   assert.ok(!/^\.(bmc-btn|sync-btn|guide-btn|sm-card)\b/m.test(css), "papers.css must not redefine the shared look");
   assert.ok(css.includes("v29: header utilities") && !css.includes(".ppsm-stats"), "narrow phones keep the header on one line; the old papers-only Sync stats block is gone (the dialog is the shared one)");
@@ -1042,7 +1042,7 @@ t("NB-597: nothing stacked above the papers - title block for screen readers onl
   assert.ok(/body\.pp-page \.pp-hero > \.nu-row \{ display: none; \}/.test(css), "the countdown row (and its search pill) are gone below 1150px");
   assert.ok(/@media \(max-width: 600px\) \{\s*\.pp-sdock \.dock-find \{ display: flex;/.test(css), "phones get the dock search button");
   assert.ok(/body\.pp-sdb \.gd-bar:not\(\.top\)/.test(css), "guide buttons ride above the bottom dock");
-  assert.ok(/papers\.css\?v=50/.test(html) && /papers\.js\?v=57/.test(html));
+  assert.ok(/papers\.css\?v=51/.test(html) && /papers\.js\?v=57/.test(html));
 });
 t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /papers/ dock icon (view, sort, status filters, reset, search), like the X page's dock", () => {
   const src = readX("papers", "papers.js"), css = readX("papers", "papers.css"), html = readX("papers", "index.html");
@@ -1051,7 +1051,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /papers/
   assert.strictEqual((src.match(/tabTip: \{/g) || []).length, 2, "KO + EN tab tips");
   for (const s of ["목록: 논문을 카드 목록으로 훑어보기", "List: skim the papers as cards", "Trending: most traction first"]) assert.ok(src.includes(s), s);
   assert.ok(/\.dock-tip#ppDockTip \{ z-index: 70; \}/.test(css) && /#ppSDock \.dk, #ppSDock \.dk-reset \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/papers\.css\?v=50/.test(html) && /papers\.js\?v=57/.test(html));
+  assert.ok(/papers\.css\?v=51/.test(html) && /papers\.js\?v=57/.test(html));
 });
 t("NB-599 papers: an empty status bucket / topic shows Built's filter empty-state card, and 'back to default' clears the topic and the status filter", () => {
   const fs2 = require("fs"), path2 = require("path");
