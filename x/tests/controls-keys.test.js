@@ -55,9 +55,31 @@ ok("all four views bind the keys with their own guards", () => {
   assert.ok(news.includes("OPSwipe.bindKeys") && news.includes("multi: !!(sl && sl.posts.length > 1)") && news.includes("sl.posts.length !== 1"));
   assert.ok(papers.includes("OPSwipe.bindKeys") && papers.includes('if (a === "open") return;') && papers.includes("markPaper(id, a"));
   assert.ok(all.includes("OPSwipe.bindKeys") && all.includes('multi: !!(sl && sl.kind === "news" && sl.items.length > 1)') && all.includes("mark(key, a, null)"));
-  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=3/.test(rd(f)), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=4/.test(rd(f)), f);
 });
 ok("banned Korean word stays absent", () => {
   for (const f of ["swipe.js", "app.js", "news.js", "all.js", "papers/papers.js"]) assert.ok(!rd(f).includes("\uC228\uAE30\uAE30"), f);
+});
+ok("z / u trigger undo only when canUndo is true (even when carousel is empty or multi-story)", () => {
+  assert.strictEqual(S.keyAction(ev("z"), { active: true, canUndo: false }), "");
+  assert.strictEqual(S.keyAction(ev("u"), { active: true }), "");
+  assert.strictEqual(S.keyAction(ev("z"), { active: true, canUndo: true }), "undo");
+  assert.strictEqual(S.keyAction(ev("u"), { active: true, canUndo: true }), "undo");
+  assert.strictEqual(S.keyAction(ev("z"), { active: false, canUndo: true }), "undo", "works after hiding the last item or hide-all-unseen");
+  assert.strictEqual(S.keyAction(ev("u"), { active: true, multi: true, canUndo: true }), "undo");
+  assert.strictEqual(S.keyAction(ev("z", { repeat: true }), { active: true, canUndo: true }), "");
+  assert.strictEqual(S.keyAction(ev("z", { ctrlKey: true }), { active: true, canUndo: true }), "");
+  assert.strictEqual(S.keyAction(ev("z", { tag: "INPUT" }), { active: true, canUndo: true }), "");
+  assert.strictEqual(S.keyAction(ev("u", { isComposing: true }), { active: true, canUndo: true }), "");
+});
+ok("Built detail closes synchronously on single Escape and all 4 views wire z/u undo", () => {
+  const app = rd("app.js");
+  const closeBody = app.slice(app.indexOf("function closeDetail"), app.indexOf("function closeDetail") + 750);
+  assert.ok(closeBody.includes('ui.openId = "";') && !closeBody.includes("if (ui.pushed) { ui.pushed = false; Back.back(); return; }"), "closeDetail must not return early before clearing ui.openId");
+  assert.ok(app.includes('if (e.key === "Escape") { e.preventDefault(); closeDetail(); }'), "Escape prevents default and closes detail");
+  for (const f of ["app.js", "news.js", "papers/papers.js", "all.js"]) {
+    const s = rd(f);
+    assert.ok(s.includes("canUndo:") && s.includes('a === "undo"'), f + " wires z/u undo");
+  }
 });
 console.log("controls-keys: " + n + " checks ok");

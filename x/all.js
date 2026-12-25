@@ -804,13 +804,18 @@
       step: function (d) { carStep(d, true); }
     });
   }
-  // Controls Round 3: j/k move slides; l/s/x/o act on the current item (a News slide with 2+ stories only moves)
+  // Controls Round 3 & 4: j/k move slides; l/s/x/o act on the current item; z/u undo active toast
   function bindKeys() {
     if (bindKeys.done || !root.OPSwipe || !root.OPSwipe.bindKeys) return;
     bindKeys.done = true;
     root.OPSwipe.bindKeys({
-      ctx: function () { var sl = st.slides[car.idx]; return { active: !!sl && !!$("#alCar") && st.gate === "open" && !st.openKey && !sh.open && !fd.open && !gd.open && !hd.open && !(ADV() && ADV().isOpen()) && !doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"), multi: !!(sl && sl.kind === "news" && sl.items.length > 1) }; },
+      ctx: function () {
+        var free = st.gate === "open" && !sh.open && !fd.open && !gd.open && !hd.open && !(ADV() && ADV().isOpen()) && !doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])");
+        var sl = st.slides[car.idx], te = $("#toast");
+        return { active: free && !!sl && !!$("#alCar") && !st.openKey, multi: !!(sl && sl.kind === "news" && sl.items.length > 1), canUndo: free && !!(toastUndo && te && !te.hidden) };
+      },
       run: function (a) {
+        if (a === "undo") { if (toastUndo) { var f = toastUndo; hideToast(); f(); } return; }
         if (a === "next") return carStep(1, true);
         if (a === "prev") return carStep(-1, true);
         var sl = st.slides[car.idx]; if (!sl || !sl.items.length) return;

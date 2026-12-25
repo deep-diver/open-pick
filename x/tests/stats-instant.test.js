@@ -38,6 +38,6 @@ t("countUp(root, true) shows the exact loaded value on the very first paint", ()
 });
 
 t("app.js cache version bumped to 82 on Built and News", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=90"), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=91"), f);
 });
 console.log("stats-instant: " + n + " passed");

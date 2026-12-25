@@ -940,11 +940,19 @@
       blocked: () => ui.mode !== "carousel" || !!ui.openId || guide.open || lb.open || shareUI.open || syncUI.open || ui.settingsOpen || !!(window.OPMake && window.OPMake.isOpen()) || !!document.querySelector("#brandSwMenu:not([hidden])"),
       step: (d) => { if (d > 0) goNext(); else goPrev(); }
     });
-    // Controls Round 3: j/k move, l like, s save, x hide, o / Enter open the current carousel card
+    // Controls Round 3 & 4: j/k move, l like, s save, x hide, o / Enter open the current carousel card, z/u undo active toast
     if (!WALL && window.OPSwipe && window.OPSwipe.bindKeys) window.OPSwipe.bindKeys({
-      ctx: () => ({ active: !gated && ui.mode === "carousel" && !!car.curId && !!$("#card") && !ui.openId && !guide.open && !lb.open && !shareUI.open && !syncUI.open && !ui.settingsOpen && !(window.OPMake && window.OPMake.isOpen()) && !document.querySelector("#brandSwMenu:not([hidden])") }),
+      ctx: () => {
+        const free = !gated && !guide.open && !lb.open && !shareUI.open && !syncUI.open && !ui.settingsOpen && !(window.OPMake && window.OPMake.isOpen()) && !document.querySelector("#brandSwMenu:not([hidden])");
+        const toastEl = $("#toast");
+        return {
+          active: free && ui.mode === "carousel" && !!car.curId && !!$("#card") && !ui.openId,
+          canUndo: free && !!(toastEl && !toastEl.hidden && toastEl.querySelector("[data-a=undo]")),
+        };
+      },
       run: (a) => {
-        if (a === "next") goNext();
+        if (a === "undo") { if (huUndo) undoHideAllUnseen(); else undoGone(); }
+        else if (a === "next") goNext();
         else if (a === "prev") goPrev();
         else if (a === "like") toggleLike();
         else if (a === "save") { if (fActive() || S.saved[car.curId]) markInPlace("save"); else removeCur("save"); }
@@ -1031,7 +1039,7 @@
   function bindStatic() {
     bindDock();
     document.addEventListener("click", (e) => { if (ui.settingsOpen && !e.composedPath().some((n) => n.id === "settings")) { ui.settingsOpen = false; Back.closed("settings"); renderSettings(); } });
-    window.addEventListener("hashchange", () => { if (WALL) { if (!gated && POSTS.length) WALL.onHash(); return; } readHash(); if (!ui.openId) ui.pushed = false; render(); fadeDetailOut(); });
+    window.addEventListener("hashchange", () => { if (WALL) { if (!gated && POSTS.length) WALL.onHash(); return; } const prev = ui.openId; readHash(); if (!ui.openId) ui.pushed = false; if (prev !== ui.openId) { render(); fadeDetailOut(); } });
     $("#langToggle")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (b) setLang(b.dataset.lang); });
     document.addEventListener("keydown", onKey);
     $("#guideBtn")?.addEventListener("click", () => openGuide(false));
@@ -1064,12 +1072,30 @@
   }
   function openDetail(id) {
     car.holding = false;
-    if (location.hash !== "#p=" + id) { ui.pushed = true; location.hash = "p=" + id; } else { ui.openId = id; render(); }
+    if (!BY[id]) return;
+    ui.openId = id;
+    if (location.hash !== "#p=" + id) {
+      ui.pushed = true;
+      try { history.pushState({ opDetail: id }, "", location.pathname + location.search + "#p=" + id); }
+      catch (e) { location.hash = "p=" + id; }
+    }
+    render();
   }
-  function closeDetail() {
-    if (ui.pushed) { ui.pushed = false; Back.back(); return; }
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  // Controls Round 4: close the detail view synchronously so a single Escape / Back always closes it immediately
+  // even if history.back() is delayed or no-ops; Back.after cleans up any leftover #p= hash.
+  function closeDetail(fromHash) {
+    if (!ui.openId) return;
     ui.openId = "";
+    const pushed = ui.pushed;
+    ui.pushed = false;
+    if (!fromHash && /^#p=/.test(location.hash)) {
+      if (pushed) {
+        Back.back();
+        Back.after(() => { if (!ui.openId && /^#p=/.test(location.hash)) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } } });
+      } else {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+    }
     render();
     fadeDetailOut();
   }
@@ -2306,7 +2332,12 @@
       case "d-prev": case "d-next": {
         const order = detailOrder(); const i = order.indexOf(ui.openId);
         const j = a === "d-prev" ? i - 1 : i + 1;
-        if (order[j]) location.replace("#p=" + order[j]);
+        if (order[j]) {
+          ui.openId = order[j];
+          try { history.replaceState(ui.pushed ? { opDetail: order[j] } : null, "", location.pathname + location.search + "#p=" + order[j]); }
+          catch (e) { location.replace("#p=" + order[j]); }
+          render();
+        }
         break;
       }
       case "d-like": S.liked[ui.openId] ? delete S.liked[ui.openId] : (S.liked[ui.openId] = true); persist(); noteDetailOut(ui.openId); render(); break;
@@ -2447,7 +2478,7 @@
     if (syncUI.open || shareUI.open || lb.open) return;
     if (e.target.closest && e.target.closest("input, select, textarea")) return;
     if (ui.openId) {
-      if (e.key === "Escape") closeDetail();
+      if (e.key === "Escape") { e.preventDefault(); closeDetail(); }
       else if (e.key === "ArrowLeft") $("[data-a=d-prev]")?.click();
       else if (e.key === "ArrowRight") $("[data-a=d-next]")?.click();
       return;
@@ -2619,8 +2650,13 @@
     if (lb.open) {
       lb.pushed = false;
       closeLightbox(true);
-      // popstate also fires hashchange in some browsers; the hash did not change, so the detail route stays
+      return;
     }
+    if (WALL || gated) return;
+    const prev = ui.openId;
+    readHash();
+    if (!ui.openId) ui.pushed = false;
+    if (prev !== ui.openId) { render(); fadeDetailOut(); }
   });
   document.addEventListener("keydown", (e) => {
     if (!lb.open) return;

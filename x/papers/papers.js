@@ -3303,10 +3303,14 @@
       blocked: () => st.view !== "car" || !!(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open) || !!document.querySelector("#gd, #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])") || posterList().length < 2,
       step: (d) => psPaper(d)
     });
-    // Controls Round 3: j/k move papers, l like, s save, x hide. The poster is already the full paper, so o / Enter do nothing here.
+    // Controls Round 3 & 4: j/k move papers, l like, s save, x hide, z/u undo active toast. The poster is already the full paper, so o / Enter do nothing here.
     if (window.OPSwipe && window.OPSwipe.bindKeys) window.OPSwipe.bindKeys({
-      ctx: () => ({ active: st.view === "car" && !!document.querySelector(".ps-poster") && !(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open || dkOpen) && !document.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])") }),
+      ctx: () => {
+        const free = !(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open || dkOpen) && !document.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])");
+        return { active: free && st.view === "car" && !!document.querySelector(".ps-poster"), canUndo: free && !!(toastEl && !toastEl.hidden && toastUndo) };
+      },
       run: (a) => {
+        if (a === "undo") { if (toastUndo) { const f = toastUndo; hideToast(); f(); } return; }
         if (a === "next") return psPaper(1);
         if (a === "prev") return psPaper(-1);
         if (a === "open") return;

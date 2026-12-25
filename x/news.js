@@ -1521,10 +1521,15 @@
       blocked: function () { return st.slides.length < 2 || !!st.openId || sr.open || !!(api && api.blocked && api.blocked()) || !!document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
       step: function (d) { setSlide(st.slide + d); }
     });
-    // Controls Round 3: j/k move slides; on a one-story slide l/s/x/o act on that story; on a 2+ story slide they do nothing
+    // Controls Round 3 & 4: j/k move slides; on a one-story slide l/s/x/o act on that story; z/u trigger active undo toast
     if (root.OPSwipe && root.OPSwipe.bindKeys) root.OPSwipe.bindKeys({
-      ctx: function () { var sl = st.slides[st.slide]; return { active: !!sl && !st.openId && !sr.open && !dk.pop && !(api && api.blocked && api.blocked()) && !document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])"), multi: !!(sl && sl.posts.length > 1) }; },
+      ctx: function () {
+        var free = !sr.open && !dk.pop && !(api && api.blocked && api.blocked()) && !document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])");
+        var sl = st.slides[st.slide], nt = $("#nwToast");
+        return { active: free && !!sl && !st.openId, multi: !!(sl && sl.posts.length > 1), canUndo: free && !!(nt && !nt.hidden && nt.querySelector("[data-nw-undo]")) };
+      },
       run: function (a) {
+        if (a === "undo") { if (huUndo) return undoHideAllUnseen(); var nt = $("#nwToast"); if (nt) undoHide(nt.getAttribute("data-id")); return; }
         if (a === "next") return setSlide(st.slide + 1);
         if (a === "prev") return setSlide(st.slide - 1);
         var sl = st.slides[st.slide]; if (!sl || sl.posts.length !== 1) return;
