@@ -67,7 +67,7 @@ ok("all four carousels bind the wheel handler with their own guards", () => {
   assert.ok(news.includes("OPSwipe.bindWheel") && news.includes("!!st.openId || sr.open"));
   assert.ok(papers.includes("OPSwipe.bindWheel") && papers.includes('st.view !== "car"') && papers.includes("fd.open"));
   assert.ok(all.includes("OPSwipe.bindWheel") && all.includes("!!st.openKey || sh.open || fd.open"));
-  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=5/.test(rd(f)), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=6/.test(rd(f)), f);
   assert.ok(rd("swipe.js").includes("{ passive: false }"));
 });
 console.log("controls-wheel: " + n + " checks ok");

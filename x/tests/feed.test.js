@@ -63,7 +63,7 @@ t("/news/ page: data-feed=news, indexable, News switcher, shared shell with abso
   const h = rd("news", "index.html");
   assert.ok(/<body[^>]*data-feed="news"/.test(h)); assert.ok(!h.includes('noindex'), "News is indexable");
   assert.ok(h.includes('data-section="news"') && h.includes('<span class="bx-t">News</span>'));
-  for (const a of ["/app.css?v=70", "/feed.js?v=5", "/flags.js?v=10", "/nav-switch.js?v=8", "/sync-ui.js?v=2", "/sync-core.js?v=25", "/app.js?v=92"]) assert.ok(h.includes('"' + a + '"'), a);
+  for (const a of ["/app.css?v=70", "/feed.js?v=5", "/flags.js?v=10", "/nav-switch.js?v=8", "/sync-ui.js?v=2", "/sync-core.js?v=25", "/app.js?v=93"]) assert.ok(h.includes('"' + a + '"'), a);
   assert.ok(/feed\.js\?v=5[\s\S]*flags\.js[\s\S]*app\.js/.test(h), "feed.js before app.js");
   assert.ok(!/(src|href)="(app|reco|make|pwa|card|flags|sync-core|sync-ui|nav-switch|feed)\.(js|css)/.test(h), "no relative asset paths");
   assert.ok(!h.includes('data-mode="community"')); assert.ok(h.includes('href="/privacy/"') && h.includes('href="/terms/"'));
@@ -103,6 +103,6 @@ t("NB-599 Built: the old bottom Saved / Hidden list under the carousel is gone (
   assert.ok(!/아래 저장함|saved or hidden list below/.test(js), "the all-done copy no longer points at a list below");
   assert.ok(js.includes("dk-f f-"), "dock status filters kept");
   for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html"]) { const h = rd(f); assert.ok(/app\.css\?v=70/.test(h), f + " app.css bumped"); }
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(/app\.js\?v=92/.test(rd(f)), f + " app.js bumped");
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(/app\.js\?v=93/.test(rd(f)), f + " app.js bumped");
 });
 console.log("feed tests ok (" + n + ")");

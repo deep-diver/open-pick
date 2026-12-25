@@ -3298,6 +3298,13 @@
       else if (a === "zoom") { const p = centerP(); if (p) openZoom(p, el.dataset.z, el); }
     });
     wireCar(view);
+    // Controls Round 6: one-hand outer left/right edge tap on the Papers carousel stage
+    if (window.OPSwipe && window.OPSwipe.bindEdgeTap) window.OPSwipe.bindEdgeTap(view, {
+      stage: () => document.querySelector("#psScroll") || document.querySelector(".ps-poster"),
+      blocked: () => st.view !== "car" || !document.querySelector(".ps-poster") || posterList().length < 2 || !!(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open || dkOpen) || !!document.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"),
+      swiped: () => performance.now() - car.swipedAt < 400,
+      step: (d) => psPaper(d)
+    });
     // Controls Round 2: horizontal two-finger trackpad swipe moves exactly one paper (shared swipe.js)
     if (window.OPSwipe && window.OPSwipe.bindWheel) window.OPSwipe.bindWheel({
       blocked: () => st.view !== "car" || !!(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open) || !!document.querySelector("#gd, #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])") || posterList().length < 2,
