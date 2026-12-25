@@ -228,7 +228,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=19/.test(html) && /news\.js\?v=21/.test(html));
+  assert.ok(/news\.css\?v=19/.test(html) && /news\.js\?v=22/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -253,7 +253,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=19/.test(html) && /news\.js\?v=21/.test(html));
+  assert.ok(/news\.css\?v=19/.test(html) && /news\.js\?v=22/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -398,6 +398,40 @@ t("NB-625: a mixed-topic slide is labelled with the theme of its newest post, ne
   assert.strictEqual(ST({ theme: "업계 동향", posts: [{ theme: "업계 동향" }] }), "업계 동향");
   assert.strictEqual(ST({ theme: "", mixed: true, posts: [{ theme: "연구·벤치마크" }, { theme: "업계 동향" }] }), "연구·벤치마크");
   assert.strictEqual(ST({ theme: "", mixed: true, posts: [{}, { theme: "업계 동향" }] }), "업계 동향");
+});
+
+// Round 5: the collector stores Korean link labels ("관련 X 글" ...); EN News detail must not show them in Korean.
+t("Round 5: News detail link labels follow the language (EN 'Related X posts', KO '관련 X 글')", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
+  assert.ok(src.includes('relatedX: "Related X posts"'));
+  assert.ok(src.includes('relatedX: "관련 X 글"'));
+  const a = src.indexOf("  var LINK_LABEL_EN = ["), b = src.indexOf("  // ---------- detail ----------");
+  assert.ok(a > 0 && b > a, "linkTitle helper present");
+  const mk = (lang) => new Function("T", src.slice(a, b) + "\nreturn linkTitle;")(() => ({ relatedX: lang === "en" ? "Related X posts" : "관련 X 글" }));
+  const en = mk("en"), ko = mk("ko");
+  assert.strictEqual(en({ title: "관련 X 글" }, "en"), "Related X posts");
+  assert.strictEqual(ko({ title: "관련 X 글" }, "ko"), "관련 X 글");
+  const cases = {
+    "Lex Fridman X 전체 영상": "Lex Fridman X full video",
+    "OpenAI Daybreak for Cryptography 안내": "OpenAI Daybreak for Cryptography announcement",
+    "Google 2026 연구 결산 스레드": "Google 2026 research recap thread",
+    "인용된 원글": "Quoted original post",
+    "arXiv:2609.39827 논문": "arXiv:2609.39827 paper",
+    "Jeremy Howard 원문 포스트": "Jeremy Howard original post",
+    "Kaggle Benchmark Fund 발표": "Kaggle Benchmark Fund announcement",
+    "인용된 Gavin Weinberg 논평": "Quoted commentary by Gavin Weinberg",
+    "GitHub Changelog 공식 공지": "GitHub Changelog official announcement",
+    "a16z Charts of the Break 원문": "a16z Charts of the Break original",
+    "Fireworks AI MiniMax M4 SII 심층 분석": "Fireworks AI MiniMax M4 SII deep dive",
+    "Modal-Bench 공식 스레드": "Modal-Bench official thread",
+  };
+  for (const [k, v] of Object.entries(cases)) { assert.strictEqual(en({ title: k }, "en"), v, k); assert.strictEqual(ko({ title: k }, "ko"), k, "KO keeps " + k); }
+  // a genuine Korean source headline is left as written; English titles are untouched
+  const head = "첫발 뗀 '모두의 AI'…내년 프런티어급 '독자 AI' 개발에 4.6조 베팅";
+  assert.strictEqual(en({ title: head }, "en"), head);
+  assert.strictEqual(en({ title: "Meet Skydive | OpenAI" }, "en"), "Meet Skydive | OpenAI");
+  assert.ok(/var lt = linkTitle\(l, lang\)/.test(src), "detail modal renders the localized link title");
+  assert.ok(!/l\.title\.length > 46/.test(src), "detail modal no longer prints the raw stored title");
 });
 
 console.log("news: " + n + " passed");

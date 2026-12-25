@@ -757,7 +757,7 @@
   const topicPills = (p) => topicList(p).map((k) => `<span class="pill tpill" style="--tacc:${TOPIC_ACC[k]}">${esc(L.topics[k])}</span>`).join("");
   const linkChips = (p, max) => {
     const ls = (p.links || []).slice(0, max || 99);
-    return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.title || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
+    return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc((l.title === "관련 X 글" ? L.relatedX : l.title) || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
   };
   const isGen = (p) => !!p.generated_media || (p.media || []).some((m) => m.type === "generated");
   function thumbImg(p) {

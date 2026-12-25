@@ -124,7 +124,7 @@ t("existing hide-all-unseen sweep untouched", () => {
 });
 
 t("assets bumped", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=78") && rd(f).includes("sync-core.js?v=25"), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=79") && rd(f).includes("sync-core.js?v=25"), f);
   assert.ok(rd("papers/index.html").includes("papers.js?v=54") && rd("papers/index.html").includes("sync-core.js?v=25"));
   assert.ok(rd("all/index.html").includes("/all.js?v=17") && rd("all/index.html").includes("sync-core.js?v=25"));
 });

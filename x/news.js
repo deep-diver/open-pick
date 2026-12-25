@@ -303,7 +303,7 @@
       secs: function (n) { return n + "초"; }, paused: "일시정지", autoPause: "자동넘김 일시정지 (Space)", autoPlay: "자동넘김 재생 (Space)",
       emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로", huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 소식이 오면 여기 뜰 거야. 숨긴 소식은 숨김 필터에서 다시 볼 수 있어.",
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
-      why: "왜 중요해", orig: "원문 각색", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 각색", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
+      relatedX: "관련 X 글", why: "왜 중요해", orig: "원문 각색", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 각색", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
       dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "기본 보기로",
       markTip: { unseen: "안 본 것: 아직 표시 안 한 소식만 보기", liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식만 보기" }, findS: "검색",
@@ -334,7 +334,7 @@
       secs: function (n) { return n + "s"; }, paused: "Paused", autoPause: "Pause auto-advance (Space)", autoPlay: "Play auto-advance (Space)",
       emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default", huEmptyH: "Nothing to see right now", huEmptyP: "New stories will show up here. Hidden ones stay under the Hidden filter.",
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
-      why: "Why it matters", orig: "Adapted from the original post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Adapted from the original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
+      relatedX: "Related X posts", why: "Why it matters", orig: "Adapted from the original post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Adapted from the original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
       dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Back to default",
       markTip: { unseen: "Unseen: only stories you haven't marked yet", liked: "Liked: only stories you liked", saved: "Saved: only stories you saved", hidden: "Hidden: only stories you hid" }, findS: "Search",
@@ -1022,6 +1022,33 @@
   }
   function slideOf(id) { for (var i = 0; i < st.slides.length; i++) for (var j = 0; j < st.slides[i].posts.length; j++) if (st.slides[i].posts[j].id === id) return i; return -1; }
 
+  // Round 5: link titles are stored in Korean by the collector ("관련 X 글" and similar labels). In EN mode show an English label instead.
+  var LINK_LABEL_EN = [
+    [/^관련 X 글$/, function () { return T().relatedX; }],
+    [/^인용된 원글$/, function () { return "Quoted original post"; }],
+    [/^인용된 (.+) 논평$/, function (m) { return "Quoted commentary by " + m[1]; }],
+    [/^(.+) 전체 영상$/, function (m) { return m[1] + " full video"; }],
+    [/^(.+) 원문 포스트$/, function (m) { return m[1] + " original post"; }],
+    [/^(.+) 공식 공지$/, function (m) { return m[1] + " official announcement"; }],
+    [/^(.+) 공식 스레드$/, function (m) { return m[1] + " official thread"; }],
+    [/^(.+) 심층 분석$/, function (m) { return m[1] + " deep dive"; }],
+    [/^(.+) 결산 스레드$/, function (m) { return m[1] + " recap thread"; }],
+    [/^(.+) 스레드$/, function (m) { return m[1] + " thread"; }],
+    [/^(.+) 발표$/, function (m) { return m[1] + " announcement"; }],
+    [/^(.+) 안내$/, function (m) { return m[1] + " announcement"; }],
+    [/^(.+) 논문$/, function (m) { return m[1] + " paper"; }],
+    [/^(.+) 원문$/, function (m) { return m[1] + " original"; }]
+  ];
+  function linkTitle(l, lang) {
+    var t = String((l && l.title) || "");
+    if (t === "관련 X 글") return lang === "en" ? T().relatedX : t;
+    if (lang !== "en" || !/[가-힣]/.test(t)) return t;
+    for (var i = 0; i < LINK_LABEL_EN.length; i++) {
+      var m = t.match(LINK_LABEL_EN[i][0]);
+      if (m) { var out = LINK_LABEL_EN[i][1](m).replace(/연구/g, "research"); if (!/[가-힣]/.test(out)) return out; }
+    }
+    return t; // a real Korean source headline stays as the source wrote it
+  }
   // ---------- detail ----------
   function mediaHTML(p) {
     var ms = (p.media || []).filter(function (m) { return m && (m.hf_path || m.x_url); });
@@ -1040,7 +1067,7 @@
     var info = st.tiers[p.id] || { tier: "quiet", rank: 0 };
     var text = (lang === "ko" ? p.said_ko : p.said_en) || p.said_ko || p.said_en || "";
     var xPill = p.url ? '<a class="nw-lk nw-lkx" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(t.xPost) + "</b></a>" : "";
-    var links = xPill + (p.links || []).filter(function (l) { return l && l.url; }).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(l.domain || "") + "</b>" + (l.title ? "<span>" + esc(l.title.length > 46 ? l.title.slice(0, 45) + "…" : l.title) + "</span>" : "") + "</a>"; }).join("");
+    var links = xPill + (p.links || []).filter(function (l) { return l && l.url; }).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(l.domain || "") + "</b>" + (function () { var lt = linkTitle(l, lang); return lt ? "<span>" + esc(lt.length > 46 ? lt.slice(0, 45) + "…" : lt) + "</span>" : ""; })() + "</a>"; }).join("");
     var media = mediaHTML(p), ins = insightHTML(p, lang), gist = cf(p, "gist"), why = cf(p, "why");
     return '<div class="nw-scrim" data-nw-close></div>' +
       '<article class="nw-panel t-' + info.tier + (media ? "" : " no-media") + (ins ? " has-ins" : " no-ins") + '" role="document" style="--tacc:' + acc(p) + '">' +

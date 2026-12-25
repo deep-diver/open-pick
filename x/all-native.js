@@ -398,7 +398,7 @@
   const asOfTag = (p, cls) => (asOfOf(p) ? `<span class="${cls || "asof"}" title="${esc(L.reactions)}">${esc(asOfText(p))}</span>` : "");
   const linkChips = (p, max) => {
     const ls = (p.links || []).slice(0, max || 99);
-    return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(l.title || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
+    return ls.map((l) => `<a class="lchip" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc((l.title === "관련 X 글" ? L.relatedX : l.title) || l.url)}"><b>${esc(l.domain)}</b>${chipLabel(l) ? ` <span>${esc(chipLabel(l))}</span>` : ""}</a>`).join("");
   };
   function mediaHTML(p) {
     const v = visual(p);
