@@ -1077,7 +1077,7 @@
     }
     fd.el.setAttribute("aria-label", t.find);
     fd.el.innerHTML = '<div class="al-find-in">' + DK_IC.find + '<input id="alFindIn" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="' + esc(t.findPh) + '" aria-label="' + esc(t.find) + '" value="' + esc(st.q) + '">' +
-      '<span class="al-find-n" id="alFindN" aria-live="polite"></span><button type="button" class="al-ib" data-al="fclear" aria-label="' + esc(t.findClear) + '">' + IC.x + '</button></div><button type="button" class="al-find-x" data-al="fclose">' + esc(t.close) + "</button>";
+      '<span class="al-find-n" id="alFindN" aria-live="polite"></span><button type="button" class="al-ib al-fclear" data-al="fclear" aria-label="' + esc(t.findClear) + '"><span>' + esc(t.close === "Close" ? "Clear" : "지우기") + '</span></button></div><button type="button" class="al-find-x" data-al="fclose">' + esc(t.close) + "</button>";
     fd.el.hidden = false; requestAnimationFrame(function () { fd.el.classList.add("on"); });
     var inp = $("#alFindIn"); if (inp) { inp.focus({ preventScroll: true }); inp.select(); }
     paintFindN(); paintDock();

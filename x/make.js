@@ -262,7 +262,7 @@
     const r = document.createElement("div");
     r.className = "mk-root"; r.hidden = true;
     r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true");
-    r.innerHTML = `<div class="mk-scrim" data-mk-close></div><section class="mk-panel"><header class="mk-head"><label class="mk-sbox">${IC.search}<input type="search" class="mk-input" enterkeyhint="search" autocomplete="off" spellcheck="false"><button type="button" class="mk-clear" data-mk-clear hidden>${IC.x}</button></label><button type="button" class="mk-close" data-mk-close>${IC.x}<span></span></button></header><div class="mk-body"></div></section>`;
+    r.innerHTML = `<div class="mk-scrim" data-mk-close></div><section class="mk-panel"><header class="mk-head"><label class="mk-sbox">${IC.search}<input type="search" class="mk-input" enterkeyhint="search" autocomplete="off" spellcheck="false"><button type="button" class="mk-clear" data-mk-clear hidden><span></span></button></label><button type="button" class="mk-close" data-mk-close>${IC.x}<span></span></button></header><div class="mk-body"></div></section>`;
     document.body.appendChild(r);
     const inp = r.querySelector(".mk-input");
     inp.addEventListener("input", () => {
@@ -330,7 +330,7 @@
     inp.placeholder = t.ph;
     if (document.activeElement !== inp && inp.value !== st.q) inp.value = st.q;
     r.querySelector("[data-mk-clear]").hidden = !inp.value;
-    r.querySelector("[data-mk-clear]").setAttribute("aria-label", t.clear);
+    const clrB = r.querySelector("[data-mk-clear]"); clrB.setAttribute("aria-label", t.clear); if (clrB.firstElementChild && clrB.firstElementChild.textContent !== t.clear) clrB.firstElementChild.textContent = t.clear;
     const cb = r.querySelector(".mk-close"); cb.setAttribute("aria-label", t.close); cb.querySelector("span").textContent = t.close;
     const body = r.querySelector(".mk-body");
     if (!app) { body.innerHTML = ""; return; }
@@ -361,7 +361,9 @@
       let tm = "";
       if (!st.tool && toks.length) {
         const hits = [...idx.values()].filter((e) => toks.every((tk) => norm(e.name + " " + e.key + " " + [...e.versions].join(" ")).includes(tk) || norm(e.name).replace(/\s+/g, "").includes(tk.replace(/\s+/g, "")))).sort((a, b) => b.ids.length - a.ids.length).slice(0, 8);
-        if (hits.length) tm = `<div class="mk-sec"><h3 class="mk-sh">${esc(t.matchTools)}</h3><div class="mk-tiles inline">${hits.map((e) => toolTile(e, e.ids.filter((id) => app.by[id] && ctx.ok(app.by[id])).length)).join("")}</div></div>`;
+        // Round 8: matching tools with no visible posts (0) are left out of the grid
+        const shownHits = hits.map((e) => [e, e.ids.filter((id) => app.by[id] && ctx.ok(app.by[id])).length]).filter(([, c]) => c > 0);
+        if (shownHits.length) tm = `<div class="mk-sec"><h3 class="mk-sh">${esc(t.matchTools)}</h3><div class="mk-tiles inline">${shownHits.map(([e, c]) => toolTile(e, c)).join("")}</div></div>`;
       }
       html += tm;
       html += `<div class="mk-sec"><h3 class="mk-sh">${esc(st.tool && sel ? t.postsWith(sel.name) : t.posts)} <span class="mk-count">${esc(t.results(vis.length))}</span>${hiddenOut ? `<span class="mk-hout">${esc(t.hiddenOut(hiddenOut))}</span>` : ""}</h3>`;
@@ -370,8 +372,9 @@
     }
     if (!st.tool) {
       // browse: tools grouped by type, most used first
-      const groups = TYPES.map((ty) => [ty, [...idx.values()].filter((e) => e.type === ty).map((e) => [e, e.ids.filter((id) => app.by[id] && ctx.ok(app.by[id])).length]).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name))]).filter((g) => g[1].length);
-      const n = idx.size;
+      const groups = TYPES.map((ty) => [ty, [...idx.values()].filter((e) => e.type === ty).map((e) => [e, e.ids.filter((id) => app.by[id] && ctx.ok(app.by[id])).length]).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name))]).filter((g) => g[1].length);
+      // Round 8: 0-count tools (e.g. only in 24h auto-hidden posts) are omitted, so the subtitle counts the tools shown
+      const n = groups.reduce((a, g) => a + g[1].length, 0);
       html += `<div class="mk-sec mk-browse ${toks.length ? "after" : ""}"><h3 class="mk-sh big">${esc(t.byTool)}</h3><p class="mk-sub">${esc(t.byToolSub(n))}</p>${groups.map(([ty, es]) => `<div class="mk-grp"><h4 class="mk-gh t-${ty}">${IC[ty]}${esc(t.typesPl[ty])}<span>${es.length}</span></h4><div class="mk-tiles">${es.map(([e, c]) => toolTile(e, c)).join("")}</div></div>`).join("")}</div>`;
     }
     body.innerHTML = html;

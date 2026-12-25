@@ -91,7 +91,7 @@ body.al-page .dock-tip#allDockTip.over::after { display: none; }
 @media (min-width: 1180px) and (not (any-pointer: coarse)) { body.al-page .dock-tip#allDockTip.over { max-width: 176px; } }
 
 /* ---------- search ---------- */
-.al-find { position: fixed; z-index: 62; left: 50%; top: max(12px, env(safe-area-inset-top)); width: min(640px, calc(100vw - 20px)); transform: translate(-50%, -8px); opacity: 0; display: flex; gap: 8px; align-items: center; transition: opacity .18s, transform .25s var(--spring); }
+.al-find { position: fixed; z-index: 62; left: 50%; top: max(12px, env(safe-area-inset-top)); width: min(640px, calc(100vw - 20px)); transform: translate(-50%, -8px); opacity: 0; display: flex; gap: 16px; align-items: center; transition: opacity .18s, transform .25s var(--spring); }
 .al-find.on { opacity: 1; transform: translate(-50%, 0); }
 .al-find-in { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px 0 14px; border-radius: 18px; border: 1px solid var(--line2); background: linear-gradient(180deg, rgba(30, 30, 50, .97), rgba(14, 14, 26, .97)); box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
 .al-find-in .dk-svg { width: 20px; height: 20px; color: var(--ink3); flex: none; }
@@ -102,6 +102,8 @@ body.al-page .dock-tip#allDockTip.over::after { display: none; }
 .al-ib .ic { width: 15px; height: 15px; }
 .al-ib:hover { background: rgba(255, 255, 255, .12); color: #fff; }
 .al-ib:disabled { opacity: .35; cursor: default; }
+/* Round 8: labeled clear pill inside the input, kept apart from the 닫기 / Close button */
+.al-find .al-fclear { width: auto; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
 .al-find-x { flex: none; height: 52px; padding: 0 16px; border-radius: 18px; border: 1px solid var(--line2); background: rgba(14, 14, 26, .95); color: var(--ink); font-weight: 700; font-size: 15px; }
 @media (max-width: 600px) { .al-find-n { display: none; } .al-find-x { padding: 0 13px; } }
 

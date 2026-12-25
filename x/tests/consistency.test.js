@@ -132,7 +132,7 @@ t("papers footer: the same site-foot (coffee / privacy / terms) as Built and New
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 67, "app.js": 80, "make.css": 5, "sync-ui.js": 2, "papers.css": 49, "papers.js": 55, "news.css": 19, "news.js": 23, "flags.js": 10, "nav-switch.js": 8, "all.css": 9, "all.js": 19 };
+  const want = { "app.css": 67, "app.js": 80, "make.css": 6, "sync-ui.js": 2, "papers.css": 49, "papers.js": 56, "news.css": 19, "news.js": 23, "flags.js": 10, "nav-switch.js": 8, "all.css": 10, "all.js": 20 };
   const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js", "flags.js", "nav-switch.js"], "all/index.html": ["app.css", "make.css", "sync-ui.js", "news.js", "flags.js", "nav-switch.js", "all.css", "all.js"] };
   for (const f of ["index.html", "built/index.html", "news/index.html"]) pages[f].push("flags.js", "nav-switch.js");
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }
@@ -179,4 +179,18 @@ t("Round 7: Hidden tooltip names the 24h auto-hide, and the Hidden filter shows 
   assert.ok(/\.hid-note \{[^}]*text-align: center/.test(CSS) && /@media \(max-width: 600px\) \{ \.hid-note/.test(CSS), "note styled, narrow-screen tweak");
   for (const src of [APP, NEWS, PAP, ALL, CSS]) assert.ok(!src.includes("숨기" + "기"), "never the banned word");
 });
+t("Round 8 search: labeled Clear pill inside the input, set apart from Close; Built tool grid omits 0-count tools", () => {
+  const mk = rd("make.js"), pp = rd("papers", "papers.js"), al = rd("all.js"), mc = rd("make.css"), ac = rd("all.css");
+  assert.ok(mk.includes('class="mk-clear" data-mk-clear hidden><span></span></button>'), "Built clear is a text pill, no x icon");
+  assert.ok(mk.includes("clrB.firstElementChild.textContent = t.clear"), "Built clear label follows KO/EN");
+  assert.ok(pp.includes('class="mk-clear" data-fd="clear" hidden><span></span></button>') && pp.includes("clr.firstElementChild.textContent = t.clear"), "Papers finder clear is the same text pill");
+  assert.ok(al.includes('class="al-ib al-fclear"') && al.includes('"Clear" : "\uc9c0\uc6b0\uae30"'), "All search clear is a labeled pill");
+  assert.ok(/\.mk-clear \{[^}]*border-radius: 999px/.test(mc) && /\.mk-head \{[^}]*gap: 18px/.test(mc), "pill style and wider gap to Close");
+  assert.ok(/\.al-find \{[^}]*gap: 16px/.test(ac) && ac.includes(".al-find .al-fclear"), "All gap and pill style");
+  assert.ok(mk.includes('.filter(([, c]) => c > 0).sort(') && mk.includes("const shownHits = hits.map") && mk.includes("groups.reduce((a, g) => a + g[1].length, 0)"), "0-count tools omitted from both tool grids");
+  assert.ok(mk.includes('class="mk-hout"'), "hidden-posts-left-out note kept");
+  assert.ok(mk.includes('clear: "\uc9c0\uc6b0\uae30"') && mk.includes('clear: "Clear"'));
+});
+
 console.log("consistency: " + n + " passed");
+

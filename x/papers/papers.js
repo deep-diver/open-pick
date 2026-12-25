@@ -2622,7 +2622,7 @@
     const r = document.createElement("div");
     r.className = "mk-root pp-find"; r.id = "ppFind"; r.hidden = true;
     r.setAttribute("role", "dialog"); r.setAttribute("aria-modal", "true");
-    r.innerHTML = '<div class="mk-scrim" data-fd="close"></div><section class="mk-panel"><header class="mk-head"><label class="mk-sbox">' + FD_IC.search + '<input type="search" class="mk-input" enterkeyhint="search" autocomplete="off" spellcheck="false"><button type="button" class="mk-clear" data-fd="clear" hidden>' + FD_IC.x + '</button></label><button type="button" class="mk-close" data-fd="close">' + FD_IC.x + "<span></span></button></header><div class=\"mk-body\"></div></section>";
+    r.innerHTML = '<div class="mk-scrim" data-fd="close"></div><section class="mk-panel"><header class="mk-head"><label class="mk-sbox">' + FD_IC.search + '<input type="search" class="mk-input" enterkeyhint="search" autocomplete="off" spellcheck="false"><button type="button" class="mk-clear" data-fd="clear" hidden><span></span></button></label><button type="button" class="mk-close" data-fd="close">' + FD_IC.x + "<span></span></button></header><div class=\"mk-body\"></div></section>";
     document.body.appendChild(r);
     const inp = r.querySelector(".mk-input");
     inp.addEventListener("input", () => {
@@ -2676,7 +2676,7 @@
     const inp = r.querySelector(".mk-input");
     inp.placeholder = t.ph; inp.setAttribute("aria-label", t.findTitle);
     if (document.activeElement !== inp && inp.value !== fd.q) inp.value = fd.q;
-    const clr = r.querySelector('[data-fd="clear"]'); clr.hidden = !inp.value; clr.setAttribute("aria-label", t.clear);
+    const clr = r.querySelector('[data-fd="clear"]'); clr.hidden = !inp.value; clr.setAttribute("aria-label", t.clear); if (clr.firstElementChild && clr.firstElementChild.textContent !== t.clear) clr.firstElementChild.textContent = t.clear;
     const cb = r.querySelector(".mk-close"); cb.setAttribute("aria-label", c.close); cb.querySelector("span").textContent = c.close;
     const body = r.querySelector(".mk-body");
     if (!st.rows) { body.innerHTML = '<div class="mk-empty">' + FD_IC.search + "<b>" + esc(st.err ? T().err : T().loading) + "</b></div>"; return; }
