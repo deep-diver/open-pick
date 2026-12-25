@@ -430,7 +430,7 @@
   var Back = root.OpenPickBack || { open: function () {}, adopt: function () {}, closed: function () {}, back: function () { root.history.back(); }, after: function (f) { f(); }, seed: function () { return false; }, depth: function () { return 0; } };
   var Core = root.OpenPickSync || null, SyncUI = root.OpenPickSyncUI || null, Flags = root.Flags || null, Card = root.OpenPickCard || null;
   var NewsCore = root.OpenPickNewsWall || null;
-  var LANG_KEY = "openpick-x-lang", UI_KEY = "openpick-all-ui-v1", GUIDE_KEY = "openpick-all-guide", RET_KEY = "openpick-all-return";
+  var LANG_KEY = "openpick-x-lang", UI_KEY = "openpick-all-ui-v1", GUIDE_KEY = "openpick-all-guide", GUIDE_SITE_KEY = "openpick-guide-seen", RET_KEY = "openpick-all-return";
   var SB_URL = "https://mbubqlrthckqmqmulpfr.supabase.co", SB_KEY = "sb_publishable_jBC_t5VhX4nm-__C1LXF_w_W9Hb2Ifv";
   var SB_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js", SB_SRI = "sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV";
   var SB_AUTH_KEY = "sb-mbubqlrthckqmqmulpfr-auth-token";
@@ -1536,7 +1536,7 @@
     gdLayout();
     requestAnimationFrame(function () { el.classList.add("on"); });
     var f = $(gd.mobile ? ".gd-next" : ".gd-done", el); if (f) f.focus({ preventScroll: true });
-    try { store.setItem(GUIDE_KEY, "1"); } catch (e) { /* ignore */ }
+    try { store.setItem(GUIDE_KEY, "1"); store.setItem(GUIDE_SITE_KEY, "1"); } catch (e) { /* ignore */ }
   }
   function gdClose() {
     if (!gd.open) return;
@@ -1635,7 +1635,8 @@
     paintHeader(); render();
     ahStart();
     var h = parseHash(location.hash); if (h && st.by[h.key]) { md.seeded = Back.seed(/^#p=/); openDetail(h.key, true); } // a deep link: the bare view goes behind it, so Back returns to the carousel
-    var seen = false; try { seen = store.getItem(GUIDE_KEY) === "1"; } catch (e) { seen = true; }
+    // auto-open at most once across the site: the shared flag, this view's own key, or another section's older key all count as seen
+    var seen = false; try { seen = [GUIDE_KEY, GUIDE_SITE_KEY, "openpick-x-guide", "openpick-news-guide"].some(function (k) { return store.getItem(k) === "1"; }); } catch (e) { seen = true; }
     if (!seen && !h) setTimeout(function () { if (!st.openKey && !hd.open && !sh.open && !fd.open) gdOpen(); }, 1100);
   }
   function decide() {

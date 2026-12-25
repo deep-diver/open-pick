@@ -3073,6 +3073,7 @@
   }
   async function gdOpen() {
     if (gd.open) return;
+    try { localStorage.setItem("openpick-guide-seen", "1"); } catch (e) { /* ignore */ } // site-wide: the guide auto-opens at most once across Built, News, Papers and All
     gd.open = true; // holds the walkthrough (and releases the screen wake lock) while the fonts load
     setTimeout(wakeSync, 0);
     gd.prevFocus = document.activeElement;

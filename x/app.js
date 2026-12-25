@@ -2905,7 +2905,12 @@
   const GUIDE_KEY = FEED.guideKey;
   const GCOL = { y: "#ffe14d", p: "#ff7ab8", m: "#5ff5cc" };
   const guide = { open: false, mobile: false, step: 0, steps: [], root: null, prevFocus: null, raf: 0, fresh: false, fonts: {}, listening: false };
-  const guideSeen = () => { try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch (e) { return true; } };
+  // the guide auto-opens at most once across the whole site: a shared flag is written whenever any section's guide opens
+  // (Built, News, Papers, All). Each section's own key still counts, and so does any other section's older key, so visitors
+  // who already saw a guide before the shared flag existed are not shown another one.
+  const GUIDE_SITE_KEY = "openpick-guide-seen";
+  const GUIDE_KEYS = [GUIDE_KEY, GUIDE_SITE_KEY, "openpick-x-guide", "openpick-news-guide", "openpick-all-guide"];
+  const guideSeen = () => { try { return GUIDE_KEYS.some((k) => localStorage.getItem(k) === "1"); } catch (e) { return true; } };
 
   function seeded(seed) {
     let a = seed >>> 0;
@@ -2998,7 +3003,7 @@
     if (guide.open || !POSTS.length) return;
     if (auto && (ui.openId || ui.mode !== "carousel" || lb.open || syncUI.open || shareUI.open || (WALL && WALL.isOpen()))) return;
     guide.open = true; // pauses the carousel while fonts load
-    try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(GUIDE_KEY, "1"); localStorage.setItem(GUIDE_SITE_KEY, "1"); } catch (e) { /* ignore */ }
     guide.prevFocus = document.activeElement;
     if (shareUI.open) closeShare();
     let rerendered = false;
