@@ -1096,8 +1096,8 @@
   const HU_IC = '<svg class="dk-svg hu-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M6 12h8"/><path d="M7.5 17.5h5"/><path d="M15.5 15.5l5 5M20.5 15.5l-5 5"/></svg>';
   const huUnseen = (p) => !S.hidden[p.id] && !S.liked[p.id] && !S.saved[p.id];
   function huBtnHTML() {
-    const n = POSTS.filter(huUnseen).length, tip = L.huBtn;
-    return '<button type="button" class="dk hu-btn ' + (n ? '' : 'hu-none') + '" data-a="hu" aria-label="' + esc(tip + ' (' + n + ')') + '" data-tip="' + esc(tip) + '">' + HU_IC + '</button>';
+    const n = POSTS.filter(huUnseen).length, tip = L.huBtn + ' (' + n + ')'; // Round 9: the tooltip shows how many unseen posts the sweep would hide
+    return '<button type="button" class="dk hu-btn ' + (n ? '' : 'hu-none') + '" data-a="hu" aria-label="' + esc(tip) + '" data-tip="' + esc(tip) + '" title="' + esc(tip) + '">' + HU_IC + '</button>';
   }
   let huUndo = null; // ids hidden by the last sweep, so Undo only brings those back
   function hideAllUnseen() {

@@ -2525,6 +2525,9 @@
       b.querySelector(".dk-n").textContent = c[k];
     });
     const x = sdEl.querySelector(".dk-reset"); if (x) { x.hidden = !st.flt.length; x.setAttribute("aria-label", t.fltReset); x.title = t.fltReset; x.setAttribute("data-tip", t.fltReset); }
+    // Round 9: "Hide all unseen" tooltip / aria-label carry the live unseen count, refreshed on every dock paint (marks, reactions, language)
+    const hub = sdEl.querySelector(".hu-btn");
+    if (hub) { const hn = (st.rows || []).filter((r) => !mk.hidden[r.id] && !mk.liked[r.id] && !mk.saved[r.id]).length, htip = t.huBtn + " (" + hn + ")"; hub.setAttribute("aria-label", htip); hub.setAttribute("data-tip", htip); hub.title = htip; hub.classList.toggle("hu-none", !hn); }
     fdEntries(); dockLayout(); tabInd();
   }
   // desktop rail: sits just left of the content column (a gap that clears the carousel's side arrows), and the content shifts right by exactly what is missing

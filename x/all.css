@@ -104,6 +104,8 @@ body.al-page .dock-tip#allDockTip.over::after { display: none; }
 .al-ib:disabled { opacity: .35; cursor: default; }
 /* Round 8: labeled clear pill inside the input, kept apart from the 닫기 / Close button */
 .al-find .al-fclear { width: auto; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
+/* Round 9: keep the clear pill from crowding the "N matches" count */
+.al-find .al-find-n + .al-fclear { margin-left: 6px; }
 .al-find-x { flex: none; height: 52px; padding: 0 16px; border-radius: 18px; border: 1px solid var(--line2); background: rgba(14, 14, 26, .95); color: var(--ink); font-weight: 700; font-size: 15px; }
 @media (max-width: 600px) { .al-find-n { display: none; } .al-find-x { padding: 0 13px; } }
 
@@ -304,3 +306,13 @@ body.mode-community .dock-filters > :not(.hu-btn) { display: none; }
 body.mode-community .hu-btn { margin-left: 0; }
 body.mode-community .hu-btn::before { display: none; }
 .toast{bottom:calc(var(--dock-h, 70px) + 16px)}
+
+/* Round 9: in the vertical desktop rail, "Hide all unseen" is a one-shot bulk action, not a 5th filter toggle:
+   a clearer horizontal separator above it, and a subtle warm rose tint only on hover / keyboard focus */
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  .al-dock .hu-btn { margin-left: 0; margin-top: 9px; }
+  .al-dock .hu-btn::before { left: 12px; right: 12px; top: -7px; bottom: auto; width: auto; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 176, 166, .5), transparent); }
+  .al-dock .hu-btn:hover, .al-dock .hu-btn:focus-visible { color: #ffd9d2; background: rgba(236, 112, 104, .16); }
+  body.mode-community .al-dock .hu-btn { margin-top: 0; }
+}

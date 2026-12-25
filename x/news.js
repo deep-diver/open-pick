@@ -544,6 +544,9 @@
       b.querySelector(".dk-n").textContent = mc[k];
     });
     var rs = dk.el.querySelector("[data-nw-dreset]"); if (rs) rs.hidden = !st.marks.length;
+    // Round 9: "Hide all unseen" tooltip / aria-label carry the live unseen count, refreshed on every dock paint (marks, reactions, language)
+    var hu = dk.el.querySelector("[data-nw-hu]");
+    if (hu) { var hn = posts().filter(huUnseen).length, htip = t.huBtn + " (" + hn + ")"; hu.setAttribute("aria-label", htip); hu.setAttribute("data-tip", htip); hu.title = htip; hu.classList.toggle("hu-none", !hn); }
     var fb = $("#nwDockFlt");
     if (fb) {
       var act = !!st.theme || st.sort !== "new";

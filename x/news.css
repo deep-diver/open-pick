@@ -638,3 +638,13 @@ body.mode-community .hu-btn { margin-left: 0; }
 body.mode-community .hu-btn::before { display: none; }
 .nw-toast{bottom:calc(var(--dock-h, 70px) + 16px);white-space:nowrap}
 .nw-toast button{white-space:nowrap;flex:none}
+
+/* Round 9: in the vertical desktop rail, "Hide all unseen" is a one-shot bulk action, not a 5th filter toggle:
+   a clearer horizontal separator above it, and a subtle warm rose tint only on hover / keyboard focus */
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  .nw-dock .hu-btn { margin-left: 0; margin-top: 9px; }
+  .nw-dock .hu-btn::before { left: 12px; right: 12px; top: -7px; bottom: auto; width: auto; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 176, 166, .5), transparent); }
+  .nw-dock .hu-btn:hover, .nw-dock .hu-btn:focus-visible { color: #ffd9d2; background: rgba(236, 112, 104, .16); }
+  body.mode-community .nw-dock .hu-btn { margin-top: 0; }
+}

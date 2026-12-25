@@ -972,6 +972,9 @@
       b.querySelector(".dk-n").textContent = mc[k];
     });
     var rs = $("[data-al=reset]", dk.el); if (rs) rs.hidden = !ui.marks.length;
+    // Round 9: "Hide all unseen" tooltip / aria-label carry the live unseen count (same set hideAllUnseen sweeps), refreshed on every dock paint
+    var hub = $("[data-al=hu]", dk.el);
+    if (hub) { var hn = st.items.filter(function (it) { var m = markOf(st.M, it); return !m.hidden && !m.liked && !m.saved; }).length, htip = t.huBtn + " (" + hn + ")"; hub.setAttribute("aria-label", htip); hub.setAttribute("data-tip", htip); hub.title = htip; hub.classList.toggle("hu-none", !hn); }
     var sb = $("#allSort");
     if (sb) {
       var nw = ui.sort === "new", lab = nw ? t.sortNew : t.sortTrend;
@@ -1077,7 +1080,7 @@
     }
     fd.el.setAttribute("aria-label", t.find);
     fd.el.innerHTML = '<div class="al-find-in">' + DK_IC.find + '<input id="alFindIn" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="' + esc(t.findPh) + '" aria-label="' + esc(t.find) + '" value="' + esc(st.q) + '">' +
-      '<span class="al-find-n" id="alFindN" aria-live="polite"></span><button type="button" class="al-ib al-fclear" data-al="fclear" aria-label="' + esc(t.findClear) + '"><span>' + esc(t.close === "Close" ? "Clear" : "지우기") + '</span></button></div><button type="button" class="al-find-x" data-al="fclose">' + esc(t.close) + "</button>";
+      '<span class="al-find-n" id="alFindN" aria-live="polite"></span><button type="button" class="al-ib al-fclear" data-al="fclear" aria-label="' + esc(t.close === "Close" ? "Clear" : "지우기") + '"><span>' + esc(t.close === "Close" ? "Clear" : "지우기") + '</span></button></div><button type="button" class="al-find-x" data-al="fclose">' + esc(t.close) + "</button>";
     fd.el.hidden = false; requestAnimationFrame(function () { fd.el.classList.add("on"); });
     var inp = $("#alFindIn"); if (inp) { inp.focus({ preventScroll: true }); inp.select(); }
     paintFindN(); paintDock();

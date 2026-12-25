@@ -54,10 +54,10 @@ t("public: not gated by flags", () => {
 });
 
 t("assets bumped", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=80") && rd(f).includes("app.css?v=67"), f);
-  assert.ok(rd("news/index.html").includes("/news.js?v=23") && rd("news/index.html").includes("/news.css?v=19"));
-  assert.ok(rd("papers/index.html").includes("papers.js?v=56") && rd("papers/index.html").includes("papers.css?v=49"));
-  assert.ok(rd("all/index.html").includes("/all.js?v=20") && rd("all/index.html").includes("/all.css?v=10"));
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=81") && rd(f).includes("app.css?v=68"), f);
+  assert.ok(rd("news/index.html").includes("/news.js?v=24") && rd("news/index.html").includes("/news.css?v=20"));
+  assert.ok(rd("papers/index.html").includes("papers.js?v=57") && rd("papers/index.html").includes("papers.css?v=50"));
+  assert.ok(rd("all/index.html").includes("/all.js?v=21") && rd("all/index.html").includes("/all.css?v=11"));
 });
 
 console.log("hide-unseen: " + n + " tests passed");
