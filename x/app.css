@@ -1507,3 +1507,13 @@ body.mode-carousel .hid-note { margin-bottom: 8px; }
 .flt-empty .fe-go { font-size: 16.5px; }
 .flt-empty .fe-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
 .flt-empty .ghost-btn.fe-alt { background: transparent; }
+
+/* Round 17: video board thumbnails. X posters are often a black opening frame; a centered play badge with the clip
+   length and a faint inner edge make a dark thumb read as a video instead of a broken image. */
+.bthumb.is-video { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.bthumb .bplay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 15px 0 13px; border-radius: 999px; color: #fff; background: rgba(8, 8, 14, .58); border: 1px solid rgba(255, 255, 255, .42); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 22px rgba(0, 0, 0, .45); pointer-events: none; }
+.bthumb .bplay .ic { width: 18px; height: 18px; margin-left: 2px; }
+.bthumb .bplay b { font-size: 13px; font-weight: 700; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.bthumb .bplay:not(:has(b)) { width: 44px; padding: 0; justify-content: center; }
+.bthumb .bplay:not(:has(b)) .ic { margin-left: 3px; }
+@media (max-width: 760px) { .bthumb .bplay { height: 40px; padding: 0 13px 0 11px; } .bthumb .bplay:not(:has(b)) { width: 40px; padding: 0; } }

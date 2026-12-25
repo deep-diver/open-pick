@@ -125,8 +125,8 @@ t("board renders group options with live counts and filters by group; News keeps
   assert.ok(src.includes('FEED.id !== "news"'), "grouping is Built-only");
 });
 
-t("app.js?v=86 is referenced by the pages that load app.js", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=86"), f);
+t("app.js?v=88 is referenced by the pages that load app.js", () => {
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=88"), f);
 });
 
 

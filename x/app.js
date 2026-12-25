@@ -1101,6 +1101,7 @@
     else if (ui.mode === "community") out = renderCommunity();
     else out = renderBoard();
     syncHidNote();
+    if (ui.mode === "board" || ui.mode === "catchup") scanVideoThumbs();
     return out;
   }
   // Round 7: while the Hidden filter is on, a compact note above the view explains the 24h auto-hide of unseen posts
@@ -1844,14 +1845,25 @@
     if (FEED.id !== "news" && !ranked) return catGroupLabel(catGroupId(p), LANG) || themeName(p.theme) || clsLabel(p.class);
     return themeName(p.theme) || clsLabel(p.class);
   }
+  // Round 17: video length shown on the board play badge ("1:12"), so a dark opening frame still reads as a video
+  function durLabel(sec) {
+    const s = Math.round(Number(sec) || 0);
+    if (!(s > 0)) return "";
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+  }
   function cardSmall(p, rank) {
     const v = visual(p);
     const t = thumbImg(p);
     const md = (p.media || [])[0] || {};
     let ar = md.width && md.height ? md.width / md.height : 1.6;
     ar = Math.max(0.8, Math.min(1.9, ar));
+    const isVid = !!(v && v.kind === "video" && t);
+    const dur = isVid ? durLabel(md.duration_s) : "";
+    // Round 17: video thumbs carry the clip URL so a near-black poster can be replaced by a brighter later frame
+    const vattr = isVid && v.src ? ` data-vsrc="${esc(v.src)}" data-pid="${esc(p.id)}"` : "";
     return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""} ${fadeCls(p)}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
-      <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}"${t ? ` data-a="zoom" data-id="${p.id}" data-i="0" aria-label="${esc(L.lbOpen)}"` : ""}>${t || `<span>${esc(title(p))}</span>`}
+      <div class="bthumb ${t ? "" : "text-only"}${isVid ? " is-video" : ""}" style="aspect-ratio:${ar.toFixed(3)}"${vattr}${t ? ` data-a="zoom" data-id="${p.id}" data-i="0" aria-label="${esc(L.lbOpen)}"` : ""}>${t || `<span>${esc(title(p))}</span>`}${isVid ? `<span class="bplay" aria-hidden="true">${ICON.play}${dur ? `<b>${esc(dur)}</b>` : ""}</span>` : ""}
         <div class="media-tags"><span class="tag-theme">${esc(boardCardBadge(p, rank))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
         <button class="share-fab" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}</button>
         ${rank ? `<span class="rank">${rank}</span>` : ""}</div>
@@ -1863,6 +1875,133 @@
       </div>
     </article>`;
   }
+  // Round 17: many X video posters are the black opening frame, which on the board looks like a broken image.
+  // For video thumbs near the viewport whose poster is near-black, sample a few later frames of the (≈20 s, ~0.6 MB)
+  // HF clip on a detached <video> and swap in the brightest one when it is clearly brighter. One clip at a time,
+  // results cached per post (including "keep the poster"), skipped on Save-Data / 2G, and any failure keeps the poster.
+  const lift = { cache: new Map(), queued: new Set(), q: [], busy: false, io: null };
+  const LIFT_DARK = 34, LIFT_TIMES = [1.5, 3, 5, 8];
+  function frameLuma(src) {
+    const c = frameLuma.c || (frameLuma.c = document.createElement("canvas"));
+    c.width = 48; c.height = 27;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(src, 0, 0, 48, 27);
+    const d = ctx.getImageData(0, 0, 48, 27).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    return sum / (d.length / 4);
+  }
+  const liftAllowed = () => {
+    const c = navigator.connection;
+    return !(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || "")));
+  };
+  function applyLift(thumb, url) {
+    const img = thumb.querySelector("img:not(.bg)") || thumb.querySelector("img");
+    if (img && url) { img.removeAttribute("data-fb"); img.src = url; thumb.classList.add("lifted"); }
+  }
+  function liftPosterLuma(img) {
+    return new Promise((resolve) => {
+      const probe = new Image();
+      probe.crossOrigin = "anonymous";
+      probe.onload = () => { try { resolve(frameLuma(probe)); } catch (e) { resolve(null); } };
+      probe.onerror = () => resolve(null);
+      probe.src = img.currentSrc || img.src;
+    });
+  }
+  function liftFromVideo(src) {
+    return new Promise((resolve) => {
+      const vid = document.createElement("video");
+      let best = null, i = 0, done = false;
+      const finish = () => {
+        if (done) return; done = true; clearTimeout(timer);
+        try { vid.removeAttribute("src"); vid.load(); } catch (e) { /* ignore */ }
+        vid.remove();
+        resolve(best);
+      };
+      // a detached <video> can hand the canvas a stale frame after seeking (seen in Chrome: 1.5 s read as the black
+      // opening frame), so keep it in the document, invisible and out of the way, while sampling
+      vid.setAttribute("aria-hidden", "true"); vid.tabIndex = -1;
+      vid.style.cssText = "position:fixed;left:-4px;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
+      document.body.appendChild(vid);
+      const timer = setTimeout(finish, 9000);
+      const next = () => {
+        if (done) return;
+        if (best && best.luma >= 60) return finish();
+        if (i >= LIFT_TIMES.length) return finish();
+        const t = LIFT_TIMES[i++];
+        if (vid.duration && t >= vid.duration - 0.1) return finish();
+        vid.currentTime = t;
+      };
+      vid.muted = true; vid.playsInline = true; vid.preload = "auto"; vid.crossOrigin = "anonymous";
+      vid.addEventListener("loadeddata", next, { once: true });
+      vid.addEventListener("seeked", () => {
+        if (done) return;
+        try {
+          const luma = frameLuma(vid);
+          if (!best || luma > best.luma) {
+            const c = document.createElement("canvas");
+            const w = vid.videoWidth || 640, h = vid.videoHeight || 360;
+            const k = Math.min(1, 640 / w);
+            c.width = Math.round(w * k); c.height = Math.round(h * k);
+            c.getContext("2d").drawImage(vid, 0, 0, c.width, c.height);
+            best = { luma, url: c.toDataURL("image/jpeg", 0.82) };
+          }
+        } catch (e) { return finish(); }
+        next();
+      });
+      vid.addEventListener("error", finish, { once: true });
+      vid.src = src;
+    });
+  }
+  async function liftOne(thumb) {
+    const pid = thumb.dataset.pid, src = thumb.dataset.vsrc;
+    const img = thumb.querySelector("img:not(.bg)") || thumb.querySelector("img");
+    if (!pid || !src || !img) return;
+    if (lift.cache.has(pid)) { applyLift(thumb, lift.cache.get(pid)); return; }
+    // lazy posters often have not started loading when the thumb first comes near the viewport; wait for them
+    for (let tries = 0; !img.naturalWidth && tries < 3; tries++) {
+      await new Promise((res) => { img.addEventListener("load", res, { once: true }); img.addEventListener("error", res, { once: true }); setTimeout(res, 5000); });
+    }
+    if (!img.naturalWidth) {
+      // give up on a broken poster, otherwise retry shortly while the thumb is still on the page
+      if (!img.complete && thumb.isConnected) setTimeout(() => { if (thumb.isConnected && !lift.cache.has(pid)) { lift.q.push(thumb); liftPump(); } }, 2500);
+      return;
+    }
+    const poster = await liftPosterLuma(img);
+    if (poster == null) { lift.cache.set(pid, ""); return; } // unreadable pixels (CORS): keep poster, badge still marks it as video
+    if (poster >= LIFT_DARK) { lift.cache.set(pid, ""); return; }
+    const best = await liftFromVideo(src);
+    const url = best && best.luma >= poster + 14 && best.luma >= 26 ? best.url : "";
+    lift.cache.set(pid, url);
+    document.querySelectorAll(`.bthumb[data-pid="${CSS.escape(pid)}"]`).forEach((el) => applyLift(el, url));
+  }
+  function liftPump() {
+    if (lift.busy) return;
+    const thumb = lift.q.shift();
+    if (!thumb) return;
+    lift.busy = true;
+    Promise.resolve().then(() => (thumb.isConnected ? liftOne(thumb) : null)).catch(() => {}).then(() => { lift.busy = false; liftPump(); });
+  }
+  function scanVideoThumbs() {
+    if (!("IntersectionObserver" in window) || !liftAllowed()) return;
+    const thumbs = document.querySelectorAll(".bthumb.is-video[data-vsrc]");
+    if (!thumbs.length) return;
+    if (!lift.io) lift.io = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        lift.io.unobserve(en.target);
+        const pid = en.target.dataset.pid;
+        if (lift.cache.has(pid)) { applyLift(en.target, lift.cache.get(pid)); continue; }
+        lift.q.push(en.target); liftPump();
+      }
+    }, { rootMargin: "300px 0px" });
+    thumbs.forEach((th) => {
+      const pid = th.dataset.pid;
+      if (lift.cache.has(pid)) { applyLift(th, lift.cache.get(pid)); return; }
+      lift.io.observe(th);
+    });
+  }
+
   function renderCatchup() {
     const d = catchupData();
     const saved = d.list.filter((p) => S.saved[p.id]).length;
