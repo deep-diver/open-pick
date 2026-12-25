@@ -224,7 +224,7 @@ body.al-page .dock-tip#allDockTip.over::after { display: none; }
 
 /* ---------- the All carousel: one steady stage hosting each view's own native slide ---------- */
 .al-car { position: relative; max-width: 1240px; margin: 0 auto; padding: 0 60px; }
-.al-stage { --al-h: 620px; position: relative; }
+.al-stage { --al-h: 620px; position: relative; overflow-x: clip; touch-action: pan-y; }
 .al-slot { position: relative; height: var(--al-h); }
 .al-slide { position: relative; height: 100%; min-width: 0; }
 .al-slide.is-hidden { opacity: .62; }

@@ -139,9 +139,9 @@ t("wiring: chips print chipHost and X labels; detail sections use the shared pla
 
 t("cache versions bumped for the Round 14 files", () => {
   for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=88") && (f === "news/index.html" || rd(f).includes("make.js?v=4")), f);
-  assert.ok(rd("news/index.html").includes("/news.js?v=26"));
+  assert.ok(rd("news/index.html").includes("/news.js?v=27"));
   const all = rd("all/index.html");
-  for (const a of ["/news.js?v=26", "/make.js?v=4", "/all-native.js?v=6", "/all.js?v=23"]) assert.ok(all.includes(a), a);
+  for (const a of ["/news.js?v=27", "/make.js?v=4", "/all-native.js?v=6", "/all.js?v=24"]) assert.ok(all.includes(a), a);
 });
 
 console.log("link-chips: " + n + " passed");

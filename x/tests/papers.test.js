@@ -1074,7 +1074,7 @@ t("NB-621 title eye-catch: grapheme split, ~5 s at the default pace, shortened w
   assert.ok(TP.plan(6, 5000).span < 2000);
   assert.ok(/Intl\.Segmenter/.test(src) && /prefers-reduced-motion/.test(src) && /aria-label/.test(src));
   const P_ = rdT("papers/index.html"), A_ = rdT("all/index.html");
-  assert.ok(/titlepop\.js\?v=1[\s\S]*papers\.js\?v=58/.test(P_) && /titlepop\.js\?v=1[\s\S]*all\.js\?v=23/.test(A_));
+  assert.ok(/titlepop\.js\?v=1[\s\S]*papers\.js\?v=58/.test(P_) && /titlepop\.js\?v=1[\s\S]*all\.js\?v=24/.test(A_));
   assert.ok(/walkTopWait\(\)/.test(rdT("papers/papers.js")) && /car\.tpIntro/.test(rdT("all.js")));
   assert.ok(!/flags/i.test(src), "public feature, not gated by flags.js");
 });

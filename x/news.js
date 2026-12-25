@@ -1409,13 +1409,29 @@
     render();
   }
   // touch swipe on the stage: a clear horizontal drag flips the slide, and the click that ends it is swallowed
-  var sw = { x: 0, y: 0, on: false, swiped: false };
-  function onTouchStart(e) { var t = e.touches[0]; sw.on = !!(t && e.target.closest && e.target.closest("#nwStage")) && e.touches.length === 1; sw.x = t ? t.clientX : 0; sw.y = t ? t.clientY : 0; sw.swiped = false; }
-  function onTouchEnd(e) {
-    if (!sw.on) return; sw.on = false;
-    var t = e.changedTouches[0]; if (!t) return;
-    var dx = t.clientX - sw.x, dy = t.clientY - sw.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw.swiped = true; setSlide(st.slide + (dx < 0 ? 1 : -1)); setTimeout(function () { sw.swiped = false; }, 350); }
+  // Controls Round 1: same finger-follow + quick flick as Built / Papers, via the shared swipe.js (OPSwipe).
+  // The current slide follows the finger (translate, independent of the track's transform); vertical moves stay with the page / pull-down.
+  var sw = { swiped: false };
+  function bindSwipe(view) {
+    var SW = root.OPSwipe;
+    if (!SW) { // fallback: the old release-only swipe
+      var o = { x: 0, y: 0, on: false };
+      view.addEventListener("touchstart", function (e) { var t = e.touches[0]; o.on = !!(t && e.target.closest && e.target.closest("#nwStage")) && e.touches.length === 1; o.x = t ? t.clientX : 0; o.y = t ? t.clientY : 0; sw.swiped = false; }, { passive: true });
+      view.addEventListener("touchend", function (e) {
+        if (!o.on) return; o.on = false;
+        var t = e.changedTouches[0]; if (!t) return;
+        var dx = t.clientX - o.x, dy = t.clientY - o.y;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw.swiped = true; setSlide(st.slide + (dx < 0 ? 1 : -1)); setTimeout(function () { sw.swiped = false; }, 350); }
+      }, { passive: true });
+      return;
+    }
+    SW.bind(view, {
+      stage: function (t) { return t.closest && st.slides.length > 1 ? t.closest("#nwStage") : null; },
+      card: function () { return $("#nwTrack .nw-slide.on"); },
+      blocked: function () { return !!st.openId || sr.open || !!(api && api.blocked && api.blocked()) || !!document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
+      step: function (d) { setSlide(st.slide + d); },
+      motionOK: function () { try { return !matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return true; } }
+    });
   }
   function onKey(e) {
     if (api.blocked && api.blocked()) return;
@@ -1499,8 +1515,7 @@
       view.addEventListener("mouseout", function (e) { if (au.hover && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#nwStage"))) au.hover = false; });
     }
     if (!au.raf) au.raf = requestAnimationFrame(autoLoop);
-    view.addEventListener("touchstart", onTouchStart, { passive: true });
-    view.addEventListener("touchend", onTouchEnd, { passive: true });
+    bindSwipe(view);
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDocDown, true);
     railOn(); try { railQ.addEventListener("change", function () { closePop(); relayoutSoon(); paintDock(); }); } catch (e) { /* ignore */ }

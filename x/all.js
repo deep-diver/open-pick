@@ -698,7 +698,7 @@
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
     syncHidNote(view);
-    car.ps = 0; bindCar(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
+    car.ps = 0; bindCar(); bindSwipe(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
@@ -765,7 +765,8 @@
     stage.addEventListener("mouseleave", function () { car.hover = false; paintCar(); });
     wrap.addEventListener("focusin", function (e) { var fv = false; try { fv = e.target.matches(":focus-visible"); } catch (x) { fv = false; } car.focus = fv && e.target.id !== "alAuto"; paintCar(); });
     wrap.addEventListener("focusout", function (e) { if (!wrap.contains(e.relatedTarget)) { car.focus = false; paintCar(); } });
-    stage.addEventListener("pointerdown", function (e) { if (e.pointerType === "mouse") return; car.pid = e.pointerId; car.sx = e.clientX; car.sy = e.clientY; });
+    // touch uses the shared finger-follow swipe (bindSwipe); pen keeps the simple release swipe
+    stage.addEventListener("pointerdown", function (e) { if (e.pointerType !== "pen") return; car.pid = e.pointerId; car.sx = e.clientX; car.sy = e.clientY; });
     stage.addEventListener("pointerup", function (e) {
       if (car.pid !== e.pointerId) return; car.pid = null;
       var dx = e.clientX - car.sx, dy = e.clientY - car.sy;
@@ -775,6 +776,24 @@
     stage.addEventListener("click", function (e) { if (Date.now() - car.swiped < 400) { e.preventDefault(); e.stopPropagation(); return; } nativeClick(e); }, true);
     // a broken HF link falls back to the mirrored copy (data-fb), as on the home views
     stage.addEventListener("error", function (e) { var el = e.target; if (el && el.dataset && el.dataset.fb && el.getAttribute("src") !== el.dataset.fb) el.setAttribute("src", el.dataset.fb); }, true);
+  }
+  // Controls Round 1: same finger-follow + quick flick as Built / Papers, via the shared swipe.js (OPSwipe).
+  // Bound once on #view (the stage is rebuilt on every render); the current .al-slide follows the finger.
+  function bindSwipe() {
+    var view = $("#view"), SW = root.OPSwipe;
+    if (!view || view._alSwipe) return;
+    view._alSwipe = true;
+    if (!SW) {
+      view.addEventListener("pointerdown", function (e) { if (e.pointerType !== "touch" || !e.target.closest("#alStage")) return; car.pid = e.pointerId; car.sx = e.clientX; car.sy = e.clientY; });
+      return;
+    }
+    SW.bind(view, {
+      stage: function (t) { return t.closest && st.slides.length > 1 ? t.closest("#alStage") : null; },
+      card: function () { return $("#alSlot .al-slide"); },
+      blocked: function () { return !!st.openKey || sh.open || fd.open || gd.open || hd.open || !!(ADV() && ADV().isOpen()) || !!doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
+      step: function (d) { car.swiped = Date.now(); carStep(d, true); },
+      motionOK: function () { return !reduced(); }
+    });
   }
   // clicks on the copied native markup: Built's data-a buttons, News' data-nw-* tile buttons
   function nativeClick(e) {
