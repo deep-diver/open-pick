@@ -314,9 +314,14 @@
     mailLangChanged();
     applyFlags();
     if (LAST_UPD !== undefined) renderDataNote();
-    renderStats();
-    if (!POSTS.length) { const ld = $(".loading"); if (ld) ld.textContent = L.loading; return; }
-    render();
+    // same data, new language: settle any count-up still running and draw the final numbers without re-animating from 0
+    document.querySelectorAll("[data-count]").forEach(stopCount);
+    countStill = true;
+    try {
+      renderStats();
+      if (!POSTS.length) { const ld = $(".loading"); if (ld) ld.textContent = L.loading; return; }
+      render();
+    } finally { countStill = false; }
   }
   function moveLangInd() {
     const bar = $("#langToggle"); if (!bar) return;
@@ -581,20 +586,26 @@
   };
   const vAR = (p) => { const m = (p.media || [])[0] || {}; const w = m.clip_width || m.width, h = m.clip_height || m.height; return w && h ? (w / h).toFixed(4) : "1.7778"; };
   const RING_C = 2 * Math.PI * 19;
-  function countUp(root) {
+  // one running count-up per element, so a re-render can cancel it instead of leaving two loops writing the same node
+  const countRaf = new WeakMap();
+  function stopCount(el) { const id = countRaf.get(el); if (id) cancelAnimationFrame(id); countRaf.delete(el); }
+  // Round 4: a language switch re-draws already-loaded numbers; they must show their final value at once, never restart from 0
+  let countStill = false;
+  function countUp(root, still = countStill) {
     root.querySelectorAll("[data-count]").forEach((el) => {
+      stopCount(el);
       const to = Number(el.dataset.count) || 0;
       if (fmtCompact(to) !== exact(to)) el.title = exact(to); else el.removeAttribute("title");
-      if (!motionOK() || to < 10) { el.textContent = num(to); return; }
+      if (still || !motionOK() || to < 10) { el.textContent = num(to); return; }
       const t0 = performance.now(), dur = 1000 + Math.min(600, Math.log10(to) * 120);
       el.textContent = "0";
       const step = (t) => {
-        if (!el.isConnected) return;
+        if (!el.isConnected) { countRaf.delete(el); return; }
         const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4);
         el.textContent = num(Math.round(to * e));
-        if (k < 1) requestAnimationFrame(step);
+        if (k < 1) countRaf.set(el, requestAnimationFrame(step)); else countRaf.delete(el);
       };
-      requestAnimationFrame(step);
+      countRaf.set(el, requestAnimationFrame(step));
     });
   }
   // blurred, colour-matched backdrop behind the current card / article
