@@ -55,7 +55,7 @@ ok("all four views bind the keys with their own guards", () => {
   assert.ok(news.includes("OPSwipe.bindKeys") && news.includes("multi: !!(sl && sl.posts.length > 1)") && news.includes("sl.posts.length !== 1"));
   assert.ok(papers.includes("OPSwipe.bindKeys") && papers.includes('if (a === "open") return;') && papers.includes("markPaper(id, a"));
   assert.ok(all.includes("OPSwipe.bindKeys") && all.includes('multi: !!(sl && sl.kind === "news" && sl.items.length > 1)') && all.includes("mark(key, a, null)"));
-  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=4/.test(rd(f)), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html", "papers/index.html", "all/index.html"]) assert.ok(/swipe\.js\?v=5/.test(rd(f)), f);
 });
 ok("banned Korean word stays absent", () => {
   for (const f of ["swipe.js", "app.js", "news.js", "all.js", "papers/papers.js"]) assert.ok(!rd(f).includes("\uC228\uAE30\uAE30"), f);
@@ -81,5 +81,24 @@ ok("Built detail closes synchronously on single Escape and all 4 views wire z/u 
     const s = rd(f);
     assert.ok(s.includes("canUndo:") && s.includes('a === "undo"'), f + " wires z/u undo");
   }
+});
+ok("detail context: j/k/l/s/x work inside open detail, o/Enter stay ignored, multi flag does not block detail triage", () => {
+  const det = { active: false, detail: true, multi: true };
+  assert.strictEqual(S.keyAction(ev("j"), det), "next");
+  assert.strictEqual(S.keyAction(ev("k"), det), "prev");
+  assert.strictEqual(S.keyAction(ev("l"), det), "like");
+  assert.strictEqual(S.keyAction(ev("s"), det), "save");
+  assert.strictEqual(S.keyAction(ev("x"), det), "hide");
+  assert.strictEqual(S.keyAction(ev("o"), det), "");
+  assert.strictEqual(S.keyAction(ev("Enter"), det), "");
+  assert.strictEqual(S.keyAction(ev("l", { repeat: true }), det), "");
+  assert.strictEqual(S.keyAction(ev("j", { metaKey: true }), det), "");
+  assert.strictEqual(S.keyAction(ev("x", { tag: "INPUT" }), det), "");
+});
+ok("Built, News, and All wire detail keyboard navigation + triage + hide undo", () => {
+  const app = rd("app.js"), news = rd("news.js"), all = rd("all.js");
+  assert.ok(app.includes("detail: free && !!ui.openId") && app.includes('car.lastGone = ui.openId'), "Built detail keys + hide undo");
+  assert.ok(news.includes("detail: free && !!st.openId") && news.includes('if (kind === "hidden" && on) showUndo(p.id)'), "News detail keys + hide undo");
+  assert.ok(all.includes("detail: free && !!st.openKey") && all.includes("stepDetail(1)"), "All detail keys");
 });
 console.log("controls-keys: " + n + " checks ok");

@@ -182,22 +182,23 @@
 
   // ---------- Controls Round 3: desktop one-key navigation and triage ----------
   // keyAction(ev, ctx) is pure. ev = { key, ctrlKey, metaKey, altKey, shiftKey, isComposing, repeat, tag, editable, onControl }
-  // ctx = { active, multi, canUndo } (active: carousel mode with no detail / modal / search / guide open; multi: News slide with 2+ stories; canUndo: an Undo toast is active).
+  // ctx = { active, detail, multi, canUndo } (active: carousel mode; detail: open detail view with no modal/lightbox on top; multi: News slide with 2+ stories; canUndo: an Undo toast is active).
   // Returns "" | "next" | "prev" | "like" | "save" | "hide" | "open" | "undo".
   function keyAction(ev, ctx) {
-    if (!ctx || (!ctx.active && !ctx.canUndo)) return "";
+    if (!ctx || (!ctx.active && !ctx.detail && !ctx.canUndo)) return "";
     if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return "";
     var tag = String(ev.tag || "").toUpperCase();
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.editable) return "";
     var k = ev.key;
     if ((k === "z" || k === "u") && ctx.canUndo) return ev.repeat ? "" : "undo";
-    if (!ctx.active) return "";
+    if (!ctx.active && !ctx.detail) return "";
     if (k === "j") return "next";
     if (k === "k") return "prev";
-    if (ctx.multi) return ""; // never guess which of 2-4 News tiles was meant
+    if (!ctx.detail && ctx.multi) return ""; // never guess which of 2-4 News tiles was meant
     if (k === "l") return ev.repeat ? "" : "like";
     if (k === "s") return ev.repeat ? "" : "save";
     if (k === "x") return ev.repeat ? "" : "hide";
+    if (ctx.detail) return ""; // already inside detail view
     if (k === "o") return "open";
     if (k === "Enter" && !ev.shiftKey && !ev.onControl) return "open";
     return "";

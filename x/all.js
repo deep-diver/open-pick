@@ -804,7 +804,7 @@
       step: function (d) { carStep(d, true); }
     });
   }
-  // Controls Round 3 & 4: j/k move slides; l/s/x/o act on the current item; z/u undo active toast
+  // Controls Round 3, 4 & 5: j/k/l/s/x/o on carousel + j/k/l/s/x inside detail + z/u undo
   function bindKeys() {
     if (bindKeys.done || !root.OPSwipe || !root.OPSwipe.bindKeys) return;
     bindKeys.done = true;
@@ -812,10 +812,16 @@
       ctx: function () {
         var free = st.gate === "open" && !sh.open && !fd.open && !gd.open && !hd.open && !(ADV() && ADV().isOpen()) && !doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])");
         var sl = st.slides[car.idx], te = $("#toast");
-        return { active: free && !!sl && !!$("#alCar") && !st.openKey, multi: !!(sl && sl.kind === "news" && sl.items.length > 1), canUndo: free && !!(toastUndo && te && !te.hidden) };
+        return { active: free && !!sl && !!$("#alCar") && !st.openKey, detail: free && !!st.openKey, multi: !!(sl && sl.kind === "news" && sl.items.length > 1), canUndo: free && !!(toastUndo && te && !te.hidden) };
       },
       run: function (a) {
         if (a === "undo") { if (toastUndo) { var f = toastUndo; hideToast(); f(); } return; }
+        if (st.openKey) {
+          if (a === "next") return stepDetail(1);
+          if (a === "prev") return stepDetail(-1);
+          if (a === "like" || a === "save" || a === "hide") return mark(st.openKey, a, null);
+          return;
+        }
         if (a === "next") return carStep(1, true);
         if (a === "prev") return carStep(-1, true);
         var sl = st.slides[car.idx]; if (!sl || !sl.items.length) return;
@@ -1448,8 +1454,8 @@
     }
     if (st.openKey) {
       if (e.key === "Escape") { e.preventDefault(); closeDetail(); }
-      else if (e.key === "ArrowLeft" && !typing(e.target)) { e.preventDefault(); stepDetail(-1); }
-      else if (e.key === "ArrowRight" && !typing(e.target)) { e.preventDefault(); stepDetail(1); }
+      else if (e.key === "ArrowLeft" && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target) && !(e.target.closest && e.target.closest("video"))) { e.preventDefault(); stepDetail(-1); }
+      else if (e.key === "ArrowRight" && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target) && !(e.target.closest && e.target.closest("video"))) { e.preventDefault(); stepDetail(1); }
       else if (e.key === "Tab") trap(e, md.el);
       return;
     }
