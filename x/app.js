@@ -1838,6 +1838,12 @@
         <div class="rn"><span${exactTitle(p.metrics.likes)}>${ICON.heart}${num(p.metrics.likes)}</span><span${exactTitle(p.metrics.bookmarks)}>${ICON.bookmark}${num(p.metrics.bookmarks)}</span>${asOfTag(p, "asof row-asof")}</div>${topicList(p).length || (p.open_models || []).length || (p.open_source_projects || []).length ? `<div class="rrefs">${topicPills(p)}${refChips(p, false, 6)}</div>` : ""}</div>
       ${triBtns(p)}</div>`;
   }
+  // Round 16: Built Board card badge = the same canonical group label as the "분류" dropdown (KO/EN), so filtering by a
+  // group shows cards whose badge reads exactly like that group. News board cards and the catch-up top 3 keep the theme badge.
+  function boardCardBadge(p, ranked) {
+    if (FEED.id !== "news" && !ranked) return catGroupLabel(catGroupId(p), LANG) || themeName(p.theme) || clsLabel(p.class);
+    return themeName(p.theme) || clsLabel(p.class);
+  }
   function cardSmall(p, rank) {
     const v = visual(p);
     const t = thumbImg(p);
@@ -1846,7 +1852,7 @@
     ar = Math.max(0.8, Math.min(1.9, ar));
     return `<article class="bcard ${S.hidden[p.id] ? "dim" : ""} ${fadeCls(p)}" data-a="open-id" data-id="${p.id}" style="--acc:${acc(p)}">
       <div class="bthumb ${t ? "" : "text-only"}" style="aspect-ratio:${ar.toFixed(3)}"${t ? ` data-a="zoom" data-id="${p.id}" data-i="0" aria-label="${esc(L.lbOpen)}"` : ""}>${t || `<span>${esc(title(p))}</span>`}
-        <div class="media-tags"><span class="tag-theme">${esc(themeName(p.theme) || clsLabel(p.class))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
+        <div class="media-tags"><span class="tag-theme">${esc(boardCardBadge(p, rank))}</span>${v && v.kind === "video" ? `<span class="tag-kind">${ICON.play}${esc(L.video)}</span>` : ""}</div>${v && v.gen ? aiBadge() : ""}
         <button class="share-fab" data-a="share" data-id="${p.id}" aria-label="${esc(L.shareLabel)}" title="${esc(L.shareLabel)}">${SHARE_ICON}</button>
         ${rank ? `<span class="rank">${rank}</span>` : ""}</div>
       <div class="bbody">

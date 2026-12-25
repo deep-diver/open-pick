@@ -125,8 +125,47 @@ t("board renders group options with live counts and filters by group; News keeps
   assert.ok(src.includes('FEED.id !== "news"'), "grouping is Built-only");
 });
 
-t("app.js?v=85 is referenced by the pages that load app.js", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=85"), f);
+t("app.js?v=86 is referenced by the pages that load app.js", () => {
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=86"), f);
+});
+
+
+// Round 16: Built Board card badges use the same canonical group label as the "분류" dropdown.
+function badgeFn(feedId, lang) {
+  const a = src.indexOf("  // Round 16: Built Board card badge");
+  assert.ok(a > 0, "app.js has the Round 16 board badge helper");
+  const end = src.indexOf("  function cardSmall", a);
+  const themes = { "로컬·오픈소스 추론": "Local & open-source AI", "게임·3D·영상 창작": "Games, 3D & video", "개발 도구·에이전트": "Dev tools & agents", "생활·개인 도구": "Everyday & personal tools", "트레이딩/홍보성": "Trading", "기타": "Other" };
+  const themeName = (th) => (th ? (lang === "en" ? themes[th] || th : th) : "");
+  const clsLabel = () => "cls";
+  return new Function("FEED", "LANG", "themeName", "clsLabel", MBLOCK + "\n" + src.slice(a, end) + "\nreturn boardCardBadge;")({ id: feedId }, lang, themeName, clsLabel);
+}
+const MBLOCK = (() => { const a = src.indexOf(H_START); return src.slice(a, src.indexOf("  // \"Theme · Category\"", a)); })();
+
+t("Round 16: Built Board card badge equals the dropdown group label in KO and EN for every live category", () => {
+  for (const lang of ["ko", "en"]) {
+    const badge = badgeFn("built", lang);
+    for (const c of Object.keys(LIVE)) {
+      const p = { category: c, theme: "게임·3D·영상 창작" };
+      const want = M.catGroupLabel(M.catGroupId(p), lang);
+      assert.strictEqual(badge(p), want, lang + " " + c);
+      if (lang === "en") assert.ok(!HANGUL.test(badge(p)), "EN badge untranslated: " + c);
+    }
+    // filtering by a group: every card in that group carries exactly that group's label
+    for (const g of M.boardGroups(livePosts())) {
+      const label = M.catGroupLabel(g.id, lang);
+      for (const c of Object.keys(LIVE)) if (M.catGroupId({ category: c }) === g.id) assert.strictEqual(badge({ category: c }), label);
+    }
+  }
+  assert.ok(src.includes('<span class="tag-theme">${esc(boardCardBadge(p, rank))}</span>'), "board card renders the badge helper");
+});
+
+t("Round 16: News board cards and the catch-up top 3 keep the broad theme badge", () => {
+  const news = badgeFn("news", "en");
+  assert.strictEqual(news({ category: "3D/그래픽", theme: "개발 도구·에이전트" }), "Dev tools & agents");
+  const top3 = badgeFn("built", "ko");
+  assert.strictEqual(top3({ category: "3D/그래픽", theme: "게임·3D·영상 창작" }, "01"), "게임·3D·영상 창작");
+  assert.strictEqual(top3({ category: "3D/그래픽", theme: "게임·3D·영상 창작" }), "3D/그래픽");
 });
 
 console.log("board-categories: " + n + " tests passed");

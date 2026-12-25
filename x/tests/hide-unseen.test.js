@@ -54,7 +54,7 @@ t("public: not gated by flags", () => {
 });
 
 t("assets bumped", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=85") && rd(f).includes("app.css?v=69"), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=86") && rd(f).includes("app.css?v=69"), f);
   assert.ok(rd("news/index.html").includes("/news.js?v=26") && rd("news/index.html").includes("/news.css?v=20"));
   assert.ok(rd("papers/index.html").includes("papers.js?v=58") && rd("papers/index.html").includes("papers.css?v=51"));
   assert.ok(rd("all/index.html").includes("/all.js?v=23") && rd("all/index.html").includes("/all.css?v=11"));
