@@ -935,6 +935,11 @@
   async function boot() {
     dropHashOnReload(WALL ? /^#[np]=\d+/ : /^#p=\d+/);
     bindStatic();
+    // Controls Round 2: horizontal two-finger trackpad swipe flips exactly one carousel card (shared swipe.js)
+    if (!WALL && window.OPSwipe && window.OPSwipe.bindWheel) window.OPSwipe.bindWheel({
+      blocked: () => ui.mode !== "carousel" || !!ui.openId || guide.open || lb.open || shareUI.open || syncUI.open || ui.settingsOpen || !!(window.OPMake && window.OPMake.isOpen()) || !!document.querySelector("#brandSwMenu:not([hidden])"),
+      step: (d) => { if (d > 0) goNext(); else goPrev(); }
+    });
     applyLangChrome();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { moveTabInd(); moveLangInd(); syncDockH(); fitCarouselText(); });
     try { history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }

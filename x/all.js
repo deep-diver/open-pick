@@ -698,7 +698,7 @@
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
     syncHidNote(view);
-    car.ps = 0; bindCar(); bindSwipe(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
+    car.ps = 0; bindCar(); bindSwipe(); bindWheel(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
   function paintBar() { var b = $("#alSrc"); if (b) b.innerHTML = srcBarHTML(); }
@@ -793,6 +793,15 @@
       blocked: function () { return !!st.openKey || sh.open || fd.open || gd.open || hd.open || !!(ADV() && ADV().isOpen()) || !!doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
       step: function (d) { car.swiped = Date.now(); carStep(d, true); },
       motionOK: function () { return !reduced(); }
+    });
+  }
+  // Controls Round 2: horizontal two-finger trackpad swipe flips exactly one slide (shared swipe.js)
+  function bindWheel() {
+    if (bindWheel.done || !root.OPSwipe || !root.OPSwipe.bindWheel) return;
+    bindWheel.done = true;
+    root.OPSwipe.bindWheel({
+      blocked: function () { return st.slides.length < 2 || !!st.openKey || sh.open || fd.open || gd.open || hd.open || !!(ADV() && ADV().isOpen()) || !!doc.querySelector(".mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
+      step: function (d) { carStep(d, true); }
     });
   }
   // clicks on the copied native markup: Built's data-a buttons, News' data-nw-* tile buttons

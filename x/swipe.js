@@ -125,5 +125,59 @@
     }, true);
   }
 
-  return { LOCK: LOCK, DIST: DIST, FLICK: FLICK, lockOf: lockOf, isFlick: isFlick, decide: decide, follow: follow, followOpacity: followOpacity, innerScrolls: innerScrolls, bind: bind };
+
+  // ---------- Controls Round 2: horizontal two-finger trackpad swipe (wheel) ----------
+  // wheelStep(state, ev) is pure: ev = { dx, dy, t, ctrl, blocked, inner }.
+  // Returns { fire: 0 | 1 (next) | -1 (prev), prevent }: prevent = true only when the carousel owns this horizontal wheel event.
+  // Inertia lock: after a step, further horizontal wheel events are ignored while the stream keeps coming. The lock ends only
+  // when the stream has been quiet for 140ms AND at least 450ms passed since the step, so one flick always moves exactly 1 slide.
+  var WH_RATIO = 1.35, WH_ONE = 24, WH_ACC = 36, WH_COOL = 450, WH_QUIET = 140;
+  function wheelState() { return { last: 0, acc: 0, locked: false, firedAt: 0 }; }
+  function wheelStep(st, ev) {
+    var dx = +ev.dx || 0, dy = +ev.dy || 0, t = +ev.t || 0;
+    var gap = st.last ? t - st.last : Infinity;
+    if (st.locked && gap >= WH_QUIET && t - st.firedAt >= WH_COOL) { st.locked = false; st.acc = 0; }
+    else if (!st.locked && gap >= WH_QUIET) st.acc = 0;
+    st.last = t;
+    if (ev.ctrl || ev.blocked) { st.acc = 0; return { fire: 0, prevent: false }; }
+    var ax = Math.abs(dx), ay = Math.abs(dy);
+    if (!(ax > ay * WH_RATIO)) { if (!st.locked) st.acc = 0; return { fire: 0, prevent: false }; }
+    if (ev.inner) return { fire: 0, prevent: false };
+    if (st.locked) return { fire: 0, prevent: true };
+    if (st.acc && Math.sign(st.acc) !== Math.sign(dx)) st.acc = 0;
+    st.acc += dx;
+    if (ax >= WH_ONE || Math.abs(st.acc) >= WH_ACC) {
+      var d = ax >= WH_ONE ? dx : st.acc;
+      st.locked = true; st.firedAt = t; st.acc = 0;
+      // natural scrolling: fingers move left -> deltaX > 0 -> next slide (same as a finger swiping left)
+      return { fire: d > 0 ? 1 : -1, prevent: true };
+    }
+    return { fire: 0, prevent: true };
+  }
+  function wheelInnerScrolls(target, dx) {
+    for (var el = target; el && el.nodeType === 1 && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        var ox = "";
+        try { ox = getComputedStyle(el).overflowX; } catch (e) { ox = ""; }
+        if (ox === "auto" || ox === "scroll") {
+          var max = el.scrollWidth - el.clientWidth;
+          if (dx > 0 ? el.scrollLeft < max - 1 : el.scrollLeft > 1) return true;
+        }
+      }
+    }
+    return false;
+  }
+  // bindWheel(opts): opts.blocked() -> overlays / board mode, opts.step(dir)
+  function bindWheel(opts) {
+    var st = wheelState();
+    window.addEventListener("wheel", function (e) {
+      var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1;
+      var dx = e.deltaX * k, dy = e.deltaY * k;
+      var horizontal = Math.abs(dx) > Math.abs(dy) * WH_RATIO;
+      var r = wheelStep(st, { dx: dx, dy: dy, t: performance.now(), ctrl: !!(e.ctrlKey || e.metaKey), blocked: !!opts.blocked(), inner: horizontal && wheelInnerScrolls(e.target, dx) });
+      if (r.prevent && e.cancelable) e.preventDefault();
+      if (r.fire) opts.step(r.fire);
+    }, { passive: false });
+  }
+  return { LOCK: LOCK, DIST: DIST, FLICK: FLICK, lockOf: lockOf, isFlick: isFlick, decide: decide, follow: follow, followOpacity: followOpacity, innerScrolls: innerScrolls, bind: bind, wheelState: wheelState, wheelStep: wheelStep, wheelInnerScrolls: wheelInnerScrolls, bindWheel: bindWheel, WH_COOL: WH_COOL, WH_QUIET: WH_QUIET };
 });

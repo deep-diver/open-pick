@@ -1516,6 +1516,11 @@
     }
     if (!au.raf) au.raf = requestAnimationFrame(autoLoop);
     bindSwipe(view);
+    // Controls Round 2: horizontal two-finger trackpad swipe flips exactly one slide (shared swipe.js)
+    if (root.OPSwipe && root.OPSwipe.bindWheel) root.OPSwipe.bindWheel({
+      blocked: function () { return st.slides.length < 2 || !!st.openId || sr.open || !!(api && api.blocked && api.blocked()) || !!document.querySelector("#gd, #lb:not([hidden]), #shareModal:not([hidden]), #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])"); },
+      step: function (d) { setSlide(st.slide + d); }
+    });
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDocDown, true);
     railOn(); try { railQ.addEventListener("change", function () { closePop(); relayoutSoon(); paintDock(); }); } catch (e) { /* ignore */ }

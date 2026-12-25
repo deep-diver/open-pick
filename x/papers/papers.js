@@ -3298,6 +3298,11 @@
       else if (a === "zoom") { const p = centerP(); if (p) openZoom(p, el.dataset.z, el); }
     });
     wireCar(view);
+    // Controls Round 2: horizontal two-finger trackpad swipe moves exactly one paper (shared swipe.js)
+    if (window.OPSwipe && window.OPSwipe.bindWheel) window.OPSwipe.bindWheel({
+      blocked: () => st.view !== "car" || !!(shareMenu || sheet || ovl || fd.open || gd.open || hd.sync.open) || !!document.querySelector("#gd, #syncModal:not([hidden]), .mk-root:not([hidden]), #brandSwMenu:not([hidden])") || posterList().length < 2,
+      step: (d) => psPaper(d)
+    });
     // poster: tapping a section spotlights it, tapping the spotlighted one again goes back to the overview (links and buttons keep their own action)
     view.addEventListener("click", (e) => {
       const sec = e.target.closest && e.target.closest(".ps-sec"); if (!sec || e.target.closest("a, button")) return;
