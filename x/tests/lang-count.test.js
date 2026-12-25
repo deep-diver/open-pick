@@ -52,6 +52,6 @@ t("countUp behaviour: language re-draw shows the exact final value immediately",
 });
 
 t("app.js cache version bumped to 78 on Built and News", () => {
-  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=79"), f);
+  for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=80"), f);
 });
 console.log("lang-count: " + n + " passed");

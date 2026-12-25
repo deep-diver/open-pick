@@ -75,9 +75,9 @@ t("terminology EN: Unseen / Liked / Saved / Hidden buckets, Like / Save / Hide b
   assert.ok(NEWS.includes('reset: "Back to default"') && PAP.includes('fltReset: "Back to default"') && APP.includes('fltReset: "Back to default"'));
 });
 t("terminology: dock tooltips and toasts share one phrasing in all three views", () => {
-  assert.ok(APP.includes('liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글만 보기"'));
-  assert.ok(PAP.includes('liked: "관심: 관심 표시한 논문만 보기", saved: "북마크: 북마크한 논문만 보기", hidden: "숨김: 숨긴 논문만 보기"'));
-  assert.ok(NEWS.includes('liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식만 보기"'));
+  assert.ok(APP.includes('liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글과, 도착 후 24시간이 지나 자동으로 보관된 안 본 글"'));
+  assert.ok(PAP.includes('liked: "관심: 관심 표시한 논문만 보기", saved: "북마크: 북마크한 논문만 보기", hidden: "숨김: 숨긴 논문과, 도착 후 24시간이 지나 자동으로 보관된 안 본 논문"'));
+  assert.ok(NEWS.includes('liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식과, 도착 후 24시간이 지나 자동으로 보관된 안 본 소식"'));
   assert.ok(APP.includes('toastSaved: "북마크했어", toastHidden: "숨겼어"') && PAP.includes('toastSaved: "북마크했어"') && PAP.includes('toastHidden: "숨겼어"') && NEWS.includes('hideToast: "숨겼어"'));
   assert.ok(APP.includes('undo: "되돌리기"') && PAP.includes('undo: "되돌리기"') && NEWS.includes('undoT: "되돌리기"'));
 });
@@ -132,7 +132,7 @@ t("papers footer: the same site-foot (coffee / privacy / terms) as Built and New
   assert.ok(PAP.includes('bmcLead: "open-pick이 유용했다면"') && PAP.includes('bmcLead: "If open-pick helps you"') && PAP.includes(".site-foot .sf-lead"));
 });
 t("cache busting: every changed asset bumped on every page that loads it", () => {
-  const want = { "app.css": 66, "app.js": 79, "make.css": 5, "sync-ui.js": 2, "papers.css": 49, "papers.js": 54, "news.css": 19, "news.js": 22, "flags.js": 10, "nav-switch.js": 8, "all.css": 9, "all.js": 18 };
+  const want = { "app.css": 67, "app.js": 80, "make.css": 5, "sync-ui.js": 2, "papers.css": 49, "papers.js": 55, "news.css": 19, "news.js": 23, "flags.js": 10, "nav-switch.js": 8, "all.css": 9, "all.js": 19 };
   const pages = { "index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "built/index.html": ["app.css", "app.js", "make.css", "sync-ui.js"], "news/index.html": ["app.css", "app.js", "make.css", "sync-ui.js", "news.css", "news.js"], "papers/index.html": ["app.css", "make.css", "sync-ui.js", "papers.css", "papers.js", "flags.js", "nav-switch.js"], "all/index.html": ["app.css", "make.css", "sync-ui.js", "news.js", "flags.js", "nav-switch.js", "all.css", "all.js"] };
   for (const f of ["index.html", "built/index.html", "news/index.html"]) pages[f].push("flags.js", "nav-switch.js");
   for (const [f, list] of Object.entries(pages)) { const h = rd(f); for (const a of list) assert.ok(new RegExp(a.replace(".", "\\.") + "\\?v=" + want[a] + '"').test(h), f + " " + a + " v" + want[a]); }
@@ -159,5 +159,24 @@ t("Built and All unhide button label: 숨김 해제 / Unhide when hidden, 숨김
   for (const [name, src] of [["app.js", APP], ["all.js", ALL], ["all-native.js", NAT], ["papers.js", PAP], ["news.js", NEWS]]) {
     assert.ok(!src.includes("숨기" + "기"), name + " must never contain banned word");
   }
+});
+t("Round 7: Hidden tooltip names the 24h auto-hide, and the Hidden filter shows a one-line note in all four views (KO/EN)", () => {
+  const ALL = rd("all.js"), NAT = rd("all-native.js"), CSS = rd("app.css");
+  const KO = "도착 후 24시간이 지난 안 본 글은 자동으로 여기 보관돼요. 관심·북마크한 글은 그대로 유지돼요.";
+  const EN = "Unseen items older than 24h move here automatically. Liked and saved items stay.";
+  for (const [name, src] of [["app.js", APP], ["news.js", NEWS], ["papers.js", PAP], ["all.js", ALL], ["all-native.js", NAT]]) {
+    assert.ok(!/only (posts|stories|papers) you hid/.test(src), name + " no longer says only items you hid");
+    assert.ok(!/숨긴 (글|소식|논문)만 보기/.test(src), name + " no longer says only items you hid (KO)");
+    assert.ok((src.match(/자동으로 보관된 안 본/g) || []).length >= 1 && (src.match(/auto-hidden after 24h/g) || []).length >= 1, name + " Hidden tooltip mentions 24h auto-hide in KO and EN");
+  }
+  for (const [name, src] of [["app.js", APP], ["news.js", NEWS], ["all.js", ALL]]) {
+    assert.ok(src.includes('hidNote: "' + KO + '"') && src.includes('hidNote: "' + EN + '"'), name + " note text");
+    assert.ok(/syncHidNote\(/.test(src) && src.includes('el.className = "hid-note"'), name + " renders the note");
+  }
+  assert.ok(PAP.includes('hidNote: "' + KO + ' 최신 묶음 논문은 계속 보여요."') && PAP.includes('hidNote: "' + EN + ' The latest batch stays visible."'), "Papers note also says the latest batch stays visible");
+  assert.ok(/syncHidNote\(view\)/.test(PAP) && PAP.includes('el.className = "hid-note"'), "papers renders the note");
+  assert.ok(APP.includes('S.flt.includes("hidden")') && NEWS.includes('st.marks.indexOf("hidden") >= 0 &&') && PAP.includes('st.flt.includes("hidden")') && ALL.includes('ui.marks.indexOf("hidden") >= 0'), "note only while Hidden is selected");
+  assert.ok(/\.hid-note \{[^}]*text-align: center/.test(CSS) && /@media \(max-width: 600px\) \{ \.hid-note/.test(CSS), "note styled, narrow-screen tweak");
+  for (const src of [APP, NEWS, PAP, ALL, CSS]) assert.ok(!src.includes("숨기" + "기"), "never the banned word");
 });
 console.log("consistency: " + n + " passed");

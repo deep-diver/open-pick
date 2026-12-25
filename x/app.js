@@ -35,7 +35,8 @@
       tabNavLabel: "보기 방식",
       tabTip: { carousel: "캐러셀: 카드를 한 장씩 자동으로 넘겨 봐", catchup: "따라잡기: 새 글을 주제별로 훑어봐", board: "보드: 모든 글을 카드로 모아 정렬해서 봐", community: "커뮤니티: 다른 사람들이 많이 고른 글" },
       chipUnseen: "안 본 것", chipLiked: "관심", chipSaved: "북마크", chipHidden: "숨김",
-      fltTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글만 보기" },
+      fltTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글과, 도착 후 24시간이 지나 자동으로 보관된 안 본 글" },
+      hidNote: "도착 후 24시간이 지난 안 본 글은 자동으로 여기 보관돼요. 관심·북마크한 글은 그대로 유지돼요.",
       speedBtn: "넘김 속도",
       guideBtn: "사용법 보기",
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "크게 보기", tapNext: "다음",
@@ -141,7 +142,8 @@
       tabNavLabel: "Views",
       tabTip: { carousel: "Carousel: flip through cards one at a time, automatically", catchup: "Catch up: skim new posts by topic", board: "Board: every post as cards you can sort and filter", community: "Community: what other people picked most" },
       chipUnseen: "Unseen", chipLiked: "Liked", chipSaved: "Saved", chipHidden: "Hidden",
-      fltTip: { unseen: "Unseen: only posts you haven't marked yet", liked: "Liked: only posts you liked", saved: "Saved: only posts you saved", hidden: "Hidden: only posts you hid" },
+      fltTip: { unseen: "Unseen: only posts you haven't marked yet", liked: "Liked: only posts you liked", saved: "Saved: only posts you saved", hidden: "Hidden: posts you hid, plus unseen posts auto-hidden after 24h" },
+      hidNote: "Unseen items older than 24h move here automatically. Liked and saved items stay.",
       speedBtn: "Auto-advance speed",
       guideBtn: "How to use",
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "enlarge", tapNext: "next",
@@ -959,10 +961,24 @@
     syncDockH();
     if (ui.openId) return renderDetail();
     if (ui.mode !== "carousel") setAmbient("");
-    if (ui.mode === "carousel") return renderCarousel();
-    if (ui.mode === "catchup") return renderCatchup();
-    if (ui.mode === "community") return renderCommunity();
-    return renderBoard();
+    let out;
+    if (ui.mode === "carousel") out = renderCarousel();
+    else if (ui.mode === "catchup") out = renderCatchup();
+    else if (ui.mode === "community") out = renderCommunity();
+    else out = renderBoard();
+    syncHidNote();
+    return out;
+  }
+  // Round 7: while the Hidden filter is on, a compact note above the view explains the 24h auto-hide of unseen posts
+  function syncHidNote() {
+    const view = $("#view"); if (!view) return;
+    const on = !gated && S.flt.includes("hidden");
+    let el = document.getElementById("hidNote");
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("p"); el.id = "hidNote"; el.className = "hid-note"; el.setAttribute("role", "note"); }
+    if (el.textContent !== L.hidNote) el.textContent = L.hidNote;
+    if (view.firstElementChild !== el) view.insertBefore(el, view.firstChild);
+    if (ui.mode === "carousel" && !ui.openId) refitCarousel();
   }
 
   // ===== carousel =====

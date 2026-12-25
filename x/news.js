@@ -306,7 +306,7 @@
       relatedX: "관련 X 글", why: "왜 중요해", orig: "원문 각색", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 각색", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
       dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "기본 보기로",
-      markTip: { unseen: "안 본 것: 아직 표시 안 한 소식만 보기", liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식만 보기" }, findS: "검색",
+      markTip: { unseen: "안 본 것: 아직 표시 안 한 소식만 보기", liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식과, 도착 후 24시간이 지나 자동으로 보관된 안 본 소식" }, hidNote: "도착 후 24시간이 지난 안 본 글은 자동으로 여기 보관돼요. 관심·북마크한 글은 그대로 유지돼요.", findS: "검색",
       find: "News 검색", findPh: "제목, @계정, 주제로 검색", findHint: "↑↓ 이동 · Enter 열기 · Esc 닫기", noRes: "검색 결과가 없어", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "영상", gen: "AI 일러스트",
       guide: {
@@ -337,7 +337,7 @@
       relatedX: "Related X posts", why: "Why it matters", orig: "Adapted from the original post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Adapted from the original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
       dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Back to default",
-      markTip: { unseen: "Unseen: only stories you haven't marked yet", liked: "Liked: only stories you liked", saved: "Saved: only stories you saved", hidden: "Hidden: only stories you hid" }, findS: "Search",
+      markTip: { unseen: "Unseen: only stories you haven't marked yet", liked: "Liked: only stories you liked", saved: "Saved: only stories you saved", hidden: "Hidden: stories you hid, plus unseen stories auto-hidden after 24h" }, hidNote: "Unseen items older than 24h move here automatically. Liked and saved items stay.", findS: "Search",
       find: "Search News", findPh: "Search titles, @accounts, topics", findHint: "↑↓ move · Enter open · Esc close", noRes: "No results", kbd: "/",
       rank: function (n) { return "#" + n; }, video: "Video", gen: "AI illustration",
       guide: {
@@ -881,6 +881,15 @@
     if (cleared) return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.huEmptyH) + '</h3><p>' + esc(t.huEmptyP) + '</p></div>';
     return '<div class="flt-empty glass nw-flt-empty"><div class="es-ico">' + ES_CHECK + '</div><h3>' + esc(t.emptyH) + '</h3><p>' + esc(railOn() ? t.emptyPRail : t.emptyP) + '</p><button type="button" class="ghost-btn" data-nw-reset>' + esc(t.emptyReset) + "</button></div>";
   }
+  // Round 7: while the Hidden filter is on, a compact note above the wall explains the 24h auto-hide of unseen stories
+  function syncHidNote(view) {
+    var on = st.marks.indexOf("hidden") >= 0 && !document.body.classList.contains("feed-gated");
+    var el = document.getElementById("hidNote");
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("p"); el.id = "hidNote"; el.className = "hid-note"; el.setAttribute("role", "note"); }
+    if (el.textContent !== T().hidNote) el.textContent = T().hidNote;
+    if (view.firstElementChild !== el) view.insertBefore(el, view.firstChild);
+  }
   function render() {
     if (!api) return;
     var view = $("#view"); if (!view) return;
@@ -895,6 +904,7 @@
     if (st.slide >= st.slides.length) st.slide = Math.max(0, st.slides.length - 1);
     view.innerHTML = (st.slides.length ? carouselHTML()
       : emptyHTML());
+    syncHidNote(view);
     paintDock();
     layout();
     var md = $("#nwModal");

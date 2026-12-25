@@ -339,7 +339,8 @@
       docTitle: "open-pick All · News·Built·Papers 한 번에", h1: "News·Built·Papers를 한 흐름으로",
       all: "전체", srcL: "소스로 골라 보기", dockL: "All 보기 도구", markDock: "상태로 골라 보기 (여러 개 가능)",
       marks: { unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
-      markTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글만 보기" },
+      markTip: { unseen: "안 본 것: 아직 표시 안 한 글만 보기", liked: "관심: 관심 표시한 글만 보기", saved: "북마크: 북마크한 글만 보기", hidden: "숨김: 숨긴 글과, 도착 후 24시간이 지나 자동으로 보관된 안 본 글" },
+      hidNote: "도착 후 24시간이 지난 안 본 글은 자동으로 여기 보관돼요. 관심·북마크한 글은 그대로 유지돼요.",
       reset: "기본 보기로", sortTrend: "트렌딩", sortNew: "최신", sortTip: { trend: "트렌딩: 소스마다 반응 순위 + 최신도로 섞어서 보기 (눌러서 최신순)", "new": "최신: 올라온 시간순으로 보기 (눌러서 트렌딩)" },
       find: "검색", findPh: "제목·요약·작성자·태그·모델·인사이트 검색", findN: function (n) { return n + "개 찾음"; }, findClear: "검색 지우기", close: "닫기",
       like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 해제", share: "공유", actsL: "표시",
@@ -363,7 +364,8 @@
       docTitle: "open-pick All · News, Built & Papers together", h1: "News, Built and Papers in one stream",
       all: "All", srcL: "Filter by source", dockL: "Unified view tools", markDock: "Filter by status (pick several)",
       marks: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
-      markTip: { unseen: "Unseen: only posts you haven't marked yet", liked: "Liked: only posts you liked", saved: "Saved: only posts you saved", hidden: "Hidden: only posts you hid" },
+      markTip: { unseen: "Unseen: only posts you haven't marked yet", liked: "Liked: only posts you liked", saved: "Saved: only posts you saved", hidden: "Hidden: posts you hid, plus unseen posts auto-hidden after 24h" },
+      hidNote: "Unseen items older than 24h move here automatically. Liked and saved items stay.",
       reset: "Back to default", sortTrend: "Trending", sortNew: "Latest", sortTip: { trend: "Trending: rank within each source + freshness (tap for Latest)", "new": "Latest: newest first (tap for Trending)" },
       find: "Search", findPh: "Search titles, summaries, authors, tags, models, insights", findN: function (n) { return n + (n === 1 ? " match" : " matches"); }, findClear: "Clear search", close: "Close",
       like: "Like", save: "Save", saveOn: "Saved", hide: "Hide", hideOn: "Unhide", share: "Share", actsL: "Marks",
@@ -673,6 +675,15 @@
       '<span class="al-prog" aria-hidden="true"><i id="alProg"></i></span>' +
       '<button type="button" class="al-cnav" data-al="cnext" aria-label="' + esc(t.next) + '">' + IC.next + "</button></div></section>";
   }
+  // Round 7: while the Hidden filter is on, a compact note above the carousel explains the 24h auto-hide of unseen items
+  function syncHidNote(view) {
+    var on = ui.marks.indexOf("hidden") >= 0;
+    var el = doc.getElementById("hidNote");
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) { el = doc.createElement("p"); el.id = "hidNote"; el.className = "hid-note"; el.setAttribute("role", "note"); }
+    if (el.textContent !== T().hidNote) el.textContent = T().hidNote;
+    if (view.firstElementChild !== el) view.insertBefore(el, view.firstChild);
+  }
   function render() {
     var view = $("#view"); if (!view || st.gate !== "open") return;
     recompute();
@@ -682,6 +693,7 @@
       (st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
+    syncHidNote(view);
     car.ps = 0; bindCar(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }

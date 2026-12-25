@@ -755,7 +755,8 @@
       more: "펼치기", less: "접기", prevP: "이전 논문", nextP: "다음 논문",
       actsL: "논문 반응", like: "관심", save: "북마크", saveOn: "북마크됨", hide: "숨김", hideOn: "숨김 해제",
       fLbl: { unseen: "안 본 것", liked: "관심", saved: "북마크", hidden: "숨김" },
-      fTip: { unseen: "안 본 것: 아직 표시 안 한 논문만 보기", liked: "관심: 관심 표시한 논문만 보기", saved: "북마크: 북마크한 논문만 보기", hidden: "숨김: 숨긴 논문만 보기" },
+      fTip: { unseen: "안 본 것: 아직 표시 안 한 논문만 보기", liked: "관심: 관심 표시한 논문만 보기", saved: "북마크: 북마크한 논문만 보기", hidden: "숨김: 숨긴 논문과, 도착 후 24시간이 지나 자동으로 보관된 안 본 논문" },
+      hidNote: "도착 후 24시간이 지난 안 본 글은 자동으로 여기 보관돼요. 관심·북마크한 글은 그대로 유지돼요. 최신 묶음 논문은 계속 보여요.",
       fltL: "상태 필터", fltOpen: "상태 필터 열기", fltClose: "상태 필터 닫기", fltReset: "기본 보기로", fltAll: "필터 풀기",
       fltNote: (n, l) => `${l} 논문 ${n}편`,
       ubShare: "리딩 리스트 공유", ubBib: "BibTeX 복사", ubMd: "Markdown 복사", copied: "복사됨", copyFail: "복사 실패", ubL: "북마크한 논문 내보내기",
@@ -798,7 +799,8 @@
       more: "Show", less: "Hide", prevP: "Previous paper", nextP: "Next paper",
       actsL: "Paper reactions", like: "Like", save: "Save", saveOn: "Saved", hide: "Hide", hideOn: "Unhide",
       fLbl: { unseen: "Unseen", liked: "Liked", saved: "Saved", hidden: "Hidden" },
-      fTip: { unseen: "Unseen: only papers you haven't marked yet", liked: "Liked: only papers you liked", saved: "Saved: only papers you saved", hidden: "Hidden: only papers you hid" },
+      fTip: { unseen: "Unseen: only papers you haven't marked yet", liked: "Liked: only papers you liked", saved: "Saved: only papers you saved", hidden: "Hidden: papers you hid, plus unseen papers auto-hidden after 24h" },
+      hidNote: "Unseen items older than 24h move here automatically. Liked and saved items stay. The latest batch stays visible.",
       fltL: "Status filter", fltOpen: "Open status filter", fltClose: "Close status filter", fltReset: "Back to default", fltAll: "Clear filters",
       fltNote: (n, l) => `${n} paper${n === 1 ? "" : "s"} · ${l}`,
       ubShare: "Share list", ubBib: "Copy BibTeX", ubMd: "Copy Markdown", copied: "Copied", copyFail: "Copy failed", ubL: "Export saved papers",
@@ -1841,6 +1843,15 @@
     el.remove(); document.documentElement.classList.remove("ps-sheet-open");
     if (!quiet) { const b = from && document.contains(from) ? from : document.getElementById("psCnt"); if (b) b.focus({ preventScroll: true }); }
   }
+  // Round 7: while the Hidden filter is on, a compact note above the list / poster explains the 24h auto-hide (the latest batch stays visible)
+  function syncHidNote(view) {
+    const on = !!st.rows && st.flt.includes("hidden") && st.gate === "open";
+    let el = document.getElementById("hidNote");
+    if (!on) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("p"); el.id = "hidNote"; el.className = "hid-note"; el.setAttribute("role", "note"); }
+    if (el.textContent !== T().hidNote) el.textContent = T().hidNote;
+    if (view.firstElementChild !== el) view.insertBefore(el, view.firstChild);
+  }
   function render() {
     closeShare();
     const view = $view(); if (!view) return;
@@ -1852,6 +1863,7 @@
     applyCarHash();
     dockPaint();
     view.innerHTML = `<div class="pp-view${st.rows && st.view === "car" ? " pp-car-mode" : ""}">${listHTML()}</div>`;
+    syncHidNote(view);
     document.title = T().doc;
     mountCar();
     dockTop(); // the poster / grid now exist: re-align the rail with them
