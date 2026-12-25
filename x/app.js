@@ -253,10 +253,75 @@
   let L = I18N[LANG];
   const t = (k, ...a) => { const v = L[k]; return typeof v === "function" ? v(...a) : v; };
   const themeName = (th) => (th ? L.themes[th] || th : "");
-  const catName = (c) => (c ? L.cats[c] || c : "");
+  // Round 15: Built Board "분류" groups. The collector writes free-text categories (69 distinct labels on the 405 live
+  // Built posts: "3D/시뮬레이션", "영상/애니", "웹 디자인" ...), so the dropdown lists a fixed set of canonical groups instead,
+  // each with a Korean and an English label, and the board filters by group.
+  const CAT_GROUPS = [
+    { id: "3d", ko: "3D/그래픽", en: "3D / graphics" },
+    { id: "video", ko: "영상/모션", en: "Video / motion" },
+    { id: "game", ko: "게임 개발", en: "Game dev" },
+    { id: "image", ko: "이미지 생성", en: "Image generation" },
+    { id: "design", ko: "디자인/UI", en: "Design / UI" },
+    { id: "audio", ko: "오디오/음악", en: "Audio / music" },
+    { id: "dev", ko: "개발 도구", en: "Dev tools" },
+    { id: "local", ko: "로컬 추론", en: "Local AI" },
+    { id: "life", ko: "생활 앱", en: "Everyday apps" },
+    { id: "research", ko: "리서치/과학", en: "Research / science" },
+    { id: "trading", ko: "트레이딩", en: "Trading" },
+    { id: "other", ko: "기타", en: "Other" },
+  ];
+  const CAT_GROUP_MEMBERS = {
+    "3d": ["3D/그래픽", "3D/영상", "3D/인터랙티브", "3D/CAD", "3D/시뮬레이션", "3D/비교", "3D 시뮬레이션·코드", "3D 웹·영상", "3D/캐릭터", "3D 게임·웹", "원샷 코딩·3D", "시뮬레이션"],
+    video: ["영상/모션", "영상/애니", "영상/애니메이션", "영상 생성", "영상/광고", "영상/뮤직비디오", "영상/보정", "영상 생성·프롬프트", "VFX·영상"],
+    game: ["게임 개발", "게임/시뮬레이션", "게임/에이전트"],
+    image: ["이미지 생성"],
+    design: ["디자인/UI", "디자인/폰트", "웹/디자인", "웹/UI", "웹 디자인", "웹 디자인·3D", "UI/인터랙션", "웹 데모"],
+    audio: ["오디오/음악", "음악/오디오", "음악/영상"],
+    dev: ["개발 도구", "GPU 커널·벤치마크", "GPU 커널·최적화", "에이전트/자동화", "에이전트 워크플로", "보안·에이전트", "데이터/SQL", "프로그래밍 언어·벤치마크", "저수준 최적화·어셈블리", "앱 개발", "모바일 앱", "마케팅/SEO", "음성·프롬프트 워크플로"],
+    local: ["로컬 추론", "로컬/오픈소스", "로컬 추론·에이전트", "모델 학습", "학습/파인튜닝", "모델 비교", "로보틱스·자율 제어"],
+    life: ["생활 앱", "생산성/워크플로", "대시보드/자동화", "의료/개인 도구", "하드웨어/IoT", "하드웨어·원격 제어", "비즈니스 자동화"],
+    research: ["리서치/개인", "과학/연구", "과학·바이오 에이전트", "리서치/과학", "하드웨어/공학"],
+    trading: ["트레이딩"],
+  };
+  const CAT_GROUP_OF = {};
+  for (const [g, members] of Object.entries(CAT_GROUP_MEMBERS)) for (const c of members) CAT_GROUP_OF[c] = g;
+  // a category the collector coins later: keyword rules first, then the post's broad theme, then "other"
+  const CAT_GROUP_RULES = [
+    ["3d", /3D|시뮬/i], ["game", /게임|game/i], ["video", /영상|애니|VFX|모션|비디오/i], ["audio", /음악|오디오|사운드|뮤직/i],
+    ["image", /이미지/], ["design", /디자인|웹|UI|UX|폰트|랜딩/i], ["trading", /트레이딩|투자|주식/],
+    ["research", /리서치|과학|연구|바이오/], ["local", /로컬|오픈소스|추론|파인튜닝|학습|모델/],
+    ["life", /생활|생산성|의료|건강|하드웨어|IoT|개인/i], ["dev", /개발|에이전트|코딩|코드|GPU|앱|자동화|프로그래밍|보안|데이터/i],
+  ];
+  const THEME_GROUP = { "개발 도구·에이전트": "dev", "로컬·오픈소스 추론": "local", "생활·개인 도구": "life", "트레이딩/홍보성": "trading" };
+  const catKey = (c) => String(c || "").replace(/\s+/g, " ").trim();
+  function catGroupId(p) {
+    const c = catKey(p && p.category);
+    if (CAT_GROUP_OF[c]) return CAT_GROUP_OF[c];
+    for (const [g, re] of CAT_GROUP_RULES) if (c && re.test(c)) return g;
+    return THEME_GROUP[p && p.theme] || (p && p.theme === "게임·3D·영상 창작" ? "video" : "other");
+  }
+  const catGroupById = (id) => CAT_GROUPS.find((g) => g.id === id) || null;
+  const catGroupLabel = (id, lang) => { const g = catGroupById(id); return g ? (lang === "en" ? g.en : g.ko) : ""; };
+  // a stored board selection may be a group id or an older raw category; both resolve to a group id
+  function boardGroupOf(v) {
+    if (!v || v === "*") return "*";
+    if (catGroupById(v)) return v;
+    return CAT_GROUP_OF[catKey(v)] || "*";
+  }
+  // groups with at least one post in the current board scope, in fixed order, with live counts
+  function boardGroups(scope) {
+    const n = new Map();
+    for (const p of scope) { const g = catGroupId(p); n.set(g, (n.get(g) || 0) + 1); }
+    return CAT_GROUPS.filter((g) => n.get(g.id) > 0).map((g) => ({ id: g.id, n: n.get(g.id) }));
+  }
+  const catName = (c) => {
+    if (!c) return "";
+    if (FEED.id !== "news") { const g = catGroupById(c) ? c : CAT_GROUP_OF[catKey(c)]; if (g) return catGroupLabel(g, LANG); if (/[\uac00-\ud7a3]/.test(c) && LANG === "en") return catGroupLabel("other", LANG); }
+    return L.cats[c] || c;
+  };
   // "Theme · Category", but only once when both read the same in the current language ("Trading · Trading")
   const kickerOf = (p) => {
-    const th = themeName(p.theme), ct = catName(p.category);
+    const th = themeName(p.theme), ct = FEED.id !== "news" && p.category ? catGroupLabel(catGroupId(p), LANG) : catName(p.category);
     if (!ct || ct.trim().toLowerCase() === th.trim().toLowerCase()) return th;
     return th ? `${th} · ${ct}` : ct;
   };
@@ -1902,7 +1967,8 @@
   // ===== board =====
   function boardList() {
     const b = ui.board;
-    const list = POSTS.filter((p) => (fActive() ? fShow(p) : fDefaultShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (b.cat === "*" || p.category === b.cat));
+    const cat = FEED.id !== "news" ? boardGroupOf(b.cat) : b.cat;
+    const list = POSTS.filter((p) => (fActive() ? fShow(p) : fDefaultShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))) && (cat === "*" || (FEED.id !== "news" ? catGroupId(p) === cat : p.category === cat)));
     if (b.sort === "foryou" && recoOn()) {
       const r = Reco.rank(list, S, { seed: reco.seed, now: reco.now, explore: 0, profilePosts: POSTS });
       b.why = Object.fromEntries(r.filter((e) => e.reason).map((e) => [e.p.id, e.reason]));
@@ -1914,12 +1980,23 @@
   }
   function renderBoard() {
     const b = ui.board;
-    const cats = ["*", ...new Set(POSTS.map((p) => p.category).filter(Boolean))];
+    let catOpts;
+    if (FEED.id !== "news") {
+      // Round 15: canonical groups that have >= 1 post in the current scope (status filter + class), with live counts
+      const scope = POSTS.filter((p) => (fActive() ? fShow(p) : fDefaultShow(p)) && (b.cls === "all" || (b.cls === "commercial" ? isComm(p) : isOpen(p))));
+      const groups = boardGroups(scope);
+      let sel = boardGroupOf(b.cat);
+      if (sel !== "*" && !groups.some((g) => g.id === sel)) sel = "*";
+      b.cat = sel;
+      catOpts = [["*", L.all + " (" + scope.length + ")"], ...groups.map((g) => [g.id, catGroupLabel(g.id, LANG) + " (" + g.n + ")"])];
+    } else {
+      catOpts = ["*", ...new Set(POSTS.map((p) => p.category).filter(Boolean))].map((c) => [c, c === "*" ? L.all : catName(c)]);
+    }
     const shown = boardList();
     const seg = (name, opts, val) => `<div class="seg">${opts.map(([v, l]) => `<button data-a="board" data-k="${name}" data-v="${v}" class="${val === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
     $("#view").innerHTML = `<div class="filters glass">
         ${seg("cls", (() => { const base = POSTS.filter((p) => (fActive() ? fMatch(p) : !S.hidden[p.id])); return [["all", `${esc(L.all)}<span class="cnt">${base.length}</span>`], ["commercial", `${esc(L.commercial)}<span class="cnt">${base.filter(isComm).length}</span>`], ["open", `${esc(L.open)}<span class="cnt">${base.filter(isOpen).length}</span>`]]; })(), b.cls)}
-        <label class="sel"><select id="catSel" aria-label="${esc(L.category)}">${cats.map((c) => `<option value="${esc(c)}" ${c === b.cat ? "selected" : ""}>${esc(c === "*" ? L.all : catName(c))}</option>`).join("")}</select></label>
+        <label class="sel"><select id="catSel" aria-label="${esc(L.category)}">${catOpts.map(([c, l]) => `<option value="${esc(c)}" ${c === b.cat ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
         ${seg("sort", [["bookmarks", esc(L.sortBookmarks)], ["likes", esc(L.sortLikes)], ["latest", esc(L.sortLatest)], ...(recoOn() ? [["foryou", `${SPARK}${esc(L.reco.sortForYou)}`]] : [])], b.sort === "foryou" && !recoOn() ? "bookmarks" : b.sort)}
         <button class="ghost-btn" data-a="board-reset">${esc(L.reset)}</button></div>
       <p class="muted board-note">${esc(L.boardNote(shown.length, POSTS.filter((p) => S.saved[p.id]).length, POSTS.filter((p) => S.hidden[p.id]).length))}</p>
