@@ -357,7 +357,7 @@
       bmc: "커피 한 잔 사주기", bmcShort: "커피 한 잔", bmcLead: "open-pick이 유용했다면", helpBtn: "사용법 보기", privacy: "개인정보처리방침", terms: "이용약관", footNav: "사이트 정보",
       gate: { eyebrow: "PREVIEW", title: "All 보기는 아직 프리뷰야", body: "News·Built·Papers를 한 흐름으로 모아 보는 새 보기야. 지금은 프리뷰를 켠 관리자 계정에서만 보여.",
         how: "동기화 창에서 관리자 계정으로 로그인하고 '프리뷰 기능'과 All을 켜면 바로 열려.", enable: "프리뷰 켜기", openSync: "동기화 창 열기", back: "Built로 돌아가기" },
-      gd: { title: "All 보기 사용법", next: "다음", done: "알겠어", sw: "섹션 전환: Built·Papers·News로 바로 가", src: "소스 고르기: 전체 또는 News·Built·Papers만", car: "가만히 두면 10초마다 넘어가. 멈춤·◀ ▶·스와이프로 직접 넘겨도 돼", acts: "관심·북마크·숨김은 각 섹션과 그대로 이어져",
+      gd: { title: "All 보기 사용법", next: "다음", done: "알겠어", sw: "섹션 전환: Built·Papers·News로 바로 가", src: "소스 고르기: 전체 또는 News·Built·Papers만", car: "가만히 두면 10초마다 넘어가. 멈춤·◀ ▶·스와이프로 직접 넘겨도 돼", carD: "10초마다 자동 넘김. 멈춤·◀ ▶는 물론 키보드 j/k(←/→) 이동 · o 열기 · l/s/x 분류 · z 되돌리기", acts: "관심·북마크·숨김은 각 섹션과 그대로 이어져",
         marks: "상태 필터: 여러 개 같이 켜져", tools: "트렌딩/최신 정렬과 검색 (/)", dock: "아래 독: 상태 필터, 정렬, 검색", sync: "로그인하면 기기끼리 이어져" }
     },
     en: {
@@ -382,7 +382,7 @@
       bmc: "Buy me a coffee", bmcShort: "Coffee", bmcLead: "If open-pick helps you", helpBtn: "How to use", privacy: "Privacy", terms: "Terms", footNav: "Site info",
       gate: { eyebrow: "PREVIEW", title: "The unified view is still a preview", body: "A new view with News, Built and Papers in one stream. Right now it only shows for an admin account with preview on.",
         how: "Sign in with the admin account in the Sync dialog and switch on Preview features and All.", enable: "Turn on preview", openSync: "Open Sync", back: "Back to Built" },
-      gd: { title: "How the unified view works", next: "Next", done: "Got it", sw: "Switch sections: Built, Papers, News", src: "Pick a source: everything, or just News, Built or Papers", car: "Sit back: it moves on every 10 seconds. Pause, use ◀ ▶ or swipe to step", acts: "Like, save and hide stay in sync with each section",
+      gd: { title: "How the unified view works", next: "Next", done: "Got it", sw: "Switch sections: Built, Papers, News", src: "Pick a source: everything, or just News, Built or Papers", car: "Sit back: it moves on every 10 seconds. Pause, use ◀ ▶ or swipe to step", carD: "Advances every 10s. Pause, use ◀ ▶, or keys: j/k (←/→) move · o open · l/s/x triage · z undo", acts: "Like, save and hide stay in sync with each section",
         marks: "Status filters: turn on several at once", tools: "Trending / Latest and search (/)", dock: "Bottom dock: status filters, sort, search", sync: "Sign in to carry marks across devices" }
     }
   };
@@ -1685,7 +1685,7 @@
     var firstActs = $$("#alSlot .al-acts, #alSlot .car-actions, #alSlot .nw-acts3").find(function (el) { var r = el.getBoundingClientRect(); return r.top > 0 && r.bottom < H - (rail ? 0 : 90); }) || null;
     var s = {
       sw: mk("sw", [bx($("#brandSw"), "y", 8)], G.sw, { sides: ["below", "right"], mw: 320 }),
-      car: mk("car", [bx($("#alAuto"), "p", 6), bx($("#alStage .al-next"), "y", 6)], G.car, { sides: mobile ? ["above", "below"] : ["below", "left", "above"], mw: 340 }),
+      car: mk("car", [bx($("#alAuto"), "p", 6), bx($("#alStage .al-next"), "y", 6)], mobile ? G.car : G.carD, { sides: mobile ? ["above", "below"] : ["below", "left", "above"], mw: 360 }),
       acts: mk("acts", [bx(firstActs, "m", 5)], G.acts, { sides: ["below", "right", "above"], mw: 340 }),
       marks: mk("marks", [bx($("#allDockMarks"), "p", 6)], G.marks, { sides: rail ? ["right"] : ["above"], mw: 300 }),
       tools: mk("tools", [bx($("#allDockTools"), "y", 6)], G.tools, { sides: rail ? ["right"] : ["above"], mw: 300 }),

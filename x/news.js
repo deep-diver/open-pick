@@ -312,7 +312,7 @@
       guide: {
         wall: "반응이 큰 소식일수록 큰 칸을 차지해. 누르면 원문·영상·요약이 열려",
         nav: "한 슬라이드에 같은 주제 1~4건. 점·화살표·스와이프·←/→ 로 넘겨",
-        auto: "1~4건씩 슬라이드. 자동으로 넘어가고 마우스를 올리면 멈춰. ⏸/▶ 또는 Space, 점·화살표·스와이프로 직접도",
+        auto: "1~4건씩 자동 넘김(마우스 올리면 멈춤). Space 일시정지 · j/k(←/→) 이동 · l/s/x 분류 · o 열기 · z 되돌리기",
         autoM: "1~4건씩 슬라이드. 자동으로 넘어가. ⏸/▶ 버튼으로 멈추거나, 점·스와이프로 직접 넘겨",
         triage: "타일에서 바로 관심 · 북마크 · 숨김 · 공유. 원문을 안 열어도 돼",
         themes: "주제(발표·연구·의견·업계)와 반응 비례 ↔ 최신순 정렬은 이 버튼에서",
@@ -343,7 +343,7 @@
       guide: {
         wall: "The more traction, the bigger the tile. Tap one for the post, media and summary",
         nav: "1-4 stories of one topic per slide. Flip with dots, arrows, swipe or ←/→",
-        auto: "1-4 stories per slide. They advance on their own and pause on hover. ⏸/▶ or Space; dots, arrows, swipe work too",
+        auto: "1-4 stories per slide (pauses on hover). Space pause · j/k (←/→) move · l/s/x triage · o open · z undo",
         autoM: "1-4 stories per slide. They advance on their own. Pause with ⏸/▶, or flip with the dots and swipes",
         triage: "Like, save, hide or share right on a tile, no need to open it",
         themes: "Topic (launches, research, takes, industry) and traction ↔ newest sort live here",

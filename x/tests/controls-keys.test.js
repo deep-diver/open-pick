@@ -101,4 +101,15 @@ ok("Built, News, and All wire detail keyboard navigation + triage + hide undo", 
   assert.ok(news.includes("detail: free && !!st.openId") && news.includes('if (kind === "hidden" && on) showUndo(p.id)'), "News detail keys + hide undo");
   assert.ok(all.includes("detail: free && !!st.openKey") && all.includes("stepDetail(1)"), "All detail keys");
 });
+ok("? help overlays mention desktop keyboard shortcuts in KO/EN while keeping mobile copy touch-focused", () => {
+  const app = rd("app.js"), news = rd("news.js"), papers = rd("papers", "papers.js"), all = rd("all.js");
+  for (const [name, s] of [["app.js", app], ["news.js", news], ["papers.js", papers], ["all.js", all]]) {
+    assert.ok(s.includes("j/k") && s.includes("l/s/x") && s.includes("z 되돌리기") && s.includes("z undo"), name + " has KO+EN desktop shortcut hints");
+    assert.ok(!s.includes("숨기기"), name + " has no banned Korean word");
+  }
+  assert.ok(app.includes("mobile ? G.media : G.mediaD"), "Built keeps mobile media copy clean");
+  assert.ok(news.includes("o.mobile ? G.autoM : G.auto") && news.split("\n").filter((l) => l.includes("autoM:")).every((l) => !l.includes("l/s/x")), "News keeps autoM touch-focused");
+  assert.ok(papers.includes("mobile ? G.acts : G.actsD"), "Papers keeps mobile acts copy clean");
+  assert.ok(all.includes("mobile ? G.car : G.carD"), "All keeps mobile car copy clean");
+});
 console.log("controls-keys: " + n + " checks ok");

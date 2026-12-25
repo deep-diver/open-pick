@@ -40,7 +40,7 @@
       speedBtn: "넘김 속도",
       guideBtn: "사용법 보기",
       guide: { title: "사용법 안내", done: "알겠어", next: "다음", tapPrev: "이전", tapMid: "크게 보기", tapNext: "다음",
-        tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 크게 보기. 꾹 누르면 멈춰!",
+        tabs: "탭에서 보기 방식을 바꿔: 캐러셀·따라잡기·보드·커뮤니티", media: "좌우 탭은 이전·다음, 가운데는 크게 보기. 꾹 누르면 멈춰!", mediaD: "좌우 탭은 이전·다음, 가운데는 크게 보기. 키보드 j/k(←/→) 이동 · o 열기 · l/s/x 분류 · z 되돌리기",
         like: "관심: 더 자주 나와", save: "북마크: 나중에 다시 봐", hide: "숨김: 안 볼래", actions: "관심은 더 자주, 북마크는 나중에 다시, 숨김은 목록에서 치워!",
         chips: "안 본 것·관심·북마크·숨김을 골라 봐 (여러 개 가능)", speed: "자동 넘김 속도 5·10·15·20초", chipsRow: "안 본 것(아직 아무 반응 안 한 글)·관심·북마크·숨김을 눌러 골라 봐 (여러 개 가능). 꾹 누르면 설명이 떠. 캐러셀·따라잡기·보드에 똑같이 적용돼",
         sync: "로그인하면 기기끼리 이어져", lang: "언어 바꾸기" },
@@ -147,7 +147,7 @@
       speedBtn: "Auto-advance speed",
       guideBtn: "How to use",
       guide: { title: "How to use", done: "Got it", next: "Next", tapPrev: "prev", tapMid: "enlarge", tapNext: "next",
-        tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle to enlarge. Hold to pause!",
+        tabs: "Switch views with the tabs: Carousel, Catch up, Board, Community", media: "Tap the sides for prev / next, the middle to enlarge. Hold to pause!", mediaD: "Tap sides for prev/next, middle to enlarge. Keys: j/k (←/→) move · o open · l/s/x triage · z undo",
         like: "Like: see it more", save: "Save: keep it for later", hide: "Hide: clear it away", actions: "Like shows it more, Save keeps it for later, Hide clears it away!",
         chips: "Pick Unseen, Liked, Saved or Hidden (pick several)", speed: "Auto-advance speed (5, 10, 15 or 20s)", chipsRow: "Tap to pick Unseen (no reaction yet), Liked, Saved, Hidden (several at once). Press and hold for a hint. Applies to Carousel, Catch up and Board",
         sync: "Sign in to sync across devices", lang: "Switch language" },
@@ -3384,7 +3384,7 @@
     const btnBoxes = () => [bx(one("#actLike button"), "p", 4), bx(one("#actSave button"), "m", 4), bx(one("#actHide button"), "y", 4)];
     const s = {
       tabs: mk("tabs", [bx(one("#modebar"), "y", 8)], G.tabs, { sides: ["above", "left", "right"], mw: 330 }),
-      media: mk("media", [bx(one(".car-media"), "m", 5)], G.media, { sides: ["inside", "below", "above"], mw: 260, taps: true }),
+      media: mk("media", [bx(one(".car-media"), "m", 5)], mobile ? G.media : G.mediaD, { sides: ["inside", "below", "above"], mw: 280, taps: true }),
       like: mk("like", [bx(one("#actLike button"), "p", 4)], G.like, { sides: ["above", "below"], mw: 230 }),
       save: mk("save", [bx(one("#actSave button"), "m", 4)], G.save, { sides: ["above", "below"], mw: 230 }),
       hide: mk("hide", [bx(one("#actHide button"), "y", 4)], G.hide, { sides: ["above", "below"], mw: 230 }),
