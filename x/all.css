@@ -86,6 +86,9 @@ body[data-gate="wait"] #view { min-height: 60svh; }
 }
 body.al-page .dock-tip#allDockTip { display: block; z-index: 70; }
 body.al-page .dock-tip#allDockTip[hidden] { display: none; }
+/* sort hint: kept on the dock (over the bottom dock band, or under the sort button within the left rail) so it never covers the card */
+body.al-page .dock-tip#allDockTip.over::after { display: none; }
+@media (min-width: 1180px) and (not (any-pointer: coarse)) { body.al-page .dock-tip#allDockTip.over { max-width: 176px; } }
 
 /* ---------- search ---------- */
 .al-find { position: fixed; z-index: 62; left: 50%; top: max(12px, env(safe-area-inset-top)); width: min(640px, calc(100vw - 20px)); transform: translate(-50%, -8px); opacity: 0; display: flex; gap: 8px; align-items: center; transition: opacity .18s, transform .25s var(--spring); }

@@ -911,7 +911,12 @@
   }
   function setMarks(sel) { ui.marks = parseFlt(sel); st.keep = {}; saveUi(); hideToast(); render(); }
   function setSrc(s) { ui.src = s === "all" || SOURCES.indexOf(s) >= 0 ? s : "all"; st.keep = {}; saveUi(); render(); }
-  function setSort(s) { ui.sort = s === "new" ? "new" : "trend"; saveUi(); render(); }
+  // switching Latest <-> Trending starts the new order from its first slide (1 / N), not from wherever the previous slide landed
+  function setSort(s) {
+    var next = s === "new" ? "new" : "trend";
+    if (next !== ui.sort) { car.idx = 0; car.key = ""; car.anchor = ""; car.left = Infinity; car.ps = 0; }
+    ui.sort = next; saveUi(); render();
+  }
   // another tab (or the home pages) changed marks: repaint, rebuild only when the visible list changed
   function marksChangedOutside() {
     st.M = readAllMarks(store);
@@ -984,14 +989,34 @@
     de.style.setProperty("--al-rail-top", Math.round(tp) + "px");
   }
   // dock icon hints: press and hold (touch), hover (mouse), focus (keyboard) — the Built / Papers / News behaviour
-  var tip = { el: null, hideT: 0, showT: 0, pressT: 0, pressed: false, swallow: 0, sx: 0, sy: 0 };
+  var tip = { el: null, hideT: 0, showT: 0, pressT: 0, pressed: false, swallow: 0, sx: 0, sy: 0, quiet: null };
   function tipEl() { if (!tip.el) { var el = doc.createElement("div"); el.className = "dock-tip al-dock-tip"; el.id = "allDockTip"; el.setAttribute("role", "tooltip"); el.hidden = true; body.appendChild(el); tip.el = el; } return tip.el; }
   function showTip(btn) {
     var text = btn && btn.getAttribute("data-tip"); if (!text) return;
+    if (tip.quiet && tip.quiet === btn) return; // just clicked: stay hidden until the pointer / focus leaves this button
     var el = tipEl(); clearTimeout(tip.hideT); clearTimeout(tip.showT);
     el.textContent = text; el.hidden = false; el.classList.remove("on");
     var r = btn.getBoundingClientRect(), vw = doc.documentElement.clientWidth, vh = innerHeight, w = el.offsetWidth, cx = r.left + r.width / 2;
-    if (railOn()) {
+    el.classList.remove("over");
+    if (btn.id === "allSort") {
+      // the sort hint stays on the dock itself, never over the card: under the button inside the left rail, or laid over the bottom dock band
+      var hs = el.offsetHeight;
+      el.classList.add("over");
+      if (railOn()) {
+        var rail = (btn.closest(".dock-pill") || btn).getBoundingClientRect();
+        el.classList.remove("side"); el.style.bottom = "auto";
+        el.style.left = Math.round(Math.max(8, rail.left)) + "px";
+        var below = r.bottom + 8, top = below + hs <= vh - 8 ? below : Math.max(8, r.top - 8 - hs);
+        el.style.top = Math.round(top) + "px";
+      } else {
+        el.classList.remove("side"); el.style.top = "";
+        var band = (dk.el && $(".dock-in", dk.el)) || btn, br = band.getBoundingClientRect();
+        var leftS = Math.max(8, Math.min(vw - w - 8, cx - w / 2));
+        el.style.left = leftS + "px";
+        var bTop = Math.max(br.top, Math.min(br.bottom - hs, br.top + (br.height - hs) / 2));
+        el.style.bottom = Math.round(vh - (bTop + hs)) + "px";
+      }
+    } else if (railOn()) {
       var h = el.offsetHeight, cy = r.top + r.height / 2;
       el.classList.add("side"); el.style.left = Math.round(r.right + 12) + "px"; el.style.bottom = "auto";
       el.style.top = Math.round(Math.max(8, Math.min(vh - h - 8, cy - h / 2))) + "px"; el.style.setProperty("--ay", Math.round(cy - parseFloat(el.style.top)) + "px");
@@ -1015,10 +1040,13 @@
     dock.addEventListener("pointerup", end); dock.addEventListener("pointercancel", end);
     dock.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     dock.addEventListener("pointerover", function (e) { if (e.pointerType !== "mouse") return; var b = e.target.closest("[data-tip]"); if (!b) return; clearTimeout(tip.showT); tip.showT = setTimeout(function () { showTip(b); }, 320); });
-    dock.addEventListener("pointerout", function (e) { if (e.pointerType !== "mouse") return; var b = e.target.closest("[data-tip]"); if (b && !b.contains(e.relatedTarget)) hideTip(); });
+    dock.addEventListener("pointerout", function (e) { if (e.pointerType !== "mouse") return; var b = e.target.closest("[data-tip]"); if (b && !b.contains(e.relatedTarget)) { if (tip.quiet === b) tip.quiet = null; hideTip(); } });
+    dock.addEventListener("pointerleave", function () { tip.quiet = null; });
     dock.addEventListener("focusin", function (e) { var b = e.target.closest("[data-tip]"); if (b && b.matches(":focus-visible")) showTip(b); });
-    dock.addEventListener("focusout", function () { hideTip(); });
+    dock.addEventListener("focusout", function (e) { if (tip.quiet && e.target === tip.quiet) tip.quiet = null; hideTip(); });
     dock.addEventListener("click", function (e) { if (performance.now() < tip.swallow) { e.preventDefault(); e.stopPropagation(); } }, true);
+    // a click acts on the button, so its hint goes away at once (no stale text left over the card) and stays away until the pointer or focus leaves
+    dock.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-tip]"); if (!b || performance.now() < tip.swallow) return; tip.quiet = b; hideTip(true); }); // a long-press hint (touch) is not a click
     doc.addEventListener("pointerdown", function (e) { if (!e.target.closest("#allDock")) hideTip(true); }, true);
     root.addEventListener("scroll", function () { hideTip(true); }, { passive: true });
   }
