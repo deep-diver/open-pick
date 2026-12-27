@@ -4,5 +4,7 @@
   "assets": {
     "directory": "./x",
     "not_found_handling": "404-page"
-  }
+  },
+  // Required by `wrangler preview` for pull-request builds. Empty: Previews use the top-level assets config.
+  "previews": {}
 }

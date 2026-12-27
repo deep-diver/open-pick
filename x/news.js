@@ -304,6 +304,7 @@
       emptyH: "고른 조건에 맞는 소식이 없어", emptyP: "아래 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyPRail: "왼쪽 필터에서 다른 상태를 켜거나 꺼 봐. 아니면 기본 보기로 돌아갈 수도 있어.", emptyReset: "기본 보기로", huEmptyH: "지금은 볼 게 없어", huEmptyP: "새 소식이 오면 여기 뜰 거야. 숨긴 소식은 숨김 필터에서 다시 볼 수 있어.", viewHidden: function (n) { return "숨긴 소식 보기 (" + n + ")"; },
       likes: "좋아요", bookmarks: "북마크", reposts: "리포스트", replies: "답글",
       relatedX: "관련 X 글", why: "왜 중요해", orig: "원문 각색", srcs: "원문·출처", xPost: "원문 X 포스트", tShare: "공유", orig0: "원문 각색", xOpen: "X 원문", share: "공유", copied: "링크를 복사했어", close: "닫기", prev: "이전 소식", next: "다음 소식",
+      back: "돌아가기", reactions: "반응", myMarks: "내 표시", viewOnX: "X에서 원문 보기", unlike: "관심 해제", unsave: "북마크 해제", shTitle: "이 소식 공유하기",
       like: "관심", save: "북마크", hide: "숨김", unhide: "숨김 해제", liked: "관심 표시했어", saved: "북마크했어", hiddenT: "숨겼어", undo: "되돌리기",
       dockL: "News 탐색", markDock: "표시 필터", fltBtn: "주제·정렬", fltTitle: "주제와 정렬", themeL: "주제", reset: "기본 보기로",
       markTip: { unseen: "안 본 것: 아직 표시 안 한 소식만 보기", liked: "관심: 관심 표시한 소식만 보기", saved: "북마크: 북마크한 소식만 보기", hidden: "숨김: 숨긴 소식과, 도착 후 24시간이 지나 자동으로 보관된 안 본 소식" }, hidNote: "도착 후 24시간이 지난 안 본 글은 자동으로 여기 보관돼요. 관심·북마크한 글은 그대로 유지돼요.", findS: "검색",
@@ -335,6 +336,7 @@
       emptyH: "No stories match this filter", emptyP: "Turn other statuses on or off in the filter below, or go back to the default view.", emptyPRail: "Toggle another status in the left filter, or jump back to the default view.", emptyReset: "Back to default", huEmptyH: "Nothing to see right now", huEmptyP: "New stories will show up here. Hidden ones stay under the Hidden filter.", viewHidden: function (n) { return "View hidden (" + n + ")"; },
       likes: "Likes", bookmarks: "Bookmarks", reposts: "Reposts", replies: "Replies",
       relatedX: "Related X posts", why: "Why it matters", orig: "Adapted from the original post", srcs: "Original & sources", xPost: "Original X post", tShare: "Share", orig0: "Adapted from the original post", xOpen: "Open on X", share: "Share", copied: "Link copied", close: "Close", prev: "Previous story", next: "Next story",
+      back: "Back", reactions: "Engagement", myMarks: "Your marks", viewOnX: "See the original on X", unlike: "Unlike", unsave: "Unsave", shTitle: "Share this story",
       like: "Like", save: "Save", hide: "Hide", unhide: "Unhide", liked: "Liked", saved: "Saved", hiddenT: "Hidden", undo: "Undo",
       dockL: "News navigation", markDock: "Status filters", fltBtn: "Topic · sort", fltTitle: "Topic and sort", themeL: "Topic", reset: "Back to default",
       markTip: { unseen: "Unseen: only stories you haven't marked yet", liked: "Liked: only stories you liked", saved: "Saved: only stories you saved", hidden: "Hidden: stories you hid, plus unseen stories auto-hidden after 24h" }, hidNote: "Unseen items older than 24h move here automatically. Liked and saved items stay.", findS: "Search",
@@ -382,6 +384,7 @@
     reply: svg('<path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>'),
     hide: svg('<path d="M3 3l18 18M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 8.5 4.2 9.5 6-.4.8-1.3 2.1-2.6 3.3M6.4 7.6C4.6 8.9 3.1 10.7 2.5 12c1 1.8 4.5 6 9.5 6 1.5 0 2.9-.4 4.1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
     x: svg('<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+    back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>', "ic"),
     prev: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
     next: svg('<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'),
     ext: svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
@@ -904,7 +907,6 @@
     if (!api) return;
     var view = $("#view"); if (!view) return;
     document.body.classList.add("nw-on");
-    au.hover = false;
     var all = posts();
     var pool = all.filter(function (p) { return !(S().hidden || {})[p.id] || st.marks.indexOf("hidden") >= 0; });
     var vis = filterPosts(all, { theme: st.theme, marks: st.marks }, S());
@@ -912,13 +914,30 @@
     st.list = [].concat.apply([], st.slides.map(function (s) { return s.posts; }));
     st.tiers = heatTiers(pool);
     if (st.slide >= st.slides.length) st.slide = Math.max(0, st.slides.length - 1);
+    if (st.openId) {
+      var openP = byId(st.openId);
+      if (openP) { renderDetailPage(openP, render.keepDetail); render.keepDetail = false; return; }
+      st.openId = "";
+    }
+    document.body.classList.remove("is-detail");
+    au.hover = false;
     view.innerHTML = (st.slides.length ? carouselHTML()
       : emptyHTML());
     syncHidNote(view);
     paintDock();
     layout();
-    var md = $("#nwModal");
-    if (st.openId && (!md || md.getAttribute("data-lang") !== LANG())) openDetail(st.openId, true);
+  }
+  function renderDetailPage(p, keep) {
+    var view = $("#view"); if (!view) return;
+    var y = keep ? window.scrollY : 0;
+    document.body.classList.add("is-detail");
+    view.innerHTML = detailHTML(p);
+    fitMagSide();
+    window.scrollTo(0, y);
+  }
+  function fitMagSide() {
+    var m = document.querySelector(".mag-side");
+    if (m) m.classList.toggle("nostick", m.offsetHeight > window.innerHeight - 100);
   }
   // the slide fills the room between the slim slide bar and the bottom dock (or the screen edge beside the desktop rail)
   function stageHeight(W, wide, stage) {
@@ -1134,95 +1153,107 @@
     return out;
   }
   // ---------- detail ----------
-  function mediaHTML(p) {
+  function mediaPack(p, hfFn) {
+    hfFn = hfFn || hf;
     var ms = (p.media || []).filter(function (m) { return m && (m.hf_path || m.x_url); });
-    if (!ms.length) return "";
-    var m = ms[0], t = T();
+    if (!ms.length) return { html: "", gallery: false };
+    var m = ms[0];
     if (m.type === "video" || m.type === "gif") {
-      return '<div class="nw-dm"><video controls playsinline muted autoplay loop preload="metadata" src="' + esc(hf(m.hf_path) || m.x_url) + '" poster="' + esc(hf(m.poster_hf_path) || m.poster_x_url || "") + '"' + (m.x_url ? ' data-fb="' + esc(m.x_url) + '"' : "") + "></video></div>";
+      return { html: '<video controls playsinline muted autoplay loop preload="metadata" src="' + esc(hfFn(m.hf_path) || m.x_url) + '" poster="' + esc(hfFn(m.poster_hf_path) || m.poster_x_url || "") + '"' + (m.x_url ? ' data-fb="' + esc(m.x_url) + '"' : "") + "></video>", gallery: false };
     }
     var imgs = dropSkinnySlices(ms.filter(function (x) { return x.type !== "video" && x.type !== "gif"; }));
-    var main = '<div class="nw-dm"><img alt="" decoding="async" src="' + esc(hf(imgs[0].hf_path) || imgs[0].x_url) + '"' + (imgs[0].x_url ? ' data-fb="' + esc(imgs[0].x_url) + '"' : "") + ">" + (imgs[0].type === "generated" ? '<span class="nw-gen">' + esc(t.gen) + "</span>" : "") + "</div>";
-    var thumbs = imgs.length > 1 ? '<div class="nw-thumbs">' + imgs.slice(0, 8).map(function (x, i) { return '<button type="button" class="' + (i ? "" : "on") + '" data-nw-img="' + esc(hf(x.hf_path) || x.x_url) + '"><img alt="" loading="lazy" src="' + esc(hf(x.hf_path) || x.x_url) + '"></button>'; }).join("") + "</div>" : "";
-    return main + thumbs;
+    if (!imgs.length) return { html: "", gallery: false };
+    if (imgs.length === 1) {
+      return { html: '<img alt="" decoding="async" src="' + esc(hfFn(imgs[0].hf_path) || imgs[0].x_url) + '"' + (imgs[0].x_url ? ' data-fb="' + esc(imgs[0].x_url) + '"' : "") + ">", gallery: false };
+    }
+    return { html: '<div class="imgs">' + imgs.slice(0, 8).map(function (x) { return '<img alt="" loading="lazy" src="' + esc(hfFn(x.hf_path) || x.x_url) + '"' + (x.x_url ? ' data-fb="' + esc(x.x_url) + '"' : "") + ">"; }).join("") + "</div>", gallery: true };
+  }
+  function mediaHTML(p) { return mediaPack(p).html; }
+  // Built-style magazine detail: sticky dnav, centered headline, full-width media, main column + reactions sidebar.
+  // News insights (facts, numbered insights, caveats, why, sources, adapted post) stay in the main column.
+  function magDetailHTML(p, o) {
+    o = o || {};
+    var lang = o.lang === "en" ? "en" : "ko", t = I18N[lang];
+    var m = metricsOf(p), mk = o.marks || { liked: false, saved: false, hidden: false };
+    var list = o.list || [p], i = list.indexOf(p), n = list.length;
+    if (i < 0) { i = list.findIndex(function (x) { return x && x.id === p.id; }); }
+    if (i < 0) { i = 0; n = Math.max(n, 1); }
+    var info = (o.tiers && o.tiers[p.id]) || { tier: "quiet", rank: 0 };
+    var text = (lang === "ko" ? p.said_ko : p.said_en) || p.said_ko || p.said_en || "";
+    var title = (lang === "en" && p.title_en) || p.title_ko || p.title_en || "";
+    var gist = (lang === "en" && p.gist_en) || p.gist_ko || p.gist_en || "";
+    var why = (lang === "en" && p.why_en) || p.why_ko || p.why_en || "";
+    var theme = (t.themes && t.themes[p.theme]) || p.theme || "";
+    var when = o.time || p.posted_at_kst || "";
+    var hfFn = o.hf || hf;
+    var xPill = p.url ? '<a class="nw-lk nw-lkx" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(t.xPost) + "</b></a>" : "";
+    var relX = t.relatedX || (lang === "en" ? "Related X posts" : "관련 X 글");
+    var links = xPill + dedupeLinks((p.links || []).filter(function (l) { return l && l.url; })).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(chipHost(l)) + "</b>" + (function () { var lt = linkTitle(l, lang); if (lang === "en" && lt === "관련 X 글") lt = relX; lt = xChipLabel(l.url, lt, relX); return lt ? "<span>" + esc(lt.length > 46 ? lt.slice(0, 45) + "…" : lt) + "</span>" : ""; })() + "</a>"; }).join("");
+    var media = mediaPack(p, hfFn), ins = insightHTML(p, lang);
+    var who = p.author_name || p.author_handle || "?";
+    return '<nav class="dnav glass">' +
+        '<button type="button" class="ghost-btn" data-nw-close aria-label="' + esc(t.back) + '">' + IC.back + "<span>" + esc(t.back) + "</span></button>" +
+        '<span class="pos">' + (n ? "<b>" + (i + 1) + "</b> / " + n : "") + "</span>" +
+        '<button type="button" class="ghost-btn" data-nw-share>' + IC.share + "<span>" + esc(t.share) + "</span></button>" +
+        '<button type="button" class="ghost-btn" data-nw-step="-1"' + (i <= 0 ? " disabled" : "") + ' aria-label="' + esc(t.prev) + '">' + IC.prev + "<span>" + esc(t.prev) + "</span></button>" +
+        '<button type="button" class="ghost-btn" data-nw-step="1"' + (i < 0 || i >= n - 1 ? " disabled" : "") + ' aria-label="' + esc(t.next) + '"><span>' + esc(t.next) + "</span>" + IC.next + "</button></nav>" +
+      '<article class="mag nw-mag' + (media.html ? "" : " nomedia") + (ins ? " has-ins" : " no-ins") + '" style="--acc:' + (THEME_ACC[p.theme] || "#8f98ff") + ";--tacc:" + (THEME_ACC[p.theme] || "#8f98ff") + '">' +
+        '<header class="mag-head">' +
+          '<div class="kicker"><i class="tdot"></i>' + esc(theme) + (info.tier === "hot" ? " · " + esc(t.rank(info.rank)) : "") + "</div>" +
+          '<h1 class="mag-title" id="nwTitle">' + esc(title) + "</h1>" +
+          (gist ? '<p class="mag-lede">' + esc(gist) + "</p>" : "") +
+          '<div class="byline"><span class="by-who"><span class="avatar">' + esc(String(who).slice(0, 1).toUpperCase()) + "</span><span><b>" + esc(p.author_name || "") + "</b> @" + esc(p.author_handle || "") + "</span></span>" +
+            (when ? '<span class="dotsep">' + esc(when) + "</span>" : "") +
+            '<span class="by-pills"><span class="pill">' + esc(theme) + "</span>" + (mk.liked ? '<span class="pill like">' + IC.heart + esc(t.like) + "</span>" : "") + "</span></div>" +
+        "</header>" +
+        (media.html ? '<figure class="mag-media' + (media.gallery ? " gallery" : "") + '">' + media.html + (media.gallery ? "" : "") + "</figure>" : "") +
+        '<div class="mag-body">' +
+          '<div class="mag-main">' + ins +
+            (why ? '<blockquote class="pull"><span class="sec-label">' + esc(t.why) + "</span><p>" + esc(why) + "</p></blockquote>" : "") +
+            (links ? '<section class="mag-sec"><h3 class="sec-label">' + esc(t.srcs) + '</h3><div class="nw-links">' + links + "</div></section>" : "") +
+            (text ? '<section class="mag-sec"><div class="tr-box"><div class="tr-head"><h3 class="sec-label">' + esc(t.orig) + '</h3></div><div class="orig">' + esc(text) + "</div></div>" +
+              (p.url ? '<a class="big-link" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(t.viewOnX) + " " + IC.ext + "</a>" : "") + "</section>" : (p.url ? '<section class="mag-sec"><a class="big-link" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(t.viewOnX) + " " + IC.ext + "</a></section>" : "")) +
+          "</div>" +
+          '<aside class="mag-side">' +
+            '<div class="side-card glass"><h3 class="sec-label">' + esc(t.reactions) + '</h3><div class="metrics">' +
+              [[t.likes, m.likes, IC.heart], [t.bookmarks, m.bookmarks, IC.bm], [t.reposts, m.reposts, IC.rp]].map(function (row, idx) {
+                return '<div class="metric"><span class="mi">' + row[2] + "</span><b" + exactTitle(row[1]) + ">" + fmtCompact(row[1]) + "</b><span>" + esc(row[0]) + "</span></div>";
+              }).join("") +
+            "</div></div>" +
+            '<div class="side-card glass share-card"><button type="button" class="big-share" data-nw-share>' + IC.share + "<span>" + esc(t.shTitle) + "</span></button></div>" +
+            '<div class="side-card glass"><h3 class="sec-label">' + esc(t.myMarks) + '</h3><div class="mark-btns">' +
+              '<button type="button" class="act like' + (mk.liked ? " on" : "") + '" data-nw-mark="liked" aria-pressed="' + mk.liked + '">' + IC.heart + "<span>" + esc(mk.liked ? t.unlike : t.like) + "</span></button>" +
+              '<button type="button" class="act save' + (mk.saved ? " on" : "") + '" data-nw-mark="saved" aria-pressed="' + mk.saved + '">' + IC.bm + "<span>" + esc(mk.saved ? t.unsave : t.save) + "</span></button>" +
+              '<button type="button" class="act hide' + (mk.hidden ? " on" : "") + '" data-nw-mark="hidden" aria-pressed="' + mk.hidden + '">' + IC.hide + "<span>" + esc(mk.hidden ? t.unhide : t.hide) + "</span></button>" +
+            "</div></div>" +
+          "</aside>" +
+        "</div>" +
+      "</article>";
   }
   function detailHTML(p) {
-    var t = T(), m = metricsOf(p), mk = markOf(S(), p), i = st.list.indexOf(p), n = st.list.length, lang = LANG();
-    var info = st.tiers[p.id] || { tier: "quiet", rank: 0 };
-    var text = (lang === "ko" ? p.said_ko : p.said_en) || p.said_ko || p.said_en || "";
-    var xPill = p.url ? '<a class="nw-lk nw-lkx" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(t.xPost) + "</b></a>" : "";
-    // Round 14: x.com instead of twitter.com, @handle for generic / raw-URL X labels, one pill per destination
-    var relX = lang === "en" ? "Related X post" : "관련 X 글";
-    var links = xPill + dedupeLinks((p.links || []).filter(function (l) { return l && l.url; })).slice(0, 4).map(function (l) { return '<a class="nw-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + IC.ext + "<b>" + esc(chipHost(l)) + "</b>" + (function () { var lt = linkTitle(l, lang); lt = xChipLabel(l.url, lt, relX); return lt ? "<span>" + esc(lt.length > 46 ? lt.slice(0, 45) + "…" : lt) + "</span>" : ""; })() + "</a>"; }).join("");
-    var media = mediaHTML(p), ins = insightHTML(p, lang), gist = cf(p, "gist"), why = cf(p, "why");
-    return '<div class="nw-scrim" data-nw-close></div>' +
-      '<article class="nw-panel t-' + info.tier + (media ? "" : " no-media") + (ins ? " has-ins" : " no-ins") + '" role="document" style="--tacc:' + acc(p) + '">' +
-        '<header class="nw-dh"><span class="nw-dsrc"><b>@' + esc(p.author_handle || "") + "</b><span>" + esc(p.author_name || "") + "</span></span>" +
-          '<span class="nw-dnav"><button type="button" class="nw-ib" data-nw-step="-1" aria-label="' + esc(t.prev) + '"' + (n < 2 ? " disabled" : "") + ">" + IC.prev + '</button><span class="nw-cnt">' + (i + 1) + " / " + n + '</span><button type="button" class="nw-ib" data-nw-step="1" aria-label="' + esc(t.next) + '"' + (n < 2 ? " disabled" : "") + ">" + IC.next + '</button><button type="button" class="nw-ib nw-x" data-nw-close aria-label="' + esc(t.close) + '">' + IC.x + "</button></span></header>" +
-        '<div class="nw-db">' +
-          '<div class="nw-dhead">' +
-            '<p class="nw-dmeta"><span class="nw-pill" style="--tacc:' + acc(p) + '">' + esc(themeLabel(p.theme)) + "</span>" + (info.tier === "hot" ? '<span class="nw-rank">' + IC.flame + esc(t.rank(info.rank)) + "</span>" : "") + '<time datetime="' + esc(p.posted_at || "") + '">' + esc(timeOf(p)) + "</time></p>" +
-            '<h2 id="nwTitle">' + esc(cf(p, "title")) + "</h2>" +
-            (gist ? '<p class="nw-dgist">' + esc(gist) + "</p>" : "") +
-          "</div>" +
-          (media ? '<div class="nw-dmedia">' + media + "</div>" : "") +
-          '<div class="nw-dmain">' + ins +
-            (why ? '<div class="nw-why"><h3>' + esc(t.why) + "</h3><p>" + esc(why) + "</p></div>" : "") +
-          "</div>" +
-          '<div class="nw-dsrcs">' +
-            '<h3 class="nw-srch">' + esc(t.srcs) + "</h3>" +
-            (links ? '<div class="nw-links">' + links + "</div>" : "") +
-            (text ? '<details class="nw-orig"' + (ins ? "" : " open") + '><summary>' + esc(ins ? t.orig : t.orig0) + "</summary><p>" + esc(text) + "</p></details>" : "") +
-            '<div class="nw-dstats">' +
-              '<span' + exactTitle(m.likes) + ">" + IC.heart + "<b>" + fmtCompact(m.likes) + "</b><em>" + esc(t.likes) + "</em></span>" +
-              '<span' + exactTitle(m.bookmarks) + ">" + IC.bm + "<b>" + fmtCompact(m.bookmarks) + "</b><em>" + esc(t.bookmarks) + "</em></span>" +
-              '<span' + exactTitle(m.reposts) + ">" + IC.rp + "<b>" + fmtCompact(m.reposts) + "</b><em>" + esc(t.reposts) + "</em></span>" +
-            "</div>" +
-          "</div>" +
-        "</div>" +
-        '<footer class="nw-acts">' +
-          '<button type="button" class="nw-act l' + (mk.liked ? " on" : "") + '" data-nw-mark="liked" aria-pressed="' + mk.liked + '">' + IC.heart + "<span>" + esc(t.like) + "</span></button>" +
-          '<button type="button" class="nw-act s' + (mk.saved ? " on" : "") + '" data-nw-mark="saved" aria-pressed="' + mk.saved + '">' + IC.bm + "<span>" + esc(t.save) + "</span></button>" +
-          '<button type="button" class="nw-act h' + (mk.hidden ? " on" : "") + '" data-nw-mark="hidden" aria-pressed="' + mk.hidden + '">' + IC.hide + "<span>" + esc(mk.hidden ? t.unhide : t.hide) + "</span></button>" +
-          '<span class="nw-sp"></span>' +
-          '<button type="button" class="nw-act" data-nw-share>' + IC.share + "<span>" + esc(t.share) + "</span></button>" +
-          '<a class="nw-act x" href="' + esc(p.url || "") + '" target="_blank" rel="noopener">' + IC.ext + "<span>" + esc(t.xOpen) + "</span></a>" +
-        "</footer>" +
-      "</article>";
+    return magDetailHTML(p, { lang: LANG(), marks: markOf(S(), p), list: st.list, tiers: st.tiers, time: timeOf(p), hf: hf });
   }
   function openDetail(id, fromHash) {
     var p = byId(id); if (!p) return;
     if (st.list.indexOf(p) < 0) st.list = st.list.concat([p]);
-    if (!st.openId || !$("#nwModal")) st.lastFocus = document.activeElement;
+    if (!st.openId) st.lastFocus = document.activeElement;
     st.openId = id;
-    var si = slideOf(id); if (si >= 0 && si !== st.slide) setSlide(si, true);
+    var si = slideOf(id); if (si >= 0) st.slide = si;
     var s = S(); if (s.seen) { s.seen[id] = Date.now(); api.persist(); }
-    var el = $("#nwModal");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "nwModal"; el.className = "nw-modal";
-      el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "nwTitle");
-      document.body.appendChild(el);
-      el.addEventListener("click", onModalClick);
-      requestAnimationFrame(function () { el.classList.add("on"); });
-    }
-    var db0 = el.querySelector(".nw-db"), keep = db0 && el.getAttribute("data-id") === id ? db0.scrollTop : 0;
-    el.innerHTML = detailHTML(p);
-    el.setAttribute("data-id", id); el.setAttribute("data-lang", LANG());
-    if (keep) { var db1 = el.querySelector(".nw-db"); if (db1) db1.scrollTop = keep; }
-    document.documentElement.classList.add("nw-lock");
-    if (!fromHash && location.hash !== "#n=" + id) { history.pushState({ nw: id }, "", location.pathname + location.search + "#n=" + id); st.pushed = true; }
-    var f = el.querySelector(".nw-x"); if (f) f.focus({ preventScroll: true });
+    if (!fromHash && location.hash !== "#n=" + id && location.hash !== "#p=" + id) { history.pushState({ nw: id }, "", location.pathname + location.search + "#n=" + id); st.pushed = true; }
+    render();
+    var f = document.querySelector(".dnav [data-nw-close]"); if (f) f.focus({ preventScroll: true });
   }
   function closeDetail(fromHash) {
-    var el = $("#nwModal");
+    var view = $("#view");
+    if (view) view.querySelectorAll("video").forEach(function (v) { try { v.pause(); } catch (e) { /* ignore */ } });
     st.openId = "";
-    if (el) { el.classList.remove("on"); el.querySelectorAll("video").forEach(function (v) { try { v.pause(); } catch (e) { /* ignore */ } }); setTimeout(function () { el.remove(); }, 200); }
-    document.documentElement.classList.remove("nw-lock");
+    document.body.classList.remove("is-detail");
     if (!fromHash && /^#[np]=/.test(location.hash)) {
       if (st.pushed) { st.pushed = false; Back.back(); }
       else history.replaceState(null, "", location.pathname + location.search);
     }
+    render();
     var back = st.lastFocus; st.lastFocus = null;
     if (back && document.contains(back) && back.focus) back.focus({ preventScroll: true });
     relayoutSoon();
@@ -1230,7 +1261,8 @@
   function step(d) {
     var n = st.list.length; if (n < 2 || !st.openId) return;
     var i = st.list.findIndex(function (p) { return p.id === st.openId; });
-    var nx = st.list[(i + d + n) % n];
+    var j = i + d; if (j < 0 || j >= n) return;
+    var nx = st.list[j];
     st.openId = nx.id;
     history.replaceState(st.pushed ? { nw: nx.id } : null, "", location.pathname + location.search + "#n=" + nx.id);
     openDetail(nx.id, true);
@@ -1244,8 +1276,8 @@
     var t = T();
     if (kind === "hidden" && on) showUndo(p.id);
     else if (on && api.toast) api.toast(kind === "liked" ? t.liked : t.saved);
+    render.keepDetail = true;
     openDetail(p.id, true);
-    var y = window.scrollY; render(); window.scrollTo(0, y);
   }
   function share(id) {
     var p = byId(id || st.openId); if (!p) return;
@@ -1268,16 +1300,12 @@
     if (api.toast) api.toast(T().copied);
   }
   function onModalClick(e) {
-    var b = e.target.closest("[data-nw-close],[data-nw-step],[data-nw-mark],[data-nw-share],[data-nw-img]");
+    var b = e.target.closest("[data-nw-close],[data-nw-step],[data-nw-mark],[data-nw-share]");
     if (!b) return;
     if (b.hasAttribute("data-nw-close")) return closeDetail();
     if (b.hasAttribute("data-nw-step")) return step(+b.getAttribute("data-nw-step"));
     if (b.hasAttribute("data-nw-mark")) return setMark(b.getAttribute("data-nw-mark"));
     if (b.hasAttribute("data-nw-share")) return share(st.openId);
-    if (b.hasAttribute("data-nw-img")) {
-      var img = $("#nwModal .nw-dm img"); if (img) img.src = b.getAttribute("data-nw-img");
-      document.querySelectorAll("#nwModal .nw-thumbs button").forEach(function (x) { x.classList.toggle("on", x === b); });
-    }
   }
 
   // ---------- search ----------
@@ -1304,7 +1332,7 @@
   function closeSearch() {
     var el = $("#nwSearch"); sr.open = false; Back.closed("search");
     if (el) { el.classList.remove("on"); setTimeout(function () { el.remove(); }, 180); }
-    if (!st.openId) document.documentElement.classList.remove("nw-lock");
+    document.documentElement.classList.remove("nw-lock");
     var fb = $("#nwFind"); if (fb) { fb.setAttribute("aria-expanded", "false"); fb.focus({ preventScroll: true }); }
   }
   function hl(text, toks) {
@@ -1390,6 +1418,7 @@
 
   // ---------- events ----------
   function onViewClick(e) {
+    if (st.openId) return onModalClick(e);
     if (sw.swiped) { sw.swiped = false; return; }
     var tsh = e.target.closest("[data-nw-tshare]");
     if (tsh) { e.stopPropagation(); e.preventDefault(); return share(tsh.getAttribute("data-nw-tshare")); }
@@ -1448,7 +1477,6 @@
       if (e.key === "Escape") { e.preventDefault(); closeDetail(); }
       else if (e.key === "ArrowLeft" && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest("video"))) { e.preventDefault(); step(-1); }
       else if (e.key === "ArrowRight" && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest("video"))) { e.preventDefault(); step(1); }
-      else if (e.key === "Tab") { var fs = Array.prototype.slice.call(document.querySelectorAll("#nwModal button:not([disabled]), #nwModal a[href], #nwModal summary, #nwModal video")); if (fs.length) { var i = fs.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && i === fs.length - 1) { e.preventDefault(); fs[0].focus(); } } }
       return;
     }
     if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
@@ -1556,6 +1584,7 @@
     var lastW = innerWidth;
     window.addEventListener("resize", function () { if (Math.abs(innerWidth - lastW) > 2) { lastW = innerWidth; relayoutSoon(); } dockLayout(); if (dk.pop) placePop(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayoutSoon);
+    window.addEventListener("resize", function () { if (st.openId) fitMagSide(); });
   }
 
   core.mount = mount;
@@ -1566,5 +1595,6 @@
   core.isOpen = function () { return !!st.openId || sr.open; };
   core.openSearch = function () { openSearch(); };
   core.I18N = I18N;
+  core.magDetailHTML = magDetailHTML;
   return core;
 });

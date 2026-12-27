@@ -9,6 +9,11 @@ body.al-page.al-dockb .site-foot { padding-bottom: calc(36px + var(--al-dock-h, 
 body.al-page.al-rail .site-foot { padding-bottom: 22px; }
 body.al-dockb .toast { bottom: calc(var(--al-dock-h, 76px) + 8px); }
 body.al-md-open .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); z-index: 95; }
+body.al-page.is-detail .al-dock { transform: translateY(calc(100% + 40px)); opacity: 0; visibility: hidden; pointer-events: none; }
+body.al-page.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  body.al-page.is-detail .al-dock { transform: translateX(calc(-100% - 20px)); }
+}
 body.al-dockb .gd-bar:not(.top) { bottom: calc(var(--al-dock-h, 76px) + 10px); }
 body.feed-gated .al-dock, body.feed-gated .al-find { display: none !important; }
 body[data-gate="wait"] #view { min-height: 60svh; }
