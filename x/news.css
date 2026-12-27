@@ -627,6 +627,31 @@ body.nw-page .sm { z-index: 96; }
 .nw-ghost { position: absolute !important; pointer-events: none; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .nw-bub { transition: none; } }
 
+/* News detail: Built magazine page (dnav + mag). Insights stay in the main column. */
+body.nw-page.is-detail .nw-dock, body.al-page.is-detail .al-dock { transform: translateY(calc(100% + 40px)); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .35s ease, opacity .25s ease, visibility 0s linear .35s; }
+body.nw-page.is-detail .nw-toast, body.nw-page.is-detail .toast { bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px)); }
+.dnav .nw-ic, .nw-mag .mark-btns .nw-ic, .nw-mag .big-share .nw-ic, .nw-mag .big-link .nw-ic, .nw-mag .metric .mi .nw-ic, .nw-mag .pill .nw-ic { width: 17px; height: 17px; flex: none; }
+body.nw-page.is-detail.nw-rail, body.al-page.is-detail.al-rail { padding-left: 0; }
+.nw-mag .mag-main .nw-facts { margin: 0 0 28px; }
+.nw-mag .mag-main .nw-ins, .nw-mag .mag-main .nw-cav { margin: 0 0 32px; }
+.nw-mag .nw-ins h3, .nw-mag .nw-cav h3 { font-size: 15px; letter-spacing: .02em; text-transform: none; font-family: var(--f-sans); }
+.nw-mag .nw-ins b { font-size: 18px; }
+.nw-mag .nw-ins p { font-size: 16.5px; }
+.nw-mag .nw-cav li { font-size: 16px; }
+.nw-mag .nw-fact b { font-size: 18px; }
+.nw-mag .nw-links { margin: 0; }
+@media (min-width: 1180px) and (not (any-pointer: coarse)) {
+  body.nw-page.is-detail .nw-dock, body.al-page.is-detail .al-dock { transform: translateX(calc(-100% - 20px)); }
+}
+@media (max-width: 900px) {
+  .nw-mag .nw-facts ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nw-mag .nw-facts.n3 li:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .nw-mag .nw-ins b { font-size: 16.5px; }
+  .nw-mag .nw-ins p, .nw-mag .nw-cav li { font-size: 15.5px; }
+}
+
 /* hide all unseen: sweep button at the end of each status pill */
 .hu-btn { margin-left: 4px; position: relative; color: rgba(255,255,255,.82); }
 .hu-btn::before { content: ""; position: absolute; left: -3px; top: 22%; bottom: 22%; width: 1px; background: rgba(255,255,255,.16); }

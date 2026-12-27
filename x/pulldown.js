@@ -10,7 +10,7 @@
  * It never starts when the page (or a scroller under the finger) is not at its very top, when any overlay is open (back-button stack,
  * a locked body, a dialog, the switcher menu), when the first movement is horizontal or upward (carousel swipes keep working),
  * or with a second finger.
- * Detail views (NB-615): it also works inside the detail layer of each view (Built's #p= detail page, News' #n= modal, All's #p=src:id
+ * Detail views (NB-615): it also works inside the detail layer of each view (Built's #p= detail page, News' #n= magazine page, All's News magazine or #p=src:id
  * modal, Papers' evidence / figure sheet) as long as that detail is the only thing open, the scroller under the finger is at its top
  * and the finger starts moving down (scrolling the detail up first, then reversing, is left alone for the rest of that touch).
  * Shallow stage from a detail: a chip opens that section (the detail closes with the page change); the chip of the section you are
@@ -116,7 +116,11 @@
     if (el && !el.hidden && el.classList.contains("on") && b.classList.contains("al-md-open")) return { kind: "all", el: el, own: "detail" };
     el = doc.querySelector(".pp-ovl.in");
     if (el && !el.classList.contains("zoomed")) return { kind: "papers", el: el, own: "ovl" }; // a zoomed figure pans sideways and up / down itself
-    if (b.classList.contains("is-detail")) return { kind: "built", el: null, own: "" };
+    if (b.classList.contains("is-detail")) {
+      if (b.getAttribute("data-feed") === "news") return { kind: "news", el: null, own: "" };
+      if (b.getAttribute("data-page") === "all") return { kind: "all", el: null, own: "detail" };
+      return { kind: "built", el: null, own: "" };
+    }
     return null;
   }
   // an overlay of any kind is open: nothing underneath may react to a pull. L: the detail layer, which is allowed to be open (alone)
@@ -129,7 +133,7 @@
     var b = doc.body, h = doc.documentElement;
     if (b.classList.contains("lb-open") || (root.OPMake && root.OPMake.isOpen && root.OPMake.isOpen())) return true;
     if (!L && (b.classList.contains("is-detail") || b.classList.contains("al-md-open") || b.classList.contains("sm-open"))) return true;
-    if (L && L.kind === "built" && b.classList.contains("sm-open")) return true; // share / sync sheet over the detail page
+    if (L && !L.el && b.classList.contains("sm-open")) return true; // share / sync sheet over a page-scroll detail
     if (!L) { var sb = cs(b), sh = cs(h); if ((sb && sb.overflowY === "hidden") || (sh && sh.overflowY === "hidden")) return true; } // a detail locks the page itself
     var ds = doc.querySelectorAll("dialog[open], [aria-modal='true']:not([hidden])");
     for (var i = 0; i < ds.length; i++) if (!(L && L.el && L.el.contains(ds[i]))) return true;

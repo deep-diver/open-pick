@@ -485,7 +485,7 @@
   const ui = { mode: "carousel", openId: "", weakOpen: false, settingsOpen: false,
     board: { cls: "all", cat: "*", sort: "bookmarks" },
     cu: { cat: "*", model: "*" } }; // catch-up: selected category (theme name, "topic:<key>" or "*") and open-model family
-  const car = { stick: "", keep: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
+  const car = { stick: "", keep: "", curId: "", history: [], step: 0, elapsed: 0, paused: false, holding: false, hover: false, exiting: "", lastGone: "", lastTs: 0, swipe: null, hush: false };
 
   // ---------- taste-based ordering (logic lives in reco.js) ----------
   const Reco = window.OpenPickReco || null;
@@ -1067,6 +1067,12 @@
     // the click that ends a horizontal swipe never triggers a card action (like, save, share, ...)
     $("#view").addEventListener("click", (e) => { if (tsw.swiped && e.target.closest && e.target.closest(".car-card")) { e.preventDefault(); e.stopPropagation(); } }, true);
     $("#view").addEventListener("contextmenu", (e) => { if (e.target.closest(".car-card")) e.preventDefault(); });
+    // mouse hover pauses auto-advance on the carousel card (same as News / All); coarse pointers skip this so a tap never sticks the timer
+    var canHover = true; try { canHover = !matchMedia("(pointer: coarse)").matches; } catch (e) { /* ignore */ }
+    if (canHover) {
+      $("#view").addEventListener("mouseover", (e) => { if (e.target.closest && e.target.closest("#card, .car-card")) car.hover = true; });
+      $("#view").addEventListener("mouseout", (e) => { if (car.hover && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#card, .car-card"))) car.hover = false; });
+    }
   }
 
   function readHash() {
@@ -1247,7 +1253,7 @@
     return !S.saved[p.id] && !S.hidden[p.id] ? p : null;
   };
   const limit = () => (Adv ? Adv.ms() : Number(S.speed) * 1000);
-  const running = () => !(window.OPMake && window.OPMake.isOpen()) && !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !ui.settingsOpen && !car.exiting && !!curPost() && document.visibilityState === "visible";
+  const running = () => !(window.OPMake && window.OPMake.isOpen()) && !guide.open && !lb.open && !syncUI.open && !shareUI.open && ui.mode === "carousel" && !ui.openId && !car.paused && !car.holding && !car.hover && !ui.settingsOpen && !car.exiting && !!curPost() && document.visibilityState === "visible";
 
   // ---------- floating dock: view tabs + status filters ----------
   const dsvg = (body) => `<svg class="dk-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;

@@ -693,6 +693,8 @@
     recompute();
     var t = T();
     if (!st.loaded) { view.innerHTML = '<div class="al-wrap"><p class="al-load">' + esc(t.loading) + "</p></div>"; return; }
+    if (st.openKey && st.by[st.openKey] && st.by[st.openKey].src === "news") { renderDetail(true); return; }
+    body.classList.remove("is-detail");
     view.innerHTML = '<div class="al-wrap">' +
       (st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
@@ -1251,7 +1253,12 @@
   function whyBox(it, label) { var w = pick(it.why, LANG); return w ? '<div class="al-md-why"><b>' + esc(label || T().why) + "</b><p>" + esc(w) + "</p></div>" : ""; }
   function engBox(it) { return '<div class="al-md-eng" aria-label="' + esc(T().eng) + '">' + engHTML(it, true) + "</div>"; }
   function detailNews(it) {
-    var r = it.raw, t = T(), ins = NewsCore && NewsCore.insightHTML ? NewsCore.insightHTML(r, LANG) : "";
+    var r = it.raw, mk = markOf(st.M, it);
+    var newsPosts = openList().filter(function (x) { return x.src === "news"; }).map(function (x) { return x.raw; });
+    if (NewsCore && NewsCore.magDetailHTML) {
+      return NewsCore.magDetailHTML(r, { lang: LANG, marks: mk, list: newsPosts.length ? newsPosts : [r], time: agoText(it.ts, st.now, LANG), hf: hf });
+    }
+    var t = T(), ins = NewsCore && NewsCore.insightHTML ? NewsCore.insightHTML(r, LANG) : "";
     var sum = pick(it.summary, LANG);
     var txt = (LANG === "ko" ? r.said_ko : r.said_en) || r.said_ko || r.said_en || "";
     var links = (r.links || []).filter(function (l) { return l && l.url && !/twitter\.com\/i\/status|x\.com\/i\/status/.test(l.url); });
@@ -1297,7 +1304,19 @@
   function detailBody(it) { return it.src === "news" ? detailNews(it) : it.src === "built" ? detailBuilt(it) : detailPaper(it); }
   function openList() { return st.list.length ? st.list : sortItems(curItems(), ui.sort, st.now, st.pcts); }
   function renderDetail(keepScroll) {
-    var it = st.by[st.openKey]; if (!it || !md.el) return;
+    var it = st.by[st.openKey]; if (!it) return;
+    if (it.src === "news") {
+      var y = keepScroll ? (root.scrollY || 0) : 0;
+      body.classList.add("is-detail");
+      body.classList.remove("al-md-open");
+      if (md.el) { md.el.classList.remove("on"); md.el.hidden = true; }
+      var view = $("#view"); if (!view) return;
+      view.innerHTML = detailNews(it);
+      var side = $(".mag-side"); if (side) side.classList.toggle("nostick", side.offsetHeight > root.innerHeight - 100);
+      root.scrollTo(0, y);
+      return;
+    }
+    if (!md.el) return;
     var t = T(), list = openList(), i = list.findIndex(function (x) { return x.key === it.key; });
     var sc = $(".al-md-scroll", md.el), top = keepScroll && sc ? sc.scrollTop : 0;
     var xUrl = it.src === "papers" ? (it.raw.links || {}).arxiv || it.url : it.url;
@@ -1317,25 +1336,41 @@
     st.openKey = key;
     if (!was) { md.last = doc.activeElement; if (md.seeded) { md.seeded = false; Back.adopt("detail", function () { closeDetail(); }); } else if (!fromHash) Back.open("detail", function () { closeDetail(); }); } // a click pushes one entry (Back closes just the modal); a hash / seeded open reuses the one it is on
     renderDetail(false);
-    md.el.hidden = false; body.classList.add("al-md-open", "sm-open");
-    requestAnimationFrame(function () { md.el.classList.add("on"); if (!was) { var f = $(".al-md-top [data-al=close]", md.el); if (f) f.focus({ preventScroll: true }); } });
+    if (st.by[key] && st.by[key].src === "news") {
+      requestAnimationFrame(function () { if (!was) { var f = $(".dnav [data-nw-close]"); if (f) f.focus({ preventScroll: true }); } });
+    } else {
+      md.el.hidden = false; body.classList.add("al-md-open", "sm-open");
+      requestAnimationFrame(function () { md.el.classList.add("on"); if (!was) { var f = $(".al-md-top [data-al=close]", md.el); if (f) f.focus({ preventScroll: true }); } });
+    }
     var it = st.by[key], h = "#p=" + it.src + ":" + encodeURIComponent(it.id);
     if (location.hash !== h) history.replaceState(history.state, "", location.pathname + location.search + h);
   }
   function closeDetail() {
-    if (!st.openKey || !md.el) return;
+    if (!st.openKey) return;
     var key = st.openKey; st.openKey = ""; car.key = ""; car.anchor = key; Back.closed("detail");
-    md.el.classList.remove("on"); body.classList.remove("al-md-open", "sm-open");
-    setTimeout(function () { if (!st.openKey) { md.el.hidden = true; md.el.innerHTML = ""; } }, 220);
+    body.classList.remove("is-detail");
+    if (md.el) {
+      md.el.classList.remove("on"); body.classList.remove("al-md-open", "sm-open");
+      setTimeout(function () { if (!st.openKey && md.el) { md.el.hidden = true; md.el.innerHTML = ""; } }, 220);
+    } else body.classList.remove("al-md-open", "sm-open");
     if (/^#p=/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
     recompute(); render();
     var back = $('#alSlot .al-more[data-key="' + cssq(key) + '"]') || (md.last && doc.contains(md.last) ? md.last : null);
     if (back && back.focus) back.focus({ preventScroll: true });
   }
   function stepDetail(d) {
-    var list = openList(); if (list.length < 2) return;
-    var i = list.findIndex(function (x) { return x.key === st.openKey; });
-    var nx = list[((i < 0 ? 0 : i + d) + list.length) % list.length]; if (nx) openDetail(nx.key);
+    var list = openList(); if (!list.length) return;
+    var cur = st.by[st.openKey];
+    if (cur && cur.src === "news") {
+      list = list.filter(function (x) { return x.src === "news"; });
+      var i = list.findIndex(function (x) { return x.key === st.openKey; });
+      var j = i + d; if (j < 0 || j >= list.length) return;
+      if (list[j]) openDetail(list[j].key);
+      return;
+    }
+    if (list.length < 2) return;
+    var k = list.findIndex(function (x) { return x.key === st.openKey; });
+    var nx = list[((k < 0 ? 0 : k + d) + list.length) % list.length]; if (nx) openDetail(nx.key);
   }
 
   // ---------- share sheet (Built's sheet: native share, copy link, post on X, save card image) ----------
@@ -1422,6 +1457,16 @@
 
   // ---------- clicks + keys ----------
   doc.addEventListener("click", function (e) {
+    if (st.openKey && st.by[st.openKey] && st.by[st.openKey].src === "news") {
+      var nb = e.target.closest && e.target.closest("[data-nw-close],[data-nw-step],[data-nw-mark],[data-nw-share]");
+      if (nb) {
+        e.preventDefault();
+        if (nb.hasAttribute("data-nw-close")) return closeDetail();
+        if (nb.hasAttribute("data-nw-step")) return stepDetail(+nb.getAttribute("data-nw-step"));
+        if (nb.hasAttribute("data-nw-mark")) { var mk = nb.getAttribute("data-nw-mark"); return mark(st.openKey, mk === "liked" ? "like" : mk === "saved" ? "save" : "hide", nb); }
+        if (nb.hasAttribute("data-nw-share")) return openShare(st.openKey);
+      }
+    }
     var b = e.target.closest && e.target.closest("[data-al]"); if (!b) return;
     var k = b.dataset.al, key = b.dataset.key;
     if (k === "open") { e.preventDefault(); openDetail(key); }
@@ -1456,7 +1501,7 @@
       if (e.key === "Escape") { e.preventDefault(); closeDetail(); }
       else if (e.key === "ArrowLeft" && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target) && !(e.target.closest && e.target.closest("video"))) { e.preventDefault(); stepDetail(-1); }
       else if (e.key === "ArrowRight" && !e.metaKey && !e.ctrlKey && !e.altKey && !typing(e.target) && !(e.target.closest && e.target.closest("video"))) { e.preventDefault(); stepDetail(1); }
-      else if (e.key === "Tab") trap(e, md.el);
+      else if (e.key === "Tab" && md.el && !md.el.hidden) trap(e, md.el);
       return;
     }
     if (e.key === "/" && !typing(e.target) && !e.metaKey && !e.ctrlKey && st.gate === "open") { e.preventDefault(); openFind(); }

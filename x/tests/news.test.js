@@ -228,7 +228,7 @@ t("a hidden tile does not rank: packing after a hide drops exactly that post", (
 });
 t("news page wiring: assets are v7, news code carries the triage + auto-advance hooks", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "news", "index.html"), "utf8");
-  assert.ok(/news\.css\?v=20/.test(html) && /news\.js\?v=34/.test(html));
+  assert.ok(/news\.css\?v=21/.test(html) && /news\.js\?v=35/.test(html));
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8");
   for (const k of ["data-nw-act", "data-nw-play", "nwProg", "nwToast", "4000"]) assert.ok(js.includes(k), k);
   assert.ok(!/<button type="button" class="nw-tile/.test(js), "tiles are not buttons: no nested buttons");
@@ -253,7 +253,7 @@ t("dock icon hints: long-press (touch) / hover (mouse) tooltip on every /news/ d
   assert.ok(/data-nw-dmark="' \+ k \+ '" aria-pressed="false" data-tip="' \+ esc\(t\.markTip\[k\]\)/.test(js), "status filters carry a tip");
   assert.ok(/data-nw-pop data-tip=/.test(js) && /data-nw-find data-tip=/.test(js) && /data-nw-dreset hidden data-tip=/.test(js), "topic/sort, search and reset carry a tip");
   assert.ok(/body\.nw-page \.dock-tip#nwDockTip \{ display: block !important;/.test(css) && /#nwDock \.dk \{ -webkit-touch-callout: none;/.test(css));
-  assert.ok(/news\.css\?v=20/.test(html) && /news\.js\?v=34/.test(html));
+  assert.ok(/news\.css\?v=21/.test(html) && /news\.js\?v=35/.test(html));
   for (const l of ["ko", "en"]) if (N.I18N) assert.ok(N.I18N[l].markTip.unseen && N.I18N[l].fltTitle, l);
 });
 t("detail modal: ultra-skinny swipe-panorama slices (e.g. @OpenAI 2130769873542205743, 15 strips of 120x1600) are dropped from the image list; portrait images and all-skinny sets are kept", () => {
@@ -341,18 +341,21 @@ t("NB-602 insights fall back across languages, drop malformed items, cap counts,
   assert.strictEqual(many.facts.length, 4); assert.strictEqual(many.insights.length, 5);
   assert.ok(N.hasInsights(INS) && !N.hasInsights({ id: "9" }));
 });
-t("NB-602 detail modal: headline block, capped media, insights + why, then a collapsed original post and source pills; gist/why/text fallback", () => {
+t("NB-602 / Built magazine: News detail is a full-page magazine with insights, why, sources and the adapted post", () => {
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
-  const fn = js.slice(js.indexOf("  function detailHTML(p)"), js.indexOf("  function openDetail("));
-  const order = ['class="nw-dhead"', 'id="nwTitle"', 'class="nw-dmedia"', 'class="nw-dmain">\' + ins', 'class="nw-why"', 'class="nw-dsrcs"', 'class="nw-links"', 'class="nw-orig"', 'class="nw-dstats"', 'class="nw-acts"'];
+  const fn = js.slice(js.indexOf("  function magDetailHTML(p, o)"), js.indexOf("  function detailHTML(p)"));
+  const order = ['class="dnav glass"', 'data-nw-close', 'class="mag nw-mag', 'class="mag-head"', 'id="nwTitle"', 'class="mag-lede"', 'class="mag-media', 'class="mag-main"', "ins +", 'class="pull"', 'class="nw-links"', 'class="orig"', "t.viewOnX", 'class="mag-side"', "t.reactions", "data-nw-mark"];
   let at = -1; for (const k of order) { const i = fn.indexOf(k); assert.ok(i > at, "order: " + k); at = i; }
-  assert.ok(fn.includes("(ins ? \"\" : \" open\")") && fn.includes("(gist ?") && fn.includes("(why ?"), "original post collapsed when insights exist, open otherwise; no empty gist / why boxes");
+  assert.ok(fn.includes("insightHTML(p, lang)") && fn.includes("t.orig") && fn.includes("t.why") && fn.includes("t.srcs"), "insights, why, sources and adapted-post framing stay in the magazine");
   assert.ok(fn.includes("nw-lkx") && fn.includes("t.xPost"), "an 'original X post' source pill");
-  for (const k of ["like", "save", "hide", "share", "xOpen"]) assert.ok(fn.includes("t." + k), "footer keeps " + k);
-  assert.ok(/\.nw-dm video, \.nw-dm img \{ max-height: min\(34vh, 300px\); \}/.test(css) && /\.nw-dm video, \.nw-dm img \{ max-height: min\(56vh, 480px\); \}/.test(css), "hero media capped (phone / desktop)");
-  assert.ok(/grid-template-areas: "media head" "media main" "media srcs"/.test(css) && /grid-template-areas: "head" "media" "main" "srcs"/.test(css), "desktop sticky media column, one column on Fold / phone");
+  for (const k of ["like", "save", "hide", "share", "back", "viewOnX"]) assert.ok(fn.includes("t." + k), "magazine keeps " + k);
+  assert.ok(/i <= 0 \? " disabled"/.test(fn) && /i >= n - 1 \? " disabled"/.test(fn), "prev / next stop at the ends, like Built");
+  assert.ok(/document\.body\.classList\.add\("is-detail"\)/.test(js) && /function renderDetailPage/.test(js) && !/id = "nwModal"/.test(js), "detail is a page, not a modal");
+  assert.ok(/body\.nw-page\.is-detail \.nw-dock/.test(css), "News dock hides on the magazine page");
+  assert.ok(/\.dnav \.nw-ic,/.test(css), "dnav Share / Prev / Next icons have a size (the bar sits outside .nw-mag)");
   assert.ok(/\.nw-fact \{[^}]*backdrop-filter: blur\(10px\)/.test(css) && /\.nw-cav \{[^}]*rgba\(255, 189, 74/.test(css), "glass fact chips, warm caveat callout");
-  for (const l of ["ko", "en"]) for (const k of ["srcs", "xPost", "tShare", "orig", "orig0"]) assert.ok(N.I18N ? N.I18N[l][k] : true, l + " " + k);
+  assert.ok(/\.mag-body \{ max-width: 1200px/.test(fs.readFileSync(path.join(__dirname, "..", "app.css"), "utf8")), "Built magazine grid is the shared layout");
+  for (const l of ["ko", "en"]) for (const k of ["srcs", "xPost", "tShare", "orig", "orig0", "back", "viewOnX"]) assert.ok(N.I18N ? N.I18N[l][k] : true, l + " " + k);
 });
 t("NB-602 share: modal + roomy tiles open app.js's share sheet (same as Built); permalinks /news/[?lang=en]#p=<id> open the story", () => {
   const js = fs.readFileSync(path.join(__dirname, "..", "news.js"), "utf8"), app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8"), css = fs.readFileSync(path.join(__dirname, "..", "news.css"), "utf8");
@@ -367,7 +370,7 @@ t("NB-602 share: modal + roomy tiles open app.js's share sheet (same as Built); 
   assert.ok(/if \(api && api\.share\) return api\.share\(p\.id\);/.test(js) && /navigator\.clipboard\.writeText\(url\)/.test(js) && /document\.execCommand\("copy"\)/.test(js) && /api\.toast\(T\(\)\.copied\)/.test(js), "sheet first, Web Share / clipboard / execCommand fallback with toast");
   assert.ok(js.includes('data-nw-tshare="') && /var tsh = e\.target\.closest\("\[data-nw-tshare\]"\);/.test(js), "tile share button");
   assert.ok(/\.nw-ar \.nw-a\.sh \{ display: none; \}/.test(css) && /body\.nw-page \.sm \{ z-index: 96; \}/.test(css), "share only on roomy tiles; sheet above the modal");
-  assert.ok(/var id = readHash\(\); if \(id\) st\.openId = id;/.test(js) && /if \(st\.openId && \(!md \|\| md\.getAttribute\("data-lang"\) !== LANG\(\)\)\) openDetail\(st\.openId, true\);/.test(js), "deep link opens the modal on load; language switch re-renders it");
+  assert.ok(/var id = readHash\(\); if \(id\) st\.openId = id;/.test(js) && /if \(st\.openId\) \{\s*var openP = byId\(st\.openId\);/.test(js), "deep link opens the magazine on load; render() redraws it after a language switch");
   assert.strictEqual(N.I18N ? N.I18N.ko.copied : "링크를 복사했어", "링크를 복사했어"); assert.strictEqual(N.I18N ? N.I18N.en.copied : "Link copied", "Link copied");
 });
 t("NB-626: per-topic chips again, each chip showing at most 2 numbered squares (numbered inside the chip) in a sliding window with ellipses", () => {
@@ -432,6 +435,14 @@ t("Round 5: News detail link labels follow the language (EN 'Related X posts', K
   assert.strictEqual(en({ title: "Meet Skydive | OpenAI" }, "en"), "Meet Skydive | OpenAI");
   assert.ok(/var lt = linkTitle\(l, lang\)/.test(src), "detail modal renders the localized link title");
   assert.ok(!/l\.title\.length > 46/.test(src), "detail modal no longer prints the raw stored title");
+});
+
+t("Built carousel pauses auto-advance while the mouse is over the card, and skips coarse pointers", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  assert.ok(/hover: false/.test(app) && /!car\.hover/.test(app), "running() holds while hovered");
+  assert.ok(/matchMedia\("\(pointer: coarse\)"\)/.test(app) && /closest\("#card, \.car-card"\)/.test(app), "hover pause is mouse-only and scoped to the carousel card");
+  assert.ok(/car\.hover = true/.test(app) && /car\.hover = false/.test(app), "mouse leave resumes");
+  assert.ok(/!car\.paused && !car\.holding && !car\.hover/.test(app), "explicit pause and press-hold still work");
 });
 
 console.log("news: " + n + " passed");

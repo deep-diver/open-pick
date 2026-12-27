@@ -70,7 +70,7 @@ t("DOM part: touch only, one finger, top-of-page and overlay guards, reduced mot
 t("app.css switches the native pull-to-refresh off on touch screens; pulldown.js is loaded by all five pages after nav-switch.js, with a version", () => {
   assert.ok(/@media \(pointer: coarse\) \{ html, body \{ overscroll-behavior-y: contain; \} \}/.test(rd("app.css")));
   for (const [f, pre] of [["index.html", ""], ["built/index.html", "/"], ["papers/index.html", "/"], ["news/index.html", "/"], ["all/index.html", "/"]]) {
-    const h = rd(f), a = h.indexOf(pre + "nav-switch.js?v="), b = h.indexOf(pre + "pulldown.js?v=2");
+    const h = rd(f), a = h.indexOf(pre + "nav-switch.js?v="), b = h.indexOf(pre + "pulldown.js?v=3");
     assert.ok(a > 0 && b > a, f + ": pulldown.js after nav-switch.js"); assert.ok(h.indexOf('id="brandSw"') > 0, f + ": has the switcher");
   }
 });
@@ -87,9 +87,9 @@ t("labels: the list-return hint exists in KO and EN with the section slot; UP is
   for (const l of ["ko", "en"]) assert.ok(P.T[l].list && P.T[l].list.includes("{x}"), l);
   assert.ok(P.UP > 0 && P.UP < P.LOCK);
 });
-t("detail layers: Built page, News modal, All modal, Papers sheet are recognised; the detail alone may be open, other overlays still block", () => {
+t("detail layers: Built page, News magazine, All modal / News magazine, Papers sheet are recognised; the detail alone may be open, other overlays still block", () => {
   const s = rd("pulldown.js");
-  for (const k of ['"nwModal"', '"alMd"', '".pp-ovl.in"', '"is-detail"', 'kind: "news"', 'kind: "all"', 'kind: "papers"', 'kind: "built"']) assert.ok(s.includes(k), k);
+  for (const k of ['"nwModal"', '"alMd"', '".pp-ovl.in"', '"is-detail"', 'kind: "news"', 'kind: "all"', 'kind: "papers"', 'kind: "built"', 'data-feed") === "news"', 'data-page") === "all"']) assert.ok(s.includes(k), k);
   assert.ok(/own: "detail"/.test(s) && /own: "ovl"/.test(s), "back-stack ids of the details that own an entry (All, Papers)");
   assert.ok(/B\.top\(\) !== L\.own/.test(s) && /depth > allowed/.test(s), "a sheet on top of the detail's own back entry blocks");
   assert.ok(/L\.el\.contains\(ds\[i\]\)/.test(s), "only the detail's own aria-modal dialog is ignored");
