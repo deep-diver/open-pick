@@ -6,7 +6,7 @@ const rd = (...p) => fs.readFileSync(path.join(X, ...p), "utf8");
 let n = 0; const t = (name, fn) => { fn(); n++; };
 const head = (h) => h.split("<body")[0];
 const metaLines = (h) => head(h).split("\n").filter((l) => /<title>|<meta (name="description"|property="og:|name="twitter:)/.test(l));
-const views = [["index.html"], ["built", "index.html"], ["news", "index.html"], ["papers", "index.html"], ["all", "index.html"], ["en", "index.html"], ["en", "papers", "index.html"], ["privacy", "index.html"], ["terms", "index.html"]];
+const views = [["index.html"], ["built", "index.html"], ["news", "index.html"], ["papers", "index.html"], ["all", "index.html"], ["recap", "index.html"], ["en", "index.html"], ["en", "papers", "index.html"], ["privacy", "index.html"], ["terms", "index.html"]];
 
 t("public views: English preview text, og:locale en_US, English card image, og + twitter tags present", () => {
   for (const p of views) {
@@ -20,7 +20,7 @@ t("public views: English preview text, og:locale en_US, English card image, og +
     assert.ok(h.includes('name="twitter:image" content="' + img + '"'), f + " twitter:image matches");
   }
 });
-t("every public view is indexable: no noindex on /, /built/, /news/, /papers/, /all/, /en/, share pages", () => {
+t("every public view is indexable: no noindex on /, /built/, /news/, /papers/, /all/, /recap/, /en/, share pages", () => {
   for (const p of views) assert.ok(!rd(...p).includes("noindex"), p.join("/"));
   for (const dir of ["p", path.join("news", "p"), path.join("papers", "p")]) for (const id of fs.readdirSync(path.join(X, dir))) {
     for (const sub of ["", "en"]) {
@@ -43,7 +43,7 @@ t("robots.txt allows crawling and names the sitemap; sitemap lists the public vi
   const s = rd("sitemap.xml");
   assert.ok(s.startsWith('<?xml version="1.0" encoding="UTF-8"?>') && s.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">') && s.trim().endsWith("</urlset>"));
   assert.strictEqual((s.match(/<url>/g) || []).length, (s.match(/<\/url>/g) || []).length);
-  for (const u of ["/", "/built/", "/news/", "/papers/", "/all/", "/en/", "/en/papers/"]) assert.ok(s.includes("<loc>https://openpick.dev" + u + "</loc>"), u);
+  for (const u of ["/", "/built/", "/news/", "/papers/", "/all/", "/recap/", "/en/", "/en/papers/"]) assert.ok(s.includes("<loc>https://openpick.dev" + u + "</loc>"), u);
   assert.ok(!s.includes("/unsubscribe/") && !s.includes("offline"));
   for (const [dir, pre] of [["p", "/p/"], [path.join("news", "p"), "/news/p/"], [path.join("papers", "p"), "/papers/p/"]]) {
     for (const id of fs.readdirSync(path.join(X, dir))) {

@@ -1,0 +1,3 @@
+# Dated recap URLs keep /recap/YYYY-MM-DD/ in the address bar and load the recap app.
+/recap/:date /recap/ 200
+/recap/:date/ /recap/ 200

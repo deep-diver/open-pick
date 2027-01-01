@@ -73,6 +73,7 @@ The app has four views: **Carousel**, **Catch up**, **Board** and **Community**.
     ├── privacy/, terms/        privacy policy and terms (Korean and English)
     ├── unsubscribe/            unsubscribe page for the daily email
     ├── papers/                 /papers: agentic AI papers (preview; admins with the "papers" flag, others see "coming soon")
+    ├── recap/                  /recap/<date>/: items from that day's 1-minute recap, in video order
     ├── og/                     home page preview images
     ├── tests/sync-core.test.js unit tests for sync-core.js
     ├── tools/share/            share page generator used by the workflow

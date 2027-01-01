@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>open-pick</title>
+  <meta name="robots" content="noindex" />
+  <script>
+    (function () {
+      var path = location.pathname, search = location.search, hash = location.hash;
+      if (location.hostname === "deep-diver.github.io") {
+        var pre = "/open-pick/x", rest = "/";
+        if (path === pre) rest = "/";
+        else if (path.indexOf(pre + "/") === 0) rest = path.slice(pre.length);
+        location.replace("https://openpick.dev" + rest + search + hash);
+        return;
+      }
+      var m = path.match(/^\/recap\/(\d{4}-\d{2}-\d{2})\/?$/);
+      if (m) {
+        var q = new URLSearchParams(search);
+        if (!q.get("date")) q.set("date", m[1]);
+        location.replace("/recap/?" + q.toString() + hash);
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p><a href="/">open-pick</a></p>
+</body>
+</html>
