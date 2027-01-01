@@ -118,7 +118,7 @@
     if (el && !el.classList.contains("zoomed")) return { kind: "papers", el: el, own: "ovl" }; // a zoomed figure pans sideways and up / down itself
     if (b.classList.contains("is-detail")) {
       if (b.getAttribute("data-feed") === "news") return { kind: "news", el: null, own: "" };
-      if (b.getAttribute("data-page") === "all") return { kind: "all", el: null, own: "detail" };
+      if (b.getAttribute("data-page") === "all" || b.getAttribute("data-page") === "recap") return { kind: "all", el: null, own: "detail" };
       return { kind: "built", el: null, own: "" };
     }
     return null;

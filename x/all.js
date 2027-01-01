@@ -9,7 +9,8 @@
  *   this device while it is a preview).
  * - Trending blends the sources fairly: each item's engagement becomes a percentile rank INSIDE its own source (Built score, News score, Papers
  *   traction), mixed with recency, so a paper with 50 upvotes is not buried under a viral X post. Latest is pure posted time.
- * Pure helpers are exported for node tests (x/tests/all.test.js); the page itself only boots on <body data-page="all">. */
+ * Pure helpers are exported for node tests (x/tests/all.test.js); the page itself boots on <body data-page="all"> and on the recap view
+ * (<body data-page="recap"> at /recap/ and /recap/<YYYY-MM-DD>/). Recap reuses this carousel and keeps every manifest item in video order. */
 (function (root, factory) {
   var core = factory(root);
   if (typeof module === "object" && module.exports) module.exports = core;
@@ -248,6 +249,72 @@
   function shareUrl(it, lang, origin) { return (origin || "") + "/all/" + (lang === "en" ? "?lang=en" : "") + "#p=" + it.src + ":" + encodeURIComponent(it.id); }
   function allowed(Flags) { try { return !!(Flags && Flags.on(FLAG)); } catch (e) { return false; } }
 
+  // ---- daily 1-minute recap: /recap/<YYYY-MM-DD>/ reads recaps/<date>.json from the same public dataset ----
+  var RECAP_DIR = REPO + "recaps/";
+  var RECAP_TREE = "https://huggingface.co/api/datasets/chansung/open-pick-media/tree/main/recaps";
+  var RECAP_KINDS = { built: 1, news: 1, papers: 1 };
+  function recapDateOk(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s || "")) return false;
+    var d = new Date(s + "T00:00:00Z");
+    return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  }
+  // path /recap/YYYY-MM-DD/ wins; ?date= is the fallback when a host cannot rewrite the dated path
+  function parseRecapDate(path, search) {
+    var p = String(path || "").replace(/^\/open-pick\/x(?=\/|$)/, "");
+    var m = p.match(/^\/recap\/(\d{4}-\d{2}-\d{2})(?:\/index\.html)?\/?$/);
+    if (m && recapDateOk(m[1])) return m[1];
+    try {
+      var q = new URLSearchParams(search || "").get("date");
+      if (q && recapDateOk(q)) return q;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function recapManifestUrl(date) { return recapDateOk(date) ? RECAP_DIR + date + ".json" : ""; }
+  function parseRecapManifest(raw) {
+    var o = raw;
+    if (typeof raw === "string") { try { o = JSON.parse(raw); } catch (e) { return null; } }
+    if (!o || typeof o !== "object" || !Array.isArray(o.items)) return null;
+    var items = [];
+    o.items.forEach(function (it) {
+      if (!it || typeof it !== "object") return;
+      var kind = it.kind, id = it.id == null ? "" : String(it.id).trim();
+      if (RECAP_KINDS[kind] && id) items.push({ kind: kind, id: id });
+    });
+    return { date: typeof o.date === "string" ? o.date : "", format: typeof o.format === "string" ? o.format : "", items: items };
+  }
+  // manifest order, missing ids skipped; hide / unseen / sort never drop or reorder a found item
+  function recapPick(allItems, manifest) {
+    var by = {}, out = [];
+    (allItems || []).forEach(function (it) { if (it && it.key) by[it.key] = it; });
+    ((manifest && manifest.items) || []).forEach(function (row) {
+      var it = by[row.kind + ":" + row.id];
+      if (it) out.push(it);
+    });
+    return out;
+  }
+  function newestRecapDate(tree) {
+    var dates = [];
+    (Array.isArray(tree) ? tree : []).forEach(function (f) {
+      var p = f && (f.path || f.rfilename || "");
+      var m = String(p).match(/(?:^|\/)(\d{4}-\d{2}-\d{2})\.json$/);
+      if (m && recapDateOk(m[1])) dates.push(m[1]);
+    });
+    dates.sort();
+    return dates.length ? dates[dates.length - 1] : null;
+  }
+  var RECAP_I18N = {
+    ko: {
+      docTitle: "open-pick 리캡", h1: function (date, n) { return (date ? date + " · " : "") + "1분 리캡에 나온 " + n + "개"; },
+      loading: "리캡을 불러오는 중…", missing: "이 날짜의 리캡을 찾지 못했어.", none: "아직 올라온 리캡이 없어.",
+      empty: "이 리캡에 보여 줄 항목이 없어.", all: "All로 가기", carL: "1분 리캡에 나온 항목"
+    },
+    en: {
+      docTitle: "open-pick recap", h1: function (date, n) { return (date ? date + " · " : "") + n + (n === 1 ? " pick" : " picks") + " from the 1-minute recap"; },
+      loading: "Loading the recap…", missing: "No recap was found for this date.", none: "No recap is available yet.",
+      empty: "This recap has no items to show.", all: "Open All", carL: "Items from the 1-minute recap"
+    }
+  };
+
   // ---- "?" doodle guide geometry (the same engine as /papers/: rough boxes, arrows, and a no-overlap note placement search) ----
   var GD_COL = { y: "#ffe14d", p: "#ff7ab8", m: "#5ff5cc" };
   function gdSeeded(seed) { var a = seed >>> 0; return function () { a = (a + 0x6d2b79f5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -422,8 +489,10 @@
     normBuilt: normBuilt, normNews: normNews, normPaper: normPaper, normalizeAll: normalizeAll, percentiles: percentiles, trendScore: trendScore, sortItems: sortItems,
     readState: readState, marksOf: marksOf, readAllMarks: readAllMarks, markOf: markOf, writeMarks: writeMarks, applyMark: applyMark,
     parseFlt: parseFlt, toggleFlt: toggleFlt, fMatch: fMatch, markCounts: markCounts, tokens: tokens, matchQuery: matchQuery, baseFilter: baseFilter, srcCounts: srcCounts, filterItems: filterItems,
-    parseHash: parseHash, shareUrl: shareUrl, allowed: allowed, GD_COL: GD_COL, gdPlace: gdPlace, gdOverlap: gdOverlap, gdUnion: gdUnion, gdPad: gdPad, gdRoughBox: gdRoughBox, gdRoughArrow: gdRoughArrow, createWakeLock: createWakeLock };
-  if (!root || !root.document || !root.document.body || root.document.body.getAttribute("data-page") !== "all") return core;
+    parseHash: parseHash, shareUrl: shareUrl, allowed: allowed, GD_COL: GD_COL, gdPlace: gdPlace, gdOverlap: gdOverlap, gdUnion: gdUnion, gdPad: gdPad, gdRoughBox: gdRoughBox, gdRoughArrow: gdRoughArrow, createWakeLock: createWakeLock,
+    RECAP_DIR: RECAP_DIR, RECAP_TREE: RECAP_TREE, RECAP_I18N: RECAP_I18N, recapDateOk: recapDateOk, parseRecapDate: parseRecapDate, recapManifestUrl: recapManifestUrl, parseRecapManifest: parseRecapManifest, recapPick: recapPick, newestRecapDate: newestRecapDate };
+  var PAGE = root && root.document && root.document.body ? root.document.body.getAttribute("data-page") : "";
+  if (!root || !root.document || !root.document.body || (PAGE !== "all" && PAGE !== "recap")) return core;
 
   // ======================================================================
   // the page
@@ -439,6 +508,7 @@
   var store = (function () { try { var s = root.localStorage; s.setItem("__t", "1"); s.removeItem("__t"); return s; } catch (e) { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; } })();
   var $ = function (s, r) { return (r || doc).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
+  var RECAP = PAGE === "recap";
   var LANG = (function () {
     try { var q = new URLSearchParams(location.search).get("lang"); if (q === "ko" || q === "en") { store.setItem(LANG_KEY, q); return q; } } catch (e) { /* ignore */ }
     var s = store.getItem(LANG_KEY); if (s === "ko" || s === "en") return s;
@@ -446,7 +516,7 @@
   })();
   var T = function () { return I18N[LANG]; };
   var ui = (function () { var u = readJSON(store, UI_KEY) || {}; return { src: "all", marks: parseFlt(u.marks), sort: "new" }; })(); // NB-623: Latest is the default on every load; Trending stays as a toggle for this visit
-  var st = { items: [], by: {}, pcts: {}, M: readAllMarks(store), q: "", keep: {}, list: [], slides: [], tiers: {}, maxT: 1, gate: "wait", loaded: false, fails: [], openKey: "", now: Date.now() };
+  var st = { items: [], by: {}, pcts: {}, M: readAllMarks(store), q: "", keep: {}, list: [], slides: [], tiers: {}, maxT: 1, gate: "wait", loaded: false, fails: [], openKey: "", now: Date.now(), recapDate: "", recapErr: "" };
   function saveUi() { try { store.setItem(UI_KEY, JSON.stringify({ src: ui.src, marks: ui.marks, sort: ui.sort })); } catch (e) { /* ignore */ } }
   var reduced = function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
   var railQ = null;
@@ -486,10 +556,17 @@
   // ---------- items ----------
   var curItems = function () { return st.items; };
   function recompute() {
+    var W = NW();
+    if (RECAP) {
+      // video order, one item per slide; hide state, 24h auto-hide, Latest / Trending and the status filter never change this list
+      st.base = curItems().slice();
+      st.slides = st.base.map(function (it) { return { kind: it.src, src: it.src, key: it.key, items: [it], ts: it.ts }; });
+    } else {
     var f = { src: ui.src, marks: ui.marks, q: st.q };
     st.base = baseFilter(curItems(), f, st.M, st.keep);
-    var sorted = sortItems(st.base, ui.sort, st.now, st.pcts), W = NW();
+    var sorted = sortItems(st.base, ui.sort, st.now, st.pcts);
     st.slides = buildSlides(sorted);
+    }
     st.list = [].concat.apply([], st.slides.map(function (sl) { return sl.items; }));
     var nraw = st.list.filter(function (it) { return it.src === "news"; }).map(function (it) { return it.raw; });
     var npool = st.items.filter(function (it) { return it.src === "news" && !((st.M.news || emptyM()).hidden[it.id]); }).map(function (it) { return it.raw; });
@@ -639,6 +716,14 @@
     if (car.h !== h) { car.h = h; stage.style.setProperty("--al-h", h + "px"); }
   }
   function refit() { fitStage(); fitSlide(); }
+  function recapMsgHTML() {
+    var R = RECAP_I18N[LANG], msg = st.recapErr === "none" ? R.none : R.missing;
+    return '<div class="al-wrap"><div class="flt-empty glass al-empty"><h3>' + esc(msg) + '</h3><p><a href="/all/">' + esc(R.all) + "</a></p></div></div>";
+  }
+  function recapEmptyHTML() {
+    var R = RECAP_I18N[LANG];
+    return '<div class="flt-empty glass al-empty"><h3>' + esc(R.empty) + '</h3><p><a href="/all/">' + esc(R.all) + "</a></p></div>";
+  }
   function emptyHTML() {
     var t = T();
     var cleared = !ui.marks.length && !st.q && st.items.length > 0 && st.items.every(function (it) { return markOf(st.M, it).hidden; });
@@ -666,7 +751,7 @@
   }
   function carHTML() {
     var t = T(), sl = st.slides[car.idx];
-    return '<section class="al-car" id="alCar" aria-roledescription="carousel" aria-label="' + esc(t.carL) + '">' +
+    return '<section class="al-car" id="alCar" aria-roledescription="carousel" aria-label="' + esc(RECAP ? RECAP_I18N[LANG].carL : t.carL) + '">' +
       '<div class="al-stage" id="alStage"' + (car.h ? ' style="--al-h:' + car.h + 'px"' : "") + ">" +
       '<button type="button" class="al-nav al-prev" data-al="cprev" aria-label="' + esc(t.prev) + '" title="' + esc(t.prev) + ' (←)">' + IC.prev + "</button>" +
       '<div class="al-slot" id="alSlot">' + slideHTML(sl) + "</div>" +
@@ -692,14 +777,15 @@
     var view = $("#view"); if (!view || st.gate !== "open") return;
     recompute();
     var t = T();
-    if (!st.loaded) { view.innerHTML = '<div class="al-wrap"><p class="al-load">' + esc(t.loading) + "</p></div>"; return; }
+    if (!st.loaded) { view.innerHTML = '<div class="al-wrap"><p class="al-load">' + esc(RECAP ? RECAP_I18N[LANG].loading : t.loading) + "</p></div>"; return; }
+    if (RECAP && st.recapErr) { view.innerHTML = recapMsgHTML(); return; }
     if (st.openKey && st.by[st.openKey] && st.by[st.openKey].src === "news") { renderDetail(true); return; }
     body.classList.remove("is-detail");
     view.innerHTML = '<div class="al-wrap">' +
-      (st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
+      (!RECAP && st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
-      (st.slides.length ? carHTML() : emptyHTML()) + "</div>";
-    syncHidNote(view);
+      (st.slides.length ? carHTML() : (RECAP ? recapEmptyHTML() : emptyHTML())) + "</div>";
+    if (!RECAP) syncHidNote(view);
     car.ps = 0; bindCar(); bindSwipe(); bindWheel(); bindKeys(); paintDock(); dockLayout(); refit(); paintCar(); paperTitlePop();
     setTimeout(function () { var h = car.h; fitStage(); if (car.h !== h) fitSlide(); dockLayout(); }, 300);
   }
@@ -964,7 +1050,7 @@
     if (from && !reduced()) { from.classList.remove("pop"); void from.offsetWidth; from.classList.add("pop"); }
     syncSoon(it.src);
     var msg = kind === "like" ? (r.on ? t.toastLiked : t.toastUnliked) : kind === "save" ? (r.on ? t.toastSaved : t.toastUnsaved) : (r.on ? t.toastHidden : t.toastRestored);
-    var leaving = kind === "hide" && !fMatch(m, ui.marks) && !st.keep[key];
+    var leaving = !RECAP && kind === "hide" && !fMatch(m, ui.marks) && !st.keep[key];
     toast(msg, kind === "hide" && r.on ? function () { undoMark(it, r.prev); } : null, kind === "hide" && r.on);
     if (st.openKey) renderDetail(true);
     if (leaving && !st.openKey) leaveCard(key); else { paintActs(key); recompute(); paintBar(); paintDock(); paintCar(); }
@@ -1019,6 +1105,11 @@
   }
   function paintDock() {
     if (st.gate !== "open") return;
+    if (RECAP) {
+      if (dk.el) { dk.el.remove(); dk.el = null; dk.sig = ""; }
+      body.classList.remove("al-rail", "al-dockb");
+      return;
+    }
     if (!dk.el) {
       dk.el = doc.createElement("nav"); dk.el.className = "al-dock"; dk.el.id = "allDock";
       body.appendChild(dk.el); bindDockTips(dk.el);
@@ -1678,6 +1769,7 @@
     var fnav = $(".site-foot .sf-links"); if (fnav) fnav.setAttribute("aria-label", t.footNav);
     setTx('.site-foot .sf-links a[href$="privacy/"]', t.privacy); setTx('.site-foot .sf-links a[href$="terms/"]', t.terms);
     var dn = $("#dataNote"); if (dn) dn.textContent = st.gate === "open" ? (st.loaded ? t.dataNote(st.items.length) : "…") : "Preview";
+    if (RECAP && dn && st.recapErr) dn.textContent = "…";
     if (SyncUI) SyncUI.paintButton($("#syncBtn"), syCtx(), Flags, SyncUI.morphInto);
     if (SyncUI && Flags) SyncUI.applyFlags(doc, Flags, LANG);
     if (hd.open) renderSyncModal();
@@ -1689,8 +1781,15 @@
     pill.style.width = orr.width + "px"; pill.style.transform = "translateX(" + (orr.left - br.left - bar.clientLeft) + "px)";
   }
   function applyLang() {
-    var hh = doc.getElementById("heroH1"); if (hh) hh.innerHTML = LANG === "en" ? 'Built, Papers and News, <span class="grad">in one carousel</span>' : 'Built·Papers·News를 <span class="grad">한 캐러셀에</span>';
-    doc.documentElement.lang = LANG; body.dataset.lang = LANG; doc.title = T().docTitle;
+    var hh = doc.getElementById("heroH1");
+    if (hh) {
+      if (RECAP) {
+        var R = RECAP_I18N[LANG];
+        hh.textContent = st.recapErr ? (st.recapDate || R.docTitle) : (!st.loaded ? (st.recapDate || R.loading) : R.h1(st.recapDate, st.items.length));
+      }
+      else hh.innerHTML = LANG === "en" ? 'Built, Papers and News, <span class="grad">in one carousel</span>' : 'Built·Papers·News를 <span class="grad">한 캐러셀에</span>';
+    }
+    doc.documentElement.lang = LANG; body.dataset.lang = LANG; doc.title = RECAP ? RECAP_I18N[LANG].docTitle : T().docTitle;
     $$("#langToggle button[data-lang]").forEach(function (b) { var on = b.dataset.lang === LANG; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
     requestAnimationFrame(moveLangPill);
     paintHeader();
@@ -1856,6 +1955,10 @@
     var res = await Promise.allSettled(SOURCES.map(function (s) { return fetchText(DATA[s]); }));
     var d = {}; st.fails = [];
     SOURCES.forEach(function (s, i) { if (res[i].status === "fulfilled") d[s] = parseJSONL(res[i].value); else { d[s] = []; st.fails.push(SRC_LABEL[s]); } });
+    if (RECAP) {
+      await loadRecap(d);
+      return;
+    }
     st.items = normalizeAll(d); st.by = {}; st.items.forEach(function (it) { st.by[it.key] = it; });
     st.pcts = percentiles(st.items); st.now = Date.now(); st.loaded = true; st.M = readAllMarks(store);
     paintHeader(); render();
@@ -1865,7 +1968,40 @@
     var seen = false; try { seen = [GUIDE_KEY, GUIDE_SITE_KEY, "openpick-x-guide", "openpick-news-guide"].some(function (k) { return store.getItem(k) === "1"; }); } catch (e) { seen = true; }
     if (!seen && !h) setTimeout(function () { if (!st.openKey && !hd.open && !sh.open && !fd.open) gdOpen(); }, 1100);
   }
+  async function loadRecap(d) {
+    st.recapErr = "";
+    var date = parseRecapDate(location.pathname, location.search);
+    if (!date) {
+      try {
+        var tree = await fetch(RECAP_TREE, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : []; });
+        var newest = newestRecapDate(tree);
+        if (newest) { location.replace("/recap/" + newest + "/" + location.search + location.hash); return; }
+      } catch (e) { /* listing failed: fall through to the short message */ }
+      st.items = []; st.by = {}; st.loaded = true; st.recapErr = "none"; st.loading = false;
+      paintHeader(); applyLang(); render();
+      return;
+    }
+    st.recapDate = date;
+    var man = null;
+    try {
+      var mr = await fetch(recapManifestUrl(date), { cache: "no-cache" });
+      if (mr.status === 404) { st.recapErr = "missing"; }
+      else if (!mr.ok) { st.recapErr = "missing"; }
+      else { man = parseRecapManifest(await mr.json()); if (!man) st.recapErr = "missing"; }
+    } catch (e) { st.recapErr = "missing"; }
+    if (st.recapErr) {
+      st.items = []; st.by = {}; st.loaded = true; st.loading = false;
+      paintHeader(); applyLang(); render();
+      return;
+    }
+    var all = normalizeAll(d || {});
+    st.items = recapPick(all, man); st.by = {}; st.items.forEach(function (it) { st.by[it.key] = it; });
+    st.pcts = percentiles(st.items); st.now = Date.now(); st.loaded = true; st.M = readAllMarks(store); st.loading = false;
+    paintHeader(); applyLang(); render();
+    var h = parseHash(location.hash); if (h && st.by[h.key]) { md.seeded = Back.seed(/^#p=/); openDetail(h.key, true); }
+  }
   function decide() {
+    if (RECAP) { if (st.gate !== "open") load(); return; }
     if (allowed(Flags)) { if (st.gate !== "open") load(); }
     else if (st.gate === "open") location.reload();
     else if (st.gate !== "gated") showGate();
