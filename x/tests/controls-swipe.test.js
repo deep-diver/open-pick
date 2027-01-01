@@ -60,7 +60,7 @@ ok("News and All bind the shared swipe and load swipe.js before their code", () 
   assert.ok(all.includes('if (e.pointerType !== "pen") return; car.pid'), "All touch no longer double-steps through pointerup");
   const nh = rd("news", "index.html"), ah = rd("all", "index.html");
   assert.ok(/swipe\.js\?v=7[\s\S]*news\.js\?v=35/.test(nh));
-  assert.ok(/swipe\.js\?v=7[\s\S]*all\.js\?v=33/.test(ah));
+  assert.ok(/swipe\.js\?v=7[\s\S]*all\.js\?v=34/.test(ah));
   assert.ok(rd("all.css").includes("touch-action: pan-y"));
 });
 ok("shared swipe keeps vertical touchmove unprevented and swallows the click after a real swipe", () => {

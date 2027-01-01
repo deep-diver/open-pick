@@ -141,7 +141,7 @@ t("cache versions bumped for the Round 14 files", () => {
   for (const f of ["index.html", "built/index.html", "news/index.html"]) assert.ok(rd(f).includes("app.js?v=96") && (f === "news/index.html" || rd(f).includes("make.js?v=4")), f);
   assert.ok(rd("news/index.html").includes("/news.js?v=35"));
   const all = rd("all/index.html");
-  for (const a of ["/news.js?v=35", "/make.js?v=4", "/all-native.js?v=6", "/all.js?v=33"]) assert.ok(all.includes(a), a);
+  for (const a of ["/news.js?v=35", "/make.js?v=4", "/all-native.js?v=6", "/all.js?v=34"]) assert.ok(all.includes(a), a);
 });
 
 console.log("link-chips: " + n + " passed");

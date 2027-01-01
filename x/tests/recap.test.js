@@ -67,7 +67,7 @@ t("page: public recap shell, All carousel assets, KO/EN copy, no banned hide wor
   const h = rd("recap", "index.html"), js = rd("all.js");
   assert.ok(h.includes('data-page="recap"') && h.includes('class="al-page al-recap"'));
   assert.ok(h.includes('<link rel="canonical" href="https://openpick.dev/recap/"'));
-  assert.ok(h.includes("/all.js?v=33") && h.includes("/all.css?v=14") && h.includes("/pulldown.js?v=4"));
+  assert.ok(h.includes("/all.js?v=34") && h.includes("/all.css?v=15") && h.includes("/pulldown.js?v=4"));
   assert.ok(js.includes('PAGE !== "recap"') && js.includes('if (RECAP) { if (st.gate !== "open") load(); return; }'));
   assert.ok(js.includes("ahStart()") && /if \(RECAP\) \{\s*await loadRecap/.test(js));
   assert.ok(!/if \(RECAP\)[\s\S]{0,80}ahStart/.test(js), "recap load does not start 24h auto-hide");
@@ -76,6 +76,7 @@ t("page: public recap shell, All carousel assets, KO/EN copy, no banned hide wor
   assert.ok(A.RECAP_I18N.ko.missing && A.RECAP_I18N.en.missing && A.RECAP_I18N.ko.all === "All로 가기");
   for (const src of [h, js, rd("recap", "index.html")]) assert.ok(!src.includes("숨기기"), "no banned Korean word");
   assert.ok(js.includes("leaving = !RECAP && kind === \"hide\""));
-  assert.ok(rd("all.css").includes(".al-recap-h") && rd("all.css").includes("body.al-recap .al-dock"));
+  assert.ok(rd("all.css").includes("body.al-recap .al-dock"));
+  assert.ok(!js.includes("recapHeadHTML"), "the recap count lives in the hero, not a second line");
 });
 console.log("recap: " + n + " passed");

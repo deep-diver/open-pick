@@ -716,10 +716,6 @@
     if (car.h !== h) { car.h = h; stage.style.setProperty("--al-h", h + "px"); }
   }
   function refit() { fitStage(); fitSlide(); }
-  function recapHeadHTML() {
-    var R = RECAP_I18N[LANG], n = st.items.length;
-    return '<p class="al-recap-h" id="recapHead">' + esc(R.h1(st.recapDate, n)) + "</p>";
-  }
   function recapMsgHTML() {
     var R = RECAP_I18N[LANG], msg = st.recapErr === "none" ? R.none : R.missing;
     return '<div class="al-wrap"><div class="flt-empty glass al-empty"><h3>' + esc(msg) + '</h3><p><a href="/all/">' + esc(R.all) + "</a></p></div></div>";
@@ -786,7 +782,6 @@
     if (st.openKey && st.by[st.openKey] && st.by[st.openKey].src === "news") { renderDetail(true); return; }
     body.classList.remove("is-detail");
     view.innerHTML = '<div class="al-wrap">' +
-      (RECAP ? recapHeadHTML() : "") +
       (!RECAP && st.q ? '<div class="al-bar" id="alSrc">' + srcBarHTML() + "</div>" : "") +
       (st.fails.length ? '<p class="al-fail">' + esc(t.loadFail + st.fails.join(", ")) + "</p>" : "") +
       (st.slides.length ? carHTML() : (RECAP ? recapEmptyHTML() : emptyHTML())) + "</div>";
@@ -1774,9 +1769,7 @@
     var fnav = $(".site-foot .sf-links"); if (fnav) fnav.setAttribute("aria-label", t.footNav);
     setTx('.site-foot .sf-links a[href$="privacy/"]', t.privacy); setTx('.site-foot .sf-links a[href$="terms/"]', t.terms);
     var dn = $("#dataNote"); if (dn) dn.textContent = st.gate === "open" ? (st.loaded ? t.dataNote(st.items.length) : "…") : "Preview";
-    if (RECAP) {
-      var rh = $("#recapHead"); if (rh && st.loaded && !st.recapErr) rh.textContent = RECAP_I18N[LANG].h1(st.recapDate, st.items.length);
-    }
+    if (RECAP && dn && st.recapErr) dn.textContent = "…";
     if (SyncUI) SyncUI.paintButton($("#syncBtn"), syCtx(), Flags, SyncUI.morphInto);
     if (SyncUI && Flags) SyncUI.applyFlags(doc, Flags, LANG);
     if (hd.open) renderSyncModal();
@@ -1790,7 +1783,10 @@
   function applyLang() {
     var hh = doc.getElementById("heroH1");
     if (hh) {
-      if (RECAP) hh.textContent = RECAP_I18N[LANG].h1(st.recapDate, st.loaded && !st.recapErr ? st.items.length : 0);
+      if (RECAP) {
+        var R = RECAP_I18N[LANG];
+        hh.textContent = st.recapErr ? (st.recapDate || R.docTitle) : (!st.loaded ? (st.recapDate || R.loading) : R.h1(st.recapDate, st.items.length));
+      }
       else hh.innerHTML = LANG === "en" ? 'Built, Papers and News, <span class="grad">in one carousel</span>' : 'Built·Papers·News를 <span class="grad">한 캐러셀에</span>';
     }
     doc.documentElement.lang = LANG; body.dataset.lang = LANG; doc.title = RECAP ? RECAP_I18N[LANG].docTitle : T().docTitle;
